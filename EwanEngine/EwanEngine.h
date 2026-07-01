@@ -1,0 +1,43 @@
+#pragma once
+#include <string>
+#include <cstdint>
+#include "EwanEngine\Base\WinApp.h"
+#include "EwanEngine\Base\DirectXCommon.h"
+#include "EwanEngine\3D\Model.h"
+#include "EwanEngine\3D\Camera.h"
+#include "EwanEngine\3D\WorldTransform.h"
+#include "EwanEngine\3D\ObjectColor.h"
+#include "EwanEngine\3D\PrimitiveDrawer.h"
+#include "EwanEngine\2D\Sprite.h"
+#include "EwanEngine\2D\Particle2D.h"
+#include "EwanEngine\Graphics\TextureManager.h"
+#include "EwanEngine\Utility\ImGuiManager.h"
+#include "EwanEngine\Utility\KeyframeAnimator.h"
+#include "EwanEngine\Utility\BodyPartsManager.h"
+#include "EwanEngine\Input\Input.h"
+#include "EwanEngine\Audio\Audio.h"
+#include "EwanEngine\3D\DirectionalLight.h"
+#include "EwanEngine\3D\PointLight.h"
+#include "EwanEngine\3D\SpotLight.h"
+#include "EwanEngine\3D\AxisIndicator.h"
+#include "EwanEngine\Math\MyMath.h"
+#include "EwanEngine\Utility\Debugcamera.h"
+#include "EwanEngine\Utility\Logger.h"
+#include "EwanEngine\Utility\ClothUtility.h"
+#include "EwanEngine\Utility\CollisionFunction.h"
+#include "EwanEngine\Graphics\ShaderCompiler.h"
+#include <objbase.h>
+#include <cassert>  
+#include "EwanEngine\Graphics\GraphicsPipeline.h"
+
+namespace EwanEngine {
+	const int32_t kClientWidth = 1280;
+	const int32_t kClientHeight = 720;
+
+	void Initialize(const wchar_t* title = L"LE2A_20_ノナカ_ユアン", int32_t width = kClientWidth, int32_t height = kClientHeight);
+
+	void Finalize();
+
+	bool Update();
+} // namespace EwanEngine
+

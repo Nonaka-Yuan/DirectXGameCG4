@@ -1,0 +1,339 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ソース ファイル">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="ヘッダー ファイル">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="リソース ファイル">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="imgui">
+      <UniqueIdentifier>{71f16784-0d4f-473a-b264-7669e0a5861a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine">
+      <UniqueIdentifier>{2c3d24cd-9c66-49af-956c-bfdba8b6b237}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Math">
+      <UniqueIdentifier>{557fa703-42a2-4fc9-b125-b5e8597ec98b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Base">
+      <UniqueIdentifier>{3856aadb-b3c5-4799-89bd-a1679b914831}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\2D">
+      <UniqueIdentifier>{66057d46-d669-4572-a248-beaf6d536462}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\3D">
+      <UniqueIdentifier>{e7ba2624-f97c-48c5-b439-bbf91291cb85}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Graphics">
+      <UniqueIdentifier>{497dbc81-f626-4995-9ef9-1c8cb863c4f1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Audio">
+      <UniqueIdentifier>{7625ce03-0c90-437e-9f52-8ed2b233aa3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Input">
+      <UniqueIdentifier>{dceed04f-baf4-4dd4-90b5-fb5f8eb35334}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Utility">
+      <UniqueIdentifier>{231b8d5a-e31e-4e61-9c5e-d45a399b7c9a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="shaders">
+      <UniqueIdentifier>{73107ac8-fae1-45fa-aead-b20bde931189}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_demo.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_draw.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_impl_dx12.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_impl_win32.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_tables.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\imgui\imgui_widgets.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Math\MyMath.cpp">
+      <Filter>EwanEngine\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp">
+      <Filter>EwanEngine\Base</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Base\WinApp.cpp">
+      <Filter>EwanEngine\Base</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\EwanEngine.cpp">
+      <Filter>EwanEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\2D\Sprite.cpp">
+      <Filter>EwanEngine\2D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\DirectionalLight.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\Model.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\WorldTransform.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\TextureManager.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Audio\Audio.cpp">
+      <Filter>EwanEngine\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Input\Input.cpp">
+      <Filter>EwanEngine\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\DebugCamera.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\ImGuiManager.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\Logger.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\Camera.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Player.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="GameScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\AxisIndicator.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="SkyDome.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Ground.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="GlobalVariables.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\ObjectColor.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\2D\Particle2D.cpp">
+      <Filter>EwanEngine\2D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\CollisionFunction.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\PointLight.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\3D\SpotLight.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\ClothUtility.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\BodyPartsManager.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Utility\KeyframeAnimator.cpp">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="externals\imgui\imconfig.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imgui.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imgui_impl_dx12.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imgui_impl_win32.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imgui_internal.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imstb_rectpack.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imstb_textedit.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="externals\imgui\imstb_truetype.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Math\MyMath.h">
+      <Filter>EwanEngine\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Base\DirectXCommon.h">
+      <Filter>EwanEngine\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Base\WinApp.h">
+      <Filter>EwanEngine\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\EwanEngine.h">
+      <Filter>EwanEngine</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\2D\Sprite.h">
+      <Filter>EwanEngine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\DirectionalLight.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\Model.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\WorldTransform.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\TextureManager.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Audio\Audio.h">
+      <Filter>EwanEngine\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Input\Input.h">
+      <Filter>EwanEngine\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\DebugCamera.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\ImGuiManager.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\Logger.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\Camera.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Player.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="GameScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\AxisIndicator.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="SkyDome.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Ground.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="GlobalVariables.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\ObjectColor.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\2D\Particle2D.h">
+      <Filter>EwanEngine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\CollisionFunction.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\PointLight.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\SpotLight.h">
+      <Filter>EwanEngine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\ClothUtility.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\BodyPartsManager.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Utility\KeyframeAnimator.h">
+      <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="externals\imgui\LICENSE.txt">
+      <Filter>imgui</Filter>
+    </Text>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shaders\Object3d.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Sprite.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Particle2D.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="shaders\Object3d.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Object3d.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Sprite.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Sprite.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\WaveSprite.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Primitive.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Primitive.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Particle2D.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Particle2D.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+  </ItemGroup>
+</Project>

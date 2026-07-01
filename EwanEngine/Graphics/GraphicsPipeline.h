@@ -1,0 +1,63 @@
+#pragma once
+#include <d3d12.h>
+#include <wrl.h>
+#include <vector>
+
+namespace EwanEngine {
+	enum class PipelineType {
+		kObject3d,    // 3Dモデル用
+		kCloth3d,    // 3DCloth用
+		kSprite,      // 2Dスプライト用
+		kWaveSprite,  // 波スプライト用
+		kParticle2D,  // 2Dパーティクル用
+		kCount        // 種類の数
+	};
+
+	enum class BlendMode {
+		kNormal,
+		kAdd,
+		kSubtract,
+		kMultiply,
+		kScreen,
+		kCount
+	};
+
+	class GraphicsPipeline {
+	public:
+		// シングルトン化
+		static GraphicsPipeline* GetInstance();
+
+		// パイプライン全体の生成（RootSignatureとPipelineStateをセットで作る）
+		void Initialize(ID3D12Device* device);
+
+		// Getter
+		ID3D12RootSignature* GetRootSignature(PipelineType type) const { return rootSignatures_[static_cast<int>(type)].Get(); };
+
+		ID3D12PipelineState* GetPipelineState(
+			PipelineType type,
+			BlendMode blendMode = BlendMode::kNormal
+		) const {
+			return pipelineStates_[static_cast<int>(type)][static_cast<int>(blendMode)].Get();
+		}
+
+		void Finalize();
+
+	private:
+		GraphicsPipeline() = default;
+		~GraphicsPipeline() = default;
+
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState>
+			pipelineStates_[static_cast<int>(PipelineType::kCount)][static_cast<int>(BlendMode::kCount)];
+
+		// 作成用の内部関数
+		void CreateObject3dPipeline(ID3D12Device* device);
+		void CreateCloth3dPipeline(ID3D12Device* device);
+		void CreateSpritePipeline(ID3D12Device* device);
+		void CreateWaveSpritePipeline(ID3D12Device* device);
+		void CreateParticle2DPipeline(ID3D12Device* device);
+
+		// 複数持てるように配列にする
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignatures_[static_cast<int>(PipelineType::kCount)];
+	};
+}

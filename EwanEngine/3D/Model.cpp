@@ -1,0 +1,941 @@
+#include "Model.h"
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
+#include "EwanEngine\Graphics\TextureManager.h"
+#include "EwanEngine\Graphics\GraphicsPipeline.h"
+#include "WorldTransform.h"
+#include "EwanEngine\3D\Camera.h"
+#include "DirectionalLight.h"
+#include "PointLight.h"
+#include "SpotLight.h"
+#include "ObjectColor.h"
+#include "PrimitiveDrawer.h"
+
+using namespace MyMath;
+
+namespace EwanEngine {
+	DirectionalLight* Model::defaultDirectionalLight_ = nullptr;
+	PointLight* Model::defaultPointLight_ = nullptr;
+	std::unique_ptr<PointLight> Model::dummyPointLight_ = nullptr;
+	SpotLight* Model::defaultSpotLight_ = nullptr;
+	std::unique_ptr<SpotLight> Model::dummySpotLight_ = nullptr;
+
+	Model::~Model() {
+	}
+
+	std::unique_ptr<Model> Model::CreateFromOBJ(const std::string& modelName) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+
+		std::string directoryPath = "resources/" + modelName;
+		std::string fileName = modelName + ".obj";
+
+		model->Initialize(directoryPath, fileName);
+
+		return model;
+	}
+
+	std::unique_ptr<Model> Model::CreateFromGLTF(const std::string& modelName) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+
+		std::string directoryPath = "resources/" + modelName;
+		std::string fileName = modelName + ".gltf";
+
+		model->Initialize(directoryPath, fileName);
+
+		return model;
+	}
+
+	Node Model::ReadNode(aiNode* node) {
+		Node result;
+		aiMatrix4x4 aiLocalMatrix = node->mTransformation;
+		aiLocalMatrix.Transpose();
+		result.localMatrix.m[0][0] = aiLocalMatrix[0][0];
+		result.localMatrix.m[0][1] = aiLocalMatrix[0][1];
+		result.localMatrix.m[0][2] = aiLocalMatrix[0][2];
+		result.localMatrix.m[0][3] = aiLocalMatrix[0][3];
+		result.localMatrix.m[1][0] = aiLocalMatrix[1][0];
+		result.localMatrix.m[1][1] = aiLocalMatrix[1][1];
+		result.localMatrix.m[1][2] = aiLocalMatrix[1][2];
+		result.localMatrix.m[1][3] = aiLocalMatrix[1][3];
+		result.localMatrix.m[2][0] = aiLocalMatrix[2][0];
+		result.localMatrix.m[2][1] = aiLocalMatrix[2][1];
+		result.localMatrix.m[2][2] = aiLocalMatrix[2][2];
+		result.localMatrix.m[2][3] = aiLocalMatrix[2][3];
+		result.localMatrix.m[3][0] = aiLocalMatrix[3][0];
+		result.localMatrix.m[3][1] = aiLocalMatrix[3][1];
+		result.localMatrix.m[3][2] = aiLocalMatrix[3][2];
+		result.localMatrix.m[3][3] = aiLocalMatrix[3][3];
+
+		result.name = node->mName.C_Str();
+		result.children.resize(node->mNumChildren);
+		for (uint32_t childIndex = 0; childIndex < node->mNumChildren; ++childIndex) {
+			result.children[childIndex] = ReadNode(node->mChildren[childIndex]);
+		}
+		return result;
+	}
+
+	void Model::UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix) {
+		node.worldMatrix = node.localMatrix * parentMatrix;
+
+		for (auto& child : node.children) {
+			UpdateNodeRecursive(child, node.worldMatrix);
+		}
+	}
+
+	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
+
+		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+
+		ModelData modelData = LoadModelFile(directoryPath, filename);
+
+		rootNode_ = modelData.rootNode;
+
+		vertexCount = static_cast<UINT>(modelData.vertices.size());
+
+		if (modelData.material.textureFilePath.empty()) {
+			textureHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
+		} else {
+			textureHandle_ = TextureManager::GetInstance()->Load(modelData.material.textureFilePath);
+		}
+
+		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
+
+		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
+		vertexBufferView.StrideInBytes = sizeof(VertexData);
+
+		VertexData* vertexData = nullptr;
+		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+		std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * vertexCount);
+
+		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
+
+		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+
+		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		materialData->enableLighting = true;
+		materialData->shininess = 32.0f;
+		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
+
+		defaultObjectColor_ = std::make_unique<ObjectColor>();
+		defaultObjectColor_->Initialize();
+
+	}
+
+	std::unique_ptr<Model> Model::CreateSphere(uint32_t textureHandle) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+		if (textureHandle == 0) {
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			model->InitializeSphere(defaultTextureHandle);
+		} else {
+			model->InitializeSphere(textureHandle);
+		}
+
+		return model;
+	}
+
+	void Model::InitializeSphere(uint32_t textureHandle) {
+		textureHandle_ = textureHandle;
+		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+
+		const uint32_t kSubdivision = 16;
+		const float pi = 3.1415926535f;
+		const float kLonEvery = 2.0f * pi / kSubdivision;
+		const float kLatEvery = pi / kSubdivision;
+
+		std::vector<VertexData> vertices;
+
+		for (uint32_t latIndex = 0; latIndex < kSubdivision; ++latIndex) {
+			float lat = -pi / 2.0f + kLatEvery * latIndex;
+			for (uint32_t lonIndex = 0; lonIndex < kSubdivision; ++lonIndex) {
+				uint32_t lonIndexNext = (lonIndex + 1) % kSubdivision;
+				float lon = lonIndex * kLonEvery;
+				float lonNext = lonIndexNext * kLonEvery;
+
+				auto makeVertex = [&](float la, float lo) {
+					VertexData v;
+					v.position = { std::cos(la) * std::cos(lo), std::sin(la), std::cos(la) * std::sin(lo), 1.0f };
+					v.normal = { v.position.x, v.position.y, v.position.z };
+					v.texcoord = { lo / (2.0f * pi), 1.0f - (la + pi / 2.0f) / pi };
+					return v;
+					};
+
+				VertexData v0 = makeVertex(lat, lon);
+				VertexData v1 = makeVertex(lat + kLatEvery, lon);
+				VertexData v2 = makeVertex(lat, lonNext);
+				VertexData v3 = makeVertex(lat + kLatEvery, lonNext);
+
+				vertices.push_back(v0); vertices.push_back(v1); vertices.push_back(v2);
+				vertices.push_back(v1); vertices.push_back(v3); vertices.push_back(v2);
+			}
+		}
+
+		vertexCount = static_cast<UINT>(vertices.size());
+
+		vertexResource = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount);
+		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
+		vertexBufferView.StrideInBytes = sizeof(VertexData);
+
+		VertexData* vertexData = nullptr;
+		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+		std::memcpy(vertexData, vertices.data(), sizeof(VertexData) * vertexCount);
+		vertexResource->Unmap(0, nullptr);
+
+		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
+		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		materialData->enableLighting = true;
+		materialData->uvTransform = MyMath::MakeIdentity4x4();
+
+		defaultObjectColor_ = std::make_unique<ObjectColor>();
+		defaultObjectColor_->Initialize();
+
+	}
+
+	std::unique_ptr<Model> Model::CreateCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+		if (textureHandle == 0) {
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			model->InitializeCloth(size, div, defaultTextureHandle);
+		} else {
+			model->InitializeCloth(size, div, textureHandle);
+		}
+		return model;
+	}
+
+	void Model::InitializeCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
+		textureHandle_ = textureHandle;
+		clothDiv_ = div;
+		isSimpleCape_ = false;
+
+		clothPoints_.clear();
+		clothConstraints_.clear();
+
+		for (uint32_t y = 0; y <= div; ++y) {
+			for (uint32_t x = 0; x <= div; ++x) {
+				ClothPoint p;
+				p.pos = { (x / (float)div - 0.5f) * size.x, (0.5f - y / (float)div) * size.y, 0.0f };
+				p.pre_pos = p.pos;
+				p.weight = (y == 0) ? 0.0f : 1.0f;
+				clothPoints_.push_back(p);
+			}
+		}
+
+		auto AddConstraint = [&](int x, int y, int offsetX, int offsetY, ConstraintType type) {
+			int targetX = x + offsetX;
+			int targetY = y + offsetY;
+			if (targetX >= 0 && targetX <= (int)div && targetY >= 0 && targetY <= (int)div) {
+				ClothConstraint c;
+				c.p1_index = y * (div + 1) + x;
+				c.p2_index = targetY * (div + 1) + targetX;
+				MyMath::Vector3 diff = clothPoints_[c.p1_index].pos - clothPoints_[c.p2_index].pos;
+				c.rest_length = Length(diff);
+				c.type = type;
+				clothConstraints_.push_back(c);
+			}
+			};
+
+		for (int y = 0; y <= (int)div; ++y) {
+			for (int x = 0; x <= (int)div; ++x) {
+				AddConstraint(x, y, -1, 0, ConstraintType::kStructural);
+				AddConstraint(x, y, 0, -1, ConstraintType::kStructural);
+				AddConstraint(x, y, -1, -1, ConstraintType::kShear);
+				AddConstraint(x, y, 1, -1, ConstraintType::kShear);
+				AddConstraint(x, y, -2, 0, ConstraintType::kBending);
+				AddConstraint(x, y, 0, -2, ConstraintType::kBending);
+			}
+		}
+
+		vertexCount = div * div * 6;
+		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
+		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
+		vertexBufferView.StrideInBytes = sizeof(VertexData);
+
+		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
+		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		materialData->enableLighting = true;
+		materialData->shininess = 32.0f;
+		materialData->uvTransform = MakeIdentity4x4();
+
+		defaultObjectColor_ = std::make_unique<ObjectColor>();
+		defaultObjectColor_->Initialize();
+
+		UpdateCloth(0.0f, { 0.0f, 0.0f, 0.0f });
+	}
+
+	// --- 簡易マントの生成と初期化 ---
+	std::unique_ptr<Model> Model::CreateSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+		if (textureHandle == 0) {
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			model->InitializeSimpleCape(size, div, defaultTextureHandle);
+		} else {
+			model->InitializeSimpleCape(size, div, textureHandle);
+		}
+		return model;
+	}
+
+	void Model::InitializeSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
+		textureHandle_ = textureHandle;
+		clothDiv_ = div;
+		isSimpleCape_ = true; // フラグをオン
+
+		clothPoints_.clear();
+		clothConstraints_.clear();
+
+		// 1. 質点の生成（位置関係は従来のグリッドと同じ）
+		for (uint32_t y = 0; y <= div; ++y) {
+			for (uint32_t x = 0; x <= div; ++x) {
+				ClothPoint p;
+				p.pos = { (x / (float)div - 0.5f) * size.x, (0.5f - y / (float)div) * size.y, 0.0f };
+				p.pre_pos = p.pos;
+				// 一番上の行 (y == 0) は固定（肩や首に固定）
+				p.weight = (y == 0) ? 0.0f : 1.0f;
+				clothPoints_.push_back(p);
+			}
+		}
+
+		// 2. 制約（バネ）の生成：【縦方向のバネのみ】追加する
+		for (uint32_t y = 0; y < div; ++y) {
+			for (uint32_t x = 0; x <= div; ++x) {
+				ClothConstraint c;
+				c.p1_index = y * (div + 1) + x;       // 上の点
+				c.p2_index = (y + 1) * (div + 1) + x; // 下の点
+
+				MyMath::Vector3 diff = clothPoints_[c.p1_index].pos - clothPoints_[c.p2_index].pos;
+				c.rest_length = Length(diff);
+				c.type = ConstraintType::kStructural; // 縦の構造維持のみ
+				clothConstraints_.push_back(c);
+			}
+		}
+
+		// 描画用リソース生成処理
+		vertexCount = div * div * 6;
+		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
+		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
+		vertexBufferView.StrideInBytes = sizeof(VertexData);
+
+		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
+		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		materialData->enableLighting = true;
+		materialData->shininess = 32.0f;
+		materialData->uvTransform = MakeIdentity4x4();
+
+		defaultObjectColor_ = std::make_unique<ObjectColor>();
+		defaultObjectColor_->Initialize();
+
+		UpdateCloth(0.0f, { 0.0f, 0.0f, 0.0f });
+	}
+
+	void Model::UpdateCloth(float dt, const Vector3& gravity, const ClothWindField* windField, const std::function<void(MyMath::Vector3&)>& collisionResolver) {
+		// シミュレーション方式に応じてdispatch
+		if (clothParams_.simType == ClothSimType::kPBD) {
+			UpdateClothPBD(dt, gravity, windField, collisionResolver);
+			return;
+		}
+
+		if (dt > 0.0f) {
+			clothTotalTime_ += dt;
+
+			float subDt = dt / static_cast<float>(clothParams_.subSteps);
+
+			for (int step = 0; step < clothParams_.subSteps; ++step) {
+				for (uint32_t y = 0; y <= clothDiv_; ++y) {
+					for (uint32_t x = 0; x <= clothDiv_; ++x) {
+						int index = y * (clothDiv_ + 1) + x;
+						auto& p = clothPoints_[index];
+
+						if (p.weight == 0.0f) continue;
+
+						Vector3 force = gravity;
+
+						if (windField && windField->isActive) {
+							if (p.pos.x >= windField->area.min.x && p.pos.x <= windField->area.max.x &&
+								p.pos.y >= windField->area.min.y && p.pos.y <= windField->area.max.y &&
+								p.pos.z >= windField->area.min.z && p.pos.z <= windField->area.max.z) {
+
+								float dirLen = Length(windField->direction);
+								if (dirLen > 0.001f) {
+									Vector3 windDir = windField->direction / dirLen;
+
+									Vector3 p_right = (x < clothDiv_) ? clothPoints_[index + 1].pos : p.pos;
+									Vector3 p_left = (x > 0) ? clothPoints_[index - 1].pos : p.pos;
+									Vector3 p_down = (y < clothDiv_) ? clothPoints_[index + (clothDiv_ + 1)].pos : p.pos;
+									Vector3 p_up = (y > 0) ? clothPoints_[index - (clothDiv_ + 1)].pos : p.pos;
+
+									Vector3 v_hor = p_right - p_left;
+									Vector3 v_ver = p_up - p_down;
+									Vector3 normal = { 0.0f, 0.0f, -1.0f };
+									if (Length(v_hor) > 0.001f && Length(v_ver) > 0.001f) {
+										normal = Normalize(Cross(v_hor, v_ver));
+									}
+
+									float noise = std::sin(clothTotalTime_ * windField->frequency + p.pos.x * 2.0f + p.pos.y * 2.0f);
+									float currentStrength = windField->baseStrength + windField->gustiness * noise;
+
+									float drag = std::abs(Dot(normal, windDir));
+
+									Vector3 windForce = windDir * (currentStrength /** drag*/);
+									force += windForce;
+								}
+							}
+						}
+
+						Vector3 v = (p.pos - p.pre_pos) * clothParams_.damping;
+						p.pre_pos = p.pos;
+						p.pos += v + force * (subDt * subDt);
+					}
+				}
+				for (int i = 0; i < clothParams_.relaxationCount; ++i) {
+					for (auto& c : clothConstraints_) {
+						ClothPoint& p1 = clothPoints_[c.p1_index];
+						ClothPoint& p2 = clothPoints_[c.p2_index];
+
+						Vector3 diff = p2.pos - p1.pos;
+						float dist = MyMath::Length(diff);
+						if (dist == 0.0f) continue;
+
+						float offset = dist - c.rest_length;
+						Vector3 dir = diff / dist;
+
+						float totalWeight = p1.weight + p2.weight;
+						if (totalWeight == 0.0f) continue;
+
+						bool isStretch = offset > 0.0f;
+						float stiffness = 1.0f;
+
+						switch (c.type) {
+						case ConstraintType::kStructural:
+							stiffness = isStretch ? clothParams_.structuralStretch : clothParams_.structuralCompress;
+							break;
+						case ConstraintType::kShear:
+							stiffness = isStretch ? clothParams_.shearStretch : clothParams_.shearCompress;
+							break;
+						case ConstraintType::kBending:
+							stiffness = isStretch ? clothParams_.bendingStretch : clothParams_.bendingCompress;
+							break;
+						}
+
+						stiffness *= clothParams_.stiffnessBase;
+
+						Vector3 correction = dir * (offset * stiffness);
+
+						if (p1.weight > 0.0f) p1.pos += correction * (p1.weight / totalWeight);
+						if (p2.weight > 0.0f) p2.pos -= correction * (p2.weight / totalWeight);
+					}
+
+					if (collisionResolver) {
+						for (auto& p : clothPoints_) {
+							if (p.weight == 0.0f) continue;
+							collisionResolver(p.pos);
+						}
+					}
+				}
+
+				// --- 簡易マント(Simple Cape)モード時の横方向のブレンド処理 ---
+				if (isSimpleCape_ && clothParams_.horizontalBlend > 0.0f) {
+					for (uint32_t y = 1; y <= clothDiv_; ++y) {
+						for (uint32_t x = 0; x <= clothDiv_; ++x) {
+							int index = y * (clothDiv_ + 1) + x;
+							if (clothPoints_[index].weight == 0.0f) continue;
+
+							Vector3& currentPos = clothPoints_[index].pos;
+							Vector3 neighborSum = { 0.0f, 0.0f, 0.0f };
+							float count = 0.0f;
+
+							// 左隣の点
+							if (x > 0) {
+								neighborSum += clothPoints_[index - 1].pos;
+								count += 1.0f;
+							}
+							// 右隣の点
+							if (x < clothDiv_) {
+								neighborSum += clothPoints_[index + 1].pos;
+								count += 1.0f;
+							}
+
+							if (count > 0.0f) {
+								Vector3 targetPos = neighborSum / count;
+								// 縦方向(Y)はバネに任せ、XZ方向のみ横隣りに寄せる
+								currentPos.x = currentPos.x + (targetPos.x - currentPos.x) * clothParams_.horizontalBlend;
+								currentPos.z = currentPos.z + (targetPos.z - currentPos.z) * clothParams_.horizontalBlend;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		VertexData* mapped = nullptr;
+		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+
+		int index = 0;
+		for (uint32_t y = 0; y < clothDiv_; ++y) {
+			for (uint32_t x = 0; x < clothDiv_; ++x) {
+				int i0 = y * (clothDiv_ + 1) + x;
+				int i1 = y * (clothDiv_ + 1) + (x + 1);
+				int i2 = (y + 1) * (clothDiv_ + 1) + x;
+				int i3 = (y + 1) * (clothDiv_ + 1) + (x + 1);
+
+				auto setVertex = [&](int mappedIdx, int pointIdx, float u, float v) {
+					mapped[mappedIdx].position = { clothPoints_[pointIdx].pos.x, clothPoints_[pointIdx].pos.y, clothPoints_[pointIdx].pos.z, 1.0f };
+					mapped[mappedIdx].texcoord = { u, v };
+					};
+
+				float u0 = x / (float)clothDiv_, v0 = y / (float)clothDiv_;
+				float u1 = (x + 1) / (float)clothDiv_, v1 = y / (float)clothDiv_;
+				float u2 = x / (float)clothDiv_, v2 = (y + 1) / (float)clothDiv_;
+				float u3 = (x + 1) / (float)clothDiv_, v3 = (y + 1) / (float)clothDiv_;
+
+				setVertex(index++, i0, u0, v0);
+				setVertex(index++, i1, u1, v1);
+				setVertex(index++, i2, u2, v2);
+
+				setVertex(index++, i1, u1, v1);
+				setVertex(index++, i3, u3, v3);
+				setVertex(index++, i2, u2, v2);
+			}
+		}
+
+		for (uint32_t i = 0; i < vertexCount; i += 3) {
+			Vector3 v0 = { mapped[i].position.x, mapped[i].position.y, mapped[i].position.z };
+			Vector3 v1 = { mapped[i + 1].position.x, mapped[i + 1].position.y, mapped[i + 1].position.z };
+			Vector3 v2 = { mapped[i + 2].position.x, mapped[i + 2].position.y, mapped[i + 2].position.z };
+
+			Vector3 normal = Normalize(Cross(v1 - v0, v2 - v0));
+
+			mapped[i].normal = normal;
+			mapped[i + 1].normal = normal;
+			mapped[i + 2].normal = normal;
+		}
+
+		vertexResource->Unmap(0, nullptr);
+	}
+
+	void Model::Update(const WorldTransform& worldTransform, const Camera& camera) {
+		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
+
+		TransformationMatrix* transformData = nullptr;
+
+		worldTransform.GetConstBuffer()->Map(0, nullptr, reinterpret_cast<void**>(&transformData));
+
+		transformData->WVP = rootNode_.worldMatrix * camera.matView * camera.matProjection;
+		transformData->World = rootNode_.worldMatrix;
+
+		worldTransform.GetConstBuffer()->Unmap(0, nullptr);
+	}
+
+	void Model::PreDraw(BlendMode blendMode) {
+		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+
+		commandList->SetGraphicsRootSignature(
+			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kObject3d)
+		);
+
+		commandList->SetPipelineState(
+			GraphicsPipeline::GetInstance()->GetPipelineState(PipelineType::kObject3d, blendMode)
+		);
+
+		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	}
+
+	void Model::PostDraw() {
+	}
+
+	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor) {
+		Draw(worldTransform, camera, textureHandle_, objectColor);
+	}
+
+	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
+		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+
+		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
+
+		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
+		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
+
+		if (!dummyPointLight_) {
+			dummyPointLight_ = std::make_unique<PointLight>();
+			dummyPointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+			dummyPointLight_->data->intensity = 0.0f;
+		}
+
+		if (!dummySpotLight_) {
+			dummySpotLight_ = std::make_unique<SpotLight>();
+			dummySpotLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+			dummySpotLight_->data->active = 0;
+		}
+
+		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+
+		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+
+		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetConstBuffer()->GetGPUVirtualAddress());
+
+		commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
+
+		DirectionalLight* lightToUse = directionalLight_ ? directionalLight_ : defaultDirectionalLight_;
+		if (lightToUse) {
+			commandList->SetGraphicsRootConstantBufferView(3, lightToUse->GetGPUVirtualAddress());
+		}
+		commandList->SetGraphicsRootConstantBufferView(4, camera.GetConstBuffer()->GetGPUVirtualAddress());
+
+		ObjectColor* colorToUse = objectColor ? objectColor : defaultObjectColor_.get();
+		commandList->SetGraphicsRootConstantBufferView(5, colorToUse->GetConstBuffer()->GetGPUVirtualAddress());
+
+		PointLight* pointLight = pointLight_ ? pointLight_ : defaultPointLight_;
+		if (!pointLight) {
+			pointLight = dummyPointLight_.get();
+		}
+		commandList->SetGraphicsRootConstantBufferView(6, pointLight->GetGPUVirtualAddress());
+
+		SpotLight* spotLightToUse = spotLight_ ? spotLight_ : defaultSpotLight_;
+		if (!spotLightToUse) {
+			spotLightToUse = dummySpotLight_.get();
+		}
+		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
+
+		commandList->DrawInstanced(vertexCount, 1, 0, 0);
+	}
+
+	void Model::SetColor(const MyMath::Vector4& color) {
+		if (!defaultObjectColor_) {
+			defaultObjectColor_ = std::make_unique<ObjectColor>();
+			defaultObjectColor_->Initialize();
+		}
+		defaultObjectColor_->SetColor(color);
+	}
+
+	void Model::SetShininess(float shininess) {
+		if (materialData) {
+			materialData->shininess = shininess;
+		}
+	}
+
+	void Model::Finalize() {
+		dummyPointLight_.reset();
+		dummySpotLight_.reset();
+	}
+
+
+	// ============================================================
+	// PBD (Position-Based Dynamics) 実装
+	// Verletとの違い：明示的な速度でムーブ → 位置制約射影 → 射影後の位置差分から速度を再計算
+	// pre_pos はここでは「制約射影前の予測位置」として使用（Verletの「前フレーム位置」とは別物）
+	// ============================================================
+	void Model::UpdateClothPBD(float dt, const Vector3& gravity, const ClothWindField* windField,
+		const std::function<void(Vector3&)>& collisionResolver) {
+
+		if (dt > 0.0f) {
+			clothTotalTime_ += dt;
+			float subDt = dt / static_cast<float>(clothParams_.subSteps);
+
+			for (int step = 0; step < clothParams_.subSteps; ++step) {
+
+				// ---- Step 1: 外力を速度に加算 → 速度を減衰 → 予測位置を計算 ----
+				for (uint32_t y = 0; y <= clothDiv_; ++y) {
+					for (uint32_t x = 0; x <= clothDiv_; ++x) {
+						int index = y * (clothDiv_ + 1) + x;
+						auto& p = clothPoints_[index];
+						if (p.weight == 0.0f) continue;
+
+						Vector3 force = gravity;
+
+						// 風力計算（UpdateClothのVerlet版と同一ロジック）
+						if (windField && windField->isActive) {
+							if (p.pos.x >= windField->area.min.x && p.pos.x <= windField->area.max.x &&
+								p.pos.y >= windField->area.min.y && p.pos.y <= windField->area.max.y &&
+								p.pos.z >= windField->area.min.z && p.pos.z <= windField->area.max.z) {
+
+								float dirLen = Length(windField->direction);
+								if (dirLen > 0.001f) {
+									Vector3 windDir = windField->direction / dirLen;
+
+									Vector3 p_right = (x < clothDiv_) ? clothPoints_[index + 1].pos : p.pos;
+									Vector3 p_left = (x > 0) ? clothPoints_[index - 1].pos : p.pos;
+									Vector3 p_down = (y < clothDiv_) ? clothPoints_[index + (clothDiv_ + 1)].pos : p.pos;
+									Vector3 p_up = (y > 0) ? clothPoints_[index - (clothDiv_ + 1)].pos : p.pos;
+
+									Vector3 v_hor = p_right - p_left;
+									Vector3 v_ver = p_up - p_down;
+									Vector3 normal = { 0.0f, 0.0f, -1.0f };
+									if (Length(v_hor) > 0.001f && Length(v_ver) > 0.001f) {
+										normal = Normalize(Cross(v_hor, v_ver));
+									}
+
+									float noise = std::sin(clothTotalTime_ * windField->frequency + p.pos.x * 2.0f + p.pos.y * 2.0f);
+									float currentStrength = windField->baseStrength + windField->gustiness * noise;
+									float drag = std::abs(Dot(normal, windDir));
+									force += windDir * (currentStrength * drag);
+								}
+							}
+						}
+
+						// 速度を更新して減衰（Verletの damping は (pos-pre_pos) に乗算するが
+						// PBDでは速度に直接乗算。同じパラメータで近似的に同じ減衰感になる）
+						p.velocity += force * subDt;
+						p.velocity = p.velocity * clothParams_.damping;
+
+						// 予測位置を計算。制約射影後に速度を更新するため射影前の位置をpre_posに保存
+						p.pre_pos = p.pos;
+						p.pos += p.velocity * subDt;
+					}
+				}
+
+				// ---- Step 2: 距離制約を反復的に射影（Verletと同一ロジック） ----
+				for (int i = 0; i < clothParams_.relaxationCount; ++i) {
+					for (auto& c : clothConstraints_) {
+						ClothPoint& p1 = clothPoints_[c.p1_index];
+						ClothPoint& p2 = clothPoints_[c.p2_index];
+
+						Vector3 diff = p2.pos - p1.pos;
+						float dist = MyMath::Length(diff);
+						if (dist == 0.0f) continue;
+
+						float offset = dist - c.rest_length;
+						Vector3 dir = diff / dist;
+
+						float totalWeight = p1.weight + p2.weight;
+						if (totalWeight == 0.0f) continue;
+
+						bool isStretch = offset > 0.0f;
+						float stiffness = 1.0f;
+						switch (c.type) {
+						case ConstraintType::kStructural:
+							stiffness = isStretch ? clothParams_.structuralStretch : clothParams_.structuralCompress; break;
+						case ConstraintType::kShear:
+							stiffness = isStretch ? clothParams_.shearStretch : clothParams_.shearCompress; break;
+						case ConstraintType::kBending:
+							stiffness = isStretch ? clothParams_.bendingStretch : clothParams_.bendingCompress; break;
+						}
+						stiffness *= clothParams_.stiffnessBase;
+
+						Vector3 correction = dir * (offset * stiffness);
+						if (p1.weight > 0.0f) p1.pos += correction * (p1.weight / totalWeight);
+						if (p2.weight > 0.0f) p2.pos -= correction * (p2.weight / totalWeight);
+					}
+
+					if (collisionResolver) {
+						for (auto& p : clothPoints_) {
+							if (p.weight == 0.0f) continue;
+							collisionResolver(p.pos);
+						}
+					}
+				}
+
+				// ---- Step 3: 制約射影後の位置変化から速度を再計算（PBDの核心）----
+				// Verletは制約射影後も pos-pre_pos が暗黙の速度になるが、
+				// PBDでは明示的に再計算することでダンピング制御が分離できる
+				for (auto& p : clothPoints_) {
+					if (p.weight == 0.0f) continue;
+					p.velocity = (p.pos - p.pre_pos) / subDt;
+				}
+
+				// ---- 簡易マントモードの横方向ブレンド（Verletと同一） ----
+				if (isSimpleCape_ && clothParams_.horizontalBlend > 0.0f) {
+					for (uint32_t y = 1; y <= clothDiv_; ++y) {
+						for (uint32_t x = 0; x <= clothDiv_; ++x) {
+							int index = y * (clothDiv_ + 1) + x;
+							if (clothPoints_[index].weight == 0.0f) continue;
+
+							Vector3& currentPos = clothPoints_[index].pos;
+							Vector3 neighborSum = { 0.0f, 0.0f, 0.0f };
+							float count = 0.0f;
+
+							if (x > 0) { neighborSum += clothPoints_[index - 1].pos; count += 1.0f; }
+							if (x < clothDiv_) { neighborSum += clothPoints_[index + 1].pos; count += 1.0f; }
+
+							if (count > 0.0f) {
+								Vector3 targetPos = neighborSum / count;
+								currentPos.x += (targetPos.x - currentPos.x) * clothParams_.horizontalBlend;
+								currentPos.z += (targetPos.z - currentPos.z) * clothParams_.horizontalBlend;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// ---- 頂点バッファの更新（UpdateClothのVerlet版と同一） ----
+		VertexData* mapped = nullptr;
+		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+
+		int index = 0;
+		for (uint32_t y = 0; y < clothDiv_; ++y) {
+			for (uint32_t x = 0; x < clothDiv_; ++x) {
+				int i0 = y * (clothDiv_ + 1) + x;
+				int i1 = y * (clothDiv_ + 1) + (x + 1);
+				int i2 = (y + 1) * (clothDiv_ + 1) + x;
+				int i3 = (y + 1) * (clothDiv_ + 1) + (x + 1);
+
+				auto setVertex = [&](int mappedIdx, int pointIdx, float u, float v) {
+					mapped[mappedIdx].position = { clothPoints_[pointIdx].pos.x, clothPoints_[pointIdx].pos.y, clothPoints_[pointIdx].pos.z, 1.0f };
+					mapped[mappedIdx].texcoord = { u, v };
+					};
+
+				float u0 = x / (float)clothDiv_, v0 = y / (float)clothDiv_;
+				float u1 = (x + 1) / (float)clothDiv_, v1 = y / (float)clothDiv_;
+				float u2 = x / (float)clothDiv_, v2 = (y + 1) / (float)clothDiv_;
+				float u3 = (x + 1) / (float)clothDiv_, v3 = (y + 1) / (float)clothDiv_;
+
+				setVertex(index++, i0, u0, v0); setVertex(index++, i1, u1, v1); setVertex(index++, i2, u2, v2);
+				setVertex(index++, i1, u1, v1); setVertex(index++, i3, u3, v3); setVertex(index++, i2, u2, v2);
+			}
+		}
+
+		for (uint32_t i = 0; i < vertexCount; i += 3) {
+			Vector3 v0 = { mapped[i].position.x, mapped[i].position.y, mapped[i].position.z };
+			Vector3 v1 = { mapped[i + 1].position.x, mapped[i + 1].position.y, mapped[i + 1].position.z };
+			Vector3 v2 = { mapped[i + 2].position.x, mapped[i + 2].position.y, mapped[i + 2].position.z };
+
+			Vector3 normal = Normalize(Cross(v1 - v0, v2 - v0));
+			mapped[i].normal = normal;
+			mapped[i + 1].normal = normal;
+			mapped[i + 2].normal = normal;
+		}
+
+		vertexResource->Unmap(0, nullptr);
+	}
+
+	void Model::DrawWireframe(const WorldTransform& worldTransform, bool drawStructural, bool drawShear, bool drawBending) {
+		auto primitiveDrawer = PrimitiveDrawer::GetInstance();
+
+		auto TransformPosition = [](const MyMath::Vector3& v, const MyMath::Matrix4x4& m) {
+			MyMath::Vector3 result;
+			result.x = v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0] + m.m[3][0];
+			result.y = v.x * m.m[0][1] + v.y * m.m[1][1] + v.z * m.m[2][1] + m.m[3][1];
+			result.z = v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2] + m.m[3][2];
+			return result;
+			};
+
+		for (const auto& c : clothConstraints_) {
+			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
+			bool shouldDraw = false;
+
+			if (c.type == ConstraintType::kStructural && drawStructural) {
+				color = { 1.0f, 1.0f, 1.0f, 1.0f };
+				shouldDraw = true;
+			} else if (c.type == ConstraintType::kShear && drawShear) {
+				color = { 1.0f, 1.0f, 0.0f, 1.0f };
+				shouldDraw = true;
+			} else if (c.type == ConstraintType::kBending && drawBending) {
+				color = { 0.0f, 1.0f, 1.0f, 1.0f };
+				shouldDraw = true;
+			}
+
+			if (shouldDraw) {
+				MyMath::Vector3 p1_world = TransformPosition(clothPoints_[c.p1_index].pos, worldTransform.matWorld_);
+				MyMath::Vector3 p2_world = TransformPosition(clothPoints_[c.p2_index].pos, worldTransform.matWorld_);
+
+				primitiveDrawer->DrawLine3d(p1_world, p2_world, color);
+			}
+		}
+	}
+
+	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
+		ModelData modelData;
+
+		Assimp::Importer importer;
+		std::string filePath = directoryPath + "/" + filename;
+
+		const aiScene* scene = importer.ReadFile(filePath.c_str(),
+			aiProcess_FlipWindingOrder | aiProcess_FlipUVs | aiProcess_Triangulate);
+
+		OutputDebugStringA(("Loading: " + filePath + "\n").c_str());
+		// さらにエラー詳細も出す
+		if (!scene) {
+			OutputDebugStringA(importer.GetErrorString());
+			OutputDebugStringA("\n");
+		}
+
+		assert(scene && scene->HasMeshes());
+
+		OutputDebugStringA(("Opening file: " + filePath + "\n").c_str());
+
+		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
+			aiMesh* mesh = scene->mMeshes[meshIndex];
+			assert(mesh->HasNormals());
+			assert(mesh->HasTextureCoords(0));
+
+			for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
+				aiFace& face = mesh->mFaces[faceIndex];
+				assert(face.mNumIndices == 3);
+
+				for (uint32_t element = 0; element < face.mNumIndices; ++element) {
+					uint32_t vertexIndex = face.mIndices[element];
+					aiVector3D& position = mesh->mVertices[vertexIndex];
+					aiVector3D& normal = mesh->mNormals[vertexIndex];
+					aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
+
+					ModelData::VertexData vertex;
+					vertex.position = { position.x, position.y, position.z, 1.0f };
+					vertex.normal = { normal.x, normal.y, normal.z };
+					vertex.texcoord = { texcoord.x, texcoord.y };
+					vertex.position.x *= -1.0f;
+					vertex.normal.x *= -1.0f;
+
+					modelData.vertices.push_back(vertex);
+				}
+			}
+		}
+
+		for (uint32_t materialIndex = 0; materialIndex < scene->mNumMaterials; ++materialIndex) {
+			aiMaterial* material = scene->mMaterials[materialIndex];
+			if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
+				aiString texturePath;
+				material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
+				modelData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
+			}
+		}
+
+		modelData.rootNode = ReadNode(scene->mRootNode);
+
+		return modelData;
+	}
+
+	MaterialData Model::LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename) {
+		MaterialData materialData;
+		std::string line;
+		std::ifstream file(directoryPath + "/" + filename);
+		assert(file.is_open());
+
+		while (std::getline(file, line)) {
+			std::string identifier;
+			std::istringstream s(line);
+			s >> identifier;
+
+			if (identifier == "map_Kd") {
+				std::string token;
+				std::vector<std::string> tokens;
+
+				while (s >> token) {
+					tokens.push_back(token);
+				}
+
+				if (!tokens.empty()) {
+					materialData.textureFilePath = directoryPath + "/" + tokens.back();
+
+					if (tokens.size() > 3) {
+						for (size_t i = 0; i <= tokens.size() - 4; ++i) {
+							if (tokens[i] == "-s") {
+								materialData.uvScale.x = std::stof(tokens[i + 1]);
+								materialData.uvScale.y = std::stof(tokens[i + 2]);
+								materialData.uvScale.z = std::stof(tokens[i + 3]);
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		return materialData;
+	}
+}
