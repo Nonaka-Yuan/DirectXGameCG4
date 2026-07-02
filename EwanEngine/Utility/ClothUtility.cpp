@@ -1,8 +1,10 @@
 #include "ClothUtility.h"
+#include "EwanEngine.h"
 #include <algorithm>
 #include <string>
 #include "externals/nlohmann/json.hpp"
 #include <fstream>
+#include <numbers>
 
 using namespace MyMath;
 
@@ -229,12 +231,169 @@ namespace EwanEngine {
             };
     }
 
+    std::unique_ptr<Particle2D> ClothUtility::CreateWindParticleEffect(
+        uint32_t textureHandle,
+        Particle2D::Emitter& windEmitter,
+        uint32_t maxInstanceCount) {
+
+        auto windParticleEffect = Particle2D::Create(textureHandle);
+        windParticleEffect->SetMaxInstanceCount(maxInstanceCount);
+        windParticleEffect->SetBlendMode(BlendMode::kAdd);
+
+        // 速度・色はUpdateWindParticle()で毎フレーム同期するため、ここでは初期値のみ設定
+        windEmitter.count = 3;
+        windEmitter.frequency = 0.05f;
+        windEmitter.minScale = { 0.5f, 0.5f };
+        windEmitter.maxScale = { 3.0f, 3.0f };
+        windEmitter.minRotation = 0.0f;
+        windEmitter.maxRotation = std::numbers::pi_v<float> *2.0f;
+        windEmitter.minRotationSpeed = -1.0f;
+        windEmitter.maxRotationSpeed = 1.0f;
+        windEmitter.minLifeTime = 0.5f;
+        windEmitter.maxLifeTime = 1.5f;
+        // 淡い青白色：風の流れを視覚的に表現
+        windEmitter.minColor = { 0.6f, 0.85f, 1.0f, 0.1f };
+        windEmitter.maxColor = { 0.9f, 1.0f,  1.0f, 0.35f };
+        windEmitter.easingType = Particle2D::EasingType::EaseOut;
+
+        return windParticleEffect;
+    }
+
+    void ClothUtility::UpdateWindParticle(
+        const ClothWindField& windField,
+        const Matrix4x4& clothWorldMatrix,
+        Particle2D::Emitter& windEmitter,
+        Particle2D* windParticleEffect) {
+
+        if (!windParticleEffect) {
+            return;
+        }
+
+        if (windField.isActive) {
+            // AABBとdirectionは布のローカル空間の値なので
+            // clothWorldMatrix でワールド空間に変換してから使う
+            const Vector3& aMin = windField.area.min;
+            const Vector3& aMax = windField.area.max;
+
+            const Vector3 localCenter = {
+                (aMin.x + aMax.x) * 0.5f,
+                (aMin.y + aMax.y) * 0.5f,
+                (aMin.z + aMax.z) * 0.5f,
+            };
+            windEmitter.position = TransformVectorByMatrix(localCenter, clothWorldMatrix);
+
+            const Vector3& dirLocal = windField.direction;
+            const float dirLocalLen = std::sqrt(dirLocal.x * dirLocal.x + dirLocal.y * dirLocal.y + dirLocal.z * dirLocal.z);
+            const Vector3 normDirLocal = (dirLocalLen > 1e-6f)
+                ? Vector3{ dirLocal.x / dirLocalLen, dirLocal.y / dirLocalLen, dirLocal.z / dirLocalLen }
+            : Vector3{ 0.0f, 0.0f, 1.0f };
+
+            const Matrix4x4& wm = clothWorldMatrix;
+            const Vector3 normDir = {
+                normDirLocal.x * wm.m[0][0] + normDirLocal.y * wm.m[1][0] + normDirLocal.z * wm.m[2][0],
+                normDirLocal.x * wm.m[0][1] + normDirLocal.y * wm.m[1][1] + normDirLocal.z * wm.m[2][1],
+                normDirLocal.x * wm.m[0][2] + normDirLocal.y * wm.m[1][2] + normDirLocal.z * wm.m[2][2],
+            };
+
+            // 速度範囲：baseStrength ± gustiness で風速のゆらぎを表現
+            const float minStr = (std::max)(0.0f, windField.baseStrength - windField.gustiness);
+            const float maxStr = windField.baseStrength + windField.gustiness;
+            const float spread = windField.gustiness * 0.25f;
+
+            windEmitter.minVelocity = {
+                normDir.x * minStr - spread,
+                normDir.y * minStr - spread,
+                normDir.z * minStr - spread,
+            };
+            windEmitter.maxVelocity = {
+                normDir.x * maxStr + spread,
+                normDir.y * maxStr + spread,
+                normDir.z * maxStr + spread,
+            };
+
+            windEmitter.frequency = (std::max)(0.01f, 1.0f / (windField.frequency + 1.0f));
+
+            windParticleEffect->UpdateEmitter(windEmitter);
+        }
+
+        // isActive = false のときも既存パーティクルを自然消滅させるため Update() は常に呼ぶ
+        windParticleEffect->Update();
+    }
+
+    void ClothUtility::DrawDebugWindField(
+        const ClothWindField& windField,
+        const Matrix4x4& clothWorldMatrix,
+        const Particle2D::Emitter& windEmitter) {
+#ifdef _DEBUG
+        if (!windField.isActive) {
+            return;
+        }
+
+        auto* primitiveDrawer = PrimitiveDrawer::GetInstance();
+        const Vector3& aMin = windField.area.min;
+        const Vector3& aMax = windField.area.max;
+        const Matrix4x4& wm = clothWorldMatrix;
+
+        Vector3 v[8] = {
+            {aMin.x, aMin.y, aMin.z}, {aMax.x, aMin.y, aMin.z},
+            {aMin.x, aMax.y, aMin.z}, {aMax.x, aMax.y, aMin.z},
+            {aMin.x, aMin.y, aMax.z}, {aMax.x, aMin.y, aMax.z},
+            {aMin.x, aMax.y, aMax.z}, {aMax.x, aMax.y, aMax.z},
+        };
+        for (int i = 0; i < 8; ++i) {
+            v[i] = TransformVectorByMatrix(v[i], wm);
+        }
+        const Vector4 aabbColor = { 0.3f, 0.75f, 1.0f, 1.0f };
+        primitiveDrawer->DrawLine3d(v[0], v[1], aabbColor); primitiveDrawer->DrawLine3d(v[1], v[5], aabbColor);
+        primitiveDrawer->DrawLine3d(v[5], v[4], aabbColor); primitiveDrawer->DrawLine3d(v[4], v[0], aabbColor);
+        primitiveDrawer->DrawLine3d(v[2], v[3], aabbColor); primitiveDrawer->DrawLine3d(v[3], v[7], aabbColor);
+        primitiveDrawer->DrawLine3d(v[7], v[6], aabbColor); primitiveDrawer->DrawLine3d(v[6], v[2], aabbColor);
+        primitiveDrawer->DrawLine3d(v[0], v[2], aabbColor); primitiveDrawer->DrawLine3d(v[1], v[3], aabbColor);
+        primitiveDrawer->DrawLine3d(v[4], v[6], aabbColor); primitiveDrawer->DrawLine3d(v[5], v[7], aabbColor);
+
+        const Vector3 localCenter = {
+            (aMin.x + aMax.x) * 0.5f,
+            (aMin.y + aMax.y) * 0.5f,
+            (aMin.z + aMax.z) * 0.5f,
+        };
+        const Vector3 worldCenter = TransformVectorByMatrix(localCenter, wm);
+        const float markerSize = 0.4f;
+        const Vector4 centerColor = { 1.0f, 0.85f, 0.0f, 1.0f };
+        primitiveDrawer->DrawLine3d({ worldCenter.x - markerSize, worldCenter.y, worldCenter.z }, { worldCenter.x + markerSize, worldCenter.y, worldCenter.z }, centerColor);
+        primitiveDrawer->DrawLine3d({ worldCenter.x, worldCenter.y - markerSize, worldCenter.z }, { worldCenter.x, worldCenter.y + markerSize, worldCenter.z }, centerColor);
+        primitiveDrawer->DrawLine3d({ worldCenter.x, worldCenter.y, worldCenter.z - markerSize }, { worldCenter.x, worldCenter.y, worldCenter.z + markerSize }, centerColor);
+
+        const Vector3& dirLocal = windField.direction;
+        const float dLen = std::sqrt(dirLocal.x * dirLocal.x + dirLocal.y * dirLocal.y + dirLocal.z * dirLocal.z);
+        if (dLen > 1e-6f) {
+            const Vector3 nd = { dirLocal.x / dLen, dirLocal.y / dLen, dirLocal.z / dLen };
+            const Vector3 worldDir = {
+                nd.x * wm.m[0][0] + nd.y * wm.m[1][0] + nd.z * wm.m[2][0],
+                nd.x * wm.m[0][1] + nd.y * wm.m[1][1] + nd.z * wm.m[2][1],
+                nd.x * wm.m[0][2] + nd.y * wm.m[1][2] + nd.z * wm.m[2][2],
+            };
+            const float arrowLen = (std::max)(2.0f, windField.baseStrength * 0.1f);
+            const Vector3 arrowEnd = {
+                worldCenter.x + worldDir.x * arrowLen,
+                worldCenter.y + worldDir.y * arrowLen,
+                worldCenter.z + worldDir.z * arrowLen,
+            };
+            primitiveDrawer->DrawLine3d(worldCenter, arrowEnd, { 0.0f, 0.5f, 1.0f, 1.0f });
+        }
+
+        Particle2D::DrawDebugEmitter(windEmitter);
+#endif
+    }
+
     void ClothUtility::DrawDebugUI(
         const char* windowName,
         std::unique_ptr<Model>& clothModel,
         WorldTransform& transform,
         ClothSimulationData& simData,
-        ClothColliderData& colliders) {
+        ClothColliderData& colliders,
+        ClothWindField& windField,
+        Particle2D::Emitter& windEmitter,
+        Particle2D* windParticleEffect) {
 #ifdef _DEBUG
         ImGui::Begin(windowName);
 
@@ -499,6 +658,29 @@ namespace EwanEngine {
                 ImGui::TreePop();
             }
 
+            if (ImGui::TreeNode("Cloth Wind Field")) {
+                ImGui::Checkbox("Is Active", &windField.isActive);
+                ImGui::DragFloat3("Direction", &windField.direction.x, 0.05f);
+                ImGui::DragFloat("Base Strength", &windField.baseStrength, 0.1f);
+                ImGui::DragFloat("Gustiness (Noise)", &windField.gustiness, 0.1f);
+                ImGui::DragFloat("Frequency", &windField.frequency, 0.1f);
+                ImGui::Separator();
+                ImGui::DragFloat3("Area Min", &windField.area.min.x, 0.1f);
+                ImGui::DragFloat3("Area Max", &windField.area.max.x, 0.1f);
+                ImGui::TreePop();
+            }
+
+            // 風パーティクルのデバッグUI
+            if (windParticleEffect && ImGui::TreeNode("Wind Particle Effect")) {
+                ImGui::ColorEdit4("Min Color", &windEmitter.minColor.x);
+                ImGui::ColorEdit4("Max Color", &windEmitter.maxColor.x);
+                ImGui::DragInt("Emit Count", reinterpret_cast<int*>(&windEmitter.count), 1, 1, 20);
+                ImGui::DragFloat2("Min Scale", &windEmitter.minScale.x, 0.1f, 0.0f, 20.0f);
+                ImGui::DragFloat2("Max Scale", &windEmitter.maxScale.x, 0.1f, 0.0f, 20.0f);
+                ImGui::DragFloat("Min LifeTime", &windEmitter.minLifeTime, 0.05f, 0.1f, 5.0f);
+                ImGui::DragFloat("Max LifeTime", &windEmitter.maxLifeTime, 0.05f, 0.1f, 5.0f);
+                ImGui::TreePop();
+            }
             ImGui::Separator();
             ImGui::Text("Regenerate Grid Settings");
             ImGui::DragFloat2("Size", &simData.size.x, 0.1f, 0.5f, 20.0f);

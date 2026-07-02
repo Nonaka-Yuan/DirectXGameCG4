@@ -1,8 +1,13 @@
 #pragma once
-#include "EwanEngine.h"
+#include "EwanEngine/Math/MyMath.h"
+#include "EwanEngine/3D/Model.h"
+#include "EwanEngine/3D/WorldTransform.h"
+#include "EwanEngine/3D/Camera.h"
+#include "EwanEngine/2D/Particle2D.h"
 #include <memory>
 #include <functional>
 #include <vector>
+#include <string>
 
 namespace EwanEngine {
 
@@ -68,13 +73,39 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
+        // 風パーティクル用のParticle2Dを生成し、初期パラメータを設定して返す
+        static std::unique_ptr<Particle2D> CreateWindParticleEffect(
+            uint32_t textureHandle,
+            Particle2D::Emitter& windEmitter,
+            uint32_t maxInstanceCount = 200
+        );
+
+        // clothWindFieldの状態(方向・強さ・エリア)をwindEmitterに反映し、
+        // windParticleEffectのUpdateEmitter/Update()まで実行する
+        static void UpdateWindParticle(
+            const ClothWindField& windField,
+            const MyMath::Matrix4x4& clothWorldMatrix,
+            Particle2D::Emitter& windEmitter,
+            Particle2D* windParticleEffect
+        );
+
+        // 風フィールドのデバッグ表示（AABB・中心マーカー・方向矢印・エミッターのクロスヘア）
+        static void DrawDebugWindField(
+            const ClothWindField& windField,
+            const MyMath::Matrix4x4& clothWorldMatrix,
+            const Particle2D::Emitter& windEmitter
+        );
+
         // 2. ImGuiでのデバッグUIを描画・処理する関数
         static void DrawDebugUI(
             const char* windowName,
             std::unique_ptr<Model>& clothModel,
             WorldTransform& transform,
             ClothSimulationData& simData,
-            ClothColliderData& colliders
+            ClothColliderData& colliders,
+            ClothWindField& windField,
+            Particle2D::Emitter& windEmitter,
+            Particle2D* windParticleEffect = nullptr
         );
 
         // 3. 選択マーカーやコライダーのワイヤーフレームを描画する関数

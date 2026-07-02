@@ -3,7 +3,7 @@
 #include <wrl.h>
 #include <memory>
 #include <vector>
-#include "EwanEngine.h"
+#include "EwanEngine/3D/Camera.h"
 #include "EwanEngine/Math/MyMath.h"
 #include "EwanEngine/Graphics/GraphicsPipeline.h"
 #include "EwanEngine\3D\ObjectColor.h"

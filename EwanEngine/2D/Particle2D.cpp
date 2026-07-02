@@ -1,6 +1,5 @@
 #include "Particle2D.h"
-#include "EwanEngine/base/DirectXCommon.h"
-#include "EwanEngine/Graphics/TextureManager.h"
+#include "EwanEngine.h"
 #include <cassert>
 #include <algorithm>
 
