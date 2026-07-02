@@ -31,6 +31,7 @@ private:
     static constexpr const char* kAnimationConfigPath_ = "resources/player_animation.json";
 
     uint32_t textureHandle_ = 0u;
+    uint32_t ringTextureHandle_ = 0u;
     uint32_t uvCheckerHandle_ = 0u;
 
     // 通常のパーティクルエフェクト
@@ -51,5 +52,8 @@ private:
     EwanEngine::ClothSimulationData clothSimData_;
     EwanEngine::ClothColliderData clothColliderData_;
     EwanEngine::ClothWindField clothWindField_;
+
+    std::unique_ptr<EwanEngine::Primitive> ringEffect_;
+    std::unique_ptr<EwanEngine::Primitive> cylinderEffect_;
 
 };

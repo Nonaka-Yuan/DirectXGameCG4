@@ -168,6 +168,9 @@
     <ClCompile Include="EwanEngine\Utility\KeyframeAnimator.cpp">
       <Filter>EwanEngine\Utility</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\3D\Primitive.cpp">
+      <Filter>EwanEngine\3D</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="externals\imgui\imconfig.h">
@@ -289,6 +292,9 @@
     </ClInclude>
     <ClInclude Include="EwanEngine\Utility\KeyframeAnimator.h">
       <Filter>EwanEngine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\3D\Primitive.h">
+      <Filter>EwanEngine\3D</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

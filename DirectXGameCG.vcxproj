@@ -116,6 +116,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="EwanEngine\3D\Model.cpp" />
     <ClCompile Include="EwanEngine\3D\ObjectColor.cpp" />
     <ClCompile Include="EwanEngine\3D\PointLight.cpp" />
+    <ClCompile Include="EwanEngine\3D\Primitive.cpp" />
     <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp" />
     <ClCompile Include="EwanEngine\3D\SpotLight.cpp" />
     <ClCompile Include="EwanEngine\3D\WorldTransform.cpp" />
@@ -172,6 +173,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="EwanEngine\3D\Model.h" />
     <ClInclude Include="EwanEngine\3D\ObjectColor.h" />
     <ClInclude Include="EwanEngine\3D\PointLight.h" />
+    <ClInclude Include="EwanEngine\3D\Primitive.h" />
     <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h" />
     <ClInclude Include="EwanEngine\3D\SpotLight.h" />
     <ClInclude Include="EwanEngine\3D\WorldTransform.h" />

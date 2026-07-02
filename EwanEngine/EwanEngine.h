@@ -8,6 +8,7 @@
 #include "EwanEngine\3D\WorldTransform.h"
 #include "EwanEngine\3D\ObjectColor.h"
 #include "EwanEngine\3D\PrimitiveDrawer.h"
+#include "EwanEngine\3D\Primitive.h"
 #include "EwanEngine\2D\Sprite.h"
 #include "EwanEngine\2D\Particle2D.h"
 #include "EwanEngine\Graphics\TextureManager.h"

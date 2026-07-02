@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 #include <cstdint>
-#include "EwanEngine.h" // 必要に応じて MyMath や Camera のインクルードを追加してください
+#include "EwanEngine.h" 
 
 class PrimitiveDrawer {
 public:

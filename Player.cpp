@@ -19,6 +19,7 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     camera_ = camera;
     textureHandle_ = TextureManager::GetInstance()->Load("resources/circle.png");
     uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
+	ringTextureHandle_ = TextureManager::GetInstance()->Load("resources/gradationLine.png");
 
     worldTransform_.Initialize();
     worldTransform_.translation_ = position;
@@ -82,6 +83,31 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     windEmitter_.maxColor = { 0.9f, 1.0f,  1.0f, 0.35f };
     windEmitter_.easingType = Particle2D::EasingType::EaseOut;
 
+    Primitive::RingDesc ringDesc;
+    ringDesc.innerRadius = 0.6f;
+    ringDesc.outerRadius = 1.0f;
+    ringDesc.segments = 32;
+    ringDesc.mode = Primitive::RingMode::kBillboard2D; // 地面に出したいなら kFlat3D に変更
+
+    ringEffect_ = Primitive::CreateRing(ringDesc, ringTextureHandle_);
+    ringEffect_->SetBlendMode(BlendMode::kAdd);
+    ringEffect_->SetPosition(GetWorldPosition());
+    ringEffect_->Play(1.0f, /*startScale*/1.0f, /*endScale*/1.0f, /*startAlpha*/0.6f, /*endAlpha*/0.0f);
+
+    Primitive::CylinderDesc cylinderDesc;
+    cylinderDesc.radiusTop = 0.8f;
+    cylinderDesc.radiusBottom = 0.8f;
+    cylinderDesc.height = 3.0f;
+    cylinderDesc.segments = 16;
+    cylinderDesc.hasCaps = false; // 上下貫通の光の柱っぽくしたいならfalseのままでOK
+
+	cylinderEffect_ = Primitive::CreateCylinder(cylinderDesc, ringTextureHandle_);
+    cylinderEffect_->SetBlendMode(BlendMode::kAdd);
+    cylinderEffect_->SetPosition(GetWorldPosition());
+    cylinderEffect_->SetColor({ 0.4f, 0.8f, 1.0f, 1.0f }); // ObjectColor経由で反映される
+    cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> *0.5f });
+    cylinderEffect_->Play(0.5f, /*startScale*/0.1f, /*endScale*/1.0f, /*startAlpha*/1.0f, /*endAlpha*/0.3f);
+
     // ---- 布シミュレーション ----
     clothWorldTransform_.Initialize();
     clothWorldTransform_.translation_ = position;
@@ -136,6 +162,27 @@ void Player::Update() {
         particleEffect_->ApplyAccelerationField(accelerationField_);
         particleEffect_->Update();
     }
+
+    if (ringEffect_) {
+        ringEffect_->SetPosition(GetWorldPosition());
+
+        // 再生が終わったらループさせてみる（不要なら if ブロックごと削除）
+        if (ringEffect_->IsFinished()) {
+            ringEffect_->Play(1.0f, 1.0f, 1.0f, 0.6f, 0.0f);
+        }
+
+        ringEffect_->Update();
+    }
+
+	if (cylinderEffect_) {
+		cylinderEffect_->SetPosition(GetWorldPosition());
+		// 再生が終わったらループさせてみる（不要なら if ブロックごと削除）
+		if (cylinderEffect_->IsFinished()) {
+			cylinderEffect_->Play(0.5f, 1.0f, 1.0f, 1.0f, 1.0f);
+            cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float>});
+		}
+		cylinderEffect_->Update();
+	}
 
     // ---- 風フィールドパーティクル更新 ----
     // clothWindField_ が有効なときだけ発生させ、風の方向・強さに応じて速度を決定する
@@ -357,6 +404,15 @@ void Player::DrawParticle(const Camera& camera) {
     if (windParticleEffect_) {
         windParticleEffect_->Draw(camera);
     }
+
+    // リングエフェクトもパーティクルと同じタイミングで描画
+    if (ringEffect_) {
+        ringEffect_->Draw(camera);
+    }
+
+	if (cylinderEffect_) {
+		cylinderEffect_->Draw(camera);
+	}
 }
 
 Vector3 Player::GetWorldPosition() {
