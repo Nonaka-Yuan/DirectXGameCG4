@@ -36,20 +36,20 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 
     // ---- 通常パーティクルエフェクト ----
     particleEffect_ = Particle2D::Create(textureHandle_);
-    particleEffect_->SetMaxInstanceCount(100);
+    particleEffect_->SetMaxInstanceCount(10);
     particleEffect_->SetColor({ 1.0f, 1.0f, 1.0f, 0.5f });
     particleEffect_->SetBlendMode(BlendMode::kAdd);
 
     emitter_.count = 4;
     emitter_.frequency = 0.05f;
-    emitter_.minVelocity = { -12.0f, -16.0f, 0.0f };
-    emitter_.maxVelocity = { 12.0f,   8.0f, 0.0f };
-    emitter_.minScale = { 1.0f, 1.0f };
-    emitter_.maxScale = { 5.0f, 5.0f };
+    emitter_.minVelocity = { 0.0f, 0.0f, 0.0f };
+    emitter_.maxVelocity = { 0.0f,  0.0f, 0.0f };
+    emitter_.minScale = { 0.05f, 1.0f };
+    emitter_.maxScale = { 0.05f, 1.0f };
     emitter_.minRotation = 0.0f;
     emitter_.maxRotation = std::numbers::pi_v<float> *2.0f;
-    emitter_.minRotationSpeed = -2.0f;
-    emitter_.maxRotationSpeed = 2.0f;
+    emitter_.minRotationSpeed = 0.0f;
+    emitter_.maxRotationSpeed = 0.0f;
     emitter_.minLifeTime = 1.0f;
     emitter_.maxLifeTime = 1.0f;
     emitter_.minColor = { 0.0f, 0.0f, 0.0f, 0.5f };
@@ -264,27 +264,27 @@ void Player::Update() {
 }
 
 void Player::Draw(const Camera& camera) {
-    if (bodyPartsManager_.GetBodyParts().empty()) {
+   /* if (bodyPartsManager_.GetBodyParts().empty()) {
         if (model_) {
             model_->Draw(worldTransform_, camera);
         }
     } else {
         bodyPartsManager_.Draw(camera);
-    }
+    }*/
 
-    if (clothModel_) {
-        if (clothSimData_.drawPolygon) {
-            clothModel_->Draw(clothWorldTransform_, camera/*,uvCheckerHandle_*/);
-        }
-        clothModel_->DrawWireframe(clothWorldTransform_, clothSimData_.drawWireStruct, clothSimData_.drawWireShear, clothSimData_.drawWireBend);
+    //if (clothModel_) {
+    //    if (clothSimData_.drawPolygon) {
+    //        clothModel_->Draw(clothWorldTransform_, camera/*,uvCheckerHandle_*/);
+    //    }
+    //    clothModel_->DrawWireframe(clothWorldTransform_, clothSimData_.drawWireStruct, clothSimData_.drawWireShear, clothSimData_.drawWireBend);
 
-        auto matrixProvider = [this](const std::string& name) { return GetPartWorldMatrix(name); };
-        ClothUtility::DrawDebugPrimitives(clothModel_.get(), clothWorldTransform_, clothSimData_, clothColliderData_, matrixProvider);
-    }
+    //    auto matrixProvider = [this](const std::string& name) { return GetPartWorldMatrix(name); };
+    //    ClothUtility::DrawDebugPrimitives(clothModel_.get(), clothWorldTransform_, clothSimData_, clothColliderData_, matrixProvider);
+    //}
 
 #ifdef _DEBUG
-    /*Particle2D::DrawDebugEmitter(emitter_);
-    Particle2D::DrawDebugAccelerationField(accelerationField_);*/
+    Particle2D::DrawDebugEmitter(emitter_);
+    Particle2D::DrawDebugAccelerationField(accelerationField_);
 
     // 風フィールドのデバッグ描画
     if (clothWindField_.isActive) {
@@ -349,9 +349,9 @@ void Player::Draw(const Camera& camera) {
 }
 
 void Player::DrawParticle(const Camera& camera) {
-   /* if (particleEffect_) {
+    if (particleEffect_) {
         particleEffect_->Draw(camera);
-    }*/
+    }
 
     // 風パーティクルは isActive に関わらず描画（既存パーティクルを自然消滅させるため）
     if (windParticleEffect_) {
