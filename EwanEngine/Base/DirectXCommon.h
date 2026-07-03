@@ -83,10 +83,10 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCPUHandle(uint32_t index) const;
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGPUHandle(uint32_t index) const;
 
-		// Surfaceリソースの初期化
-		void InitializeSurface();
+		// オフスクリーンリソースの初期化
+		void InitializeOffscreen();
 
-		// Surfaceへの描画開始・終了
+		// オフスクリーンへの描画開始・終了
 		void PreDrawToOffscreen();
 		void PostDrawToOffscreen();
 

@@ -14,6 +14,7 @@ namespace EwanEngine {
 	};
 
 	enum class BlendMode {
+		kNone,
 		kNormal,
 		kAdd,
 		kSubtract,

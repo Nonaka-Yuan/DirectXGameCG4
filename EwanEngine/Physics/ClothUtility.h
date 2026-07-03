@@ -1,15 +1,16 @@
 #pragma once
-#include "EwanEngine/Math/MyMath.h"
-#include "EwanEngine/3D/Model.h"
-#include "EwanEngine/3D/WorldTransform.h"
-#include "EwanEngine/3D/Camera.h"
-#include "EwanEngine/2D/Particle2D.h"
+#include "Math/MyMath.h"
+#include "3D/Model.h"
+#include "2D/Particle2D.h"
 #include <memory>
 #include <functional>
 #include <vector>
 #include <string>
 
 namespace EwanEngine {
+
+    // 前方宣言
+    class WorldTransform;
 
     struct ClothSphereCollider {
         MyMath::Sphere sphere = { {0.0f, 0.0f, 0.0f}, 1.0f };

@@ -103,7 +103,7 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     cylinderEffect_->SetBlendMode(BlendMode::kAdd);
     cylinderEffect_->SetPosition(GetWorldPosition());
     cylinderEffect_->SetColor({ 0.4f, 0.8f, 1.0f, 1.0f }); // ObjectColor経由で反映される
-    cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> *0.5f });
+    cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> });
     cylinderEffect_->Play(0.5f, /*startScale*/0.1f, /*endScale*/1.0f, /*startAlpha*/1.0f, /*endAlpha*/0.3f);
 
     // ---- 布シミュレーション ----
@@ -266,9 +266,9 @@ void Player::Draw(const Camera& camera) {
 }
 
 void Player::DrawParticle(const Camera& camera) {
-    if (particleEffect_) {
+    /*if (particleEffect_) {
         particleEffect_->Draw(camera);
-    }
+    }*/
 
     // 風パーティクルは isActive に関わらず描画（既存パーティクルを自然消滅させるため）
     if (windParticleEffect_) {
@@ -276,9 +276,9 @@ void Player::DrawParticle(const Camera& camera) {
     }
 
     // リングエフェクトもパーティクルと同じタイミングで描画
-    if (ringEffect_) {
+   /* if (ringEffect_) {
         ringEffect_->Draw(camera);
-    }
+    }*/
 
 	if (cylinderEffect_) {
 		cylinderEffect_->Draw(camera);

@@ -1,4 +1,5 @@
 #include "WorldTransform.h"
+#include "base/DirectXCommon.h"
 #include <cassert>
 
 namespace EwanEngine {

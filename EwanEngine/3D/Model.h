@@ -1,4 +1,6 @@
 #pragma once
+#include "Math/MyMath.h"
+#include "Graphics/GraphicsPipeline.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <vector>
@@ -7,8 +9,6 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
-#include  "Math\MyMath.h"
-#include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include <functional>
 
 namespace EwanEngine {

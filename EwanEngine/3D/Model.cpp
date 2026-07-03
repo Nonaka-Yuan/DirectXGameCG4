@@ -1,17 +1,17 @@
 #include "Model.h"
-#include <fstream>
-#include <sstream>
-#include <cassert>
-#include <cmath>
-#include "EwanEngine\Graphics\TextureManager.h"
-#include "EwanEngine\Graphics\GraphicsPipeline.h"
+#include "Graphics/TextureManager.h"
+#include "Graphics/GraphicsPipeline.h"
 #include "WorldTransform.h"
-#include "EwanEngine\3D\Camera.h"
+#include "3D/Camera.h"
 #include "DirectionalLight.h"
 #include "PointLight.h"
 #include "SpotLight.h"
 #include "ObjectColor.h"
 #include "PrimitiveDrawer.h"
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
 
 using namespace MyMath;
 

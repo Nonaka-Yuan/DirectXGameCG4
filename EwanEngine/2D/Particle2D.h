@@ -3,11 +3,11 @@
 #include <wrl.h>
 #include <memory>
 #include <vector>
-#include "EwanEngine/3D/Camera.h"
-#include "EwanEngine/Math/MyMath.h"
-#include "EwanEngine/Graphics/GraphicsPipeline.h"
-#include "EwanEngine\3D\ObjectColor.h"
 #include <random>
+#include "3D/Camera.h"
+#include "Math/MyMath.h"
+#include "Graphics/GraphicsPipeline.h"
+#include "3D/ObjectColor.h"
 
 namespace EwanEngine {
 

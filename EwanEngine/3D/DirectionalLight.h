@@ -1,7 +1,7 @@
 #pragma once
+#include "Math/MyMath.h"
 #include <d3d12.h>
 #include <wrl.h>
-#include  "EwanEngine\Math\MyMath.h"
 
 namespace EwanEngine {
 	class DirectionalLight {

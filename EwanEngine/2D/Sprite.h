@@ -1,11 +1,12 @@
 #pragma once
+#include "3D/ObjectColor.h"
+#include "Math/MyMath.h"
+#include "Graphics/GraphicsPipeline.h"
+#include <memory>
 #include <d3d12.h>
 #include <wrl.h>
 #include <string>
-#include "EwanEngine\Math\MyMath.h"
-#include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include <memory>
-#include "EwanEngine\3D\ObjectColor.h"
 
 namespace EwanEngine {
 	class Sprite {

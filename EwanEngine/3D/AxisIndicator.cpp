@@ -1,5 +1,5 @@
 #include "AxisIndicator.h"
-#include "EwanEngine\Base\DirectXCommon.h"  // GetWidth() を使うためにインクルード
+#include "EwanEngine\Base\DirectXCommon.h"  
 
 using namespace EwanEngine;
 using namespace MyMath;

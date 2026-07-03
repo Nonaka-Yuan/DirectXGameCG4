@@ -1,5 +1,9 @@
 #include "ClothUtility.h"
-#include "EwanEngine.h"
+#include "2D/Particle2D.h"
+#include "3D/PrimitiveDrawer.h"
+#include "3D/Model.h"
+#include "3D/WorldTransform.h"
+#include "Debug/ImGuiManager.h"
 #include <algorithm>
 #include <string>
 #include "externals/nlohmann/json.hpp"

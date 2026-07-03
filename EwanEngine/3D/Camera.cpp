@@ -1,4 +1,5 @@
 #include "Camera.h"
+#include "Base/DirectXCommon.h"
 #include <cassert>
 
 namespace EwanEngine {

@@ -1,5 +1,5 @@
 #include "DirectXCommon.h"
-#include "EwanEngine\Base\WinApp.h"
+#include "Base/WinApp.h"
 #include <cassert>
 #include <format>
 
@@ -50,7 +50,7 @@ namespace EwanEngine {
 		// 2. サイズを取得しておく
 		descriptorSizeSRV = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-		InitializeSurface();
+		InitializeOffscreen();
 	}
 
 	D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSrvCPUHandle(uint32_t index) const {
@@ -65,7 +65,7 @@ namespace EwanEngine {
 		return handle;
 	}
 
-	void DirectXCommon::InitializeSurface() {
+	void DirectXCommon::InitializeOffscreen() {
 		HRESULT hr = S_FALSE;
 
 		// 1. テクスチャリソースの作成 (描画先として許可するフラグを立てる)

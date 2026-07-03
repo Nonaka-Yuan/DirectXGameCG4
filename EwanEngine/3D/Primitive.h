@@ -1,10 +1,11 @@
 #pragma once
+#include "3D/ObjectColor.h"
+#include "3D/Camera.h"
+#include "Graphics/GraphicsPipeline.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <memory>
 #include <vector>
-#include "EwanEngine.h"
-#include "EwanEngine\3D\ObjectColor.h"
 
 namespace EwanEngine {
 

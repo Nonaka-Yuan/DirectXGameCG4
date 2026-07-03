@@ -1,7 +1,7 @@
 #include "Sprite.h"
-#include "EwanEngine\Graphics\TextureManager.h"
+#include "Graphics/TextureManager.h"
+#include "Graphics/GraphicsPipeline.h"
 #include <cassert>
-#include "EwanEngine\Graphics\GraphicsPipeline.h"
 
 using namespace MyMath;
 

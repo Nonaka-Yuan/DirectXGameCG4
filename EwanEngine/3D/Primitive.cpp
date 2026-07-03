@@ -1,4 +1,6 @@
 #include "Primitive.h"
+#include "Base/DirectXCommon.h"
+#include "Graphics/TextureManager.h"
 #include <numbers>
 #include <cmath>
 #include <cassert>

@@ -1,5 +1,5 @@
 #include "ObjectColor.h"
-#include "EwanEngine\Base\DirectXCommon.h"
+#include "Base/DirectXCommon.h"
 
 namespace EwanEngine {
 	void ObjectColor::Initialize() {

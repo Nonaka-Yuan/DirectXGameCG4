@@ -1,11 +1,11 @@
 #pragma once
+#include "Base/DirectXCommon.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include <wrl.h>
 #include <d3d12.h>
 #include "externals/DirectXTex/DirectXTex.h"
-#include "EwanEngine\Base\DirectXCommon.h"
 
 namespace EwanEngine {
 	class TextureManager {
