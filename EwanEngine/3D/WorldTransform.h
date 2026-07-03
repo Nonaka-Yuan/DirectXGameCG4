@@ -37,6 +37,8 @@ namespace EwanEngine {
 		void UpdateMatrix();
 		// 行列を転送する
 		void TransferMatrix();
+		// 行列を転送する（上書き版：アニメーションなど外部から計算した行列を使う）
+		void TransferMatrix(const MyMath::Matrix4x4& overrideWorldMatrix);
 
 		// 定数バッファの取得
 		const Microsoft::WRL::ComPtr<ID3D12Resource>& GetConstBuffer() const { return constBuffer_; }

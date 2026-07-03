@@ -119,16 +119,20 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 }
 
 void Player::Update() {
-    keyframeAnimator_.UpdatePlayback(&bodyPartsManager_);
 
     worldTransform_.UpdateMatrix();
     worldTransform_.TransferMatrix();
+
+    keyframeAnimator_.UpdatePlayback(&bodyPartsManager_);
     bodyPartsManager_.Update();
 
-    if (bodyPartsManager_.GetBodyParts().empty() && model_) {
+    /*if (bodyPartsManager_.GetBodyParts().empty() && model_) {
+        model_->Update(worldTransform_, *camera_);
+    }*/
+
+    if (model_) {
         model_->Update(worldTransform_, *camera_);
     }
-
 
     if (clothModel_) {
         clothWorldTransform_.UpdateMatrix();

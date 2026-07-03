@@ -77,7 +77,26 @@ namespace EwanEngine {
 	}
 
 	void Model::UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix) {
-		node.worldMatrix = node.localMatrix * parentMatrix;
+		Matrix4x4 localMatrix = node.localMatrix;
+
+		if (hasAnimation_) {
+			auto it = animation_.nodeAnimations.find(node.name);
+			if (it != animation_.nodeAnimations.end()) {
+				const NodeAnimation& nodeAnimation = it->second;
+
+				Vector3 translate = Animatior::CalculateValue(nodeAnimation.translate.keyframes, animationTime_);
+				Quaternion rotate = Animatior::CalculateValue(nodeAnimation.rotate.keyframes, animationTime_);
+				Vector3 scale = Animatior::CalculateValue(nodeAnimation.scale.keyframes, animationTime_);
+
+				Matrix4x4 matScale = MakeScaleMatrix(scale);
+				Matrix4x4 matRotate = MakeRotateMatrix(rotate);
+				Matrix4x4 matTranslate = MakeTranslateMatrix(translate);
+
+				localMatrix = matScale * matRotate * matTranslate;
+			}
+		}
+
+		node.worldMatrix = localMatrix * parentMatrix;
 
 		for (auto& child : node.children) {
 			UpdateNodeRecursive(child, node.worldMatrix);
@@ -519,41 +538,33 @@ namespace EwanEngine {
 		vertexResource->Unmap(0, nullptr);
 	}
 
-	void Model::Update(const WorldTransform& worldTransform, const Camera& camera) {
-		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
-
-		MyMath::Matrix4x4 animatedWorldMatrix = rootNode_.worldMatrix;
-
+	/*void Model::Update(const WorldTransform& worldTransform, const Camera& camera) {
 		if (hasAnimation_) {
 			animationTime_ += 1.0f / 60.0f;
 			animationTime_ = std::fmod(animationTime_, animation_.duration);
-
-			// rootNodeのアニメーションが存在する場合のみ適用
-			auto it = animation_.nodeAnimations.find(rootNode_.name);
-			if (it != animation_.nodeAnimations.end()) {
-				const NodeAnimation& rootNodeAnimation = it->second;
-
-				Vector3 translate = Animatior::CalculateValue(rootNodeAnimation.translate.keyframes, animationTime_);
-				Quaternion rotate = Animatior::CalculateValue(rootNodeAnimation.rotate.keyframes, animationTime_);
-				Vector3 scale = Animatior::CalculateValue(rootNodeAnimation.scale.keyframes, animationTime_);
-				Matrix4x4 matScale = MakeScaleMatrix(scale);
-				Matrix4x4 matRotate = MakeRotateMatrix(rotate); // Quaternion版
-				Matrix4x4 matTranslate = MakeTranslateMatrix(translate);
-
-				Matrix4x4 localMatrix = matScale * matRotate * matTranslate;
-
-				animatedWorldMatrix = localMatrix * worldTransform.matWorld_;
-			}
 		}
 
-		TransformationMatrix* transformData = nullptr;
+		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
 
+		TransformationMatrix* transformData = nullptr;
 		worldTransform.GetConstBuffer()->Map(0, nullptr, reinterpret_cast<void**>(&transformData));
 
-		transformData->WVP = animatedWorldMatrix * camera.matView * camera.matProjection;
-		transformData->World = animatedWorldMatrix;
+
+		transformData->WVP = rootNode_.worldMatrix * camera.matView * camera.matProjection;
+		transformData->World = rootNode_.worldMatrix;
 
 		worldTransform.GetConstBuffer()->Unmap(0, nullptr);
+	}*/
+
+	void Model::Update(WorldTransform& worldTransform, const Camera& camera) {
+		if (hasAnimation_) {
+			animationTime_ += 1.0f / 60.0f;
+			animationTime_ = std::fmod(animationTime_, animation_.duration);
+		}
+
+		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
+
+		worldTransform.TransferMatrix(rootNode_.worldMatrix);
 	}
 
 	void Model::PreDraw(BlendMode blendMode) {

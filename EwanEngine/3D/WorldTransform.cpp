@@ -52,10 +52,13 @@ namespace EwanEngine {
 	}
 
 	void WorldTransform::TransferMatrix() {
-		// 3. 定数バッファに書き込み
-		constMap_->matWorld = matWorld_;
+		TransferMatrix(matWorld_);
+	}
 
-		MyMath::Matrix4x4 matInverse = MyMath::Inverse(matWorld_);
+	void WorldTransform::TransferMatrix(const MyMath::Matrix4x4& overrideWorldMatrix) {
+		constMap_->matWorld = overrideWorldMatrix;
+
+		MyMath::Matrix4x4 matInverse = MyMath::Inverse(overrideWorldMatrix);
 		constMap_->matWorldInverseTranspose = MyMath::Transpose(matInverse);
 	}
 }

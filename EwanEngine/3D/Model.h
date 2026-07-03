@@ -122,11 +122,6 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 uvTransform;
 		};
 
-		struct TransformationMatrix {
-			MyMath::Matrix4x4 WVP;
-			MyMath::Matrix4x4 World;
-		};
-
 		static std::unique_ptr<Model> CreateFromOBJ(const std::string& modelName);
 		static std::unique_ptr<Model> CreateFromGLTF(const std::string& modelName);
 
@@ -144,7 +139,7 @@ namespace EwanEngine {
 
 		void UpdateCloth(float dt, const MyMath::Vector3& gravity, const ClothWindField* windField = nullptr, const std::function<void(MyMath::Vector3&)>& collisionResolver = nullptr);
 
-		void Update(const WorldTransform& worldTransform, const Camera& camera);
+		void Update(WorldTransform& worldTransform, const Camera& camera);
 
 		// 描画前処理
 		static void PreDraw(BlendMode blendMode = BlendMode::kNormal);

@@ -46,7 +46,28 @@ namespace EwanEngine {
 				keyframe.value = { keyAssimp.mValue.x, keyAssimp.mValue.y, keyAssimp.mValue.z };
 				nodeAnimation.scale.keyframes.push_back(keyframe);
 			}
+
+			// --- 【追加】キーフレームが空だった場合のクラッシュ防止 ---
+			if (nodeAnimationAssimp->mNumPositionKeys == 0) {
+				KeyframeVector3 keyframe;
+				keyframe.time = 0.0f;
+				keyframe.value = { 0.0f, 0.0f, 0.0f }; // デフォルト位置
+				nodeAnimation.translate.keyframes.push_back(keyframe);
+			}
+			if (nodeAnimationAssimp->mNumRotationKeys == 0) {
+				KeyframeQuaternion keyframe;
+				keyframe.time = 0.0f;
+				keyframe.value = { 0.0f, 0.0f, 0.0f, 1.0f }; // Quaternionの無回転状態
+				nodeAnimation.rotate.keyframes.push_back(keyframe);
+			}
+			if (nodeAnimationAssimp->mNumScalingKeys == 0) {
+				KeyframeVector3 keyframe;
+				keyframe.time = 0.0f;
+				keyframe.value = { 1.0f, 1.0f, 1.0f }; // デフォルトスケール
+				nodeAnimation.scale.keyframes.push_back(keyframe);
+			}
 		}
+
 
 		return animation;
 	}
