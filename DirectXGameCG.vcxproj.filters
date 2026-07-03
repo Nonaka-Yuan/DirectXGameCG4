@@ -180,6 +180,9 @@
     <ClCompile Include="EwanEngine\Math\JsonConverter.cpp">
       <Filter>EwanEngine\Math</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\Animation\Animatior.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="externals\imgui\imconfig.h">
@@ -307,6 +310,9 @@
     </ClInclude>
     <ClInclude Include="EwanEngine\Math\JsonConverter.h">
       <Filter>EwanEngine\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Animation\Animatior.h">
+      <Filter>EwanEngine\Animation</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

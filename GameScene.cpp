@@ -54,7 +54,9 @@ void GameScene::Initialize() {
 	Model::SetDefaultSpotLight(spotLight_.get());
 
 	// プレイヤーモデルの生成
-	playerModel_ = Model::CreateFromGLTF("character");
+	playerModel_ = Model::CreateFromGLTF("AnimatedCube");
+	playerModel_->PlayAnimation("resources/AnimatedCube", "AnimatedCube.gltf"); // 追加
+
 
 	// プレイヤーの生成と初期化
 	player_ = std::make_unique<Player>();

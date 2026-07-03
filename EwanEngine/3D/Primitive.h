@@ -51,7 +51,6 @@ namespace EwanEngine {
 			float radiusBottom = 1.0f;
 			float height = 2.0f;
 			uint32_t segments = 16;
-			bool hasCaps = false; // 上下のフタ（円盤）も描画するか
 		};
 
 		static std::unique_ptr<Primitive> CreateRing(const RingDesc& desc, uint32_t textureHandle);
@@ -80,8 +79,9 @@ namespace EwanEngine {
 		void SetRotation(const MyMath::Vector3& rotation) { rotation_ = rotation; }
 		void SetScale(float scale) { scale_ = scale; }
 
-		// 色はすべてObjectColor経由で管理する。
-		// SetColorで指定したRGBAのうちアルファは「基準値」として扱い、
+		void SetUVScrollSpeed(const MyMath::Vector2& speed) { uvScrollSpeed_ = speed; }
+		const MyMath::Vector2& GetUVScrollSpeed() const { return uvScrollSpeed_; }
+
 		// Play()中はここで指定したアルファとPlay側のstart/endAlphaを掛け合わせて使う
 		void SetColor(const MyMath::Vector4& color);
 		MyMath::Vector4 GetColor() const;
@@ -164,6 +164,10 @@ namespace EwanEngine {
 		float endScale_ = 1.0f;
 		float startAlpha_ = 1.0f;
 		float endAlpha_ = 0.0f;
+
+		MyMath::Vector2 uvScrollSpeed_ = { 0.0f, 0.0f };
+		MyMath::Vector2 uvOffset_ = { 0.0f, 0.0f };   
+
 	};
 
 }

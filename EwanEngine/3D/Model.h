@@ -1,6 +1,7 @@
 #pragma once
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Animation/Animatior.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <vector>
@@ -180,6 +181,8 @@ namespace EwanEngine {
 
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
+		void PlayAnimation(const std::string& directoryPath, const std::string& filename);
+
 	private:
 		// リソース関連
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
@@ -226,5 +229,10 @@ namespace EwanEngine {
 		Node ReadNode(aiNode* node);
 		// 階層構造を計算するための再帰関数
 		void UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix);
+
+		// アニメーション再生用
+		Animation animation_;
+		float animationTime_ = 0.0f;
+		bool hasAnimation_ = false;
 	};
 }

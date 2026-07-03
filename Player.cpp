@@ -97,13 +97,13 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     cylinderDesc.radiusBottom = 0.8f;
     cylinderDesc.height = 3.0f;
     cylinderDesc.segments = 16;
-    cylinderDesc.hasCaps = false; // 上下貫通の光の柱っぽくしたいならfalseのままでOK
 
 	cylinderEffect_ = Primitive::CreateCylinder(cylinderDesc, ringTextureHandle_);
     cylinderEffect_->SetBlendMode(BlendMode::kAdd);
     cylinderEffect_->SetPosition(GetWorldPosition());
     cylinderEffect_->SetColor({ 0.4f, 0.8f, 1.0f, 1.0f }); // ObjectColor経由で反映される
     cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> });
+    cylinderEffect_->SetUVScrollSpeed({ 1.0f, 0.0f });
     cylinderEffect_->Play(0.5f, /*startScale*/0.1f, /*endScale*/1.0f, /*startAlpha*/1.0f, /*endAlpha*/0.3f);
 
     // ---- 布シミュレーション ----
@@ -128,6 +128,7 @@ void Player::Update() {
     if (bodyPartsManager_.GetBodyParts().empty() && model_) {
         model_->Update(worldTransform_, *camera_);
     }
+
 
     if (clothModel_) {
         clothWorldTransform_.UpdateMatrix();
@@ -178,6 +179,7 @@ void Player::Update() {
 		if (cylinderEffect_->IsFinished()) {
 			cylinderEffect_->Play(0.5f, 1.0f, 1.0f, 1.0f, 1.0f);
             cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float>});
+            cylinderEffect_->SetUVScrollSpeed({ 1.0f, 0.0f });
 		}
 		cylinderEffect_->Update();
 	}
@@ -247,6 +249,10 @@ void Player::Draw(const Camera& camera) {
         bodyPartsManager_.Draw(camera);
     }*/
 
+    if (model_) {
+        model_->Draw(worldTransform_, camera);
+    }
+
     //if (clothModel_) {
     //    if (clothSimData_.drawPolygon) {
     //        clothModel_->Draw(clothWorldTransform_, camera/*,uvCheckerHandle_*/);
@@ -266,9 +272,9 @@ void Player::Draw(const Camera& camera) {
 }
 
 void Player::DrawParticle(const Camera& camera) {
-    /*if (particleEffect_) {
+    if (particleEffect_) {
         particleEffect_->Draw(camera);
-    }*/
+    }
 
     // 風パーティクルは isActive に関わらず描画（既存パーティクルを自然消滅させるため）
     if (windParticleEffect_) {
@@ -276,9 +282,9 @@ void Player::DrawParticle(const Camera& camera) {
     }
 
     // リングエフェクトもパーティクルと同じタイミングで描画
-   /* if (ringEffect_) {
+    if (ringEffect_) {
         ringEffect_->Draw(camera);
-    }*/
+    }
 
 	if (cylinderEffect_) {
 		cylinderEffect_->Draw(camera);

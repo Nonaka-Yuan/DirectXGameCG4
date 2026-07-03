@@ -164,54 +164,6 @@ namespace EwanEngine {
 			indices_.push_back(bottomNext);
 		}
 
-		// ---- 上下のフタ（任意） ----
-		if (cylinderDesc_.hasCaps) {
-			// 天面
-			uint32_t topCenterIndex = static_cast<uint32_t>(vertices_.size());
-			VertexData topCenter{};
-			topCenter.position = { 0.0f, halfHeight, 0.0f, 1.0f };
-			topCenter.texcoord = { 0.5f, 0.5f };
-			vertices_.push_back(topCenter);
-
-			uint32_t topRingStart = static_cast<uint32_t>(vertices_.size());
-			for (uint32_t i = 0; i <= segments; ++i) {
-				float t = static_cast<float>(i) / static_cast<float>(segments);
-				float angle = t * std::numbers::pi_v<float> *2.0f;
-				VertexData v{};
-				v.position = { std::cos(angle) * radiusTop, halfHeight, std::sin(angle) * radiusTop, 1.0f };
-				v.texcoord = { 0.5f + std::cos(angle) * 0.5f, 0.5f + std::sin(angle) * 0.5f };
-				vertices_.push_back(v);
-			}
-			for (uint32_t i = 0; i < segments; ++i) {
-				indices_.push_back(topCenterIndex);
-				indices_.push_back(topRingStart + i);
-				indices_.push_back(topRingStart + i + 1);
-			}
-
-			// 底面
-			uint32_t bottomCenterIndex = static_cast<uint32_t>(vertices_.size());
-			VertexData bottomCenter{};
-			bottomCenter.position = { 0.0f, -halfHeight, 0.0f, 1.0f };
-			bottomCenter.texcoord = { 0.5f, 0.5f };
-			vertices_.push_back(bottomCenter);
-
-			uint32_t bottomRingStart = static_cast<uint32_t>(vertices_.size());
-			for (uint32_t i = 0; i <= segments; ++i) {
-				float t = static_cast<float>(i) / static_cast<float>(segments);
-				float angle = t * std::numbers::pi_v<float> *2.0f;
-				VertexData v{};
-				v.position = { std::cos(angle) * radiusBottom, -halfHeight, std::sin(angle) * radiusBottom, 1.0f };
-				v.texcoord = { 0.5f + std::cos(angle) * 0.5f, 0.5f + std::sin(angle) * 0.5f };
-				vertices_.push_back(v);
-			}
-			// 底面は法線が逆向きになるよう巻き順を逆にする
-			for (uint32_t i = 0; i < segments; ++i) {
-				indices_.push_back(bottomCenterIndex);
-				indices_.push_back(bottomRingStart + i + 1);
-				indices_.push_back(bottomRingStart + i);
-			}
-		}
-
 		vertexCount_ = static_cast<uint32_t>(vertices_.size());
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
@@ -329,11 +281,20 @@ namespace EwanEngine {
 	}
 
 	void Primitive::Update() {
+
+		const float kDeltaTime = 1.0f / 60.0f;
+
+		// UVスクロールはPlay()の再生状態に関わらず常に進める
+		uvOffset_.x += uvScrollSpeed_.x * kDeltaTime;
+		uvOffset_.y += uvScrollSpeed_.y * kDeltaTime;
+		// 値が際限なく増え続けないよう1.0で折り返す
+		uvOffset_.x = uvOffset_.x - std::floor(uvOffset_.x);
+		uvOffset_.y = uvOffset_.y - std::floor(uvOffset_.y);
+
 		if (!isPlaying_) {
 			return;
 		}
 
-		const float kDeltaTime = 1.0f / 60.0f;
 		currentTime_ += kDeltaTime;
 
 		float t = (std::min)(1.0f, currentTime_ / duration_);
@@ -352,7 +313,7 @@ namespace EwanEngine {
 		if (materialData_ == nullptr) {
 			return;
 		}
-		materialData_->uvTransform = MakeIdentity4x4();
+		materialData_->uvTransform = MakeTranslateMatrix({ uvOffset_.x, uvOffset_.y, 0.0f });
 	}
 
 	MyMath::Matrix4x4 Primitive::MakeWorldMatrix(const Camera& camera) const {
