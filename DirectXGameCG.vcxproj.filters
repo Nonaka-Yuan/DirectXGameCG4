@@ -183,6 +183,9 @@
     <ClCompile Include="EwanEngine\Animation\Animatior.cpp">
       <Filter>EwanEngine\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="externals\imgui\imconfig.h">
@@ -312,6 +315,9 @@
       <Filter>EwanEngine\Math</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\Animation\Animatior.h">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Animation\Skeleton.h">
       <Filter>EwanEngine\Animation</Filter>
     </ClInclude>
   </ItemGroup>

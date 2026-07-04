@@ -112,6 +112,13 @@ namespace MyMath {
 		return result;
 	}
 
+	Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const Vector3& translate) {
+		Matrix4x4 matScale = MakeScaleMatrix(scale);
+		Matrix4x4 matRotate = MakeRotateMatrix(rotate);
+		Matrix4x4 matTranslate = MakeTranslateMatrix(translate);
+		return matScale * matRotate * matTranslate;
+	}
+
 	// ==========================================
 	// 行列・ベクトル計算
 	// ==========================================

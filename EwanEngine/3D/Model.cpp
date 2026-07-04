@@ -49,24 +49,16 @@ namespace EwanEngine {
 
 	Node Model::ReadNode(aiNode* node) {
 		Node result;
-		aiMatrix4x4 aiLocalMatrix = node->mTransformation;
-		aiLocalMatrix.Transpose();
-		result.localMatrix.m[0][0] = aiLocalMatrix[0][0];
-		result.localMatrix.m[0][1] = aiLocalMatrix[0][1];
-		result.localMatrix.m[0][2] = aiLocalMatrix[0][2];
-		result.localMatrix.m[0][3] = aiLocalMatrix[0][3];
-		result.localMatrix.m[1][0] = aiLocalMatrix[1][0];
-		result.localMatrix.m[1][1] = aiLocalMatrix[1][1];
-		result.localMatrix.m[1][2] = aiLocalMatrix[1][2];
-		result.localMatrix.m[1][3] = aiLocalMatrix[1][3];
-		result.localMatrix.m[2][0] = aiLocalMatrix[2][0];
-		result.localMatrix.m[2][1] = aiLocalMatrix[2][1];
-		result.localMatrix.m[2][2] = aiLocalMatrix[2][2];
-		result.localMatrix.m[2][3] = aiLocalMatrix[2][3];
-		result.localMatrix.m[3][0] = aiLocalMatrix[3][0];
-		result.localMatrix.m[3][1] = aiLocalMatrix[3][1];
-		result.localMatrix.m[3][2] = aiLocalMatrix[3][2];
-		result.localMatrix.m[3][3] = aiLocalMatrix[3][3];
+
+		aiVector3D scale, translate;
+		aiQuaternion rotate;
+		node->mTransformation.Decompose(scale, rotate, translate); // assimpのSRT分解
+
+		result.transform.scale = { scale.x, scale.y, scale.z };
+		result.transform.rotate = { rotate.x, -rotate.y, -rotate.z, rotate.w }; // 右手->左手（Y軸反転+回転方向反転）
+		result.transform.translate = { -translate.x, translate.y, translate.z };   // 右手->左手（X軸反転）
+
+		result.localMatrix = MakeAffineMatrix(result.transform.scale, result.transform.rotate, result.transform.translate);
 
 		result.name = node->mName.C_Str();
 		result.children.resize(node->mNumChildren);
@@ -110,6 +102,15 @@ namespace EwanEngine {
 		ModelData modelData = LoadModelFile(directoryPath, filename);
 
 		rootNode_ = modelData.rootNode;
+
+		char buf[256];
+		sprintf_s(buf, "rootNode name: %s, scale: %.4f, %.4f, %.4f\n",
+			rootNode_.name.c_str(),
+			rootNode_.transform.scale.x, rootNode_.transform.scale.y, rootNode_.transform.scale.z);
+		OutputDebugStringA(buf);
+
+		skeleton_ = CreateSkeleton(rootNode_);
+		hasSkeleton_ = true;
 
 		vertexCount = static_cast<UINT>(modelData.vertices.size());
 
@@ -560,6 +561,14 @@ namespace EwanEngine {
 		if (hasAnimation_) {
 			animationTime_ += 1.0f / 60.0f;
 			animationTime_ = std::fmod(animationTime_, animation_.duration);
+
+			if (hasSkeleton_) {
+				ApplyAnimation(skeleton_, animation_, animationTime_);
+			}
+		}
+
+		if (hasSkeleton_) {
+			EwanEngine::Update(skeleton_);
 		}
 
 		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
@@ -879,6 +888,37 @@ namespace EwanEngine {
 		animation_ = animatior.LoadAnimationFile(directoryPath, filename);
 		animationTime_ = 0.0f;
 		hasAnimation_ = true;
+	}
+
+	void Model::DrawSkeleton(const WorldTransform& worldTransform) const {
+		if (!hasSkeleton_) {
+			return;
+		}
+
+		auto* drawer = PrimitiveDrawer::GetInstance();
+
+		for (const Joint& joint : skeleton_.joints) {
+			Matrix4x4 jointWorldMatrix = joint.skeletonSpaceMatrix * worldTransform.matWorld_;
+			Vector3 jointPos = {
+				jointWorldMatrix.m[3][0],
+				jointWorldMatrix.m[3][1],
+				jointWorldMatrix.m[3][2]
+			};
+
+			// ジョイント位置に小さな球
+			drawer->DrawSphere(jointPos, 0.05f, { 1.0f, 1.0f, 0.0f, 1.0f }); // 黄色
+
+			// 親ジョイントとの間に線を引く
+			if (joint.parent) {
+				Matrix4x4 parentWorldMatrix = skeleton_.joints[*joint.parent].skeletonSpaceMatrix * worldTransform.matWorld_;
+				Vector3 parentPos = {
+					parentWorldMatrix.m[3][0],
+					parentWorldMatrix.m[3][1],
+					parentWorldMatrix.m[3][2]
+				};
+				drawer->DrawLine3d(parentPos, jointPos, { 0.0f, 1.0f, 0.0f, 1.0f }); // 緑色
+			}
+		}
 	}
 
 	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {

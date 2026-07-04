@@ -268,6 +268,11 @@ void Player::Draw(const Camera& camera) {
     //}
 
 #ifdef _DEBUG
+
+    if (model_) {
+        model_->DrawSkeleton(worldTransform_);
+    }
+
     Particle2D::DrawDebugEmitter(emitter_);
     Particle2D::DrawDebugAccelerationField(accelerationField_);
 

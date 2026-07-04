@@ -123,6 +123,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="EwanEngine\Animation\Animatior.cpp" />
     <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp" />
     <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp" />
+    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp" />
     <ClCompile Include="EwanEngine\Audio\Audio.cpp" />
     <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp" />
     <ClCompile Include="EwanEngine\Base\Logger.cpp" />
@@ -182,6 +183,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="EwanEngine\Animation\Animatior.h" />
     <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h" />
     <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h" />
+    <ClInclude Include="EwanEngine\Animation\Skeleton.h" />
     <ClInclude Include="EwanEngine\Audio\Audio.h" />
     <ClInclude Include="EwanEngine\Base\DirectXCommon.h" />
     <ClInclude Include="EwanEngine\Base\Logger.h" />

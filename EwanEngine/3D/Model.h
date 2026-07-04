@@ -2,6 +2,7 @@
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Animation/Animatior.h"
+#include "Animation/Skeleton.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <vector>
@@ -26,6 +27,7 @@ namespace EwanEngine {
 	};
 
 	struct Node {
+		MyMath::QuaternionTransform transform;
 		MyMath::Matrix4x4 localMatrix;
 		MyMath::Matrix4x4 worldMatrix;
 		std::string name;
@@ -177,6 +179,7 @@ namespace EwanEngine {
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
 		void PlayAnimation(const std::string& directoryPath, const std::string& filename);
+		void DrawSkeleton(const WorldTransform& worldTransform) const;
 
 	private:
 		// リソース関連
@@ -229,5 +232,8 @@ namespace EwanEngine {
 		Animation animation_;
 		float animationTime_ = 0.0f;
 		bool hasAnimation_ = false;
+
+		Skeleton skeleton_;
+		bool hasSkeleton_ = false;
 	};
 }

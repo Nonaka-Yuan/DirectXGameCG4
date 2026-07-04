@@ -54,8 +54,8 @@ void GameScene::Initialize() {
 	Model::SetDefaultSpotLight(spotLight_.get());
 
 	// プレイヤーモデルの生成
-	playerModel_ = Model::CreateFromGLTF("AnimatedCube");
-	playerModel_->PlayAnimation("resources/AnimatedCube", "AnimatedCube.gltf"); // 追加
+	playerModel_ = Model::CreateFromGLTF("walk");
+	playerModel_->PlayAnimation("resources/walk", "walk.gltf");
 
 
 	// プレイヤーの生成と初期化
