@@ -12,6 +12,9 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <functional>
+#include <span>
+#include <array> 
+#include <map>
 
 namespace EwanEngine {
 	class WorldTransform;
@@ -34,12 +37,44 @@ namespace EwanEngine {
 		std::vector<Node> children;
 	};
 
+	struct VertexWeightData {
+		float weight;
+		uint32_t vertexIndex;
+	};
+
+	struct JointWeightData {
+		MyMath::Matrix4x4 inverseBindPoseMatrix;
+		std::vector<VertexWeightData> vertexWeights;
+	};
+
+	const uint32_t kNumMaxInfluence = 4;
+	struct VertexInfluence {
+		std::array<float, kNumMaxInfluence> weights;
+		std::array<int32_t, kNumMaxInfluence> jointIndices;
+	};
+
+	struct WellForGPU {
+		MyMath::Matrix4x4 skeletonSpaceMatrix; // 位置用
+		MyMath::Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
+	};
+
+	struct SkinCluster {
+		std::vector<MyMath::Matrix4x4> inverseBindPoseMatrices;
+		Microsoft::WRL::ComPtr<ID3D12Resource> influenceResource;
+		D3D12_VERTEX_BUFFER_VIEW influenceBufferView;
+		std::span<VertexInfluence> mappedInfluence;
+		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
+		std::span<WellForGPU> mappedPalette;
+		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
+	};
+
 	struct ModelData {
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
 			MyMath::Vector3 normal;
 		};
+		std::map<std::string, JointWeightData> skinClusterData;
 		std::vector<VertexData> vertices;
 		std::vector<uint32_t> indices;
 		MaterialData material;
@@ -242,5 +277,8 @@ namespace EwanEngine {
 
 		Skeleton skeleton_;
 		bool hasSkeleton_ = false;
+
+		SkinCluster skinCluster_;
+		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
 	};
 }

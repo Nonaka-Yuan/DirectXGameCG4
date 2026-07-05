@@ -1,6 +1,7 @@
 #include "Skeleton.h"
 #include "3D/Model.h"
 #include "Animation/Animatior.h" 
+#include <cassert>
 
 namespace EwanEngine {
 
@@ -41,6 +42,18 @@ namespace EwanEngine {
             } else {
                 joint.skeletonSpaceMatrix = joint.localMatrix; // rootは親なし
             }
+        }
+    }
+
+    void Update(SkinCluster& skinCluster, const Skeleton& skeleton) {
+        for (size_t jointIndex = 0; jointIndex < skeleton.joints.size(); ++jointIndex) {
+            assert(jointIndex < skinCluster.inverseBindPoseMatrices.size());
+
+            skinCluster.mappedPalette[jointIndex].skeletonSpaceMatrix =
+                skinCluster.inverseBindPoseMatrices[jointIndex] * skeleton.joints[jointIndex].skeletonSpaceMatrix;
+
+            skinCluster.mappedPalette[jointIndex].skeletonSpaceInverseTransposeMatrix =
+                Transpose(Inverse(skinCluster.mappedPalette[jointIndex].skeletonSpaceMatrix));
         }
     }
 

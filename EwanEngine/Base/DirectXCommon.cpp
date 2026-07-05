@@ -525,8 +525,10 @@ namespace EwanEngine {
 	}
 
 	uint32_t DirectXCommon::AllocateSrvIndex() {
-		static uint32_t nextSrvIndex = 4; // 0:ImGui, 1..:Texture, 3:Surface などを避ける
-		return nextSrvIndex++;
+		static uint32_t nextSrvIndex = 4;
+		uint32_t index = nextSrvIndex++;
+		assert(index < 128 && "SRVディスクリプタヒープの上限(128)を超えました！"); // 追加
+		return index;
 	}
 
 	void DirectXCommon::CreateBufferSRV(

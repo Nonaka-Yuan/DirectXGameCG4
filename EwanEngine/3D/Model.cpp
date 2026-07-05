@@ -12,6 +12,8 @@
 #include <sstream>
 #include <cassert>
 #include <cmath>
+#include <cstring> 
+#include <algorithm> 
 
 using namespace MyMath;
 
@@ -95,6 +97,65 @@ namespace EwanEngine {
 		}
 	}
 
+	SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData) {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		SkinCluster skinCluster;
+		// palette用のResourceを確保
+		skinCluster.paletteResource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * skeleton.joints.size());
+		WellForGPU* mappedPalette = nullptr;
+		skinCluster.paletteResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedPalette));
+		skinCluster.mappedPalette = { mappedPalette, skeleton.joints.size() }; // spanを使ってアクセスするようになる
+
+		uint32_t paletteSrvIndex = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferSRV(
+			skinCluster.paletteResource.Get(),
+			paletteSrvIndex,
+			static_cast<UINT>(skeleton.joints.size()),
+			sizeof(WellForGPU)
+		);
+		skinCluster.paletteSrvHandle.first = dxCommon->GetSrvCPUHandle(paletteSrvIndex);
+		skinCluster.paletteSrvHandle.second = dxCommon->GetSrvGPUHandle(paletteSrvIndex);
+
+		skinCluster.influenceResource = dxCommon->CreateBufferResource(sizeof(VertexInfluence) * modelData.vertices.size());
+		VertexInfluence* mappedInfluence = nullptr;
+		skinCluster.influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
+		std::memset(mappedInfluence, 0, sizeof(VertexInfluence) * modelData.vertices.size()); // 0埋め。weightを0にしておく
+		skinCluster.mappedInfluence = { mappedInfluence, modelData.vertices.size() };
+
+		// ---- influence用のVBVを作成 ----
+		skinCluster.influenceBufferView.BufferLocation = skinCluster.influenceResource->GetGPUVirtualAddress();
+		skinCluster.influenceBufferView.SizeInBytes = UINT(sizeof(VertexInfluence) * modelData.vertices.size());
+		skinCluster.influenceBufferView.StrideInBytes = sizeof(VertexInfluence);
+
+		// InverseBindPoseMatrixを格納する場所を作成して、単位行列で埋める
+		skinCluster.inverseBindPoseMatrices.resize(skeleton.joints.size());
+		std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(), MakeIdentity4x4);
+
+		// ModelのSkinCluster情報を解析
+		for (const auto& jointWeight : modelData.skinClusterData) {
+			auto it = skeleton.jointMap.find(jointWeight.first); // jointWeight.firstはjoint名なので、skeletonに対象となるjointが含まれているか判断
+			if (it == skeleton.jointMap.end()) {
+				continue; // そんな名前のJointは存在しない。なので次に回す
+			}
+
+			// (*it).secondにjointのindexが入っているので、該当のindexのinverseBindPoseMatrixを代入
+			skinCluster.inverseBindPoseMatrices[(*it).second] = jointWeight.second.inverseBindPoseMatrix;
+
+			for (const auto& vertexWeight : jointWeight.second.vertexWeights) {
+				auto& currentInfluence = skinCluster.mappedInfluence[vertexWeight.vertexIndex]; // 該当のvertexIndexのinfluence情報を参照しておく
+				for (uint32_t index = 0; index < kNumMaxInfluence; ++index) { // 空いているところに入れる
+					if (currentInfluence.weights[index] == 0.0f) { // weight==0が空いている状態なので、その場所にweightとjointのindexを代入
+						currentInfluence.weights[index] = vertexWeight.weight;
+						currentInfluence.jointIndices[index] = (*it).second;
+						break;
+					}
+				}
+			}
+		}
+
+		return skinCluster;
+	}
+
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
@@ -102,7 +163,11 @@ namespace EwanEngine {
 		ModelData modelData = LoadModelFile(directoryPath, filename);
 		rootNode_ = modelData.rootNode;
 		skeleton_ = CreateSkeleton(rootNode_);
-		hasSkeleton_ = true;
+		hasSkeleton_ = !modelData.skinClusterData.empty(); // ★ここを条件付きに変更
+
+		if (hasSkeleton_) {
+			skinCluster_ = CreateSkinCluster(skeleton_, modelData);
+		}
 
 		vertexCount = static_cast<UINT>(modelData.vertices.size());
 		indexCount_ = static_cast<UINT>(modelData.indices.size());
@@ -564,10 +629,10 @@ namespace EwanEngine {
 
 		if (hasSkeleton_) {
 			EwanEngine::Update(skeleton_);
+			EwanEngine::Update(skinCluster_, skeleton_);
 		}
 
 		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
-
 		worldTransform.TransferMatrix(rootNode_.worldMatrix);
 	}
 
@@ -595,7 +660,12 @@ namespace EwanEngine {
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
-		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
+		PipelineType pipelineType;
+		if (hasSkeleton_) {
+			pipelineType = PipelineType::kSkinning;
+		} else {
+			pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
+		}
 
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
@@ -612,7 +682,15 @@ namespace EwanEngine {
 			dummySpotLight_->data->active = 0;
 		}
 
-		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+		if (hasSkeleton_) {
+			D3D12_VERTEX_BUFFER_VIEW vbvs[2] = {
+				vertexBufferView,
+				skinCluster_.influenceBufferView
+			};
+			commandList->IASetVertexBuffers(0, 2, vbvs);
+		} else {
+			commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+		}
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
 		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
@@ -642,10 +720,15 @@ namespace EwanEngine {
 		}
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
+		if (hasSkeleton_) {
+			commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
+		}
+
 		if (indexCount_ > 0) {
 			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 		} else {
 			commandList->DrawInstanced(vertexCount, 1, 0, 0);
+
 		}
 	}
 
@@ -978,6 +1061,23 @@ namespace EwanEngine {
 				for (uint32_t element = 0; element < face.mNumIndices; ++element) {
 					uint32_t vertexIndex = face.mIndices[element];
 					modelData.indices.push_back(vertexIndex);
+				}
+			}
+
+			for (uint32_t boneIndex = 0; boneIndex < mesh->mNumBones; ++boneIndex) {
+				aiBone* bone = mesh->mBones[boneIndex];
+				std::string jointName = bone->mName.C_Str();
+				JointWeightData& jointWeightData = modelData.skinClusterData[jointName];
+
+				aiMatrix4x4 bindPoseMatrixAssimp = bone->mOffsetMatrix.Inverse();
+				aiVector3D scale,translate;
+				aiQuaternion rotation;
+				bindPoseMatrixAssimp.Decompose(scale, rotation, translate);
+				Matrix4x4 bindPoseMatrix = MakeAffineMatrix({scale.x,scale.y,scale.z},{rotation.x,-rotation.y,-rotation.z,rotation.w}, {-translate.x,translate.y,translate.z});
+				jointWeightData.inverseBindPoseMatrix = Inverse(bindPoseMatrix);
+
+				for (uint32_t weightIndex = 0; weightIndex < bone->mNumWeights; ++weightIndex) {
+					jointWeightData.vertexWeights.push_back({bone->mWeights[weightIndex].mWeight,bone->mWeights[weightIndex].mVertexId});
 				}
 			}
 		}

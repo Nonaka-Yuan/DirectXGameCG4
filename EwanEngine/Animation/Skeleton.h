@@ -6,8 +6,10 @@
 #include <optional>
 
 namespace EwanEngine {
-    struct Node; // 前方宣言
+    // 前方宣言
+    struct Node;
     struct Animation;
+    struct SkinCluster;
 
     struct Joint {
         MyMath::QuaternionTransform transform;
@@ -29,7 +31,7 @@ namespace EwanEngine {
     Skeleton CreateSkeleton(const Node& rootNode);
 
     void Update(Skeleton& skelton);
-
+    void Update(SkinCluster& skinCluster, const Skeleton& skeleton);
 	void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animationTime);
 
 }
