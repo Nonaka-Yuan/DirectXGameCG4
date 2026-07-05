@@ -630,10 +630,12 @@ namespace EwanEngine {
 		if (hasSkeleton_) {
 			EwanEngine::Update(skeleton_);
 			EwanEngine::Update(skinCluster_, skeleton_);
-		}
 
-		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
-		worldTransform.TransferMatrix(rootNode_.worldMatrix);
+			worldTransform.TransferMatrix(worldTransform.matWorld_);
+		} else {
+			UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
+			worldTransform.TransferMatrix(rootNode_.worldMatrix);
+		}
 	}
 
 	void Model::PreDraw(BlendMode blendMode) {
