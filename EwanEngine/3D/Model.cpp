@@ -100,19 +100,12 @@ namespace EwanEngine {
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
 		ModelData modelData = LoadModelFile(directoryPath, filename);
-
 		rootNode_ = modelData.rootNode;
-
-		char buf[256];
-		sprintf_s(buf, "rootNode name: %s, scale: %.4f, %.4f, %.4f\n",
-			rootNode_.name.c_str(),
-			rootNode_.transform.scale.x, rootNode_.transform.scale.y, rootNode_.transform.scale.z);
-		OutputDebugStringA(buf);
-
 		skeleton_ = CreateSkeleton(rootNode_);
 		hasSkeleton_ = true;
 
 		vertexCount = static_cast<UINT>(modelData.vertices.size());
+		indexCount_ = static_cast<UINT>(modelData.indices.size());
 
 		if (modelData.material.textureFilePath.empty()) {
 			textureHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
@@ -129,6 +122,8 @@ namespace EwanEngine {
 		VertexData* vertexData = nullptr;
 		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
 		std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * vertexCount);
+
+		CreateIndexResource(modelData);
 
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 
@@ -618,6 +613,7 @@ namespace EwanEngine {
 		}
 
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+		commandList->IASetIndexBuffer(&indexBufferView_);
 
 		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
 
@@ -646,7 +642,11 @@ namespace EwanEngine {
 		}
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		commandList->DrawInstanced(vertexCount, 1, 0, 0);
+		if (indexCount_ > 0) {
+			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+		} else {
+			commandList->DrawInstanced(vertexCount, 1, 0, 0);
+		}
 	}
 
 	void Model::SetColor(const MyMath::Vector4& color) {
@@ -921,6 +921,21 @@ namespace EwanEngine {
 		}
 	}
 
+	void Model::CreateIndexResource(const ModelData& modelData) {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * modelData.indices.size());
+
+		indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
+		indexBufferView_.SizeInBytes = sizeof(uint32_t) * static_cast<UINT>(modelData.indices.size());
+		indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
+
+		uint32_t* mappedIndex = nullptr;
+		indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIndex));
+		std::memcpy(mappedIndex, modelData.indices.data(), sizeof(uint32_t) * modelData.indices.size());
+		indexResource_->Unmap(0, nullptr);
+	}
+
 	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
 		ModelData modelData;
 
@@ -945,6 +960,16 @@ namespace EwanEngine {
 			aiMesh* mesh = scene->mMeshes[meshIndex];
 			assert(mesh->HasNormals());
 			assert(mesh->HasTextureCoords(0));
+			modelData.vertices.resize(mesh->mNumVertices);
+
+			for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
+				aiVector3D& position = mesh->mVertices[vertexIndex];
+				aiVector3D& normal = mesh->mNormals[vertexIndex];
+				aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
+				modelData.vertices[vertexIndex].position = { -position.x, position.y, position.z, 1.0f };
+				modelData.vertices[vertexIndex].normal = { -normal.x, normal.y, normal.z };
+				modelData.vertices[vertexIndex].texcoord = { texcoord.x, texcoord.y };
+			}
 
 			for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
 				aiFace& face = mesh->mFaces[faceIndex];
@@ -952,18 +977,7 @@ namespace EwanEngine {
 
 				for (uint32_t element = 0; element < face.mNumIndices; ++element) {
 					uint32_t vertexIndex = face.mIndices[element];
-					aiVector3D& position = mesh->mVertices[vertexIndex];
-					aiVector3D& normal = mesh->mNormals[vertexIndex];
-					aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
-
-					ModelData::VertexData vertex;
-					vertex.position = { position.x, position.y, position.z, 1.0f };
-					vertex.normal = { normal.x, normal.y, normal.z };
-					vertex.texcoord = { texcoord.x, texcoord.y };
-					vertex.position.x *= -1.0f;
-					vertex.normal.x *= -1.0f;
-
-					modelData.vertices.push_back(vertex);
+					modelData.indices.push_back(vertexIndex);
 				}
 			}
 		}

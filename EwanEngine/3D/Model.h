@@ -41,6 +41,7 @@ namespace EwanEngine {
 			MyMath::Vector3 normal;
 		};
 		std::vector<VertexData> vertices;
+		std::vector<uint32_t> indices;
 		MaterialData material;
 		Node rootNode;
 	};
@@ -185,6 +186,12 @@ namespace EwanEngine {
 		// リソース関連
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
+		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
+		UINT indexCount_ = 0;
+
+		void CreateIndexResource(const ModelData& modelData);
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
 		Material* materialData = nullptr;
