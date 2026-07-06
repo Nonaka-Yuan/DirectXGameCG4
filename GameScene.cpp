@@ -61,7 +61,7 @@ void GameScene::Initialize() {
 	playerModel_->PlayAnimation("resources/sneakWalk", "sneakWalk.gltf");
 	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
 	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
-	playerModel_->SetEnvironmentCoefficient(0.3f);
+	playerModel_->SetEnvironmentCoefficient(0.8f);
 
 	// プレイヤーの生成と初期化
 	player_ = std::make_unique<Player>();

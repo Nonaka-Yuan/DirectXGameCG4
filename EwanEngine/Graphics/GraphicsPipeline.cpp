@@ -257,7 +257,14 @@ namespace EwanEngine {
 		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-		D3D12_ROOT_PARAMETER rootParameters[8] = {};
+		// 環境マップ用ディスクリプタレンジ(t1)
+		D3D12_DESCRIPTOR_RANGE descriptorRangeEnv[1] = {};
+		descriptorRangeEnv[0].BaseShaderRegister = 1; // t1
+		descriptorRangeEnv[0].NumDescriptors = 1;
+		descriptorRangeEnv[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+		descriptorRangeEnv[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+		D3D12_ROOT_PARAMETER rootParameters[9] = {};
 
 		// b0 (Pixel)
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
@@ -299,6 +306,12 @@ namespace EwanEngine {
 		rootParameters[7].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[7].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 		rootParameters[7].Descriptor.ShaderRegister = 5;
+
+		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+		rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangeEnv;
+		rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeEnv);
+
 
 		descriptionRootSignature.pParameters = rootParameters;
 		descriptionRootSignature.NumParameters = _countof(rootParameters);
@@ -738,7 +751,14 @@ namespace EwanEngine {
 		descriptorRangePalette[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 		descriptorRangePalette[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-		D3D12_ROOT_PARAMETER rootParameters[9] = {}; // Object3dの8個 + Palette用1個
+		D3D12_DESCRIPTOR_RANGE descriptorRangeEnv[1] = {};
+		descriptorRangeEnv[0].BaseShaderRegister = 1; // t1
+		descriptorRangeEnv[0].NumDescriptors = 1;
+		descriptorRangeEnv[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+		descriptorRangeEnv[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+
+		D3D12_ROOT_PARAMETER rootParameters[10] = {}; // Object3dの8個 + Palette用1個
 
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; // b0 Material(Pixel)
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
@@ -777,6 +797,11 @@ namespace EwanEngine {
 		rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 		rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangePalette;
 		rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette);
+
+		rootParameters[9].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[9].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+		rootParameters[9].DescriptorTable.pDescriptorRanges = descriptorRangeEnv;
+		rootParameters[9].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeEnv);
 
 		descriptionRootSignature.pParameters = rootParameters;
 		descriptionRootSignature.NumParameters = _countof(rootParameters);

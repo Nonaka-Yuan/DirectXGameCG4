@@ -156,9 +156,10 @@ namespace EwanEngine {
 			MyMath::Vector4 color;
 			int32_t enableLighting;
 			float shininess;
+			float padding0[2];
 			MyMath::Matrix4x4 uvTransform;
-			float environmentCoefficient; 
-			float padding[3];
+			float environmentCoefficient;
+			float padding1[3];
 		};
 
 		static std::unique_ptr<Model> CreateFromOBJ(const std::string& modelName);

@@ -200,6 +200,9 @@ namespace EwanEngine {
 		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
 		materialData->environmentCoefficient = 0.0f;
 
+		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
+
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 
@@ -723,10 +726,16 @@ namespace EwanEngine {
 		}
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		if (pipelineType == PipelineType::kObject3d) {
-			commandList->SetGraphicsRootDescriptorTable(8, TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_));
-		} else if (hasSkeleton_) {
+		// 環境マップ用SRV
+		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
+
+		if (hasSkeleton_) {
+			// kSkinning: 8番=MatrixPalette, 9番=環境マップ
 			commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
+			commandList->SetGraphicsRootDescriptorTable(9, envHandle);
+		} else {
+			// kObject3d / kCloth3d: 8番=環境マップ
+			commandList->SetGraphicsRootDescriptorTable(8, envHandle);
 		}
 
 		if (indexCount_ > 0) {
