@@ -22,6 +22,9 @@ void GameScene::Initialize() {
 	// テクスチャ読み込み
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
 
+	skybox_ = std::make_unique<Skybox>();
+	skybox_->Initialize("resources/rostock_laage_airport_4k.dds");
+
 	// ライト初期化
 	directionalLight_ = std::make_unique<DirectionalLight>();
 	directionalLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
@@ -56,6 +59,9 @@ void GameScene::Initialize() {
 	// プレイヤーモデルの生成
 	playerModel_ = Model::CreateFromGLTF("sneakWalk");
 	playerModel_->PlayAnimation("resources/sneakWalk", "sneakWalk.gltf");
+	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
+	playerModel_->SetEnvironmentCoefficient(0.3f);
 
 	// プレイヤーの生成と初期化
 	player_ = std::make_unique<Player>();
@@ -186,6 +192,7 @@ void GameScene::Draw() {
 	// 3Dモデル描画前処理
 	Model::PreDraw();
 
+	skybox_->Draw(camera_);
 	/*skyDome_->Draw(camera_);*/
 
 	// プレイヤー描画

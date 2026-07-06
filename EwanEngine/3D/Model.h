@@ -156,8 +156,9 @@ namespace EwanEngine {
 			MyMath::Vector4 color;
 			int32_t enableLighting;
 			float shininess;
-			float padding[2];
 			MyMath::Matrix4x4 uvTransform;
+			float environmentCoefficient; 
+			float padding[3];
 		};
 
 		static std::unique_ptr<Model> CreateFromOBJ(const std::string& modelName);
@@ -203,6 +204,10 @@ namespace EwanEngine {
 		void SetShininess(float shininess);
 
 		float GetShininess() const { return materialData ? materialData->shininess : 0.0f; }
+
+		void SetEnvironmentTexture(uint32_t textureHandle) { environmentTextureHandle_ = textureHandle; }
+		void SetEnvironmentCoefficient(float coefficient);
+
 
 		const MyMath::Vector4& GetColor() const { return materialData->color; }
 		ClothParameters& GetClothParams() { return clothParams_; }
@@ -280,5 +285,7 @@ namespace EwanEngine {
 
 		SkinCluster skinCluster_;
 		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
+
+		uint32_t environmentTextureHandle_ = 0;
 	};
 }

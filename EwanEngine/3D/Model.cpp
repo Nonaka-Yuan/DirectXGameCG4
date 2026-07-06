@@ -198,6 +198,7 @@ namespace EwanEngine {
 		materialData->enableLighting = true;
 		materialData->shininess = 32.0f;
 		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
+		materialData->environmentCoefficient = 0.0f;
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -722,7 +723,9 @@ namespace EwanEngine {
 		}
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		if (hasSkeleton_) {
+		if (pipelineType == PipelineType::kObject3d) {
+			commandList->SetGraphicsRootDescriptorTable(8, TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_));
+		} else if (hasSkeleton_) {
 			commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
 		}
 
@@ -745,6 +748,12 @@ namespace EwanEngine {
 	void Model::SetShininess(float shininess) {
 		if (materialData) {
 			materialData->shininess = shininess;
+		}
+	}
+
+	void Model::SetEnvironmentCoefficient(float coefficient) {
+		if (materialData) {
+			materialData->environmentCoefficient = coefficient;
 		}
 	}
 

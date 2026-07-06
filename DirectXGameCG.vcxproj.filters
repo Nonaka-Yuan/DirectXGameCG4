@@ -186,6 +186,9 @@
     <ClCompile Include="EwanEngine\Animation\Skeleton.cpp">
       <Filter>EwanEngine\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\Skybox.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="externals\imgui\imconfig.h">
@@ -320,6 +323,9 @@
     <ClInclude Include="EwanEngine\Animation\Skeleton.h">
       <Filter>EwanEngine\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\Skybox.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="externals\imgui\LICENSE.txt">
@@ -334,6 +340,9 @@
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\Particle2D.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="Skybox.hlsli">
       <Filter>shaders</Filter>
     </None>
   </ItemGroup>
@@ -366,6 +375,12 @@
       <Filter>shaders</Filter>
     </FxCompile>
     <FxCompile Include="shaders\SkinningObject3d.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.VS.hlsl">
       <Filter>shaders</Filter>
     </FxCompile>
   </ItemGroup>

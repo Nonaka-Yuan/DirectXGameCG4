@@ -12,6 +12,7 @@
 #include "EwanEngine\2D\Sprite.h"
 #include "EwanEngine\2D\Particle2D.h"
 #include "EwanEngine\Graphics\TextureManager.h"
+#include "EwanEngine\Graphics\Skybox.h"
 #include "EwanEngine\Debug\ImGuiManager.h"
 #include "EwanEngine\Animation\KeyframeAnimator.h"
 #include "EwanEngine\Animation\BodyPartsManager.h"

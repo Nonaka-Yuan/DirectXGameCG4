@@ -11,6 +11,7 @@ namespace EwanEngine {
 		kWaveSprite,  // 波スプライト用
 		kParticle2D,  // 2Dパーティクル用
 		kSkinning,    // スキニング用
+		kSkybox,      // スカイボックス用
 		kCount        // 種類の数
 	};
 
@@ -59,7 +60,8 @@ namespace EwanEngine {
 		void CreateWaveSpritePipeline(ID3D12Device* device);
 		void CreateParticle2DPipeline(ID3D12Device* device);
 		void CreateSkinningPipeline(ID3D12Device* device);
-
+		void CreateSkyboxPipeline(ID3D12Device* device);
+		
 		// 複数持てるように配列にする
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignatures_[static_cast<int>(PipelineType::kCount)];
 	};

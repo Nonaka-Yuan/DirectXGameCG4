@@ -245,13 +245,7 @@ void Player::Update() {
 }
 
 void Player::Draw(const Camera& camera) {
-   /* if (bodyPartsManager_.GetBodyParts().empty()) {
-        if (model_) {
-            model_->Draw(worldTransform_, camera);
-        }
-    } else {
-        bodyPartsManager_.Draw(camera);
-    }*/
+    /*bodyPartsManager_.Draw(camera);*/
 
     if (model_) {
         model_->Draw(worldTransform_, camera);
@@ -285,7 +279,7 @@ void Player::DrawParticle(const Camera& camera) {
         particleEffect_->Draw(camera);
     }
 
-    // 風パーティクルは isActive に関わらず描画（既存パーティクルを自然消滅させるため）
+    // 風パーティクルは isActive に関わらず描画
     if (windParticleEffect_) {
         windParticleEffect_->Draw(camera);
     }
