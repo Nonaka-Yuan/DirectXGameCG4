@@ -156,6 +156,77 @@ namespace EwanEngine {
 		return skinCluster;
 	}
 
+	void Model::InitializeComputeSkinning() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		// ① 入力頂点バッファのSRV（既存のvertexResourceにもう1つ視点を追加するだけ）
+		inputVertexSrvIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferSRV(vertexResource.Get(), inputVertexSrvIndex_, vertexCount, sizeof(VertexData));
+		inputVertexSrvHandle_ = dxCommon->GetSrvGPUHandle(inputVertexSrvIndex_);
+
+		// ② ウェイト・インデックス情報のSRV
+		influenceSrvIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferSRV(skinCluster_.influenceResource.Get(), influenceSrvIndex_, vertexCount, sizeof(VertexInfluence));
+		influenceSrvHandle_ = dxCommon->GetSrvGPUHandle(influenceSrvIndex_);
+
+		// ③ 出力先（UAV）。中身はVertexDataと同じレイアウト
+		outputVerticesResource_ = dxCommon->CreateUAVBufferResource(sizeof(VertexData) * vertexCount);
+		outputUavIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferUAV(outputVerticesResource_.Get(), outputUavIndex_, vertexCount, sizeof(VertexData));
+
+		outputVertexBufferView_.BufferLocation = outputVerticesResource_->GetGPUVirtualAddress();
+		outputVertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount;
+		outputVertexBufferView_.StrideInBytes = sizeof(VertexData);
+
+		// ④ SkinningInformation（頂点数を渡すだけの小さなCB）
+		skinningInfoResource_ = dxCommon->CreateBufferResource(sizeof(SkinningInformation));
+		skinningInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinningInfoData_));
+		skinningInfoData_->numVertices = vertexCount;
+	}
+
+	void Model::DispatchSkinning() {
+		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* pipeline = GraphicsPipeline::GetInstance();
+
+		// 前フレームの描画で頂点バッファ状態になっているので、UAVに戻す
+		D3D12_RESOURCE_BARRIER toUAV{};
+		toUAV.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		toUAV.Transition.pResource = outputVerticesResource_.Get();
+		toUAV.Transition.StateBefore = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
+		toUAV.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		toUAV.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		commandList->ResourceBarrier(1, &toUAV);
+
+		commandList->SetComputeRootSignature(pipeline->GetSkinningComputeRootSignature());
+		commandList->SetPipelineState(pipeline->GetSkinningComputePipelineState());
+
+		ID3D12DescriptorHeap* descriptorHeaps[] = { DirectXCommon::GetInstance()->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+
+		commandList->SetComputeRootDescriptorTable(0, skinCluster_.paletteSrvHandle.second); // t0
+		commandList->SetComputeRootDescriptorTable(1, inputVertexSrvHandle_);                 // t1
+		commandList->SetComputeRootDescriptorTable(2, influenceSrvHandle_);                   // t2
+		commandList->SetComputeRootDescriptorTable(3, DirectXCommon::GetInstance()->GetSrvGPUHandle(outputUavIndex_)); // u0
+		commandList->SetComputeRootConstantBufferView(4, skinningInfoResource_->GetGPUVirtualAddress());
+
+		uint32_t threadGroupCount = (vertexCount + 1023) / 1024;
+		commandList->Dispatch(threadGroupCount, 1, 1);
+
+		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す
+		D3D12_RESOURCE_BARRIER uavBarrier{};
+		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarrier.UAV.pResource = outputVerticesResource_.Get();
+		commandList->ResourceBarrier(1, &uavBarrier);
+
+		D3D12_RESOURCE_BARRIER toVBV{};
+		toVBV.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		toVBV.Transition.pResource = outputVerticesResource_.Get();
+		toVBV.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		toVBV.Transition.StateAfter = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
+		toVBV.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		commandList->ResourceBarrier(1, &toVBV);
+	}
+
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
@@ -163,7 +234,7 @@ namespace EwanEngine {
 		ModelData modelData = LoadModelFile(directoryPath, filename);
 		rootNode_ = modelData.rootNode;
 		skeleton_ = CreateSkeleton(rootNode_);
-		hasSkeleton_ = !modelData.skinClusterData.empty(); // ★ここを条件付きに変更
+		hasSkeleton_ = !modelData.skinClusterData.empty();
 
 		if (hasSkeleton_) {
 			skinCluster_ = CreateSkinCluster(skeleton_, modelData);
@@ -187,6 +258,10 @@ namespace EwanEngine {
 		VertexData* vertexData = nullptr;
 		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
 		std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * vertexCount);
+
+		if (hasSkeleton_) {
+			InitializeComputeSkinning();
+		}
 
 		CreateIndexResource(modelData);
 
@@ -634,7 +709,7 @@ namespace EwanEngine {
 		if (hasSkeleton_) {
 			EwanEngine::Update(skeleton_);
 			EwanEngine::Update(skinCluster_, skeleton_);
-
+			DispatchSkinning();
 			worldTransform.TransferMatrix(worldTransform.matWorld_);
 		} else {
 			UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
@@ -666,12 +741,14 @@ namespace EwanEngine {
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
-		PipelineType pipelineType;
+		/*PipelineType pipelineType;
 		if (hasSkeleton_) {
 			pipelineType = PipelineType::kSkinning;
 		} else {
 			pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
-		}
+		}*/
+
+		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
 
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
@@ -688,7 +765,7 @@ namespace EwanEngine {
 			dummySpotLight_->data->active = 0;
 		}
 
-		if (hasSkeleton_) {
+		/*if (hasSkeleton_) {
 			D3D12_VERTEX_BUFFER_VIEW vbvs[2] = {
 				vertexBufferView,
 				skinCluster_.influenceBufferView
@@ -696,7 +773,11 @@ namespace EwanEngine {
 			commandList->IASetVertexBuffers(0, 2, vbvs);
 		} else {
 			commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-		}
+		}*/
+
+		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
+		commandList->IASetVertexBuffers(0, 1, &vbv);
+
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
 		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
@@ -729,14 +810,16 @@ namespace EwanEngine {
 		// 環境マップ用SRV
 		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
 
-		if (hasSkeleton_) {
-			// kSkinning: 8番=MatrixPalette, 9番=環境マップ
-			commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
-			commandList->SetGraphicsRootDescriptorTable(9, envHandle);
-		} else {
-			// kObject3d / kCloth3d: 8番=環境マップ
-			commandList->SetGraphicsRootDescriptorTable(8, envHandle);
-		}
+		//if (hasSkeleton_) {
+		//	// kSkinning: 8番=MatrixPalette, 9番=環境マップ
+		//	commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
+		//	commandList->SetGraphicsRootDescriptorTable(9, envHandle);
+		//} else {
+		//	// kObject3d / kCloth3d: 8番=環境マップ
+		//	commandList->SetGraphicsRootDescriptorTable(8, envHandle);
+		//}
+
+		commandList->SetGraphicsRootDescriptorTable(8, envHandle);
 
 		if (indexCount_ > 0) {
 			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
@@ -769,6 +852,10 @@ namespace EwanEngine {
 	void Model::Finalize() {
 		dummyPointLight_.reset();
 		dummySpotLight_.reset();
+	}
+
+	void Model::Cleanup() {
+		skinCluster_.Finalize();
 	}
 
 
@@ -1154,4 +1241,5 @@ namespace EwanEngine {
 
 		return materialData;
 	}
+
 }

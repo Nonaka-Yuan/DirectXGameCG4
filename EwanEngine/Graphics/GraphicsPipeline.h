@@ -43,6 +43,9 @@ namespace EwanEngine {
 			return pipelineStates_[static_cast<int>(type)][static_cast<int>(blendMode)].Get();
 		}
 
+		ID3D12RootSignature* GetSkinningComputeRootSignature() const { return skinningComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetSkinningComputePipelineState() const { return skinningComputePipelineState_.Get(); }
+
 		void Finalize();
 
 	private:
@@ -62,6 +65,12 @@ namespace EwanEngine {
 		void CreateSkinningPipeline(ID3D12Device* device);
 		void CreateSkyboxPipeline(ID3D12Device* device);
 		
+		// CS用
+		void CreateSkinningComputePipeline(ID3D12Device* device); // 追加
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> skinningComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> skinningComputePipelineState_;
+
+
 		// 複数持てるように配列にする
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignatures_[static_cast<int>(PipelineType::kCount)];
 	};

@@ -578,12 +578,57 @@ namespace EwanEngine {
 		return resource;
 	}
 
+	Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateUAVBufferResource(size_t sizeInBytes) {
+		D3D12_HEAP_PROPERTIES defaultHeapProperties{};
+		defaultHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT; // ★UPLOADではなくDEFAULT
+
+		D3D12_RESOURCE_DESC resourceDesc{};
+		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		resourceDesc.Width = sizeInBytes;
+		resourceDesc.Height = 1;
+		resourceDesc.DepthOrArraySize = 1;
+		resourceDesc.MipLevels = 1;
+		resourceDesc.SampleDesc.Count = 1;
+		resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS; // ★UAVを許可するフラグ
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
+		HRESULT hr = device_->CreateCommittedResource(
+			&defaultHeapProperties,
+			D3D12_HEAP_FLAG_NONE,
+			&resourceDesc,
+			D3D12_RESOURCE_STATE_COMMON,// ★初期状態
+			nullptr,
+			IID_PPV_ARGS(&resource));
+
+		assert(SUCCEEDED(hr));
+		return resource;
+	}
+
+	void DirectXCommon::CreateBufferUAV(ID3D12Resource* resource, uint32_t uavIndex, UINT numElements, UINT structureByteStride) {
+		D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
+		uavDesc.Format = DXGI_FORMAT_UNKNOWN;
+		uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+		uavDesc.Buffer.FirstElement = 0;
+		uavDesc.Buffer.NumElements = numElements;
+		uavDesc.Buffer.CounterOffsetInBytes = 0;
+		uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
+		uavDesc.Buffer.StructureByteStride = structureByteStride;
+
+		// 第二引数(counter resource)は使わないのでnullptr
+		device_->CreateUnorderedAccessView(resource, nullptr, &uavDesc, GetSrvCPUHandle(uavIndex));
+	}
+
 	void DirectXCommon::Finalize() {
 		if (fenceEvent_) {
 			CloseHandle(fenceEvent_);
 			fenceEvent_ = nullptr;
 		}
-		delete instance;
-		instance = nullptr;
+	}
+	void DirectXCommon::Destroy() {
+		if (instance) {
+			delete instance;
+			instance = nullptr;
+		}
 	}
 }

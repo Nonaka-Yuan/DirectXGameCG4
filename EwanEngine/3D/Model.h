@@ -66,6 +66,10 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
 		std::span<WellForGPU> mappedPalette;
 		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
+		void Finalize() {
+			paletteResource.Reset();
+			influenceResource.Reset();
+		}
 	};
 
 	struct ModelData {
@@ -217,6 +221,7 @@ namespace EwanEngine {
 		uint32_t GetClothDiv() const { return clothDiv_; }
 
 		static void Finalize();
+		void Cleanup();
 
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
@@ -288,5 +293,22 @@ namespace EwanEngine {
 		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
 
 		uint32_t environmentTextureHandle_ = 0;
+
+		// Compute Skinning用
+		uint32_t inputVertexSrvIndex_ = 0;
+		uint32_t influenceSrvIndex_ = 0;
+		D3D12_GPU_DESCRIPTOR_HANDLE inputVertexSrvHandle_{};
+		D3D12_GPU_DESCRIPTOR_HANDLE influenceSrvHandle_{};
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> outputVerticesResource_;
+		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};
+		uint32_t outputUavIndex_ = 0;
+
+		struct SkinningInformation { uint32_t numVertices; };
+		Microsoft::WRL::ComPtr<ID3D12Resource> skinningInfoResource_;
+		SkinningInformation* skinningInfoData_ = nullptr;
+
+		void InitializeComputeSkinning();
+		void DispatchSkinning();
 	};
 }

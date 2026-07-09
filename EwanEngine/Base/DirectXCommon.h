@@ -31,6 +31,7 @@ namespace EwanEngine {
 		// 初期化と終了
 		void Initialize(int32_t width, int32_t height);
 		void Finalize(); // フェンスイベントの解放など
+		static void Destroy();
 
 		// 描画前後の定型処理
 		void PreDraw();
@@ -52,6 +53,9 @@ namespace EwanEngine {
 		);
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> CreateBufferResource(size_t sizeInBytes);
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVBufferResource(size_t sizeInBytes);
+		void CreateBufferUAV(ID3D12Resource* resource, uint32_t uavIndex, UINT numElements, UINT structureByteStride);
 
 		// 各種Getter（他のクラスがリソースを作る時に使う）
 		Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() const { return device_.Get(); }

@@ -73,6 +73,8 @@ namespace EwanEngine {
 		CreateParticle2DPipeline(device);
 		CreateSkinningPipeline(device);
 		CreateSkyboxPipeline(device);
+
+		CreateSkinningComputePipeline(device);
 	}
 
 	void GraphicsPipeline::Finalize() {
@@ -935,6 +937,51 @@ namespace EwanEngine {
 		hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
 		assert(SUCCEEDED(hr));
 		pipelineStates_[static_cast<int>(PipelineType::kSkybox)][static_cast<int>(BlendMode::kNormal)].Attach(pipelineState);
+	}
+
+	void GraphicsPipeline::CreateSkinningComputePipeline(ID3D12Device* device) {
+		auto shaderCompiler = ShaderCompiler::GetInstance();
+		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/Skinning.CS.hlsl", L"cs_6_0");
+
+		// RootSignature: t0(MatrixPalette), t1(InputVertices), t2(Influences), u0(OutputVertices), b0(SkinningInformation)
+		D3D12_DESCRIPTOR_RANGE ranges[4] = {};
+		ranges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t0
+		ranges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t1
+		ranges[2] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t2
+		ranges[3] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
+
+		D3D12_ROOT_PARAMETER rootParameters[5] = {};
+		for (int i = 0; i < 4; ++i) {
+			rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+			rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Computeは常にALL
+			rootParameters[i].DescriptorTable.pDescriptorRanges = &ranges[i];
+			rootParameters[i].DescriptorTable.NumDescriptorRanges = 1;
+		}
+		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; // b0
+		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[4].Descriptor.ShaderRegister = 0;
+
+		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
+		rootSigDesc.NumParameters = _countof(rootParameters);
+		rootSigDesc.pParameters = rootParameters;
+		// Computeは入力アセンブラを使わないのでFlagsは基本無指定でOK
+
+		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
+		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+		assert(SUCCEEDED(hr));
+		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+			IID_PPV_ARGS(&skinningComputeRootSignature_));
+		assert(SUCCEEDED(hr));
+
+		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
+		computePipelineStateDesc.CS = {
+			computeShaderBlob->GetBufferPointer(),
+			computeShaderBlob->GetBufferSize()
+		};
+		computePipelineStateDesc.pRootSignature = skinningComputeRootSignature_.Get();
+
+		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&skinningComputePipelineState_));
+		assert(SUCCEEDED(hr));
 	}
 }
 
