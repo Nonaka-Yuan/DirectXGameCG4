@@ -84,6 +84,9 @@ namespace EwanEngine {
 				pipelineStates_[i][j].Reset();
 			}
 		}
+
+		skinningComputeRootSignature_.Reset();
+		skinningComputePipelineState_.Reset();
 	}
 
 	void GraphicsPipeline::CreateObject3dPipeline(ID3D12Device* device) {

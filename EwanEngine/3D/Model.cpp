@@ -854,11 +854,6 @@ namespace EwanEngine {
 		dummySpotLight_.reset();
 	}
 
-	void Model::Cleanup() {
-		skinCluster_.Finalize();
-	}
-
-
 	// ============================================================
 	// PBD (Position-Based Dynamics) 実装
 	// Verletとの違い：明示的な速度でムーブ → 位置制約射影 → 射影後の位置差分から速度を再計算

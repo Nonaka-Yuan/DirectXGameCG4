@@ -66,10 +66,6 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
 		std::span<WellForGPU> mappedPalette;
 		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
-		void Finalize() {
-			paletteResource.Reset();
-			influenceResource.Reset();
-		}
 	};
 
 	struct ModelData {
@@ -221,7 +217,6 @@ namespace EwanEngine {
 		uint32_t GetClothDiv() const { return clothDiv_; }
 
 		static void Finalize();
-		void Cleanup();
 
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
