@@ -43,6 +43,10 @@ private:
     std::unique_ptr<EwanEngine::Particle2D> windParticleEffect_;
     EwanEngine::Particle2D::Emitter windEmitter_;
 
+    // GPU Particle 動作確認用（Compute Shader更新はまだ未実装）
+    std::unique_ptr<EwanEngine::GPUParticle> gpuParticleTest_;
+
+
     EwanEngine::Input* input_ = nullptr;
     EwanEngine::ObjectColor color_;
 

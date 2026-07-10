@@ -189,6 +189,9 @@
     <ClCompile Include="EwanEngine\Graphics\Skybox.cpp">
       <Filter>EwanEngine\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\2D\GPUParticle.cpp">
+      <Filter>EwanEngine\2D</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="externals\imgui\imconfig.h">
@@ -326,6 +329,9 @@
     <ClInclude Include="EwanEngine\Graphics\Skybox.h">
       <Filter>EwanEngine\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="EwanEngine\2D\GPUParticle.h">
+      <Filter>EwanEngine\2D</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="externals\imgui\LICENSE.txt">
@@ -384,6 +390,12 @@
       <Filter>shaders</Filter>
     </FxCompile>
     <FxCompile Include="shaders\Skinning.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Particle2D.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\GPUParticle.VS.hlsl">
       <Filter>shaders</Filter>
     </FxCompile>
   </ItemGroup>

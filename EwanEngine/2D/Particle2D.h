@@ -53,6 +53,20 @@ namespace EwanEngine {
 			EasingType easingType = EasingType::EaseIn;
 		};
 
+		struct ParticleCS {
+			MyMath::Vector3 translate;
+			MyMath::Vector3 scale;
+			float lifeTime;
+			MyMath::Vector3 velocity;
+			float currentTime;
+			MyMath::Vector4 color;
+		};
+
+		struct PerView {
+			MyMath::Matrix4x4 viewProjection;
+			MyMath::Matrix4x4 billboardMatrix;
+		};
+
 		struct Emitter {
 			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f }; 
 			uint32_t count = 1; // 発生数

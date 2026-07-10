@@ -41,6 +41,13 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     particleEffect_->SetColor({ 1.0f, 1.0f, 1.0f, 0.5f });
     particleEffect_->SetBlendMode(BlendMode::kAdd);
 
+    // ---- GPU Particle 動作確認用 ----
+   // Compute Shaderでの更新はまだ実装していないため、パーティクルは
+   // 1024個ぶんリソースに存在するが、scaleが未初期化(=0扱い)であれば
+   // 画面には何も表示されないのが正しい。まずはPIXでDrawコールと
+   // ルートシグネチャのバインドが正しく発行されているかを確認する。
+    gpuParticleTest_ = GPUParticle::Create(textureHandle_);
+
     emitter_.count = 4;
     emitter_.frequency = 0.05f;
     emitter_.minVelocity = { 0.0f, 0.0f, 0.0f };
@@ -166,6 +173,11 @@ void Player::Update() {
         particleEffect_->Update();
     }
 
+    // ---- GPU Particle 更新(現状はPerViewの下地更新のみ、実際の運動計算は未実装) ----
+    if (gpuParticleTest_) {
+        gpuParticleTest_->Update();
+    }
+
     if (ringEffect_) {
         ringEffect_->SetPosition(GetWorldPosition());
 
@@ -263,35 +275,40 @@ void Player::Draw(const Camera& camera) {
 
 #ifdef _DEBUG
 
-    if (model_) {
+    /*if (model_) {
         model_->DrawSkeleton(worldTransform_);
-    }
+    }*/
 
-    Particle2D::DrawDebugEmitter(emitter_);
-    Particle2D::DrawDebugAccelerationField(accelerationField_);
+    //Particle2D::DrawDebugEmitter(emitter_);
+    //Particle2D::DrawDebugAccelerationField(accelerationField_);
 
-    ClothUtility::DrawDebugWindField(clothWindField_, clothWorldTransform_.matWorld_, windEmitter_);
+    //ClothUtility::DrawDebugWindField(clothWindField_, clothWorldTransform_.matWorld_, windEmitter_);
 #endif
 }
 
 void Player::DrawParticle(const Camera& camera) {
-    if (particleEffect_) {
+   /* if (particleEffect_) {
         particleEffect_->Draw(camera);
-    }
+    }*/
 
     // 風パーティクルは isActive に関わらず描画
     if (windParticleEffect_) {
         windParticleEffect_->Draw(camera);
     }
 
+    // GPU Particle 動作確認用の描画
+    if (gpuParticleTest_) {
+        gpuParticleTest_->Draw(camera);
+    }
+
     // リングエフェクトもパーティクルと同じタイミングで描画
-    if (ringEffect_) {
+    /*if (ringEffect_) {
         ringEffect_->Draw(camera);
     }
 
 	if (cylinderEffect_) {
 		cylinderEffect_->Draw(camera);
-	}
+	}*/
 }
 
 Vector3 Player::GetWorldPosition() {

@@ -17,7 +17,7 @@ GameScene::~GameScene() {
 void GameScene::Initialize() {
 	debugCamera_.Initialize();
 	camera_.Initialize();
-	camera_.translation_.y = 5.0f;
+	camera_.translation_.y = 0.0f;
 
 	// テクスチャ読み込み
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
@@ -65,7 +65,7 @@ void GameScene::Initialize() {
 
 	// プレイヤーの生成と初期化
 	player_ = std::make_unique<Player>();
-	player_->Initialize(playerModel_.get(), &camera_, { 0.0f, 0.0f, 50.0f });
+	player_->Initialize(playerModel_.get(), &camera_, { 0.0f, 0.0f, 0.0f });
 
 	// スカイドームの生成
 	skyDome_ = std::make_unique<SkyDome>();
@@ -192,7 +192,7 @@ void GameScene::Draw() {
 	// 3Dモデル描画前処理
 	Model::PreDraw();
 
-	skybox_->Draw(camera_);
+	/*skybox_->Draw(camera_);*/
 	/*skyDome_->Draw(camera_);*/
 
 	// プレイヤー描画

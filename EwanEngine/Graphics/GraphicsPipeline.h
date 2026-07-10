@@ -12,6 +12,7 @@ namespace EwanEngine {
 		kParticle2D,  // 2Dパーティクル用
 		kSkinning,    // スキニング用
 		kSkybox,      // スカイボックス用
+		kGPUParticle, // GPU(Compute Shader)パーティクル用
 		kCount        // 種類の数
 	};
 
@@ -64,7 +65,8 @@ namespace EwanEngine {
 		void CreateParticle2DPipeline(ID3D12Device* device);
 		void CreateSkinningPipeline(ID3D12Device* device);
 		void CreateSkyboxPipeline(ID3D12Device* device);
-		
+		void CreateGPUParticlePipeline(ID3D12Device* device);
+
 		// CS用
 		void CreateSkinningComputePipeline(ID3D12Device* device); // 追加
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> skinningComputeRootSignature_;

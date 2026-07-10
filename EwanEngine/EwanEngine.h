@@ -11,6 +11,7 @@
 #include "EwanEngine\3D\Primitive.h"
 #include "EwanEngine\2D\Sprite.h"
 #include "EwanEngine\2D\Particle2D.h"
+#include "EwanEngine\2D\GPUParticle.h"
 #include "EwanEngine\Graphics\TextureManager.h"
 #include "EwanEngine\Graphics\Skybox.h"
 #include "EwanEngine\Debug\ImGuiManager.h"

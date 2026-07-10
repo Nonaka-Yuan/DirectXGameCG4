@@ -1,0 +1,167 @@
+#include "GPUParticle.h"
+#include "base/DirectXCommon.h"
+#include "Graphics/TextureManager.h"
+#include <cassert>
+
+using namespace MyMath;
+
+namespace EwanEngine {
+
+	std::unique_ptr<GPUParticle> GPUParticle::Create(uint32_t textureHandle) {
+		auto particle = std::make_unique<GPUParticle>();
+		particle->Initialize(textureHandle);
+		return particle;
+	}
+
+	void GPUParticle::Initialize(uint32_t textureHandle) {
+		textureHandle_ = textureHandle;
+
+		CreateVertexResource();
+		CreateParticleResource();
+		CreateParticleUAV();
+		CreateParticleSRV();
+		CreatePerViewResource();
+		CreateMaterialResource();
+	}
+
+	void GPUParticle::CreateVertexResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount_);
+		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
+		vertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount_;
+		vertexBufferView_.StrideInBytes = sizeof(VertexData);
+
+		VertexData* vertexData = nullptr;
+		vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+
+		// インデックスバッファを使わないので、2枚の三角形を6頂点で直接並べる
+		// (0,1,2) と (1,3,2) の並びと同じ
+		vertexData[0].position = { -0.5f,  0.5f, 0.0f, 1.0f }; vertexData[0].texcoord = { 0.0f, 1.0f };
+		vertexData[1].position = { -0.5f, -0.5f, 0.0f, 1.0f }; vertexData[1].texcoord = { 0.0f, 0.0f };
+		vertexData[2].position = { 0.5f,  0.5f, 0.0f, 1.0f }; vertexData[2].texcoord = { 1.0f, 1.0f };
+
+		vertexData[3].position = { -0.5f, -0.5f, 0.0f, 1.0f }; vertexData[3].texcoord = { 0.0f, 0.0f };
+		vertexData[4].position = { 0.5f, -0.5f, 0.0f, 1.0f }; vertexData[4].texcoord = { 1.0f, 0.0f };
+		vertexData[5].position = { 0.5f,  0.5f, 0.0f, 1.0f }; vertexData[5].texcoord = { 1.0f, 1.0f };
+
+		vertexResource_->Unmap(0, nullptr);
+	}
+
+	void GPUParticle::CreateParticleResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		// DEFAULTヒープ + UAV許可フラグ。CPUから直接Mapはできない。
+		// 今回は「描画パイプラインが通るか」の確認が目的なので、初期データの
+		// アップロード（Upload->Copy）やCompute Shaderでの初期化はまだ行わない。
+		// scaleが0（未初期化域はCOMMON状態のゼロクリアに依存）の場合は
+		// 何も見えなくて正しい。
+		particleResource_ = dxCommon->CreateUAVBufferResource(sizeof(Particle) * kMaxParticleCount);
+	}
+
+	void GPUParticle::CreateParticleUAV() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		particleUavIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferUAV(
+			particleResource_.Get(),
+			particleUavIndex_,
+			kMaxParticleCount,
+			sizeof(Particle)
+		);
+	}
+
+	void GPUParticle::CreateParticleSRV() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		particleSrvIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferSRV(
+			particleResource_.Get(),
+			particleSrvIndex_,
+			kMaxParticleCount,
+			sizeof(Particle)
+		);
+
+		particleSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(particleSrvIndex_);
+	}
+
+	void GPUParticle::CreatePerViewResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		perViewResource_ = dxCommon->CreateBufferResource(sizeof(PerView));
+		perViewResource_->Map(0, nullptr, reinterpret_cast<void**>(&perViewData_));
+
+		perViewData_->viewProjection = MakeIdentity4x4();
+		perViewData_->billboardMatrix = MakeIdentity4x4();
+	}
+
+	void GPUParticle::CreateMaterialResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		materialResource_ = dxCommon->CreateBufferResource(sizeof(Material));
+		materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
+
+		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		materialData_->uvTransform = MakeIdentity4x4();
+	}
+
+	void GPUParticle::UpdatePerViewData(const Camera& camera) {
+		if (perViewData_ == nullptr) {
+			return;
+		}
+
+		perViewData_->viewProjection = Multiply(camera.matView, camera.matProjection);
+
+		// Particle2D::MakeWVPのビルボード抽出と同じロジック
+		// (View行列の回転成分だけを取り出したもの)
+		Matrix4x4 billboard = MakeIdentity4x4();
+		billboard.m[0][0] = camera.matView.m[0][0];
+		billboard.m[0][1] = camera.matView.m[1][0];
+		billboard.m[0][2] = camera.matView.m[2][0];
+
+		billboard.m[1][0] = camera.matView.m[0][1];
+		billboard.m[1][1] = camera.matView.m[1][1];
+		billboard.m[1][2] = camera.matView.m[2][1];
+
+		billboard.m[2][0] = camera.matView.m[0][2];
+		billboard.m[2][1] = camera.matView.m[1][2];
+		billboard.m[2][2] = camera.matView.m[2][2];
+
+		perViewData_->billboardMatrix = billboard;
+	}
+
+	void GPUParticle::Update() {
+		// TODO: ここでCompute Shaderをディスパッチしてパーティクルの位置・速度・
+		// 経過時間を更新する（次のステップで実装予定）。
+		// 現段階では何もしない。
+	}
+
+	void GPUParticle::Draw(const Camera& camera) {
+		UpdatePerViewData(camera);
+
+		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+
+		commandList->SetGraphicsRootSignature(
+			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kGPUParticle)
+		);
+		commandList->SetPipelineState(
+			GraphicsPipeline::GetInstance()->GetPipelineState(PipelineType::kGPUParticle, blendMode_)
+		);
+
+		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
+		// インデックスバッファは使わない
+
+		commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootDescriptorTable(1, particleSrvHandleGPU_);
+
+		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_);
+		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);
+
+		commandList->SetGraphicsRootConstantBufferView(3, perViewResource_->GetGPUVirtualAddress());
+
+		// 更新はまだ行っていないので、Resource内に存在する分すべて（kMaxParticleCount個）を描画する。
+		// Scaleが0（未初期化）であれば何も見えないのが正しい。
+		commandList->DrawInstanced(vertexCount_, kMaxParticleCount, 0, 0);
+	}
+}
