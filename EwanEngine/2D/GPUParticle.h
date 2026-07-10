@@ -22,15 +22,18 @@ namespace EwanEngine {
 		};
 
 		// GPU側のStructuredBuffer<Particle>と1:1でレイアウトを合わせること。
-		// HLSLのパッキングルール（16バイト境界をまたぐ変数は押し出される）に合わせて
-		// pad0を明示的に入れている。
+		//
+		// 注意: cbuffer(定数バッファ)と違い、StructuredBufferの要素として使う
+		// 構造体には「16バイト境界をまたぐ変数は押し出す」というパッキングルールは
+		// 適用されない。C言語のようにそのまま詰めて並べられる（タイトパッキング）。
+		// そのためpaddingは不要。
 		struct Particle {
 			MyMath::Vector3 translate;   // offset 0  (12)
-			MyMath::Vector3 scale;       // offset 16 (12)
-			float lifeTime = 0.0f;       // offset 28 (4)  -> 32
-			MyMath::Vector3 velocity;    // offset 32 (12)
-			float currentTime = 0.0f;    // offset 44 (4)  -> 48
-			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f }; // offset 48 (16) -> 64
+			MyMath::Vector3 scale;       // offset 12 (12)
+			float lifeTime = 0.0f;       // offset 24 (4)
+			MyMath::Vector3 velocity;    // offset 28 (12)
+			float currentTime = 0.0f;    // offset 40 (4)
+			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f }; // offset 44 (16) -> 60
 		};
 		static_assert(sizeof(Particle) == 60, "GPUParticle::Particle のレイアウトがHLSL側と一致していません");
 
@@ -71,6 +74,10 @@ namespace EwanEngine {
 		void CreatePerViewResource();
 		void CreateMaterialResource();
 
+		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを1回だけ
+		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
+		void InitializeParticlesOnGPU();
+
 		void UpdatePerViewData(const Camera& camera);
 
 	private:
@@ -85,8 +92,9 @@ namespace EwanEngine {
 
 		// パーティクル本体（DEFAULTヒープ、UAV+SRV両対応）
 		Microsoft::WRL::ComPtr<ID3D12Resource> particleResource_;
-		uint32_t particleUavIndex_ = 0; // 将来のCompute Shader更新用（u0）
+		uint32_t particleUavIndex_ = 0; // GPU初期化Compute Shader用（u0）。将来の毎フレーム更新にも流用予定
 		uint32_t particleSrvIndex_ = 0; // VSからの読み取り用（t0）
+		D3D12_GPU_DESCRIPTOR_HANDLE particleUavHandleGPU_{};
 		D3D12_GPU_DESCRIPTOR_HANDLE particleSrvHandleGPU_{};
 
 		// PerView（カメラ行列）

@@ -47,6 +47,9 @@ namespace EwanEngine {
 		ID3D12RootSignature* GetSkinningComputeRootSignature() const { return skinningComputeRootSignature_.Get(); }
 		ID3D12PipelineState* GetSkinningComputePipelineState() const { return skinningComputePipelineState_.Get(); }
 
+		ID3D12RootSignature* GetGPUParticleInitComputeRootSignature() const { return gpuParticleInitComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetGPUParticleInitComputePipelineState() const { return gpuParticleInitComputePipelineState_.Get(); }
+
 		void Finalize();
 
 	private:
@@ -71,6 +74,11 @@ namespace EwanEngine {
 		void CreateSkinningComputePipeline(ID3D12Device* device); // 追加
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> skinningComputeRootSignature_;
 		Microsoft::WRL::ComPtr<ID3D12PipelineState> skinningComputePipelineState_;
+
+		// GPUParticle初期化用CS
+		void CreateGPUParticleInitComputePipeline(ID3D12Device* device);
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> gpuParticleInitComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> gpuParticleInitComputePipelineState_;
 
 
 		// 複数持てるように配列にする

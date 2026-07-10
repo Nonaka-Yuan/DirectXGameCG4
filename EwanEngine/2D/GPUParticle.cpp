@@ -22,6 +22,10 @@ namespace EwanEngine {
 		CreateParticleSRV();
 		CreatePerViewResource();
 		CreateMaterialResource();
+
+		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
+		// 初期値を設定する。main loop開始前（Initialize内）で1回だけ実行すればよい。
+		InitializeParticlesOnGPU();
 	}
 
 	void GPUParticle::CreateVertexResource() {
@@ -69,6 +73,8 @@ namespace EwanEngine {
 			kMaxParticleCount,
 			sizeof(Particle)
 		);
+
+		particleUavHandleGPU_ = dxCommon->GetSrvGPUHandle(particleUavIndex_);
 	}
 
 	void GPUParticle::CreateParticleSRV() {
@@ -103,6 +109,49 @@ namespace EwanEngine {
 
 		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData_->uvTransform = MakeIdentity4x4();
+	}
+
+	void GPUParticle::InitializeParticlesOnGPU() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* commandList = dxCommon->GetCommandList();
+
+		// COMMON -> UNORDERED_ACCESS
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = particleResource_.Get();
+		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		commandList->ResourceBarrier(1, &barrier);
+
+		commandList->SetComputeRootSignature(
+			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputeRootSignature()
+		);
+		commandList->SetPipelineState(
+			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputePipelineState()
+		);
+
+		// PreDraw()より前（メインループ開始前）に呼ばれるため、まだ
+		// ディスクリプタヒープがコマンドリストにセットされていない。
+		// SetComputeRootDescriptorTableの前に明示的にセットしておく。
+		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+
+		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);
+
+		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
+		commandList->Dispatch(1, 1, 1);
+
+		// UAV書き込み完了を保証してから状態遷移する
+		D3D12_RESOURCE_BARRIER uavBarrier{};
+		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarrier.UAV.pResource = particleResource_.Get();
+		commandList->ResourceBarrier(1, &uavBarrier);
+
+		// UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（VSからSRVとして読むため）
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		commandList->ResourceBarrier(1, &barrier);
 	}
 
 	void GPUParticle::UpdatePerViewData(const Camera& camera) {
