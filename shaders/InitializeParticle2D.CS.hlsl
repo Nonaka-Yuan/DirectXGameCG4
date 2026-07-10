@@ -20,7 +20,7 @@ void main( uint3 DTid : SV_DispatchThreadID ) {
     uint particleIndex = DTid.x;
     if (particleIndex < kMaxParticles) {
         gParticles[particleIndex] = (Particle) 0;
-        gParticles[particleIndex].scale = float3(0.5f, 0.5f, 0.5f);
+        gParticles[particleIndex].scale = float3(1.5f, 1.5f, 1.5f);
         gParticles[particleIndex].color = float4(1.0f, 1.0f, 1.0f,1.0f);
     }
     

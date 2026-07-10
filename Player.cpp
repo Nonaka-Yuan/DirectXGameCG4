@@ -259,9 +259,9 @@ void Player::Update() {
 void Player::Draw(const Camera& camera) {
     /*bodyPartsManager_.Draw(camera);*/
 
-    if (model_) {
+    /*if (model_) {
         model_->Draw(worldTransform_, camera);
-    }
+    }*/
 
     //if (clothModel_) {
     //    if (clothSimData_.drawPolygon) {
