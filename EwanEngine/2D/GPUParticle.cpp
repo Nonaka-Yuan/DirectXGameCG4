@@ -23,6 +23,8 @@ namespace EwanEngine {
 		CreatePerViewResource();
 		CreateMaterialResource();
 		CreateEmitterResource();
+		CreatePerFrameResource();
+		CreateFreeCounterResource();
 
 		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
 		// 初期値を設定する。main loop開始前（Initialize内）で1回だけ実行すればよい。
@@ -127,18 +129,49 @@ namespace EwanEngine {
 		emitterData_->emit = 0;
 	}
 
+	void GPUParticle::CreatePerFrameResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		perFrameResource_ = dxCommon->CreateBufferResource(sizeof(PerFrame));
+		perFrameResource_->Map(0, nullptr, reinterpret_cast<void**>(&perFrameData_));
+
+		perFrameData_->time = 0.0f;
+		perFrameData_->deltaTime = kDeltaTime;
+	}
+
+	void GPUParticle::CreateFreeCounterResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		// int32_t 1個分、DEFAULTヒープ + UAV許可フラグ
+		freeCounterResource_ = dxCommon->CreateUAVBufferResource(sizeof(int32_t));
+
+		freeCounterUavIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferUAV(
+			freeCounterResource_.Get(),
+			freeCounterUavIndex_,
+			1,
+			sizeof(int32_t)
+		);
+		freeCounterUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeCounterUavIndex_);
+	}
+
 	void GPUParticle::InitializeParticlesOnGPU() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
-		// COMMON -> UNORDERED_ACCESS
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = particleResource_.Get();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		commandList->ResourceBarrier(1, &barrier);
+		// COMMON -> UNORDERED_ACCESS（gParticles, gFreeCounter 両方）
+		D3D12_RESOURCE_BARRIER barriers[2] = {};
+		barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barriers[0].Transition.pResource = particleResource_.Get();
+		barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+		barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+
+		barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barriers[1].Transition.pResource = freeCounterResource_.Get();
+		barriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+		barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		commandList->ResourceBarrier(2, barriers);
 
 		commandList->SetComputeRootSignature(
 			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputeRootSignature()
@@ -153,7 +186,8 @@ namespace EwanEngine {
 		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
-		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);
+		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);    // u0
+		commandList->SetComputeRootDescriptorTable(1, freeCounterUavHandleGPU_); // u1
 
 		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
 		commandList->Dispatch(1, 1, 1);
@@ -164,10 +198,11 @@ namespace EwanEngine {
 		uavBarrier.UAV.pResource = particleResource_.Get();
 		commandList->ResourceBarrier(1, &uavBarrier);
 
-		// UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（VSからSRVとして読むため）
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-		commandList->ResourceBarrier(1, &barrier);
+		// gParticles: UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（VSからSRVとして読むため）
+		// gFreeCounter: 今後もCompute Shaderからしか使わないのでUNORDERED_ACCESSのまま維持する
+		barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		commandList->ResourceBarrier(1, &barriers[0]);
 	}
 
 	void GPUParticle::UpdatePerViewData(const Camera& camera) {
@@ -239,8 +274,10 @@ namespace EwanEngine {
 			GraphicsPipeline::GetInstance()->GetEmitParticleComputePipelineState()
 		);
 
-		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress());
-		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_);
+		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress()); // b0
+		commandList->SetComputeRootConstantBufferView(1, perFrameResource_->GetGPUVirtualAddress()); // b1
+		commandList->SetComputeRootDescriptorTable(2, particleUavHandleGPU_); // u0
+		commandList->SetComputeRootDescriptorTable(3, freeCounterUavHandleGPU_); // u1
 
 		// Emitterは1つなのでDispatchは(1,1,1)でよい
 		commandList->Dispatch(1, 1, 1);
@@ -258,6 +295,11 @@ namespace EwanEngine {
 	}
 
 	void GPUParticle::Update() {
+		if (perFrameData_ != nullptr) {
+			perFrameData_->time += kDeltaTime;
+			perFrameData_->deltaTime = kDeltaTime;
+		}
+
 		UpdateEmitterData();
 		EmitParticleOnGPU();
 	}

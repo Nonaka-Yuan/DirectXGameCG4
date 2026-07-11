@@ -9,6 +9,11 @@ struct Particle
 };
 RWStructuredBuffer<Particle> gParticles : register(u0);
 
+// 現在何個射出したか（空いているindex）を管理するカウンター
+RWStructuredBuffer<int> gFreeCounter : register(u1);
+
+static const uint kMaxParticles = 1024;
+
 struct EmitterSphere
 {
     float3 translate;
@@ -55,19 +60,32 @@ class RandomGenerator
 
 // 今回スレッド数は1。複数のEmitterを扱い、同時に処理したいような場合は適宜スレッド数を増やすと良い
 [numthreads(1, 1, 1)]
-void main(uint3 DTid : SV_DispatchThreadID) {
-    if (gEmitter.emit != 0) { // 射出許可が出たので射出
+void main(uint3 DTid : SV_DispatchThreadID)
+{
+    if (gEmitter.emit != 0)
+    { // 射出許可が出たので射出
         RandomGenerator generator;
         generator.seed = (DTid + gPerFrame.time) * gPerFrame.time;
-        for (uint countIndex = 0; countIndex < gEmitter.count; ++countIndex) {
-            // カウント分Particleを射出する
-            gParticles[countIndex].scale = generator.Generate3d();
-            gParticles[countIndex].translate = generator.Generate3d();
-            gParticles[countIndex].lifeTime = generator.Generate1d();
-            gParticles[countIndex].velocity = generator.Generate3d();
-            gParticles[countIndex].color.rgb = generator.Generate3d();
-            gParticles[countIndex].currentTime = generator.Generate1d();
-            gParticles[countIndex].color.a = 1.0f;
+
+        for (uint countIndex = 0; countIndex < gEmitter.count; ++countIndex)
+        {
+            int particleIndex;
+            // gFreeCounter[0]に1を足し、足す前の値をparticleIndexに格納する
+            InterlockedAdd(gFreeCounter[0], 1, particleIndex);
+
+            // 最大数よりもparticleの数が少なければ射出可能
+            if (particleIndex < kMaxParticles)
+            {
+                // Particleの初期化
+                gParticles[particleIndex].scale = generator.Generate3d();
+                gParticles[particleIndex].translate = generator.Generate3d();
+                gParticles[particleIndex].lifeTime = generator.Generate1d();
+                gParticles[particleIndex].velocity = generator.Generate3d();
+                gParticles[particleIndex].color.rgb = generator.Generate3d();
+                gParticles[particleIndex].currentTime = generator.Generate1d();
+                gParticles[particleIndex].color.a = generator.Generate1d();;
+            }
+            // もしすでに溢れていたら、新しく発生させることはできないので、特になにもしない
         }
     }
 }

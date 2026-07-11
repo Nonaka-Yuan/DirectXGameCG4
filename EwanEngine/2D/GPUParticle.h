@@ -47,7 +47,7 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 billboardMatrix;
 		};
 
-		struct PerFrame{
+		struct PerFrame {
 			float time;
 			float deltaTime;
 		};
@@ -85,6 +85,10 @@ namespace EwanEngine {
 		void CreatePerViewResource();
 		void CreateMaterialResource();
 		void CreateEmitterResource();
+		void CreatePerFrameResource();
+
+		// 現在何個射出したか（空いているindex）を管理するカウンター用リソース
+		void CreateFreeCounterResource();
 
 		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを1回だけ
 		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
@@ -99,7 +103,7 @@ namespace EwanEngine {
 
 	private:
 		uint32_t textureHandle_ = 0;
-		BlendMode blendMode_ = BlendMode::kNormal;
+		BlendMode blendMode_ = BlendMode::kAdd;
 
 		uint32_t vertexCount_ = 6; // インデックスバッファを使わず6頂点で1枚の板ポリを構成
 
@@ -125,6 +129,14 @@ namespace EwanEngine {
 		// Emitter（球状射出範囲。CBufferとしてUploadHeapに作成）
 		Microsoft::WRL::ComPtr<ID3D12Resource> emitterResource_;
 		EmitterSphere* emitterData_ = nullptr;
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> perFrameResource_;
+		PerFrame* perFrameData_ = nullptr;
+
+		// FreeCounter（射出済みindexを管理するカウンター。DEFAULTヒープ、UAVのみ）
+		Microsoft::WRL::ComPtr<ID3D12Resource> freeCounterResource_;
+		uint32_t freeCounterUavIndex_ = 0;
+		D3D12_GPU_DESCRIPTOR_HANDLE freeCounterUavHandleGPU_{};
 	};
 
 }

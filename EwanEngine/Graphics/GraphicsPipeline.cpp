@@ -1000,15 +1000,23 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/InitializeParticle2D.CS.hlsl", L"cs_6_0");
 
-		// RootSignature: u0(Particles)
-		D3D12_DESCRIPTOR_RANGE range{};
-		range = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
+		// RootSignature: u0(Particles), u1(FreeCounter)
+		D3D12_DESCRIPTOR_RANGE particleRange{};
+		particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 
-		D3D12_ROOT_PARAMETER rootParameters[1] = {};
+		D3D12_DESCRIPTOR_RANGE freeCounterRange{};
+		freeCounterRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
+
+		D3D12_ROOT_PARAMETER rootParameters[2] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Computeは常にALL
-		rootParameters[0].DescriptorTable.pDescriptorRanges = &range;
+		rootParameters[0].DescriptorTable.pDescriptorRanges = &particleRange;
 		rootParameters[0].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[1].DescriptorTable.pDescriptorRanges = &freeCounterRange;
+		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
@@ -1036,19 +1044,31 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/EmitParticle.CS.hlsl", L"cs_6_0");
 
-		// RootSignature: b0(EmitterSphere, CBV直接), u0(Particles, UAV table)
-		D3D12_DESCRIPTOR_RANGE range{};
-		range = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
+		// RootSignature: b0(EmitterSphere), b1(PerFrame), u0(Particles), u1(FreeCounter)
+		D3D12_DESCRIPTOR_RANGE particleRange{};
+		particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 
-		D3D12_ROOT_PARAMETER rootParameters[2] = {};
+		D3D12_DESCRIPTOR_RANGE freeCounterRange{};
+		freeCounterRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
+
+		D3D12_ROOT_PARAMETER rootParameters[4] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 0; // b0
 
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-		rootParameters[1].DescriptorTable.pDescriptorRanges = &range;
-		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
+		rootParameters[1].Descriptor.ShaderRegister = 1; // b1
+
+		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[2].DescriptorTable.pDescriptorRanges = &particleRange;
+		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[3].DescriptorTable.pDescriptorRanges = &freeCounterRange;
+		rootParameters[3].DescriptorTable.NumDescriptorRanges = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
