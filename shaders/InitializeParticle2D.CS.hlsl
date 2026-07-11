@@ -9,8 +9,7 @@ struct Particle {
 static const uint kMaxParticles = 1024;
 RWStructuredBuffer<Particle> gParticles : register(u0);
 
-struct PerView
-{
+struct PerView {
     float4x4 viewProjection;
     float4x4 billboardMatrix;
 };
@@ -20,8 +19,7 @@ void main( uint3 DTid : SV_DispatchThreadID ) {
     uint particleIndex = DTid.x;
     if (particleIndex < kMaxParticles) {
         gParticles[particleIndex] = (Particle) 0;
-        gParticles[particleIndex].scale = float3(1.5f, 1.5f, 1.5f);
-        gParticles[particleIndex].color = float4(1.0f, 1.0f, 1.0f,1.0f);
+
     }
     
 }

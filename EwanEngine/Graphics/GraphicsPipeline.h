@@ -50,6 +50,9 @@ namespace EwanEngine {
 		ID3D12RootSignature* GetGPUParticleInitComputeRootSignature() const { return gpuParticleInitComputeRootSignature_.Get(); }
 		ID3D12PipelineState* GetGPUParticleInitComputePipelineState() const { return gpuParticleInitComputePipelineState_.Get(); }
 
+		ID3D12RootSignature* GetEmitParticleComputeRootSignature() const { return emitParticleComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetEmitParticleComputePipelineState() const { return emitParticleComputePipelineState_.Get(); }
+
 		void Finalize();
 
 	private:
@@ -79,6 +82,11 @@ namespace EwanEngine {
 		void CreateGPUParticleInitComputePipeline(ID3D12Device* device);
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> gpuParticleInitComputeRootSignature_;
 		Microsoft::WRL::ComPtr<ID3D12PipelineState> gpuParticleInitComputePipelineState_;
+
+		// GPUParticle射出用CS（EmitterSphere + Particles UAV）
+		void CreateEmitParticleComputePipeline(ID3D12Device* device);
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> emitParticleComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> emitParticleComputePipelineState_;
 
 
 		// 複数持てるように配列にする

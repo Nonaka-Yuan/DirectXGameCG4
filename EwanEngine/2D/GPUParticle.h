@@ -12,8 +12,9 @@ namespace EwanEngine {
 	// GPU(Compute Shader)側で更新することを前提としたパーティクルシステム。
 	// Particle2D（CPU側でTransformationMatrixを書き込むインスタンシング方式）とは別系統。
 	//
-	// 現段階では「描画パイプラインが正しく組めているか」の確認のみが目的のため、
-	// Update()での実際のパーティクル運動計算（Compute Shaderディスパッチ）はまだ実装しない。
+	// 現状: EmitterSphereの射出タイミングに応じてEmitParticle.CS.hlslをディスパッチし、
+	// count分のParticleに固定値（scale, translate, color）を書き込むところまで実装済み。
+	// TODO: Particleごとの寿命・速度による移動更新（Update用CS）は未実装。
 	class GPUParticle {
 	public:
 		struct VertexData {
@@ -21,26 +22,34 @@ namespace EwanEngine {
 			MyMath::Vector2 texcoord;
 		};
 
-		// GPU側のStructuredBuffer<Particle>と1:1でレイアウトを合わせること。
-		//
-		// 注意: cbuffer(定数バッファ)と違い、StructuredBufferの要素として使う
-		// 構造体には「16バイト境界をまたぐ変数は押し出す」というパッキングルールは
-		// 適用されない。C言語のようにそのまま詰めて並べられる（タイトパッキング）。
-		// そのためpaddingは不要。
 		struct Particle {
-			MyMath::Vector3 translate;   // offset 0  (12)
-			MyMath::Vector3 scale;       // offset 12 (12)
-			float lifeTime = 0.0f;       // offset 24 (4)
-			MyMath::Vector3 velocity;    // offset 28 (12)
-			float currentTime = 0.0f;    // offset 40 (4)
-			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f }; // offset 44 (16) -> 60
+			MyMath::Vector3 translate;
+			MyMath::Vector3 scale;
+			float lifeTime = 0.0f;
+			MyMath::Vector3 velocity;
+			float currentTime = 0.0f;
+			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		};
 		static_assert(sizeof(Particle) == 60, "GPUParticle::Particle のレイアウトがHLSL側と一致していません");
+
+		struct EmitterSphere {
+			MyMath::Vector3 translate;
+			float radius;
+			uint32_t count;
+			float frequency;
+			float frequencyTime;
+			uint32_t emit;
+		};
 
 		// b0 : PerView（gPerView）
 		struct PerView {
 			MyMath::Matrix4x4 viewProjection;
 			MyMath::Matrix4x4 billboardMatrix;
+		};
+
+		struct PerFrame{
+			float time;
+			float deltaTime;
 		};
 
 		// b0(PS) : Material（描画確認用に最低限だけ用意）
@@ -50,12 +59,14 @@ namespace EwanEngine {
 		};
 
 		static const uint32_t kMaxParticleCount = 1024;
+		static constexpr float kDeltaTime = 1.0f / 60.0f;
 
 		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle);
 		void Initialize(uint32_t textureHandle);
 
-		// TODO: Compute Shaderでのパーティクル更新は未実装。
-		// 現段階ではPerView（カメラ行列）の更新のみ行う。
+		// CPU側: Emitterの射出タイミング更新（frequencyTimeの加算とemitフラグの判定）
+		// GPU側: EmitParticle.CS.hlslをディスパッチし、emitが立っていればcount分のParticleを射出する
+		// TODO: Particleの寿命・速度に応じた移動更新（別のCS）は次のステップで実装予定
 		void Update();
 
 		void Draw(const Camera& camera);
@@ -73,12 +84,18 @@ namespace EwanEngine {
 		void CreateParticleSRV();
 		void CreatePerViewResource();
 		void CreateMaterialResource();
+		void CreateEmitterResource();
 
 		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを1回だけ
 		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
 		void InitializeParticlesOnGPU();
 
 		void UpdatePerViewData(const Camera& camera);
+		void UpdateEmitterData();
+
+		// EmitterSphereのemitフラグを見て、GPU上でcount分のParticleに
+		// 初期値を書き込む（射出処理）Compute Shaderをディスパッチする。
+		void EmitParticleOnGPU();
 
 	private:
 		uint32_t textureHandle_ = 0;
@@ -104,6 +121,10 @@ namespace EwanEngine {
 		// Material（最低限の白色マテリアル）
 		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
 		Material* materialData_ = nullptr;
+
+		// Emitter（球状射出範囲。CBufferとしてUploadHeapに作成）
+		Microsoft::WRL::ComPtr<ID3D12Resource> emitterResource_;
+		EmitterSphere* emitterData_ = nullptr;
 	};
 
 }

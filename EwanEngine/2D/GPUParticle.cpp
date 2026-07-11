@@ -22,6 +22,7 @@ namespace EwanEngine {
 		CreateParticleSRV();
 		CreatePerViewResource();
 		CreateMaterialResource();
+		CreateEmitterResource();
 
 		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
 		// 初期値を設定する。main loop開始前（Initialize内）で1回だけ実行すればよい。
@@ -111,6 +112,21 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	void GPUParticle::CreateEmitterResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+
+		// CBufferとして送るのでUploadHeapに作成する
+		emitterResource_ = dxCommon->CreateBufferResource(sizeof(EmitterSphere));
+		emitterResource_->Map(0, nullptr, reinterpret_cast<void**>(&emitterData_));
+
+		emitterData_->count = 10;
+		emitterData_->frequency = 0.5f;
+		emitterData_->frequencyTime = 0.0f;
+		emitterData_->translate = { 0.0f, 0.0f, 0.0f };
+		emitterData_->radius = 1.0f;
+		emitterData_->emit = 0;
+	}
+
 	void GPUParticle::InitializeParticlesOnGPU() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
@@ -179,10 +195,71 @@ namespace EwanEngine {
 		perViewData_->billboardMatrix = billboard;
 	}
 
+	void GPUParticle::UpdateEmitterData() {
+		if (emitterData_ == nullptr) {
+			return;
+		}
+
+		// δタイムを加算
+		emitterData_->frequencyTime += kDeltaTime;
+
+		// 射出間隔を上回ったら射出許可を出して時間を調整
+		if (emitterData_->frequency <= emitterData_->frequencyTime) {
+			emitterData_->frequencyTime -= emitterData_->frequency;
+			emitterData_->emit = 1;
+		} else {
+			// 射出間隔を上回っていないので、射出許可は出せない
+			emitterData_->emit = 0;
+		}
+	}
+
+	void GPUParticle::EmitParticleOnGPU() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* commandList = dxCommon->GetCommandList();
+
+		// Update()はPreDraw()より前に呼ばれる可能性があるため、念のため
+		// ディスクリプタヒープを明示的にセットしておく（何度呼んでも問題ない）。
+		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+
+		// Draw()の最後にNON_PIXEL_SHADER_RESOURCE状態にしているので、
+		// ここでUNORDERED_ACCESSに戻してから書き込む。
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = particleResource_.Get();
+		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		commandList->ResourceBarrier(1, &barrier);
+
+		commandList->SetComputeRootSignature(
+			GraphicsPipeline::GetInstance()->GetEmitParticleComputeRootSignature()
+		);
+		commandList->SetPipelineState(
+			GraphicsPipeline::GetInstance()->GetEmitParticleComputePipelineState()
+		);
+
+		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress());
+		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_);
+
+		// Emitterは1つなのでDispatchは(1,1,1)でよい
+		commandList->Dispatch(1, 1, 1);
+
+		// UAV書き込み完了を保証してから状態遷移する
+		D3D12_RESOURCE_BARRIER uavBarrier{};
+		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarrier.UAV.pResource = particleResource_.Get();
+		commandList->ResourceBarrier(1, &uavBarrier);
+
+		// UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（Draw()でVSからSRVとして読むため）
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		commandList->ResourceBarrier(1, &barrier);
+	}
+
 	void GPUParticle::Update() {
-		// TODO: ここでCompute Shaderをディスパッチしてパーティクルの位置・速度・
-		// 経過時間を更新する（次のステップで実装予定）。
-		// 現段階では何もしない。
+		UpdateEmitterData();
+		EmitParticleOnGPU();
 	}
 
 	void GPUParticle::Draw(const Camera& camera) {

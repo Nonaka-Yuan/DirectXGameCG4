@@ -398,5 +398,8 @@
     <FxCompile Include="shaders\GPUParticle.VS.hlsl">
       <Filter>shaders</Filter>
     </FxCompile>
+    <FxCompile Include="shaders\EmitParticle.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

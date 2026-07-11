@@ -77,6 +77,7 @@ namespace EwanEngine {
 		CreateGPUParticlePipeline(device);
 		CreateSkinningComputePipeline(device);
 		CreateGPUParticleInitComputePipeline(device);
+		CreateEmitParticleComputePipeline(device);
 	}
 
 	void GraphicsPipeline::Finalize() {
@@ -92,6 +93,9 @@ namespace EwanEngine {
 
 		gpuParticleInitComputeRootSignature_.Reset();
 		gpuParticleInitComputePipelineState_.Reset();
+
+		emitParticleComputeRootSignature_.Reset();
+		emitParticleComputePipelineState_.Reset();
 	}
 
 	void GraphicsPipeline::CreateObject3dPipeline(ID3D12Device* device) {
@@ -1025,6 +1029,46 @@ namespace EwanEngine {
 		computePipelineStateDesc.pRootSignature = gpuParticleInitComputeRootSignature_.Get();
 
 		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&gpuParticleInitComputePipelineState_));
+		assert(SUCCEEDED(hr));
+	}
+
+	void GraphicsPipeline::CreateEmitParticleComputePipeline(ID3D12Device* device) {
+		auto shaderCompiler = ShaderCompiler::GetInstance();
+		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/EmitParticle.CS.hlsl", L"cs_6_0");
+
+		// RootSignature: b0(EmitterSphere, CBV直接), u0(Particles, UAV table)
+		D3D12_DESCRIPTOR_RANGE range{};
+		range = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
+
+		D3D12_ROOT_PARAMETER rootParameters[2] = {};
+		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[0].Descriptor.ShaderRegister = 0; // b0
+
+		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[1].DescriptorTable.pDescriptorRanges = &range;
+		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
+
+		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
+		rootSigDesc.NumParameters = _countof(rootParameters);
+		rootSigDesc.pParameters = rootParameters;
+
+		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
+		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+		assert(SUCCEEDED(hr));
+		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+			IID_PPV_ARGS(&emitParticleComputeRootSignature_));
+		assert(SUCCEEDED(hr));
+
+		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
+		computePipelineStateDesc.CS = {
+			computeShaderBlob->GetBufferPointer(),
+			computeShaderBlob->GetBufferSize()
+		};
+		computePipelineStateDesc.pRootSignature = emitParticleComputeRootSignature_.Get();
+
+		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&emitParticleComputePipelineState_));
 		assert(SUCCEEDED(hr));
 	}
 
