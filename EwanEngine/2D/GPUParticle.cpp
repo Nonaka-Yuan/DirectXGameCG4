@@ -122,7 +122,7 @@ namespace EwanEngine {
 		emitterResource_->Map(0, nullptr, reinterpret_cast<void**>(&emitterData_));
 
 		emitterData_->count = 10;
-		emitterData_->frequency = 0.5f;
+		emitterData_->frequency = 0.1f;
 		emitterData_->frequencyTime = 0.0f;
 		emitterData_->translate = { 0.0f, 0.0f, 0.0f };
 		emitterData_->radius = 1.0f;
@@ -249,23 +249,7 @@ namespace EwanEngine {
 	}
 
 	void GPUParticle::EmitParticleOnGPU() {
-		auto* dxCommon = DirectXCommon::GetInstance();
-		auto* commandList = dxCommon->GetCommandList();
-
-		// Update()はPreDraw()より前に呼ばれる可能性があるため、念のため
-		// ディスクリプタヒープを明示的にセットしておく（何度呼んでも問題ない）。
-		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
-		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
-
-		// Draw()の最後にNON_PIXEL_SHADER_RESOURCE状態にしているので、
-		// ここでUNORDERED_ACCESSに戻してから書き込む。
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = particleResource_.Get();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		commandList->ResourceBarrier(1, &barrier);
+		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		commandList->SetComputeRootSignature(
 			GraphicsPipeline::GetInstance()->GetEmitParticleComputeRootSignature()
@@ -281,11 +265,58 @@ namespace EwanEngine {
 
 		// Emitterは1つなのでDispatchは(1,1,1)でよい
 		commandList->Dispatch(1, 1, 1);
+	}
 
-		// UAV書き込み完了を保証してから状態遷移する
+	void GPUParticle::UpdateParticleOnGPU() {
+		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+
+		commandList->SetComputeRootSignature(
+			GraphicsPipeline::GetInstance()->GetUpdateParticleComputeRootSignature()
+		);
+		commandList->SetPipelineState(
+			GraphicsPipeline::GetInstance()->GetUpdateParticleComputePipelineState()
+		);
+
+		commandList->SetComputeRootConstantBufferView(0, perFrameResource_->GetGPUVirtualAddress()); // b1
+		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_); // u0
+
+		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
+		commandList->Dispatch(1, 1, 1);
+	}
+
+	void GPUParticle::DispatchParticleComputeShaders() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* commandList = dxCommon->GetCommandList();
+
+		// Update()はPreDraw()より前に呼ばれる可能性があるため、念のため
+		// ディスクリプタヒープを明示的にセットしておく（何度呼んでも問題ない）。
+		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+
+		// Draw()の最後にNON_PIXEL_SHADER_RESOURCE状態にしているので、
+		// EmitParticle→UpdateParticleの両方を実行する間だけUNORDERED_ACCESSに戻す。
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = particleResource_.Get();
+		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		commandList->ResourceBarrier(1, &barrier);
+
+		EmitParticleOnGPU();
+
+		// EmitParticleの書き込みが終わってからUpdateParticleが読み書きするように
+		// 依存関係を設定する。同じ状態(UNORDERED_ACCESS)のままなのでTransitionでは
+		// 対応できず、UAV専用のバリアで明示する必要がある。
 		D3D12_RESOURCE_BARRIER uavBarrier{};
 		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
 		uavBarrier.UAV.pResource = particleResource_.Get();
+		commandList->ResourceBarrier(1, &uavBarrier);
+
+		UpdateParticleOnGPU();
+
+		// UpdateParticleの書き込み完了を保証してから読み取り状態に戻す
 		commandList->ResourceBarrier(1, &uavBarrier);
 
 		// UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（Draw()でVSからSRVとして読むため）
@@ -301,7 +332,7 @@ namespace EwanEngine {
 		}
 
 		UpdateEmitterData();
-		EmitParticleOnGPU();
+		DispatchParticleComputeShaders();
 	}
 
 	void GPUParticle::Draw(const Camera& camera) {

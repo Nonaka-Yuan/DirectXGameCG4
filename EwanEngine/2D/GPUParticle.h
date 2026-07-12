@@ -12,9 +12,8 @@ namespace EwanEngine {
 	// GPU(Compute Shader)側で更新することを前提としたパーティクルシステム。
 	// Particle2D（CPU側でTransformationMatrixを書き込むインスタンシング方式）とは別系統。
 	//
-	// 現状: EmitterSphereの射出タイミングに応じてEmitParticle.CS.hlslをディスパッチし、
-	// count分のParticleに固定値（scale, translate, color）を書き込むところまで実装済み。
-	// TODO: Particleごとの寿命・速度による移動更新（Update用CS）は未実装。
+	// 現状: EmitterSphereの射出タイミングに応じてEmitParticle.CS.hlslで射出し、
+	// 続けてUpdateParticle.CS.hlslでtranslate移動・寿命に応じたalpha減衰を行うところまで実装済み。
 	class GPUParticle {
 	public:
 		struct VertexData {
@@ -65,8 +64,8 @@ namespace EwanEngine {
 		void Initialize(uint32_t textureHandle);
 
 		// CPU側: Emitterの射出タイミング更新（frequencyTimeの加算とemitフラグの判定）
-		// GPU側: EmitParticle.CS.hlslをディスパッチし、emitが立っていればcount分のParticleを射出する
-		// TODO: Particleの寿命・速度に応じた移動更新（別のCS）は次のステップで実装予定
+		// GPU側: EmitParticle.CS.hlsl（射出） → UpdateParticle.CS.hlsl（移動・寿命更新）を
+		//        UAVバリアを挟んで連続ディスパッチする
 		void Update();
 
 		void Draw(const Camera& camera);
@@ -100,6 +99,15 @@ namespace EwanEngine {
 		// EmitterSphereのemitフラグを見て、GPU上でcount分のParticleに
 		// 初期値を書き込む（射出処理）Compute Shaderをディスパッチする。
 		void EmitParticleOnGPU();
+
+		// Particleごとのtranslate/currentTime/alphaを更新する（移動処理）
+		// Compute Shaderをディスパッチする。
+		void UpdateParticleOnGPU();
+
+		// EmitParticle→UAVバリア→UpdateParticle の順でディスパッチする。
+		// gParticlesはUNORDERED_ACCESS状態のまま2つのCSで連続して読み書きするため、
+		// 状態遷移(Transition)は最初と最後の1回ずつで済み、間はUAVバリアのみでよい。
+		void DispatchParticleComputeShaders();
 
 	private:
 		uint32_t textureHandle_ = 0;

@@ -80,7 +80,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
                 gParticles[particleIndex].scale = generator.Generate3d();
                 gParticles[particleIndex].translate = generator.Generate3d();
                 gParticles[particleIndex].lifeTime = generator.Generate1d();
-                gParticles[particleIndex].velocity = generator.Generate3d();
+                gParticles[particleIndex].velocity = (generator.Generate3d() - 0.5f) * 0.05f; // -0.025〜0.025、全方位
                 gParticles[particleIndex].color.rgb = generator.Generate3d();
                 gParticles[particleIndex].currentTime = generator.Generate1d();
                 gParticles[particleIndex].color.a = generator.Generate1d();;
