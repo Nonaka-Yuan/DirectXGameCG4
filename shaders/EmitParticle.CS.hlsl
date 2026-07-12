@@ -9,8 +9,10 @@ struct Particle
 };
 RWStructuredBuffer<Particle> gParticles : register(u0);
 
-// 現在何個射出したか（空いているindex）を管理するカウンター
-RWStructuredBuffer<int> gFreeCounter : register(u1);
+// FreeListの現在位置（スタックポインタ）
+RWStructuredBuffer<int> gFreeListIndex : register(u1);
+// 死んでいる（未使用の）ParticleのIndexを積んでおくスタック本体
+RWStructuredBuffer<uint> gFreeList : register(u2);
 
 static const uint kMaxParticles = 1024;
 
@@ -69,23 +71,32 @@ void main(uint3 DTid : SV_DispatchThreadID)
 
         for (uint countIndex = 0; countIndex < gEmitter.count; ++countIndex)
         {
-            int particleIndex;
-            // gFreeCounter[0]に1を足し、足す前の値をparticleIndexに格納する
-            InterlockedAdd(gFreeCounter[0], 1, particleIndex);
+            int freeListIndex;
+            // FreeListのIndexを1つ前に設定し、現在のIndexを取得する
+            InterlockedAdd(gFreeListIndex[0], -1, freeListIndex);
 
-            // 最大数よりもparticleの数が少なければ射出可能
-            if (particleIndex < kMaxParticles)
+            if (0 <= freeListIndex && freeListIndex < (int) kMaxParticles)
             {
-                // Particleの初期化
+                uint particleIndex = gFreeList[freeListIndex];
+
+                // 取得できたParticleIndexに対してParticleの初期値を入れていく
                 gParticles[particleIndex].scale = generator.Generate3d();
                 gParticles[particleIndex].translate = generator.Generate3d();
                 gParticles[particleIndex].lifeTime = generator.Generate1d();
                 gParticles[particleIndex].velocity = (generator.Generate3d() - 0.5f) * 0.05f; // -0.025〜0.025、全方位
                 gParticles[particleIndex].color.rgb = generator.Generate3d();
-                gParticles[particleIndex].currentTime = generator.Generate1d();
-                gParticles[particleIndex].color.a = generator.Generate1d();;
+                gParticles[particleIndex].currentTime = 0.0f;
+                gParticles[particleIndex].color.a = 1.0f;
             }
-            // もしすでに溢れていたら、新しく発生させることはできないので、特になにもしない
+            else
+            {
+                // 発生させられなかったので、減らしてしまった分をもとに戻す。
+                // これを忘れると発生させられなかった分だけどんどんIndexが減ってしまう
+                InterlockedAdd(gFreeListIndex[0], 1, freeListIndex);
+                // Emit中にParticleは消えないので、この後発生させることはないためbreakして終わらせる
+                break;
+            }
         }
+        // つまり、Emit終了時にParticleに空きがない場合、gFreeListIndex[0]は常に-1である
     }
 }

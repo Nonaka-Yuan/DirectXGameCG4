@@ -86,8 +86,9 @@ namespace EwanEngine {
 		void CreateEmitterResource();
 		void CreatePerFrameResource();
 
-		// 現在何個射出したか（空いているindex）を管理するカウンター用リソース
-		void CreateFreeCounterResource();
+		// 現在何個射出したか（空いているindex）を管理するFreeList関連リソース
+		// (gFreeListIndex: u1 のスタックポインタ, gFreeList: u2 のスタック本体)
+		void CreateFreeListResources();
 
 		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを1回だけ
 		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
@@ -141,10 +142,15 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> perFrameResource_;
 		PerFrame* perFrameData_ = nullptr;
 
-		// FreeCounter（射出済みindexを管理するカウンター。DEFAULTヒープ、UAVのみ）
-		Microsoft::WRL::ComPtr<ID3D12Resource> freeCounterResource_;
-		uint32_t freeCounterUavIndex_ = 0;
-		D3D12_GPU_DESCRIPTOR_HANDLE freeCounterUavHandleGPU_{};
+		// FreeList（死んでいる=未使用のParticleのIndexをスタックとして管理する。
+		// DEFAULTヒープ、UAVのみ、Compute Shaderからしか使わない）
+		Microsoft::WRL::ComPtr<ID3D12Resource> freeListIndexResource_; // u1: int32_t 1個（スタックポインタ）
+		uint32_t freeListIndexUavIndex_ = 0;
+		D3D12_GPU_DESCRIPTOR_HANDLE freeListIndexUavHandleGPU_{};
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> freeListResource_;      // u2: uint32_t × kMaxParticleCount（スタック本体）
+		uint32_t freeListUavIndex_ = 0;
+		D3D12_GPU_DESCRIPTOR_HANDLE freeListUavHandleGPU_{};
 	};
 
 }

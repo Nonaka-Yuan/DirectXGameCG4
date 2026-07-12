@@ -24,7 +24,7 @@ namespace EwanEngine {
 		CreateMaterialResource();
 		CreateEmitterResource();
 		CreatePerFrameResource();
-		CreateFreeCounterResource();
+		CreateFreeListResources();
 
 		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
 		// 初期値を設定する。main loop開始前（Initialize内）で1回だけ実行すればよい。
@@ -138,28 +138,38 @@ namespace EwanEngine {
 		perFrameData_->deltaTime = kDeltaTime;
 	}
 
-	void GPUParticle::CreateFreeCounterResource() {
+	void GPUParticle::CreateFreeListResources() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		// int32_t 1個分、DEFAULTヒープ + UAV許可フラグ
-		freeCounterResource_ = dxCommon->CreateUAVBufferResource(sizeof(int32_t));
-
-		freeCounterUavIndex_ = dxCommon->AllocateSrvIndex();
+		// gFreeListIndex: int32_t 1個。FreeList(スタック)の現在位置
+		freeListIndexResource_ = dxCommon->CreateUAVBufferResource(sizeof(int32_t));
+		freeListIndexUavIndex_ = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferUAV(
-			freeCounterResource_.Get(),
-			freeCounterUavIndex_,
+			freeListIndexResource_.Get(),
+			freeListIndexUavIndex_,
 			1,
 			sizeof(int32_t)
 		);
-		freeCounterUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeCounterUavIndex_);
+		freeListIndexUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListIndexUavIndex_);
+
+		// gFreeList: uint32_t × kMaxParticleCount。死んでいるParticleのIndexを積むスタック本体
+		freeListResource_ = dxCommon->CreateUAVBufferResource(sizeof(uint32_t) * kMaxParticleCount);
+		freeListUavIndex_ = dxCommon->AllocateSrvIndex();
+		dxCommon->CreateBufferUAV(
+			freeListResource_.Get(),
+			freeListUavIndex_,
+			kMaxParticleCount,
+			sizeof(uint32_t)
+		);
+		freeListUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListUavIndex_);
 	}
 
 	void GPUParticle::InitializeParticlesOnGPU() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
-		// COMMON -> UNORDERED_ACCESS（gParticles, gFreeCounter 両方）
-		D3D12_RESOURCE_BARRIER barriers[2] = {};
+		// COMMON -> UNORDERED_ACCESS（gParticles, gFreeListIndex, gFreeList すべて）
+		D3D12_RESOURCE_BARRIER barriers[3] = {};
 		barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barriers[0].Transition.pResource = particleResource_.Get();
 		barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
@@ -167,11 +177,17 @@ namespace EwanEngine {
 		barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
 		barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barriers[1].Transition.pResource = freeCounterResource_.Get();
+		barriers[1].Transition.pResource = freeListIndexResource_.Get();
 		barriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 		barriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
 		barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		commandList->ResourceBarrier(2, barriers);
+
+		barriers[2].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barriers[2].Transition.pResource = freeListResource_.Get();
+		barriers[2].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barriers[2].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+		barriers[2].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		commandList->ResourceBarrier(3, barriers);
 
 		commandList->SetComputeRootSignature(
 			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputeRootSignature()
@@ -186,8 +202,9 @@ namespace EwanEngine {
 		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
-		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);    // u0
-		commandList->SetComputeRootDescriptorTable(1, freeCounterUavHandleGPU_); // u1
+		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);      // u0
+		commandList->SetComputeRootDescriptorTable(1, freeListIndexUavHandleGPU_); // u1
+		commandList->SetComputeRootDescriptorTable(2, freeListUavHandleGPU_);      // u2
 
 		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
 		commandList->Dispatch(1, 1, 1);
@@ -199,7 +216,7 @@ namespace EwanEngine {
 		commandList->ResourceBarrier(1, &uavBarrier);
 
 		// gParticles: UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（VSからSRVとして読むため）
-		// gFreeCounter: 今後もCompute Shaderからしか使わないのでUNORDERED_ACCESSのまま維持する
+		// gFreeListIndex/gFreeList: 今後もCompute Shaderからしか使わないのでUNORDERED_ACCESSのまま維持する
 		barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		commandList->ResourceBarrier(1, &barriers[0]);
@@ -260,8 +277,9 @@ namespace EwanEngine {
 
 		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress()); // b0
 		commandList->SetComputeRootConstantBufferView(1, perFrameResource_->GetGPUVirtualAddress()); // b1
-		commandList->SetComputeRootDescriptorTable(2, particleUavHandleGPU_); // u0
-		commandList->SetComputeRootDescriptorTable(3, freeCounterUavHandleGPU_); // u1
+		commandList->SetComputeRootDescriptorTable(2, particleUavHandleGPU_);      // u0
+		commandList->SetComputeRootDescriptorTable(3, freeListIndexUavHandleGPU_); // u1
+		commandList->SetComputeRootDescriptorTable(4, freeListUavHandleGPU_);      // u2
 
 		// Emitterは1つなのでDispatchは(1,1,1)でよい
 		commandList->Dispatch(1, 1, 1);
@@ -278,7 +296,9 @@ namespace EwanEngine {
 		);
 
 		commandList->SetComputeRootConstantBufferView(0, perFrameResource_->GetGPUVirtualAddress()); // b1
-		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_); // u0
+		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_);      // u0
+		commandList->SetComputeRootDescriptorTable(2, freeListIndexUavHandleGPU_); // u1
+		commandList->SetComputeRootDescriptorTable(3, freeListUavHandleGPU_);      // u2
 
 		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
 		commandList->Dispatch(1, 1, 1);
@@ -305,19 +325,22 @@ namespace EwanEngine {
 
 		EmitParticleOnGPU();
 
-		// EmitParticleの書き込みが終わってからUpdateParticleが読み書きするように
-		// 依存関係を設定する。同じ状態(UNORDERED_ACCESS)のままなのでTransitionでは
-		// 対応できず、UAV専用のバリアで明示する必要がある。
-		D3D12_RESOURCE_BARRIER uavBarrier{};
-		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-		uavBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-		uavBarrier.UAV.pResource = particleResource_.Get();
-		commandList->ResourceBarrier(1, &uavBarrier);
+		// EmitParticleでのgParticles/gFreeListIndex/gFreeListへの書き込みが終わってから
+		// UpdateParticleが読み書きするように、依存関係をUAVバリアで明示する。
+		// 同じ状態(UNORDERED_ACCESS)のままなのでTransitionでは対応できない。
+		D3D12_RESOURCE_BARRIER uavBarriers[3] = {};
+		uavBarriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarriers[0].UAV.pResource = particleResource_.Get();
+		uavBarriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarriers[1].UAV.pResource = freeListIndexResource_.Get();
+		uavBarriers[2].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+		uavBarriers[2].UAV.pResource = freeListResource_.Get();
+		commandList->ResourceBarrier(3, uavBarriers);
 
 		UpdateParticleOnGPU();
 
 		// UpdateParticleの書き込み完了を保証してから読み取り状態に戻す
-		commandList->ResourceBarrier(1, &uavBarrier);
+		commandList->ResourceBarrier(3, uavBarriers);
 
 		// UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE（Draw()でVSからSRVとして読むため）
 		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;

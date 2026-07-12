@@ -1004,14 +1004,17 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/InitializeParticle2D.CS.hlsl", L"cs_6_0");
 
-		// RootSignature: u0(Particles), u1(FreeCounter)
+		// RootSignature: u0(Particles), u1(FreeListIndex), u2(FreeList)
 		D3D12_DESCRIPTOR_RANGE particleRange{};
 		particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 
-		D3D12_DESCRIPTOR_RANGE freeCounterRange{};
-		freeCounterRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
+		D3D12_DESCRIPTOR_RANGE freeListIndexRange{};
+		freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
 
-		D3D12_ROOT_PARAMETER rootParameters[2] = {};
+		D3D12_DESCRIPTOR_RANGE freeListRange{};
+		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
+
+		D3D12_ROOT_PARAMETER rootParameters[3] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Computeは常にALL
 		rootParameters[0].DescriptorTable.pDescriptorRanges = &particleRange;
@@ -1019,8 +1022,13 @@ namespace EwanEngine {
 
 		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-		rootParameters[1].DescriptorTable.pDescriptorRanges = &freeCounterRange;
+		rootParameters[1].DescriptorTable.pDescriptorRanges = &freeListIndexRange;
 		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[2].DescriptorTable.pDescriptorRanges = &freeListRange;
+		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
@@ -1048,14 +1056,17 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/EmitParticle.CS.hlsl", L"cs_6_0");
 
-		// RootSignature: b0(EmitterSphere), b1(PerFrame), u0(Particles), u1(FreeCounter)
+		// RootSignature: b0(EmitterSphere), b1(PerFrame), u0(Particles), u1(FreeListIndex), u2(FreeList)
 		D3D12_DESCRIPTOR_RANGE particleRange{};
 		particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 
-		D3D12_DESCRIPTOR_RANGE freeCounterRange{};
-		freeCounterRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
+		D3D12_DESCRIPTOR_RANGE freeListIndexRange{};
+		freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
 
-		D3D12_ROOT_PARAMETER rootParameters[4] = {};
+		D3D12_DESCRIPTOR_RANGE freeListRange{};
+		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
+
+		D3D12_ROOT_PARAMETER rootParameters[5] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 0; // b0
@@ -1071,8 +1082,13 @@ namespace EwanEngine {
 
 		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-		rootParameters[3].DescriptorTable.pDescriptorRanges = &freeCounterRange;
+		rootParameters[3].DescriptorTable.pDescriptorRanges = &freeListIndexRange;
 		rootParameters[3].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[4].DescriptorTable.pDescriptorRanges = &freeListRange;
+		rootParameters[4].DescriptorTable.NumDescriptorRanges = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
@@ -1100,12 +1116,18 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/UpdateParticle.CS.hlsl", L"cs_6_0");
 
-		// RootSignature: b1(PerFrame), u0(Particles)
+		// RootSignature: b1(PerFrame), u0(Particles), u1(FreeListIndex), u2(FreeList)
 		// UpdateParticle_CS.hlsl側でPerFrameがregister(b1)になっている点に注意
 		D3D12_DESCRIPTOR_RANGE particleRange{};
 		particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 
-		D3D12_ROOT_PARAMETER rootParameters[2] = {};
+		D3D12_DESCRIPTOR_RANGE freeListIndexRange{};
+		freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
+
+		D3D12_DESCRIPTOR_RANGE freeListRange{};
+		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
+
+		D3D12_ROOT_PARAMETER rootParameters[4] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 1; // b1
@@ -1114,6 +1136,16 @@ namespace EwanEngine {
 		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[1].DescriptorTable.pDescriptorRanges = &particleRange;
 		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[2].DescriptorTable.pDescriptorRanges = &freeListIndexRange;
+		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
+
+		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[3].DescriptorTable.pDescriptorRanges = &freeListRange;
+		rootParameters[3].DescriptorTable.NumDescriptorRanges = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
