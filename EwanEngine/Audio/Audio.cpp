@@ -4,16 +4,20 @@
 #include <Windows.h>
 
 namespace EwanEngine {
+
+    // シングルトンインスタンスの取得
     Audio* Audio::GetInstance() {
         static Audio instance;
         return &instance;
     }
 
+    // 文字列変換（UTF-8 -> ワイド文字列）
     std::wstring Audio::ConvertString(const std::string& str) {
         if (str.empty()) {
             return std::wstring();
         }
 
+        // 変換後に必要となるバッファサイズを事前に計算
         int sizeNeeded = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), nullptr, 0);
         if (sizeNeeded == 0) {
             return std::wstring();
@@ -24,43 +28,48 @@ namespace EwanEngine {
         return result;
     }
 
+    // オーディオシステムの初期化
     void Audio::Initialize() {
-        // COMの初期化
+        // 1. COMの初期化（マルチスレッドアパートメントとして初期化）
         HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         assert(SUCCEEDED(hr));
 
-        // MediaFoundationの初期化
+        // 2. MediaFoundationの初期化（ネットワークソケット無効モード）
         hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
         assert(SUCCEEDED(hr));
 
-        // XAudio2の初期化
+        // 3. XAudio2エンジンのインスタンス生成
         hr = XAudio2Create(&xAudio2_, 0, XAUDIO2_DEFAULT_PROCESSOR);
         assert(SUCCEEDED(hr));
 
+        // 4. 最終出力を司るマスタリングボイス（スピーカーへの最終経路）の作成
         hr = xAudio2_->CreateMasteringVoice(&masterVoice_);
         assert(SUCCEEDED(hr));
     }
 
+    // オーディオシステムの終了処理
     void Audio::Finalize() {
+        // ComPtrの参照をリセット（マスターボイス等の関連リソースが先に安全に破棄されるようにする）
         xAudio2_.Reset();
 
-        // MediaFoundation/COMの終了
+        // MediaFoundationおよびCOMの終了手続き
         MFShutdown();
         CoUninitialize();
     }
 
+    // 各種音声ファイルの読み込みとPCMデコード
     Audio::SoundData Audio::SoundLoadWave(const char* filename) {
         HRESULT hr;
 
-        // ファイルパスをワイド文字列に変換(MFCreateSourceReaderFromURLはLPCWSTRを要求するため)
+        // ファイルパスをワイド文字列に変換 (MediaFoundationのURL指定関数がLPCWSTRを要求するため)
         std::wstring filePath = ConvertString(filename);
 
-        // 1. ソースリーダーの作成
+        // 1. メディアファイルを読み込むためのソースリーダーを作成
         IMFSourceReader* pMFSourceReader = nullptr;
         hr = MFCreateSourceReaderFromURL(filePath.c_str(), nullptr, &pMFSourceReader);
         assert(SUCCEEDED(hr));
 
-        // 2. PCM形式で読み込むようにメディアタイプを指定
+        // 2. 任意の圧縮形式（MP3など）をPCM（生波形データ）形式でデコードして読み込むようメディアタイプを設定
         IMFMediaType* pMFMediaType = nullptr;
         hr = MFCreateMediaType(&pMFMediaType);
         assert(SUCCEEDED(hr));
@@ -71,22 +80,23 @@ namespace EwanEngine {
         hr = pMFMediaType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
         assert(SUCCEEDED(hr));
 
+        // 最初のオーディオスリームに対して上記メディアタイプを強制指定
         hr = pMFSourceReader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pMFMediaType);
         assert(SUCCEEDED(hr));
 
         pMFMediaType->Release();
         pMFMediaType = nullptr;
 
-        // 3. 実際に設定されたメディアタイプを取得
+        // 3. リーダーによって実際に確定・適合された変換後のメディアタイプを取得
         hr = pMFSourceReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pMFMediaType);
         assert(SUCCEEDED(hr));
 
-        // 4. メディアタイプからWAVEFORMATEXを生成
+        // 4. 適合メディアタイプから伝統的なWAVEFORMATEX構造体へと波形情報をパース・生成
         WAVEFORMATEX* waveFormat = nullptr;
         hr = MFCreateWaveFormatExFromMFMediaType(pMFMediaType, &waveFormat, nullptr);
         assert(SUCCEEDED(hr));
 
-        // 5. サンプルを最後まで読み込んでデータを蓄積
+        // 5. ストリームからサンプル（音声の断片バッファ）をファイルの終端までループ読み込みし、動的配列に蓄積
         std::vector<BYTE> mediaData;
         while (true) {
             IMFSample* pMFSample = nullptr;
@@ -94,36 +104,41 @@ namespace EwanEngine {
             hr = pMFSourceReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &dwStreamFlags, nullptr, &pMFSample);
             assert(SUCCEEDED(hr));
 
+            // ファイルの終端（End Of Stream）に達したらデコードループを抜ける
             if (dwStreamFlags & MF_SOURCE_READERF_ENDOFSTREAM) {
                 break;
             }
 
+            // サンプルから連続した単一バッファへ変換
             IMFMediaBuffer* pMFMediaBuffer = nullptr;
             hr = pMFSample->ConvertToContiguousBuffer(&pMFMediaBuffer);
             assert(SUCCEEDED(hr));
 
+            // バッファのメモリロックを行い、生ポインタと現在の書き込みサイズを取得
             BYTE* pBuffer = nullptr;
             DWORD cbCurrentLength = 0;
             hr = pMFMediaBuffer->Lock(&pBuffer, nullptr, &cbCurrentLength);
             assert(SUCCEEDED(hr));
 
+            // 一時動的配列の末尾を拡張し、デコードデータをコピー
             size_t offset = mediaData.size();
             mediaData.resize(offset + cbCurrentLength);
             memcpy(mediaData.data() + offset, pBuffer, cbCurrentLength);
 
+            // ロックの解除と一時サンプルの解放
             pMFMediaBuffer->Unlock();
             pMFMediaBuffer->Release();
             pMFSample->Release();
         }
 
-        // 6. 戻り値の作成(データはこの先も保持し続けるためコピーする)
+        // 6. 永続管理用となる戻り値の作成（ローカル配列データをヒープメモリへディープコピー）
         SoundData soundData = {};
         soundData.wfex = *waveFormat;
         soundData.bufferSize = static_cast<unsigned int>(mediaData.size());
         soundData.pBuffer = new BYTE[soundData.bufferSize];
         memcpy(soundData.pBuffer, mediaData.data(), soundData.bufferSize);
 
-        // 7. 後始末
+        // 7. ロードに使用したMediaFoundationの一時オブジェクトの後始末
         CoTaskMemFree(waveFormat);
         pMFMediaType->Release();
         pMFSourceReader->Release();
@@ -131,6 +146,7 @@ namespace EwanEngine {
         return soundData;
     }
 
+    // 音生バッファの明示的解放
     void Audio::SoundUnload(SoundData* soundData) {
         delete[] soundData->pBuffer;
         soundData->pBuffer = nullptr;
@@ -138,18 +154,23 @@ namespace EwanEngine {
         soundData->wfex = {};
     }
 
+    // 音声の再生リクエスト
     void Audio::SoundPlayWave(const SoundData& soundData) {
         HRESULT hr;
         IXAudio2SourceVoice* pSourceVoice = nullptr;
+
+        // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
         hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex);
         assert(SUCCEEDED(hr));
 
+        // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
         buf.pAudioData = soundData.pBuffer;
         buf.AudioBytes = soundData.bufferSize;
-        buf.Flags = XAUDIO2_END_OF_STREAM;
+        buf.Flags = XAUDIO2_END_OF_STREAM; // 単発ストリームの終端フラグ
 
+        // 再生用ボイスに音声バッファを送信し、即座に発音開始
         hr = pSourceVoice->SubmitSourceBuffer(&buf);
         hr = pSourceVoice->Start(0);
     }
-}// namespace EwanEngine
+} // namespace EwanEngine

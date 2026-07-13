@@ -8,11 +8,13 @@
 
 namespace EwanEngine {
 
+    // シングルトンインスタンスの取得
     PrimitiveDrawer* PrimitiveDrawer::GetInstance() {
         static PrimitiveDrawer instance;
         return &instance;
     }
 
+    // 各リソースの初期化とパイプラインの事前構築
     void PrimitiveDrawer::Initialize(ID3D12Device* device) {
         assert(device);
         device_ = device;
@@ -27,7 +29,7 @@ namespace EwanEngine {
         lineMesh_->vbView.SizeInBytes = static_cast<UINT>(sizeVB);
         lineMesh_->vbView.StrideInBytes = sizeof(VertexPosColor);
 
-        // 常時マッピングしておく
+        // 常時マッピングしておく（毎フレーム高速書き換えを可能にするため）
         lineMesh_->vertBuff->Map(0, nullptr, reinterpret_cast<void**>(&lineMesh_->vertMap));
 
         // 2. WVP用の定数バッファ生成
@@ -36,12 +38,13 @@ namespace EwanEngine {
         wvpData_->WVP = MyMath::MakeIdentity4x4();
 
         // 3. 全ブレンドモード分のパイプラインを生成
-        // ★型を size_t で統一し、生成関数に引数として渡す
+        // 型を size_t で統一し、生成関数に引数として渡す
         for (size_t i = 0; i < static_cast<size_t>(BlendMode::kCount); ++i) {
             pipelineSets_[i] = CreateGraphicsPipeline(device_, static_cast<BlendMode>(i));
         }
     }
 
+    // リソースの破棄と後始末
     void PrimitiveDrawer::Finalize() {
         // パイプラインをすべて解放
         for (auto& pipelineSet : pipelineSets_) {
@@ -68,13 +71,14 @@ namespace EwanEngine {
         }
     }
 
+    // 毎フレームのカウントリセット
     void PrimitiveDrawer::Reset() {
-        // 毎フレーム描画した本数をリセット
         indexLine_ = 0;
     }
 
+    // 3D線分の追加登録
     void PrimitiveDrawer::DrawLine3d(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color) {
-        // 上限を超えたら描画をスキップ
+        // 上限を超えたらバッファオーバーフロー防止のため描画をスキップ
         if (indexLine_ >= kMaxLineCount) return;
 
         // マップされたバッファに直接現在の線分データを書き込む
@@ -85,6 +89,7 @@ namespace EwanEngine {
         indexLine_++;
     }
 
+    // AABB（立方体）を線分の組み合わせとして登録
     void PrimitiveDrawer::DrawAABB(const MyMath::AABB& aabb, const MyMath::Vector4& color) {
         MyMath::Vector3 v[8] = {
             {aabb.min.x, aabb.min.y, aabb.min.z}, // 0: 手前左下
@@ -108,6 +113,7 @@ namespace EwanEngine {
         DrawLine3d(v[4], v[6], color); DrawLine3d(v[5], v[7], color);
     }
 
+    // 球体を3面の円の組み合わせとして登録
     void PrimitiveDrawer::DrawSphere(const MyMath::Vector3& center, float radius, const MyMath::Vector4& color) {
         const int kSubdivision = 16; // 分割数（滑らかさ）
 
@@ -127,6 +133,7 @@ namespace EwanEngine {
         }
     }
 
+    // 蓄積された頂点コマンドの一括描画命令発行
     void PrimitiveDrawer::ExecuteDraw() {
         if (indexLine_ == 0 || !camera_) return;
 
@@ -151,6 +158,7 @@ namespace EwanEngine {
         commandList->DrawInstanced(indexLine_ * kVertexCountLine, 1, 0, 0);
     }
 
+    // アップロードリソースのヘルパー生成関数
     Microsoft::WRL::ComPtr<ID3D12Resource> PrimitiveDrawer::CreateBufferResource(ID3D12Device* device, size_t sizeInBytes) {
         D3D12_HEAP_PROPERTIES uploadHeapProperties{};
         uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
@@ -176,7 +184,7 @@ namespace EwanEngine {
         return resource;
     }
 
-    // ★引数に BlendMode blendMode を復活させます！
+    // グラフィックスパイプラインおよびルートシグネチャの動的構築
     std::unique_ptr<PrimitiveDrawer::PipelineSet> PrimitiveDrawer::CreateGraphicsPipeline(ID3D12Device* device, BlendMode blendMode) {
         auto pipelineSet = std::make_unique<PipelineSet>();
 
@@ -198,7 +206,7 @@ namespace EwanEngine {
         hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&pipelineSet->rootSignature));
         assert(SUCCEEDED(hr));
 
-        // InputLayout
+        // InputLayout (位置情報と頂点カラーの2スロット構成)
         D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
         inputElementDescs[0].SemanticName = "POSITION";
         inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32_FLOAT;
@@ -211,7 +219,7 @@ namespace EwanEngine {
         D3D12_BLEND_DESC blendDesc{};
         blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
-        // ★メンバ変数 blendMode_ ではなく、引数 blendMode を判定する！
+        // 引数として渡された blendMode を判定して各ブレンド式を割り当て
         if (blendMode != BlendMode::kNone) {
             blendDesc.RenderTarget[0].BlendEnable = TRUE;
             blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
@@ -230,6 +238,7 @@ namespace EwanEngine {
             case BlendMode::kSubtract:
                 blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
                 blendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
+                break; // 前のコードのフォールスルーバグを防ぐため明示的に追加
             case BlendMode::kMultiply:
                 blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_DEST_COLOR;
                 blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ZERO;
@@ -242,15 +251,15 @@ namespace EwanEngine {
         }
 
         D3D12_RASTERIZER_DESC rasterizerDesc{};
-        rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // 線なのでカリングなし
+        rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // 線分描画のため表裏判定（カリング）は行わない
         rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
         D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
         depthStencilDesc.DepthEnable = TRUE;
-        depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+        depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO; // デバッグ線なのでデプスバッファへの書き込みは避ける
         depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 
-        // シェーダーコンパイル
+        // シェーダーコンパイル（ShaderCompilerを介した読み込み）
         auto vsBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(L"shaders/Primitive.VS.hlsl", L"vs_6_0");
         auto psBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(L"shaders/Primitive.PS.hlsl", L"ps_6_0");
 
@@ -265,7 +274,7 @@ namespace EwanEngine {
         gpsDesc.NumRenderTargets = 1;
         gpsDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
         gpsDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-        gpsDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
+        gpsDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // トポロジタイプをLINEに指定
         gpsDesc.SampleDesc.Count = 1;
         gpsDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 

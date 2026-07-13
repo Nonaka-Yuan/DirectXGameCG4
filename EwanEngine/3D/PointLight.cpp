@@ -2,6 +2,7 @@
 #include <cassert>
 
 namespace EwanEngine {
+	// クラスの初期化処理
 	void PointLight::Initialize(ID3D12Device* device) {
 		D3D12_HEAP_PROPERTIES uploadHeapProperties{};
 		uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
@@ -21,9 +22,10 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&constantBuffer));
 		assert(SUCCEEDED(hr));
 
+		// 常にマッピングしておく
 		constantBuffer->Map(0, nullptr, reinterpret_cast<void**>(&data));
 
-		// 初期値の設定
+		// ライトの初期設定
 		data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		data->position = { 0.0f, 0.0f, 0.0f };
 		data->intensity = 1.0f;
@@ -31,6 +33,7 @@ namespace EwanEngine {
 		data->decay = 1.0f;   // デフォルトの減衰率
 	}
 
+	// ライトの状態を更新
 	void PointLight::Update() {
 		// 必要に応じて処理を追加
 	}

@@ -3,54 +3,94 @@
 #include <cstdint>
 
 namespace EwanEngine {
+
+	/// <summary>
+	/// WindowsAPIを用いたウィンドウの生成、OSメッセージループの処理、および
+	/// フルスクリーン・リサイズイベントなどのウィンドウ状態変更を制御するプラットフォーム管理クラス。
+	/// </summary>
 	class WinApp {
 	public:
-		// 静的なインスタンス取得
+		/// <summary>
+		/// WinApp の唯一のインスタンスを取得します（シングルトンパターン）。
+		/// </summary>
+		/// <returns>WinApp のインスタンスポインタ</returns>
 		static WinApp* GetInstance();
 
-		// ウィンドウ生成
+		/// <summary>
+		/// ウィンドウクラスの登録、クライアント領域に応じたウィンドウサイズの調整、およびHWNDの生成を行い、画面に表示します。
+		/// </summary>
+		/// <param name="title">ウィンドウのタイトルバーに表示される文字列</param>
+		/// <param name="width">生成するクライアント領域（描画画面）の横幅</param>
+		/// <param name="height">生成するクライアント領域（描画画面）の縦幅</param>
 		void Initialize(const wchar_t* title, int32_t width, int32_t height);
-		// メッセージの処理（ループの継続判定）
+
+		/// <summary>
+		/// Windows OS から送られてくるメッセージ（キー入力や終了要求など）をキューから抽出し、適切にディスパッチします。
+		/// </summary>
+		/// <returns>アプリケーションを継続する場合は true、WM_QUIT を検知して終了する場合は false</returns>
 		bool ProcessMessage();
-		// 終了処理
+
+		/// <summary>
+		/// 開いているウィンドウをクローズし、初期化時に登録したウィンドウクラスをOSから登録解除します。
+		/// </summary>
 		void Finalize();
 
-		// フルスクリーン切り替え（ボーダーレス方式）
+		/// <summary>
+		/// 通常のウィンドウモードと、枠なしのボーダーレスフルスクリーンモードを相互に切り替えます。
+		/// 切り替え時は元のスタイルや位置が安全に退避・復元されます。
+		/// </summary>
 		void ToggleFullscreen();
+
+		/// <summary>現在の画面がフルスクリーン状態かどうかを取得します。</summary>
 		bool IsFullscreen() const { return isFullscreen_; }
 
-		// リサイズ検知（メインループから毎フレーム呼ぶ）
+		/// <summary>
+		/// OS側（WM_SIZE）で解像度の変更が発生したかどうかを判定するフラグを取得します。
+		/// メインループ側でこのフラグを監視し、true であれば DirectXCommon::ResizeBuffers を呼び出します。
+		/// </summary>
 		bool IsSizeDirty() const { return isSizeDirty_; }
+
+		/// <summary>OSから通知された、リサイズ完了後の最新の画面横幅を取得します。</summary>
 		int32_t GetPendingWidth()  const { return pendingWidth_; }
+
+		/// <summary>OSから通知された、リサイズ完了後の最新の画面縦幅を取得します。</summary>
 		int32_t GetPendingHeight() const { return pendingHeight_; }
+
+		/// <summary>
+		/// リサイズ処理の反映が完了したことをエンジンに通知し、リサイズ汚染フラグをクリアします。
+		/// </summary>
 		void    ClearSizeDirty() { isSizeDirty_ = false; }
 
-		// getter
+		// 各種OSハンドルラッパーGetter
 		HWND      GetHwnd()      const { return hWnd_; }
 		HINSTANCE GetHinstance() const { return wc_.hInstance; }
 
-		static const int kWindowWidth = 1280; // 横幅
-		static const int kWindowHeight = 720;  // 縦幅
+		// 標準解像度定数
+		static const int kWindowWidth = 1280;  // 標準横幅
+		static const int kWindowHeight = 720;  // 標準縦幅
 
 	private:
+		// シングルトン運用のための隠蔽
 		WinApp() = default;
 		~WinApp() = default;
 		WinApp(const WinApp&) = delete;
 		WinApp& operator=(const WinApp&) = delete;
 
-		// ウィンドウプロシージャ（静的関数として定義）
+		/// <summary>
+		/// Windowsから送信される各種メッセージ（破棄命令・サイズ変更等）をフックして処理する静的コールバック関数。
+		/// </summary>
 		static LRESULT CALLBACK WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 	private:
 		HWND      hWnd_ = nullptr;
 		WNDCLASS  wc_{};
 
-		// フルスクリーン管理
+		// フルスクリーン制御用パラメータ
 		bool isFullscreen_ = false;
-		RECT savedRect_{};           // ウィンドウモード時の位置・サイズ保存用
-		LONG savedStyle_ = 0;        // ウィンドウスタイル保存用
+		RECT savedRect_{};           // ウィンドウモード時の配置矩形退避用
+		LONG savedStyle_ = 0;        // ウィンドウモード時のスタイル割当退避用
 
-		// WM_SIZE 検知 → メインループで ResizeBuffers を呼ぶための中継
+		// WM_SIZE メッセージによるリサイズ中継用バッファ
 		bool    isSizeDirty_ = false;
 		int32_t pendingWidth_ = 0;
 		int32_t pendingHeight_ = 0;

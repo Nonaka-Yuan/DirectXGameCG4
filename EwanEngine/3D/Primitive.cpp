@@ -10,30 +10,35 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+	// リング形状のPrimitiveインスタンスを生成
 	std::unique_ptr<Primitive> Primitive::CreateRing(const RingDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();
 		primitive->Initialize(desc, textureHandle);
 		return primitive;
 	}
 
+	// シリンダー形状のPrimitiveインスタンスを生成
 	std::unique_ptr<Primitive> Primitive::CreateCylinder(const CylinderDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();
 		primitive->Initialize(desc, textureHandle);
 		return primitive;
 	}
 
+	// リング形状として初期化処理を行います
 	void Primitive::Initialize(const RingDesc& desc, uint32_t textureHandle) {
 		shapeType_ = ShapeType::kRing;
 		ringDesc_ = desc;
 		InitializeCommon(textureHandle);
 	}
 
+	// シリンダー形状として初期化処理を行います
 	void Primitive::Initialize(const CylinderDesc& desc, uint32_t textureHandle) {
 		shapeType_ = ShapeType::kCylinder;
 		cylinderDesc_ = desc;
 		InitializeCommon(textureHandle);
 	}
 
+	// 各形状に共通する初期化プロセスのまとめ
 	void Primitive::InitializeCommon(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 
@@ -49,6 +54,7 @@ namespace EwanEngine {
 		objectColor_->SetColor(baseColor_);
 	}
 
+	// 現在の形状タイプに応じてローカルメッシュを分岐生成
 	void Primitive::GenerateMesh() {
 		switch (shapeType_) {
 		case ShapeType::kRing:
@@ -60,6 +66,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// リング形状用のメッシュを計算し、配列に展開
 	void Primitive::GenerateRingMesh() {
 		vertices_.clear();
 		indices_.clear();
@@ -89,7 +96,7 @@ namespace EwanEngine {
 				innerVertex.position = { c * inner, s * inner, 0.0f, 1.0f };
 			}
 
-			// U:円周方向 V:外周(0)〜内周(1)　※放射状グラデーションのテクスチャを想定
+			// U:円周方向 V:外周(0)〜内周(1)
 			outerVertex.texcoord = { t, 0.0f };
 			innerVertex.texcoord = { t, 1.0f };
 
@@ -116,6 +123,7 @@ namespace EwanEngine {
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
+	// シリンダー形状用のメッシュを計算し、配列に展開
 	void Primitive::GenerateCylinderMesh() {
 		vertices_.clear();
 		indices_.clear();
@@ -125,7 +133,6 @@ namespace EwanEngine {
 		const float radiusBottom = cylinderDesc_.radiusBottom;
 		const float halfHeight = cylinderDesc_.height * 0.5f;
 
-		// ---- 側面 ----
 		vertices_.reserve((segments + 1) * 2);
 
 		for (uint32_t i = 0; i <= segments; ++i) {
@@ -168,6 +175,7 @@ namespace EwanEngine {
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
+	// 頂点バッファリソースを作成し、頂点データをGPUへ転送
 	void Primitive::CreateVertexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -182,6 +190,7 @@ namespace EwanEngine {
 		vertexResource_->Unmap(0, nullptr);
 	}
 
+	// インデックスバッファリソースを作成し、インデックスデータをGPUへ転送
 	void Primitive::CreateIndexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -196,6 +205,7 @@ namespace EwanEngine {
 		indexResource_->Unmap(0, nullptr);
 	}
 
+	// マテリアル用の定数バッファリソースを作成し、初期マップを行う
 	void Primitive::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -206,6 +216,7 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	// インスタンシング用の構造化バッファリソースを作成し、マッピングを行う
 	void Primitive::CreateInstancingResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -216,6 +227,7 @@ namespace EwanEngine {
 		instancingData_[0].color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	}
 
+	// インスタンシングバッファ用のShaderResourceView（SRV）を作成・登録
 	void Primitive::CreateInstancingSRV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -231,20 +243,21 @@ namespace EwanEngine {
 		instancingSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(instancingSrvIndex_);
 	}
 
+	// モード切り替え（Ring限定。形状が変わるため頂点バッファを再生成する）
 	void Primitive::SetMode(RingMode mode) {
 		if (shapeType_ != ShapeType::kRing) {
-			return; // Cylinderには意味がないので無視
+			return;
 		}
 		if (ringDesc_.mode == mode) {
 			return;
 		}
 		ringDesc_.mode = mode;
-		// 形状（頂点の並ぶ平面）が変わるので作り直す
 		GenerateMesh();
 		CreateVertexResource();
 		CreateIndexResource();
 	}
 
+	// 基準となるカラーを設定
 	void Primitive::SetColor(const MyMath::Vector4& color) {
 		baseColor_ = color;
 		if (!isPlaying_) {
@@ -253,10 +266,12 @@ namespace EwanEngine {
 		UpdateObjectColor();
 	}
 
+	// 現在設定されているカラーを取得
 	MyMath::Vector4 Primitive::GetColor() const {
 		return objectColor_ ? objectColor_->GetColor() : baseColor_;
 	}
 
+	// 基準色と現在のアニメーションアルファ値を統合し、ObjectColorクラスを介してGPUへ即時転送
 	void Primitive::UpdateObjectColor() {
 		if (!objectColor_) {
 			return;
@@ -264,6 +279,7 @@ namespace EwanEngine {
 		objectColor_->SetColor({ baseColor_.x, baseColor_.y, baseColor_.z, currentAlpha_ });
 	}
 
+	// 指定した時間をかけてスケールとアルファ値を補間しながらアニメーションを再生
 	void Primitive::Play(float duration, float startScale, float endScale, float startAlpha, float endAlpha) {
 		duration_ = (std::max)(0.0001f, duration);
 		startScale_ = startScale;
@@ -280,14 +296,12 @@ namespace EwanEngine {
 		finished_ = false;
 	}
 
+	// 毎フレームの更新処理を行います
 	void Primitive::Update() {
-
 		const float kDeltaTime = 1.0f / 60.0f;
 
-		// UVスクロールはPlay()の再生状態に関わらず常に進める
 		uvOffset_.x += uvScrollSpeed_.x * kDeltaTime;
 		uvOffset_.y += uvScrollSpeed_.y * kDeltaTime;
-		// 値が際限なく増え続けないよう1.0で折り返す
 		uvOffset_.x = uvOffset_.x - std::floor(uvOffset_.x);
 		uvOffset_.y = uvOffset_.y - std::floor(uvOffset_.y);
 
@@ -309,6 +323,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// マテリアルの定数バッファデータ（主にUVスクロール行列）を更新
 	void Primitive::UpdateMaterialData() {
 		if (materialData_ == nullptr) {
 			return;
@@ -316,16 +331,14 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeTranslateMatrix({ uvOffset_.x, uvOffset_.y, 0.0f });
 	}
 
+	// カメラ情報と自身のトランスフォームから、ワールド行列を計算
 	MyMath::Matrix4x4 Primitive::MakeWorldMatrix(const Camera& camera) const {
 		Matrix4x4 matScale = MakeScaleMatrix({ scale_, scale_, scale_ });
 		Matrix4x4 matTranslate = MakeTranslateMatrix(position_);
 
-		// ビルボードになるのは「Ring かつ kBillboard2D」のときだけ。
-		// Cylinderや地面のRingは通常の3D回転を使う
 		const bool useBillboard = (shapeType_ == ShapeType::kRing && ringDesc_.mode == RingMode::kBillboard2D);
 
 		if (useBillboard) {
-			// カメラのView行列から回転成分だけを取り出してビルボード化（Particle2Dと同じ考え方）
 			Matrix4x4 matRotate = MakeRotateZMatrix(rotation_.z);
 
 			Matrix4x4 matBillboard = MakeIdentity4x4();
@@ -343,7 +356,6 @@ namespace EwanEngine {
 
 			return Multiply(matScale, Multiply(matRotate, Multiply(matBillboard, matTranslate)));
 		} else {
-			// 地面のRing・Cylinder共通：通常の3D回転（XYZすべて自由に傾けられる）
 			Matrix4x4 matRotateX = MakeRotateXMatrix(rotation_.x);
 			Matrix4x4 matRotateY = MakeRotateYMatrix(rotation_.y);
 			Matrix4x4 matRotateZ = MakeRotateZMatrix(rotation_.z);
@@ -353,16 +365,19 @@ namespace EwanEngine {
 		}
 	}
 
+	// ワールド、ビュー、プロジェクションを掛け合わせたWVP行列を算出
 	MyMath::Matrix4x4 Primitive::MakeWVP(const Camera& camera) const {
 		Matrix4x4 matWorld = MakeWorldMatrix(camera);
 		return Multiply(matWorld, Multiply(camera.matView, camera.matProjection));
 	}
 
+	// インスタンシングデータ（WVP行列や色）を更新・マッピング領域へ書き込み
 	void Primitive::UpdateInstancingData(const Camera& camera) {
 		instancingData_[0].WVP = MakeWVP(camera);
 		instancingData_[0].color = objectColor_ ? objectColor_->GetColor() : baseColor_;
 	}
 
+	// プリミティブを描画します
 	void Primitive::Draw(const Camera& camera) {
 		UpdateMaterialData();
 		UpdateInstancingData(camera);

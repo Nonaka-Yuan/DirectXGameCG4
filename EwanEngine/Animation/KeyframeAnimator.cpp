@@ -10,6 +10,7 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+    // Vector3 の要素ごとの線形補間ヘルパー関数
     Vector3 LerpVector3(const Vector3& a, const Vector3& b, float t) {
         return {
             a.x + (b.x - a.x) * t,
@@ -18,14 +19,15 @@ namespace EwanEngine {
         };
     }
 
-
     KeyframeAnimator::KeyframeAnimator() {}
 
+    // 初期化
     void KeyframeAnimator::Initialize(const std::string& configPath) {
         configPath_ = configPath;
         LoadConfig();
     }
 
+    // JSONからアニメーション設定と全トラックデータを読み込み
     void KeyframeAnimator::LoadConfig() {
         animations_.clear();
 
@@ -36,10 +38,11 @@ namespace EwanEngine {
             nlohmann::json root;
             file >> root;
 
+            // タイムラインのメタデータ読み込み
             animationStartFrame_ = root.value("startFrame", animationStartFrame_);
             animationEndFrame_ = root.value("endFrame", animationEndFrame_);
             if (animationEndFrame_ <= animationStartFrame_) {
-                animationEndFrame_ = animationStartFrame_ + 1;
+                animationEndFrame_ = animationStartFrame_ + 1; // 矛盾がある場合は最低1フレーム確保
             }
             animationFps_ = (std::max)(1, root.value("fps", animationFps_));
             animationCurrentFrame_ = std::clamp(root.value("currentFrame", animationStartFrame_), animationStartFrame_, animationEndFrame_);
@@ -47,6 +50,7 @@ namespace EwanEngine {
 
             if (!root.contains("tracks") || !root.at("tracks").is_array()) return;
 
+            // 各パーツごとのトラックとキーフレームの解析
             for (const nlohmann::json& trackJson : root.at("tracks")) {
                 PartAnimation animation;
                 animation.partName = trackJson.value("part", "");
@@ -63,14 +67,17 @@ namespace EwanEngine {
                     animation.keyframes.push_back(keyframe);
                 }
 
+                // 読み込み後にフレーム順でソートを保証
                 SortAnimationKeyframes(animation);
                 animations_.push_back(animation);
             }
         } catch (...) {
+            // パース失敗時はデータをリセット
             animations_.clear();
         }
     }
 
+    // 現在のアニメーションデータをJSONに書き出し保存
     void KeyframeAnimator::SaveConfig() const {
         nlohmann::json root;
         root["startFrame"] = animationStartFrame_;
@@ -102,52 +109,65 @@ namespace EwanEngine {
         }
     }
 
+    // 毎フレームの再生タイマーの進捗と適用
     void KeyframeAnimator::UpdatePlayback(BodyPartsManager* partsManager) {
         if (!isAnimationPlaying_ || !partsManager) return;
 
+        // 固定デルタタイム(1/60秒)ベースでFPSに応じて蓄積バッファを増加
         const float deltaTime = 1.0f / 60.0f;
         animationFrameAccumulator_ += deltaTime * static_cast<float>(animationFps_);
 
+        // 蓄積が1フレーム分を超えたら実際の再生フレームを進行
         while (animationFrameAccumulator_ >= 1.0f) {
             animationFrameAccumulator_ -= 1.0f;
             ++animationCurrentFrame_;
 
+            // タイムライン終端の判定
             if (animationCurrentFrame_ > animationEndFrame_) {
                 if (isAnimationLooping_) {
-                    animationCurrentFrame_ = animationStartFrame_;
+                    animationCurrentFrame_ = animationStartFrame_; // ループ
                 } else {
                     animationCurrentFrame_ = animationEndFrame_;
-                    isAnimationPlaying_ = false;
+                    isAnimationPlaying_ = false; // 再生終了
                     break;
                 }
             }
         }
 
+        // 計算された現在フレームの状態をパーツマネージャーに反映
         ApplyAnimationAtFrame(animationCurrentFrame_, partsManager);
     }
 
+    // 指定されたフレームにおけるアニメーション状態のサンプリングとパーツへの適用
     void KeyframeAnimator::ApplyAnimationAtFrame(int frame, BodyPartsManager* partsManager) {
         if (!partsManager) return;
 
+        // 指定フレームを再生範囲内にクランプして現在値を同期
         animationCurrentFrame_ = std::clamp(frame, animationStartFrame_, animationEndFrame_);
 
         for (const PartAnimation& animation : animations_) {
+            // 対象となるボーン（パーツ）を検索
             auto* part = partsManager->FindBodyPart(animation.partName);
             if (!part || !part->worldTransform || animation.keyframes.empty()) {
                 continue;
             }
 
+            // 指定フレーム時点のSRTを前後のキーから補間抽出
             AnimationKeyframe sample = SampleAnimation(animation, animationCurrentFrame_);
+
+            // コピー禁止仕様のWorldTransformのパラメータメンバへ安全に代入
             part->worldTransform->translation_ = sample.translation;
             part->worldTransform->rotation_ = sample.rotation;
             part->worldTransform->scale_ = sample.scale;
         }
     }
 
+    // ImGuiでのインゲームアニメーションエディタ展開
     void KeyframeAnimator::DrawEditor(BodyPartsManager* partsManager) {
 #ifdef _DEBUG
         if (!ImGui::TreeNode("Animation Editor")) return;
 
+        // 各種再生コントロールボタン
         if (ImGui::Button(isAnimationPlaying_ ? "Pause" : "Play")) {
             isAnimationPlaying_ = !isAnimationPlaying_;
             animationFrameAccumulator_ = 0.0f;
@@ -168,6 +188,7 @@ namespace EwanEngine {
             ApplyAnimationAtFrame(animationCurrentFrame_, partsManager);
         }
 
+        // タイムラインの環境メタデータ設定
         ImGui::Checkbox("Loop", &isAnimationLooping_);
         ImGui::DragInt("FPS", &animationFps_, 1.0f, 1, 120);
         animationFps_ = std::clamp(animationFps_, 1, 120);
@@ -178,14 +199,16 @@ namespace EwanEngine {
         if (ImGui::DragInt("End Frame", &animationEndFrame_, 1.0f, animationStartFrame_ + 1, 10000)) {
             animationCurrentFrame_ = std::clamp(animationCurrentFrame_, animationStartFrame_, animationEndFrame_);
         }
+        // タイムラインシークバー
         if (ImGui::SliderInt("Timeline", &animationCurrentFrame_, animationStartFrame_, animationEndFrame_)) {
-            isAnimationPlaying_ = false;
+            isAnimationPlaying_ = false; // シークバー操作時は再生を一時停止してプレビューを優先
             ApplyAnimationAtFrame(animationCurrentFrame_, partsManager);
         }
 
         if (partsManager) {
             const auto& bodyParts = partsManager->GetBodyParts();
             if (!bodyParts.empty()) {
+                // キーフレームを挿入・編集したい対象のパーツを選択するドロップダウン
                 selectedAnimationPartIndex_ = std::clamp(selectedAnimationPartIndex_, 0, static_cast<int>(bodyParts.size()) - 1);
                 const char* preview = bodyParts[selectedAnimationPartIndex_].name.c_str();
 
@@ -201,6 +224,7 @@ namespace EwanEngine {
 
                 const std::string& selectedPartName = bodyParts[selectedAnimationPartIndex_].name;
 
+                // キーフレーム編集コマンド群
                 if (ImGui::Button("Insert / Update Keyframe")) {
                     InsertOrUpdateKeyframe(partsManager, selectedPartName, animationCurrentFrame_);
                 }
@@ -209,11 +233,13 @@ namespace EwanEngine {
                     DeleteKeyframe(selectedPartName, animationCurrentFrame_);
                 }
                 if (ImGui::Button("Insert Keyframe All Parts")) {
+                    // 全パーツの現在のポーズを一斉に現在のフレームに焼き付けるコマンド
                     for (const auto& part : bodyParts) {
                         InsertOrUpdateKeyframe(partsManager, part.name, animationCurrentFrame_);
                     }
                 }
 
+                // 選択中パーツの登録済みキーフレームを一覧テーブルで可視化
                 PartAnimation* selectedAnimation = FindPartAnimation(selectedPartName);
                 if (selectedAnimation && ImGui::BeginTable("Keyframes", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
                     ImGui::TableSetupColumn("Frame");
@@ -225,6 +251,7 @@ namespace EwanEngine {
                     for (AnimationKeyframe& keyframe : selectedAnimation->keyframes) {
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
+                        // フレーム番号をクリックすると、その時間に即座にタイムラインをジャンプさせる
                         if (ImGui::Selectable(std::to_string(keyframe.frame).c_str(), animationCurrentFrame_ == keyframe.frame, ImGuiSelectableFlags_SpanAllColumns)) {
                             animationCurrentFrame_ = keyframe.frame;
                             ApplyAnimationAtFrame(animationCurrentFrame_, partsManager);
@@ -244,12 +271,14 @@ namespace EwanEngine {
 #endif
     }
 
+    // 特定のパーツ・特定のフレームへ現在のポーズを割り当て、または更新
     void KeyframeAnimator::InsertOrUpdateKeyframe(BodyPartsManager* partsManager, const std::string& partName, int frame) {
         if (!partsManager) return;
         auto* part = partsManager->FindBodyPart(partName);
         if (!part || !part->worldTransform) return;
 
         PartAnimation* animation = FindPartAnimation(partName);
+        // まだトラック自体が存在しない場合は、新規にトラックを生成して登録
         if (!animation) {
             PartAnimation newAnimation;
             newAnimation.partName = partName;
@@ -257,6 +286,7 @@ namespace EwanEngine {
             animation = &animations_.back();
         }
 
+        // 既に同じフレームにキーが存在していれば上書きして早期リターン
         for (AnimationKeyframe& keyframe : animation->keyframes) {
             if (keyframe.frame == frame) {
                 keyframe.translation = part->worldTransform->translation_;
@@ -266,6 +296,7 @@ namespace EwanEngine {
             }
         }
 
+        // 同一フレームにキーが存在しなかった場合は新規追加し、ソート
         AnimationKeyframe keyframe;
         keyframe.frame = frame;
         keyframe.translation = part->worldTransform->translation_;
@@ -275,6 +306,7 @@ namespace EwanEngine {
         SortAnimationKeyframes(*animation);
     }
 
+    // 特定フレームのキー削除
     void KeyframeAnimator::DeleteKeyframe(const std::string& partName, int frame) {
         PartAnimation* animation = FindPartAnimation(partName);
         if (!animation) return;
@@ -287,12 +319,14 @@ namespace EwanEngine {
         );
     }
 
+    // タイムライン探索を正常に行うためのキーフレーム昇順ソート
     void KeyframeAnimator::SortAnimationKeyframes(PartAnimation& animation) {
         std::sort(animation.keyframes.begin(), animation.keyframes.end(), [](const AnimationKeyframe& a, const AnimationKeyframe& b) {
             return a.frame < b.frame;
             });
     }
 
+    // パーツ名からアニメーショントラックを検索 (ノンコンスト版)
     KeyframeAnimator::PartAnimation* KeyframeAnimator::FindPartAnimation(const std::string& partName) {
         for (PartAnimation& animation : animations_) {
             if (animation.partName == partName) return &animation;
@@ -300,6 +334,7 @@ namespace EwanEngine {
         return nullptr;
     }
 
+    // パーツ名からアニメーショントラックを検索 (コンスト版)
     const KeyframeAnimator::PartAnimation* KeyframeAnimator::FindPartAnimation(const std::string& partName) const {
         for (const PartAnimation& animation : animations_) {
             if (animation.partName == partName) return &animation;
@@ -307,21 +342,26 @@ namespace EwanEngine {
         return nullptr;
     }
 
+    // 指定された任意フレーム時間における中間のSRT値を計算（線形補間サンプリング）
     KeyframeAnimator::AnimationKeyframe KeyframeAnimator::SampleAnimation(const PartAnimation& animation, int frame) const {
         if (animation.keyframes.empty()) return {};
 
+        // タイムラインの範囲外（先頭より前、あるいは末尾より後ろ）の場合はクランプして端の値を返す
         if (frame <= animation.keyframes.front().frame) return animation.keyframes.front();
         if (frame >= animation.keyframes.back().frame) return animation.keyframes.back();
 
+        // 指定フレームを包み込む前後のキーフレームペアを検索
         for (size_t index = 0; index + 1 < animation.keyframes.size(); ++index) {
             const AnimationKeyframe& current = animation.keyframes[index];
             const AnimationKeyframe& next = animation.keyframes[index + 1];
 
             if (frame < current.frame || frame > next.frame) continue;
 
+            // 2つのキーフレーム間の内分比 t (0.0f ～ 1.0f) を計算
             const float range = static_cast<float>(next.frame - current.frame);
             const float t = range > 0.0f ? static_cast<float>(frame - current.frame) / range : 0.0f;
 
+            // 各要素を線形補間してブレンド
             AnimationKeyframe sample;
             sample.frame = frame;
             sample.translation = LerpVector3(current.translation, next.translation, t);

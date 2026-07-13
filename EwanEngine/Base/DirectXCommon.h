@@ -12,6 +12,11 @@
 #pragma comment(lib, "dxguid.lib")
 
 namespace EwanEngine {
+
+	/// <summary>
+	/// アプリケーション終了時に DirectX12 関連リソースのメモリリークを検出し、
+	/// 出力ウィンドウに詳細レポートを生成する開発デバッグ用ユーティリティ構造体。
+	/// </summary>
 	struct D3DResourceLeakChecker {
 		~D3DResourceLeakChecker() {
 			Microsoft::WRL::ComPtr<IDXGIDebug1> debug;
@@ -23,28 +28,75 @@ namespace EwanEngine {
 		}
 	};
 
+	/// <summary>
+	/// DirectX12 のデバイス生成、コマンド管理、スワップチェーン、および
+	/// ポストエフェクト用オフスクリーン描画基盤を一括管理する低レイヤグラフィックスコアクラス。
+	/// </summary>
 	class DirectXCommon {
 	public:
-
+		/// <summary>
+		/// DirectXCommon の唯一のインスタンスを取得します（シングルトンパターン）。
+		/// </summary>
+		/// <returns>DirectXCommon のインスタンスポインタ</returns>
 		static DirectXCommon* GetInstance();
 
-		// 初期化と終了
+		/// <summary>
+		/// 各種DXGIデバイスの初期化、標準描画ターゲット、深度ステンシル、Fence、
+		/// およびオフスクリーン用テクスチャ資源の割り当てを順に行います。
+		/// </summary>
+		/// <param name="width">初期描画画面の横幅解像度</param>
+		/// <param name="height">初期描画画面の縦幅解像度</param>
 		void Initialize(int32_t width, int32_t height);
-		void Finalize(); // フェンスイベントの解放など
+
+		/// <summary>
+		/// 同期用のフェンスイベントハンドルなどのOSリソースを安全に解放します。
+		/// </summary>
+		void Finalize();
+
+		/// <summary>
+		/// シングルトンインスタンスを破棄し、メモリを解放します。
+		/// </summary>
 		static void Destroy();
 
-		// 描画前後の定型処理
+		/// <summary>
+		/// 通常のバックバッファ描画を開始するための定型処理。
+		/// リソースバリアの遷移、RTV/DSVのバインド、画面クリア、ビューポートの設定を行います。
+		/// </summary>
 		void PreDraw();
+
+		/// <summary>
+		/// 通常のバックバッファ描画を終了するための定型処理。
+		/// リソースバリアをPresent状態に戻し、コマンドを実行、画面をフリップしてGPUの完了を待ちます。
+		/// </summary>
 		void PostDraw();
 
+		/// <summary>
+		/// 現在コマンドリストに積まれている未実行の描画命令を強制的にクローズ・実行し、
+		/// GPUがその処理を完全に完了するまでCPUをブロックして同期します。
+		/// </summary>
 		void WaitForGPU();
 
-		// ウィンドウリサイズ時にスワップチェーン・各バッファを再構築する
-		// WinApp::IsSizeDirty() が true のタイミングでメインループから呼ぶ
+		/// <summary>
+		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
+		/// スワップチェーンの再アロケーション、深度・オフスクリーン用テクスチャの再生成を安全に行います。
+		/// </summary>
+		/// <param name="width">新しい画面の横幅解像度</param>
+		/// <param name="height">新しい画面の縦幅解像度</param>
 		void ResizeBuffers(int32_t width, int32_t height);
 
+		/// <summary>
+		/// 共通のSRVデスクリプタヒープから、新しくテクスチャやバッファを登録するための空きインデックスを自動で1つ確保します。
+		/// </summary>
+		/// <returns>割り当てられた割り当てヒープインデックス</returns>
 		uint32_t AllocateSrvIndex();
 
+		/// <summary>
+		/// 汎用的なStructuredBufferなどのリソースに対して、指定されたヒープインデックス位置にShaderResourceView(SRV)を生成します。
+		/// </summary>
+		/// <param name="resource">対象のGPUリソースポインタ</param>
+		/// <param name="srvIndex">配置先となるSRVデスクリプタヒープのインデックス</param>
+		/// <param name="numElements">バッファ内の要素総数</param>
+		/// <param name="structureByteStride">1要素あたりのバイトサイズ</param>
 		void CreateBufferSRV(
 			ID3D12Resource* resource,
 			uint32_t srvIndex,
@@ -52,16 +104,35 @@ namespace EwanEngine {
 			UINT structureByteStride
 		);
 
+		/// <summary>
+		/// CPUからのデータ書き込み（マッピング）に適した、UPLOADタイプの汎用的な定数・頂点・構造化バッファリソースを生成します。
+		/// </summary>
+		/// <param name="sizeInBytes">確保するバッファの全体バイトサイズ</param>
+		/// <returns>生成されたリソースオブジェクトのComPtr</returns>
 		Microsoft::WRL::ComPtr<ID3D12Resource> CreateBufferResource(size_t sizeInBytes);
 
+		/// <summary>
+		/// ComputeShaderなどから直接ランダムアクセス書き込みを行うための、DEFAULTタイプのUAV（Unordered Access View）許容バッファリソースを生成します。
+		/// </summary>
+		/// <param name="sizeInBytes">確保するバッファの全体バイトサイズ</param>
+		/// <returns>生成されたUAV対応リソースオブジェクトのComPtr</returns>
 		Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVBufferResource(size_t sizeInBytes);
+
+		/// <summary>
+		/// 生成されたUAV対応リソースに対して、指定されたヒープインデックス位置にUnorderedAccessView(UAV)を生成・割当します。
+		/// </summary>
+		/// <param name="resource">対象のUAV対応GPUリソースポインタ</param>
+		/// <param name="uavIndex">配置先となるSRV/UAVデスクリプタヒープのインデックス</param>
+		/// <param name="numElements">バッファ内の要素総数</param>
+		/// <param name="structureByteStride">1要素あたりのバイトサイズ</param>
 		void CreateBufferUAV(ID3D12Resource* resource, uint32_t uavIndex, UINT numElements, UINT structureByteStride);
 
-		// 各種Getter（他のクラスがリソースを作る時に使う）
+		// 各種Getter群
 		Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() const { return device_.Get(); }
 		ID3D12GraphicsCommandList* GetCommandList() const { return commandList_.Get(); }
 		size_t GetBackBufferCount() const { return backBuffers_.size(); }
 
+		/// <summary>現在のスワップチェーンのバックバッファに対応するRTV（RenderTargetView）のCPUハンドルを取得します。</summary>
 		D3D12_CPU_DESCRIPTOR_HANDLE GetRTVHandle() const {
 			uint32_t index = swapChain_->GetCurrentBackBufferIndex();
 			D3D12_CPU_DESCRIPTOR_HANDLE handle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
@@ -70,12 +141,12 @@ namespace EwanEngine {
 			return handle;
 		}
 
-		// DSVのCPUディスクリプタハンドルを取得（DepthStencilView用）
+		/// <summary>メイン深度ステンシルバッファのDSV（DepthStencilView）CPUハンドルを取得します。</summary>
 		D3D12_CPU_DESCRIPTOR_HANDLE GetDSVHandle() const {
 			return dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		}
 
-		// レンダーターゲット（バックバッファ）の設定情報を取得（PSO作成時に使用）
+		/// <summary>パイプラインステート(PSO)構築時に必要な、バックバッファのリソース設定情報を取得します。</summary>
 		const D3D12_RESOURCE_DESC GetBackBufferDesc() const {
 			return backBuffers_[0]->GetDesc();
 		}
@@ -83,26 +154,31 @@ namespace EwanEngine {
 		ID3D12DescriptorHeap* GetSrvHeap() const { return srvDescriptorHeap.Get(); }
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> GetCommandQueue() const { return commandQueue_; }
 
-		// ハンドル取得を楽にするヘルパー関数
+		// ハンドル計算ヘルパー
 		D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCPUHandle(uint32_t index) const;
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGPUHandle(uint32_t index) const;
 
-		// オフスクリーンリソースの初期化
+		/// <summary>水面エフェクトなどのポストプロセス処理に必要な、描画先兼テクスチャとなるオフスクリーンリソースと専用ビューを生成します。</summary>
 		void InitializeOffscreen();
 
-		// オフスクリーンへの描画開始・終了
+		/// <summary>
+		/// 描画の出力先をメイン画面から「オフスクリーンSurface」へと切り替えます。
+		/// 内部でテクスチャ状態からレンダーターゲット状態へのリソースバリア遷移、および画面クリアを行います。
+		/// </summary>
 		void PreDrawToOffscreen();
+
+		/// <summary>
+		/// オフスクリーンへの描画を締めくくり、状態をレンダーターゲットから「PixelShaderResource（テクスチャ読込可能状態）」へと戻すリソースバリアを張ります。
+		/// </summary>
 		void PostDrawToOffscreen();
 
-		// SRV（テクスチャ）としてのGPUハンドルを取得
+		/// <summary>オフスクリーンSurfaceに描画された結果をテクスチャとしてスプライトや3DモデルにマッピングするためのGPUハンドルを取得します。</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSurfaceSRV() const { return GetSrvGPUHandle(srvIndexSurface_); }
 
-		// 現在の描画解像度
 		int32_t GetWidth()  const { return width_; }
 		int32_t GetHeight() const { return height_; }
 
 	private:
-		// 内部初期化処理の分割
 		void InitializeDXGIDevice();
 		void InitializeCommand();
 		void InitializeSwapChain();
@@ -110,47 +186,48 @@ namespace EwanEngine {
 		void InitializeDepthStencil();
 		void InitializeFence();
 
-		// Direct3D関連
+		// 基盤オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Device> device_;
 		Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory_;
 
-		// コマンド関連
+		// コマンドオブジェクト
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;
 		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator_;
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
 
-		// スワップチェーンとバックバッファ
+		// 画面出力オブジェクト
 		Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain_;
 		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> backBuffers_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_;
 
-		// 深度バッファ
+		// 深度バッファオブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvHeap_;
 
-		// SRV用デスクリプタヒープ
+		// シェーダリソース用ヒープ
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
 		uint32_t descriptorSizeSRV;
 
-		// 水面エフェクト用オフスクリーンRenderTarget
+		// オフスクリーン・レンダリングターゲット資源
 		Microsoft::WRL::ComPtr<ID3D12Resource> surfaceResource_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapOffscreen_; // Surface専用のRTVヒープ
+		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapOffscreen_;
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleOffscreen_{};
 
-		// シェーダーに渡すためのSRVインデックス（srvDescriptorHeapの何番目か）
+		// オフスクリーン用テクスチャに割り当てるSRV固定インデックス
 		uint32_t srvIndexSurface_ = 3;
 
-		// 同期オブジェクト
+		// CPU-GPU同期オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Fence> fence_;
 		uint64_t fenceValue_ = 0;
 		HANDLE fenceEvent_ = nullptr;
 
-		// 画面サイズ・ビューポート
+		// 画面情報
 		int32_t width_ = 0;
 		int32_t height_ = 0;
 		D3D12_VIEWPORT viewport_{};
 		D3D12_RECT scissorRect_{};
 
+		// シングルトン化に伴うコンストラクタの隠蔽
 		DirectXCommon() = default;
 		~DirectXCommon() = default;
 		DirectXCommon(const DirectXCommon&) = delete;

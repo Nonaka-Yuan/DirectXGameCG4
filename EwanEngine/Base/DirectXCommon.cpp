@@ -6,6 +6,7 @@
 namespace EwanEngine {
 	DirectXCommon* DirectXCommon::instance = nullptr;
 
+	// インスタンスの取得
 	DirectXCommon* DirectXCommon::GetInstance() {
 		if (instance == nullptr) {
 			instance = new DirectXCommon();
@@ -13,11 +14,12 @@ namespace EwanEngine {
 		return instance;
 	}
 
+	// 初期化
 	void DirectXCommon::Initialize(int32_t width, int32_t height) {
 		width_ = width;
 		height_ = height;
 
-		// サブシステムを順に初期化
+		// サブシステムをトポロジー順に初期化
 		InitializeDXGIDevice();
 		InitializeCommand();
 		InitializeSwapChain();
@@ -25,7 +27,7 @@ namespace EwanEngine {
 		InitializeDepthStencil();
 		InitializeFence();
 
-		// ビューポートとシザー矩形の初期化
+		// 標準ビューポートの設定
 		viewport_.Width = (FLOAT)width_;
 		viewport_.Height = (FLOAT)height_;
 		viewport_.TopLeftX = 0;
@@ -33,42 +35,47 @@ namespace EwanEngine {
 		viewport_.MinDepth = 0.0f;
 		viewport_.MaxDepth = 1.0f;
 
+		// 標準シザー矩形の設定（ビューポート全面をカバー）
 		scissorRect_.left = 0;
 		scissorRect_.right = width_;
 		scissorRect_.top = 0;
 		scissorRect_.bottom = height_;
 
-		// 1. SRV用デスクリプタヒープの生成
+		// 1. 各種テクスチャやバッファを登録するための共通SRV用デスクリプタヒープの生成
 		D3D12_DESCRIPTOR_HEAP_DESC srvHeapDesc = {};
-		srvHeapDesc.NumDescriptors = 128; // 必要な数
+		srvHeapDesc.NumDescriptors = 128; // 最大管理枠
 		srvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-		srvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; // シェーダーから見えるように
+		srvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; // パイプラインバインド可能にするフラグ
 
 		HRESULT hr = device_->CreateDescriptorHeap(&srvHeapDesc, IID_PPV_ARGS(&srvDescriptorHeap));
 		assert(SUCCEEDED(hr));
 
-		// 2. サイズを取得しておく
+		// 2. プラットフォームごとのインクリメントサイズ（ハンドル歩進幅）を取得してキャッシュ
 		descriptorSizeSRV = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
+		// オフスクリーン専用レンダーターゲットバッファの初期化
 		InitializeOffscreen();
 	}
 
+	// インデックスに応じたSRVのCPU側ハンドル計算
 	D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSrvCPUHandle(uint32_t index) const {
 		D3D12_CPU_DESCRIPTOR_HANDLE handle = srvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 		handle.ptr += (descriptorSizeSRV * index);
 		return handle;
 	}
 
+	// インデックスに応じたSRVのGPU側（シェーダ参照用）ハンドル計算
 	D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSrvGPUHandle(uint32_t index) const {
 		D3D12_GPU_DESCRIPTOR_HANDLE handle = srvDescriptorHeap->GetGPUDescriptorHandleForHeapStart();
 		handle.ptr += (descriptorSizeSRV * index);
 		return handle;
 	}
 
+	// 水面揺らぎ等のエフェクト用オフスクリーンレンダリングターゲットのセットアップ
 	void DirectXCommon::InitializeOffscreen() {
 		HRESULT hr = S_FALSE;
 
-		// 1. テクスチャリソースの作成 (描画先として許可するフラグを立てる)
+		// 1. テクスチャリソースの作成（描画先：D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET を有効化）
 		D3D12_RESOURCE_DESC resourceDesc{};
 		resourceDesc.Width = width_;
 		resourceDesc.Height = height_;
@@ -77,11 +84,12 @@ namespace EwanEngine {
 		resourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		resourceDesc.SampleDesc.Count = 1;
 		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET; // 重要
+		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET; // レンダーターゲットとしての運用を許可
 
 		D3D12_HEAP_PROPERTIES heapProperties{};
 		heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 
+		// クリア時の最適化カラーを設定（紺色ベース）
 		D3D12_CLEAR_VALUE clearValue{};
 		clearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		clearValue.Color[0] = 0.1f;
@@ -89,26 +97,28 @@ namespace EwanEngine {
 		clearValue.Color[2] = 0.3f;
 		clearValue.Color[3] = 1.0f;
 
+		// 初期状態はテクスチャとして読める PIXEL_SHADER_RESOURCE で生成
 		hr = device_->CreateCommittedResource(
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
-			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, // 最初はテクスチャとして読める状態
+			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
 			&clearValue, IID_PPV_ARGS(&surfaceResource_));
 		assert(SUCCEEDED(hr));
 
-		// 2. RTV用ヒープの生成とRTV作成
+		// 2. オフスクリーンテクスチャ専用の独立したRTVヒープの生成
 		D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc{};
 		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		rtvHeapDesc.NumDescriptors = 1;
 		hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapOffscreen_));
 		assert(SUCCEEDED(hr));
 
+		// RTV（ビュー）の生成
 		rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 		rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 		device_->CreateRenderTargetView(surfaceResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
 
-		// 3. SRV（テクスチャ）作成 (既存の srvDescriptorHeap の index 3 を使用)
+		// 3. メインの srvDescriptorHeap のスロット「index: 3」を利用してSRVビューを作成
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 		srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
@@ -118,8 +128,9 @@ namespace EwanEngine {
 		device_->CreateShaderResourceView(surfaceResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
 	}
 
+	// オフスクリーン描画の前処理切り替え
 	void DirectXCommon::PreDrawToOffscreen() {
-		// 1. リソースバリア: 読み込み用(SRV)から書き込み用(RTV)へ状態遷移
+		// 1. リソースバリア: 読み込み専用(SRV)から書き込みターゲット(RTV)へ排他遷移
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barrier.Transition.pResource = surfaceResource_.Get();
@@ -127,25 +138,25 @@ namespace EwanEngine {
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		commandList_->ResourceBarrier(1, &barrier);
 
-		// 2. 描画先をSurfaceとDepthStencilに変更
+		// 2. レンダーターゲット出力をメイン画面からオフスクリーンSurfaceへ、深度バッファは共有のものをバインド
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList_->OMSetRenderTargets(1, &rtvHandleOffscreen_, false, &dsvHandle);
 
-		// 3. 画面（Surface）クリア
-		float clearColor[] = { 0.1f, 0.2f, 0.3f, 1.0f }; // 背景色
+		// 3. オフスクリーンクリア処理
+		float clearColor[] = { 0.1f, 0.2f, 0.3f, 1.0f };
 		commandList_->ClearRenderTargetView(rtvHandleOffscreen_, clearColor, 0, nullptr);
 		commandList_->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-		// デスクリプタヒープやビューポートの設定は通常のPreDrawと同じ
+		// デスクリプタヒープ、パイプラインのスケール矩形を設定
 		ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
 		commandList_->SetDescriptorHeaps(1, descriptorHeaps);
 		commandList_->RSSetViewports(1, &viewport_);
 		commandList_->RSSetScissorRects(1, &scissorRect_);
 	}
 
+	// オフスクリーン描画の終了処理
 	void DirectXCommon::PostDrawToOffscreen() {
-		// リソースバリア: 書き込み用(RTV)から読み込み用(SRV)へ状態遷移
-		// これで次の本番描画時にテクスチャとして使えるようになります
+		// リソースバリア: 書き込み完了に伴い、次のメイン描画でテクスチャサンプリング可能な「SRV」へ復帰遷移
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barrier.Transition.pResource = surfaceResource_.Get();
@@ -154,9 +165,11 @@ namespace EwanEngine {
 		commandList_->ResourceBarrier(1, &barrier);
 	}
 
+	// グラフィックスコアとなるDXGI、ハードウェアアダプタ、およびD3D12Deviceの生成初期化
 	void DirectXCommon::InitializeDXGIDevice() {
 		HRESULT hr = S_FALSE;
 #ifdef _DEBUG
+		// デバッグビルド時、バリデーションレイヤーとGPUベースの不整合チェックを強力に有効化
 		Microsoft::WRL::ComPtr<ID3D12Debug1> debugController;
 		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debugController)))) {
 			debugController->EnableDebugLayer();
@@ -167,17 +180,19 @@ namespace EwanEngine {
 		hr = CreateDXGIFactory(IID_PPV_ARGS(&dxgiFactory_));
 		assert(SUCCEEDED(hr));
 
+		// パフォーマンス優先度（GPU_PREFERENCE_HIGH_PERFORMANCE）に基づき、最適なハードウェアアダプタを厳選
 		Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter;
 		for (UINT i = 0; dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
 			DXGI_ADAPTER_DESC3 adapterDesc{};
 			hr = useAdapter->GetDesc3(&adapterDesc);
 			assert(SUCCEEDED(hr));
-			if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) {
+			if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) { // ソフトウェアラスタライザ（基本低速）を回避
 				break;
 			}
 			useAdapter.Reset();
 		}
 
+		// アダプタが対応する最高峰の機能レベル（FeatureLevel 12.2 ～ 12.0）でデバイスをビルド
 		D3D_FEATURE_LEVEL featureLevels[] = { D3D_FEATURE_LEVEL_12_2, D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0 };
 		for (size_t i = 0; i < _countof(featureLevels); ++i) {
 			hr = D3D12CreateDevice(useAdapter.Get(), featureLevels[i], IID_PPV_ARGS(&device_));
@@ -186,6 +201,7 @@ namespace EwanEngine {
 		assert(device_ != nullptr);
 
 #ifdef _DEBUG
+		// 警告や危険なAPI発行、破損エラーが起きたタイミングで即座にブレークポイントを発生させるランタイム設定
 		Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
 		if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
 			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
@@ -195,6 +211,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// コマンドキュー、アロケータ、および直接記録コマンドリストの生成
 	void DirectXCommon::InitializeCommand() {
 		HRESULT hr = S_FALSE;
 		D3D12_COMMAND_QUEUE_DESC commandQueueDesc{};
@@ -208,6 +225,7 @@ namespace EwanEngine {
 		assert(SUCCEEDED(hr));
 	}
 
+	// OSウィンドウハンドルと紐づくフリップ効果（FLIP_DISCARD）型のダブルバッファスワップチェーンを生成
 	void DirectXCommon::InitializeSwapChain() {
 		HRESULT hr = S_FALSE;
 		HWND hWnd = WinApp::GetInstance()->GetHwnd();
@@ -218,7 +236,7 @@ namespace EwanEngine {
 		swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		swapChainDesc.SampleDesc.Count = 1;
 		swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-		swapChainDesc.BufferCount = 2;
+		swapChainDesc.BufferCount = 2; // ダブルバッファリング
 		swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
 		Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
@@ -228,6 +246,7 @@ namespace EwanEngine {
 		assert(SUCCEEDED(hr));
 	}
 
+	// スワップチェーンからバックバッファリソースを抽出し、それぞれのRTVを作成
 	void DirectXCommon::InitializeRenderTargets() {
 		HRESULT hr = S_FALSE;
 		D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc{};
@@ -254,8 +273,8 @@ namespace EwanEngine {
 		}
 	}
 
+	// 深度バッファ(24bit Depth / 8bit Stencil)の生成とDSVの構築
 	void DirectXCommon::InitializeDepthStencil() {
-		// 深度バッファリソースの生成
 		D3D12_RESOURCE_DESC resourceDesc{};
 		resourceDesc.Width = width_;
 		resourceDesc.Height = height_;
@@ -279,20 +298,19 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&depthStencilResource_));
 		assert(SUCCEEDED(hr));
 
-		// DSVヒープの生成
 		D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc{};
 		dsvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
 		dsvHeapDesc.NumDescriptors = 1;
 		hr = device_->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&dsvHeap_));
 		assert(SUCCEEDED(hr));
 
-		// DSVの生成
 		D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 		dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 		dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
 		device_->CreateDepthStencilView(depthStencilResource_.Get(), &dsvDesc, dsvHeap_->GetCPUDescriptorHandleForHeapStart());
 	}
 
+	// CPU-GPU間の同期を取るためのFenceオブジェクト生成
 	void DirectXCommon::InitializeFence() {
 		HRESULT hr = device_->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
 		assert(SUCCEEDED(hr));
@@ -300,10 +318,11 @@ namespace EwanEngine {
 		assert(fenceEvent_ != nullptr);
 	}
 
+	// 毎フレームの標準描画開始手続き
 	void DirectXCommon::PreDraw() {
 		UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
-		// 1. リソースバリアを Transition (Present -> RenderTarget)
+		// 1. リソースバリア遷移: 前フレームの画面表示(Present)から今回の書き込み(RenderTarget)へ排他ロック
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barrier.Transition.pResource = backBuffers_[backBufferIndex].Get();
@@ -311,30 +330,31 @@ namespace EwanEngine {
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		commandList_->ResourceBarrier(1, &barrier);
 
-		// 2. RTVとDSVのハンドルを取得してセット
+		// 2. アクティブなRTVとDSVのディスクリプタハンドルを設定
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 		rtvHandle.ptr += backBufferIndex * device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList_->OMSetRenderTargets(1, &rtvHandle, false, &dsvHandle);
 
-		// 3. 画面クリア (青っぽい色)
+		// 3. メインカラー画面と深度画面を一括初期化クリア（深い青っぽい色）
 		float clearColor[] = { 0.1f, 0.25f, 0.5f, 1.0f };
 		commandList_->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
 		commandList_->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-		// 描画用のDescriptorHeapの設定
+		// シェーダテクスチャアクセス用の共通DescriptorHeapをコマンドリストへ常時バインド
 		ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
 		DirectXCommon::GetInstance()->GetCommandList()->SetDescriptorHeaps(1, descriptorHeaps);
 
-		// 4. ビューポートとシザー矩形の設定
+		// 4. 標準の解像度矩形に準拠したビューポート、シザーエリアの強制設定
 		commandList_->RSSetViewports(1, &viewport_);
 		commandList_->RSSetScissorRects(1, &scissorRect_);
 	}
 
+	// 毎フレームの描画確定および画面更新手続き
 	void DirectXCommon::PostDraw() {
 		UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
-		// 1. リソースバリアを Transition (RenderTarget -> Present)
+		// 1. リソースバリア遷移: レンダリング完了に伴い、RenderTargetから「画面表示(Present)」状態へ引き渡し
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barrier.Transition.pResource = backBuffers_[backBufferIndex].Get();
@@ -342,16 +362,16 @@ namespace EwanEngine {
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
 		commandList_->ResourceBarrier(1, &barrier);
 
-		// 2. コマンドリストを閉じて実行
+		// 2. コマンドリストの蓄積命令を完了し、キュー（GPU）へ一斉投入して実行
 		HRESULT hr = commandList_->Close();
 		assert(SUCCEEDED(hr));
 		ID3D12CommandList* commandLists[] = { commandList_.Get() };
 		commandQueue_->ExecuteCommandLists(1, commandLists);
 
-		// 3. 画面フリップ
+		// 3. VSYNC(垂直同期付き)でのフリップ（画面入れ替え）
 		swapChain_->Present(1, 0);
 
-		// 4. GPUの処理完了を待つ (Fence)
+		// 4. Fence同期システムによる、GPU処理待ち（1フレームの完了同期）
 		fenceValue_++;
 		commandQueue_->Signal(fence_.Get(), fenceValue_);
 		if (fence_->GetCompletedValue() < fenceValue_) {
@@ -359,23 +379,21 @@ namespace EwanEngine {
 			WaitForSingleObject(fenceEvent_, INFINITE);
 		}
 
-		// 5. コマンドアロケータとリストをリセットして次のフレームに備える
+		// 5. 次のフレームのコマンド記録を即座に開始できるよう、アロケータとリストを即時リセット
 		hr = commandAllocator_->Reset();
 		assert(SUCCEEDED(hr));
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
 		assert(SUCCEEDED(hr));
 	}
 
+	// 現在積まれている命令を即時終了・実行し、GPUの完了までCPUスレッドを同期的フリーズさせる関数
 	void DirectXCommon::WaitForGPU() {
-		// 1. コマンドリストを閉じる
 		HRESULT hr = commandList_->Close();
 		assert(SUCCEEDED(hr));
 
-		// 2. コマンドリストを実行
 		ID3D12CommandList* commandLists[] = { commandList_.Get() };
 		commandQueue_->ExecuteCommandLists(1, commandLists);
 
-		// 3. フェンスで待機
 		fenceValue_++;
 		commandQueue_->Signal(fence_.Get(), fenceValue_);
 		if (fence_->GetCompletedValue() < fenceValue_) {
@@ -383,32 +401,26 @@ namespace EwanEngine {
 			WaitForSingleObject(fenceEvent_, INFINITE);
 		}
 
-		// 4. 次回のためにリセット（PostDrawと同じ準備）
 		hr = commandAllocator_->Reset();
 		assert(SUCCEEDED(hr));
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
 		assert(SUCCEEDED(hr));
 	}
 
-
+	// 動的なウィンドウサイズ変更（解像度リサイズ）への対応処理
 	void DirectXCommon::ResizeBuffers(int32_t width, int32_t height) {
-		// 同じサイズなら何もしない
 		if (width == width_ && height == height_) return;
 		if (width <= 0 || height <= 0) return;
 
-		// ① GPU が今のフレームを使い終わるまで待つ
-		//    WaitForGPU() は commandList_->Close() → Execute → Fence → Reset の順に処理するので
-		//    コマンドリストが Open(記録中) でも呼べる
+		// ① 現在実行中のコマンドがGPU側で完全に消費されるまで安全に待機
 		WaitForGPU();
 
-		// ② バックバッファの COM 参照を手放す（ResizeBuffers の前提条件）
+		// ② スワップチェーンの再構成前に、バインド中であるバックバッファのCOM参照ポインタを一度完全リセット
 		for (auto& buf : backBuffers_) {
 			buf.Reset();
 		}
 
-		// ③ スワップチェーンのバッファをリサイズ
-		//    第1引数 0 = バッファ数は既存を維持
-		//    DXGI_FORMAT_UNKNOWN = フォーマットは既存を維持
+		// ③ DXGIスワップチェーンに対してサイズ変更要求を発行 (既存バッファ数・フォーマット維持)
 		HRESULT hr = swapChain_->ResizeBuffers(
 			0, static_cast<UINT>(width), static_cast<UINT>(height),
 			DXGI_FORMAT_UNKNOWN, 0);
@@ -417,7 +429,7 @@ namespace EwanEngine {
 		width_ = width;
 		height_ = height;
 
-		// ④ バックバッファを再取得して RTV を再作成（ヒープは使い回し）
+		// ④ リサイズされた新しいバックバッファを再取得し、既存のヒープメモリを再利用してRTVを再生成
 		{
 			const uint32_t stride =
 				device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -437,7 +449,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ⑤ 深度バッファを新サイズで再作成（DSV ヒープは使い回し）
+		// ⑤ 深度ステンシルバッファを新しいアスペクト比サイズで再コミット生成（DSVヒープはそのまま流用）
 		{
 			depthStencilResource_.Reset();
 
@@ -472,7 +484,7 @@ namespace EwanEngine {
 				dsvHeap_->GetCPUDescriptorHandleForHeapStart());
 		}
 
-		// ⑥ オフスクリーン Surface を新サイズで再作成（各ヒープは使い回し）
+		// ⑥ オフスクリーン用のレンダリングターゲットテクスチャ(surfaceResource)も新解像度に追従して再構築
 		{
 			surfaceResource_.Reset();
 
@@ -500,14 +512,14 @@ namespace EwanEngine {
 				IID_PPV_ARGS(&surfaceResource_));
 			assert(SUCCEEDED(hr));
 
-			// RTV 再作成
+			// オフスクリーン専用RTVの再作成
 			rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 			rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			device_->CreateRenderTargetView(surfaceResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
 
-			// SRV 再作成
+			// オフスクリーンをモデルに貼り付けるための共通SRVの再登録
 			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 			srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
@@ -517,20 +529,23 @@ namespace EwanEngine {
 				surfaceResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
 		}
 
-		// ⑦ ビューポートとシザー矩形を新サイズに更新
+		// ⑦ 標準の各種ビューポートパラメータ、シザー設定領域を新アスペクト比幅へ適合更新
 		viewport_.Width = static_cast<FLOAT>(width_);
 		viewport_.Height = static_cast<FLOAT>(height_);
 		scissorRect_.right = width_;
 		scissorRect_.bottom = height_;
 	}
 
+	// デスクリプタヒープ内のSRV空きインデックス割り当て (アサート上限チェック付き)
 	uint32_t DirectXCommon::AllocateSrvIndex() {
-		static uint32_t nextSrvIndex = 4;
+		static uint32_t nextSrvIndex = 4; // 0~3はシステム初期予約枠
 		uint32_t index = nextSrvIndex++;
-		assert(index < 128 && "SRVディスクリプタヒープの上限(128)を超えました！"); // 追加
+		// 確保数が初期予約したヒープの上限(128)を超えてクラッシュを招かないように事前トラップ
+		assert(index < 128 && "SRVディスクリプタヒープの上限(128)を超えました！");
 		return index;
 	}
 
+	// GPU構造化バッファ(StructuredBuffer)用SRVの構築
 	void DirectXCommon::CreateBufferSRV(
 		ID3D12Resource* resource,
 		uint32_t srvIndex,
@@ -538,7 +553,7 @@ namespace EwanEngine {
 		UINT structureByteStride
 	) {
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-		srvDesc.Format = DXGI_FORMAT_UNKNOWN;
+		srvDesc.Format = DXGI_FORMAT_UNKNOWN; // 構造化バッファはUNKNOWNを指定
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
 		srvDesc.Buffer.FirstElement = 0;
@@ -549,12 +564,11 @@ namespace EwanEngine {
 		device_->CreateShaderResourceView(resource, &srvDesc, GetSrvCPUHandle(srvIndex));
 	}
 
+	// 定数バッファ・頂点等用 UPLOAD リソースの作成
 	Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes) {
-		// 1. ヒーププロパティの設定
 		D3D12_HEAP_PROPERTIES uploadHeapProperties{};
-		uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
+		uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD; // CPUからの定常書き込みマッピング用
 
-		// 2. リソースの設定
 		D3D12_RESOURCE_DESC resourceDesc{};
 		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
 		resourceDesc.Width = sizeInBytes;
@@ -564,7 +578,6 @@ namespace EwanEngine {
 		resourceDesc.SampleDesc.Count = 1;
 		resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
-		// 3. リソースの生成
 		Microsoft::WRL::ComPtr <ID3D12Resource> resource = nullptr;
 		HRESULT hr = device_->CreateCommittedResource(
 			&uploadHeapProperties,
@@ -578,9 +591,10 @@ namespace EwanEngine {
 		return resource;
 	}
 
+	// ComputeShader高速ランダムアクセス用 DEFAULT (UAV対応) リソースの作成
 	Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateUAVBufferResource(size_t sizeInBytes) {
 		D3D12_HEAP_PROPERTIES defaultHeapProperties{};
-		defaultHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT; // ★UPLOADではなくDEFAULT
+		defaultHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT; // VRAM常駐、CPU直接アクセス不可
 
 		D3D12_RESOURCE_DESC resourceDesc{};
 		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
@@ -590,14 +604,14 @@ namespace EwanEngine {
 		resourceDesc.MipLevels = 1;
 		resourceDesc.SampleDesc.Count = 1;
 		resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS; // ★UAVを許可するフラグ
+		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS; // UAVフラグを有効化
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
 		HRESULT hr = device_->CreateCommittedResource(
 			&defaultHeapProperties,
 			D3D12_HEAP_FLAG_NONE,
 			&resourceDesc,
-			D3D12_RESOURCE_STATE_COMMON,// ★初期状態
+			D3D12_RESOURCE_STATE_COMMON, // 初期共通ステート
 			nullptr,
 			IID_PPV_ARGS(&resource));
 
@@ -605,6 +619,7 @@ namespace EwanEngine {
 		return resource;
 	}
 
+	// UAV（Unordered Access View）ビューの構築
 	void DirectXCommon::CreateBufferUAV(ID3D12Resource* resource, uint32_t uavIndex, UINT numElements, UINT structureByteStride) {
 		D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
 		uavDesc.Format = DXGI_FORMAT_UNKNOWN;
@@ -615,20 +630,23 @@ namespace EwanEngine {
 		uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
 		uavDesc.Buffer.StructureByteStride = structureByteStride;
 
-		// 第二引数(counter resource)は使わないのでnullptr
+		// カウンターリソースは未使用のため第二引数は nullptr
 		device_->CreateUnorderedAccessView(resource, nullptr, &uavDesc, GetSrvCPUHandle(uavIndex));
 	}
 
+	// OSハンドルリソースの明示的解放
 	void DirectXCommon::Finalize() {
 		if (fenceEvent_) {
 			CloseHandle(fenceEvent_);
 			fenceEvent_ = nullptr;
 		}
 	}
+
+	// シングルトン破棄
 	void DirectXCommon::Destroy() {
 		if (instance) {
 			delete instance;
 			instance = nullptr;
 		}
 	}
-}
+} // namespace EwanEngine

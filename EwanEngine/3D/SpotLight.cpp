@@ -3,6 +3,7 @@
 #include <cmath>
 
 namespace EwanEngine {
+	// クラスの初期化処理
 	void SpotLight::Initialize(ID3D12Device* device) {
 		D3D12_HEAP_PROPERTIES uploadHeapProperties{};
 		uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
@@ -22,9 +23,10 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&constantBuffer));
 		assert(SUCCEEDED(hr));
 
+		// 常にマッピングしておく
 		constantBuffer->Map(0, nullptr, reinterpret_cast<void**>(&data));
 
-		// 初期値の設定
+		// ライトの初期設定
 		data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		data->position = { 0.0f, 5.0f, 0.0f };
 		data->intensity = 1.0f;
@@ -32,11 +34,14 @@ namespace EwanEngine {
 		data->distance = 20.0f;
 		data->decay = 2.0f;
 
-		// 角度の初期値（コサインで渡す）
+		// 角度の初期値（シェーダー側での計算負荷削減のため、コサイン値に変換して渡す）
 		data->cosAngle = std::cos(3.141592654f / 6.0f); // 30度
 		data->cosFalloffStart = std::cos(3.141592654f / 9.0f); // 20度
-		data->active = 1;
+		data->active = 1; // デフォルトで有効
 	}
 
-	void SpotLight::Update() {}
+	// ライトの状態を更新
+	void SpotLight::Update() {
+		// 必要に応じて処理を追加
+	}
 }

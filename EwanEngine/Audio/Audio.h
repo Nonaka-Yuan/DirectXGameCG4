@@ -13,39 +13,76 @@
 #pragma comment(lib, "mfuuid.lib")
 
 namespace EwanEngine {
+
+    /// <summary>
+    /// XAudio2 および MediaFoundation を使用して、音声ファイル（WAV, MP3など）のロード、
+    /// メモリ管理、および再生制御を一括で行うオーディオ管理シングルトンクラス。
+    /// </summary>
     class Audio {
     public:
-        // 音声データ
+        /// <summary>
+        /// メモリ上にデコード・展開された生音声データとフォーマット情報を保持する構造体。
+        /// </summary>
         struct SoundData {
-            WAVEFORMATEX wfex;
-            BYTE* pBuffer;
-            unsigned int bufferSize;
+            WAVEFORMATEX wfex;       /// <summary>サンプリングレートやチャンネル数を含むWAVEフォーマット構造体</summary>
+            BYTE* pBuffer;           /// <summary>デコード済みのPCMオーディオデータバッファへのポインタ</summary>
+            unsigned int bufferSize; /// <summary>オーディオデータバッファの全体サイズ（バイト数）</summary>
         };
 
+        /// <summary>
+        /// Audioクラスの唯一のインスタンスを取得します（シングルトンパターン）。
+        /// </summary>
+        /// <returns>Audioマネージャーのインスタンスポインタ</returns>
         static Audio* GetInstance();
 
+        /// <summary>
+        /// COMシステム、MediaFoundation、およびXAudio2エンジンの初期化を行い、マスターボイスを生成します。
+        /// ゲームの起動時に必ず1回呼び出す必要があります。
+        /// </summary>
         void Initialize();
+
+        /// <summary>
+        /// XAudio2オブジェクトを解放し、MediaFoundationおよびCOMシステムを終了します。
+        /// ゲームの終了時に必ず呼び出す必要があります。
+        /// </summary>
         void Finalize();
 
-        // 音声ファイルの読み込み(WAV/MP3など、MediaFoundationが対応する形式)
+        /// <summary>
+        /// MediaFoundationのソースリーダーを利用して音声ファイルを読み込み、PCM形式にデコードしてSoundData構造体に格納します。
+        /// </summary>
+        /// <param name="filename">読み込む音声ファイルの相対または絶対パス（UTF-8文字列）</param>
+        /// <returns>構築されたSoundData構造体。読み込み失敗時はアサートが発生します。</returns>
         SoundData SoundLoadWave(const char* filename);
 
-        // 音声データの解放
+        /// <summary>
+        /// SoundLoadWaveによって動的に確保された音声バッファをメモリから解放し、構造体をクリアします。
+        /// </summary>
+        /// <param name="soundData">解放対象のSoundData構造体へのポインタ</param>
         void SoundUnload(SoundData* soundData);
 
-        // 音声再生
+        /// <summary>
+        /// 指定された音声データを再生します。内部でXAudio2のソースボイスをその都度生成し、バッファをキューイングして即座に再生を開始します。
+        /// </summary>
+        /// <param name="soundData">再生対象となる読み込み済みのSoundData参照</param>
         void SoundPlayWave(const SoundData& soundData);
 
     private:
+        // シングルトン設計のためコンストラクタ・デストラクタを隠蔽
         Audio() = default;
         ~Audio() = default;
+
+        // コピーおよび代入を厳格に禁止
         Audio(const Audio&) = delete;
         Audio& operator=(const Audio&) = delete;
 
-        // マルチバイト文字列(UTF-8)をワイド文字列に変換
+        /// <summary>
+        /// MediaFoundationのAPI（LPCWSTR要求）に適合させるため、UTF-8のマルチバイト文字列をワイド文字列（std::wstring）に変換する内部ヘルパー関数。
+        /// </summary>
+        /// <param name="str">変換元のUTF-8文字列</param>
+        /// <returns>変換後のワイド文字列</returns>
         static std::wstring ConvertString(const std::string& str);
 
-        Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
-        IXAudio2MasteringVoice* masterVoice_ = nullptr;
+        Microsoft::WRL::ComPtr<IXAudio2> xAudio2_; /// <summary>XAudio2 APIのコアインターフェースポインタ</summary>
+        IXAudio2MasteringVoice* masterVoice_ = nullptr; /// <summary>最終的なオーディオ出力先となるマスターボイス。Finalize時に自動解放</summary>
     };
 }

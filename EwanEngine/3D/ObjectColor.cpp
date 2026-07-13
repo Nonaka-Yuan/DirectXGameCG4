@@ -2,12 +2,14 @@
 #include "Base/DirectXCommon.h"
 
 namespace EwanEngine {
+	// クラスの初期化処理
 	void ObjectColor::Initialize() {
 		CreateConstBuffer();
 		color_ = { 1.0f, 1.0f, 1.0f, 1.0f }; // 初期色は白（元のテクスチャの色）
-		TransferMatrix();
+		TransferData();
 	}
 
+	// 色情報用の定数バッファを生成する
 	void ObjectColor::CreateConstBuffer() {
 		auto device = DirectXCommon::GetInstance()->GetDevice();
 
@@ -34,7 +36,8 @@ namespace EwanEngine {
 		constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 	}
 
-	void ObjectColor::TransferMatrix() {
+	// 設定されている色データを定数バッファに転送（コピー）する
+	void ObjectColor::TransferData() {
 		*constMap_ = color_;
 	}
 }

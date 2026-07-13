@@ -28,22 +28,26 @@ namespace EwanEngine {
 	}
 
 	std::unique_ptr<Model> Model::CreateFromOBJ(const std::string& modelName) {
+		// 1. メモリを確保
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 
 		std::string directoryPath = "resources/" + modelName;
 		std::string fileName = modelName + ".obj";
 
+		// 2. 初期化
 		model->Initialize(directoryPath, fileName);
 
 		return model;
 	}
 
 	std::unique_ptr<Model> Model::CreateFromGLTF(const std::string& modelName) {
+		// 1. メモリを確保
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 
 		std::string directoryPath = "resources/" + modelName;
 		std::string fileName = modelName + ".gltf";
 
+		// 2. 初期化
 		model->Initialize(directoryPath, fileName);
 
 		return model;
@@ -73,6 +77,7 @@ namespace EwanEngine {
 	void Model::UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix) {
 		Matrix4x4 localMatrix = node.localMatrix;
 
+		// アニメーションが有効な場合、現在の時間に応じたキーフレーム補間計算を行う
 		if (hasAnimation_) {
 			auto it = animation_.nodeAnimations.find(node.name);
 			if (it != animation_.nodeAnimations.end()) {
@@ -92,6 +97,7 @@ namespace EwanEngine {
 
 		node.worldMatrix = localMatrix * parentMatrix;
 
+		// 子ノードへ再帰的に行列を伝播
 		for (auto& child : node.children) {
 			UpdateNodeRecursive(child, node.worldMatrix);
 		}
@@ -100,12 +106,14 @@ namespace EwanEngine {
 	SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData) {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		SkinCluster skinCluster;
-		// palette用のResourceを確保
+
+		// 1. palette用のResourceを確保
 		skinCluster.paletteResource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * skeleton.joints.size());
 		WellForGPU* mappedPalette = nullptr;
 		skinCluster.paletteResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedPalette));
 		skinCluster.mappedPalette = { mappedPalette, skeleton.joints.size() }; // spanを使ってアクセスするようになる
 
+		// パレット用SRVビューの生成
 		uint32_t paletteSrvIndex = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferSRV(
 			skinCluster.paletteResource.Get(),
@@ -116,13 +124,14 @@ namespace EwanEngine {
 		skinCluster.paletteSrvHandle.first = dxCommon->GetSrvCPUHandle(paletteSrvIndex);
 		skinCluster.paletteSrvHandle.second = dxCommon->GetSrvGPUHandle(paletteSrvIndex);
 
+		// 2. influence用のResourceを確保
 		skinCluster.influenceResource = dxCommon->CreateBufferResource(sizeof(VertexInfluence) * modelData.vertices.size());
 		VertexInfluence* mappedInfluence = nullptr;
 		skinCluster.influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
 		std::memset(mappedInfluence, 0, sizeof(VertexInfluence) * modelData.vertices.size()); // 0埋め。weightを0にしておく
 		skinCluster.mappedInfluence = { mappedInfluence, modelData.vertices.size() };
 
-		// ---- influence用のVBVを作成 ----
+		// 3. influence用のVBVを作成
 		skinCluster.influenceBufferView.BufferLocation = skinCluster.influenceResource->GetGPUVirtualAddress();
 		skinCluster.influenceBufferView.SizeInBytes = UINT(sizeof(VertexInfluence) * modelData.vertices.size());
 		skinCluster.influenceBufferView.StrideInBytes = sizeof(VertexInfluence);
@@ -131,7 +140,7 @@ namespace EwanEngine {
 		skinCluster.inverseBindPoseMatrices.resize(skeleton.joints.size());
 		std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(), MakeIdentity4x4);
 
-		// ModelのSkinCluster情報を解析
+		// 4. ModelのSkinCluster情報を解析しウェイトをマッピング
 		for (const auto& jointWeight : modelData.skinClusterData) {
 			auto it = skeleton.jointMap.find(jointWeight.first); // jointWeight.firstはjoint名なので、skeletonに対象となるjointが含まれているか判断
 			if (it == skeleton.jointMap.end()) {
@@ -197,18 +206,21 @@ namespace EwanEngine {
 		toUAV.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 		commandList->ResourceBarrier(1, &toUAV);
 
+		// パイプラインステートの設定
 		commandList->SetComputeRootSignature(pipeline->GetSkinningComputeRootSignature());
 		commandList->SetPipelineState(pipeline->GetSkinningComputePipelineState());
 
 		ID3D12DescriptorHeap* descriptorHeaps[] = { DirectXCommon::GetInstance()->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
+		// リソースのバインド
 		commandList->SetComputeRootDescriptorTable(0, skinCluster_.paletteSrvHandle.second); // t0
 		commandList->SetComputeRootDescriptorTable(1, inputVertexSrvHandle_);                 // t1
 		commandList->SetComputeRootDescriptorTable(2, influenceSrvHandle_);                   // t2
 		commandList->SetComputeRootDescriptorTable(3, DirectXCommon::GetInstance()->GetSrvGPUHandle(outputUavIndex_)); // u0
 		commandList->SetComputeRootConstantBufferView(4, skinningInfoResource_->GetGPUVirtualAddress());
 
+		// スキニング用のスレッドグループ数を計算してディパッチを実行
 		uint32_t threadGroupCount = (vertexCount + 1023) / 1024;
 		commandList->Dispatch(threadGroupCount, 1, 1);
 
@@ -231,6 +243,7 @@ namespace EwanEngine {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
+		// モデルファイルの読み込みと骨組みの解析
 		ModelData modelData = LoadModelFile(directoryPath, filename);
 		rootNode_ = modelData.rootNode;
 		skeleton_ = CreateSkeleton(rootNode_);
@@ -243,12 +256,14 @@ namespace EwanEngine {
 		vertexCount = static_cast<UINT>(modelData.vertices.size());
 		indexCount_ = static_cast<UINT>(modelData.indices.size());
 
+		// テクスチャの読み込み
 		if (modelData.material.textureFilePath.empty()) {
 			textureHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
 		} else {
 			textureHandle_ = TextureManager::GetInstance()->Load(modelData.material.textureFilePath);
 		}
 
+		// 頂点バッファの作成
 		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
 
 		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
@@ -259,14 +274,16 @@ namespace EwanEngine {
 		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
 		std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * vertexCount);
 
+		// スキニング初期設定
 		if (hasSkeleton_) {
 			InitializeComputeSkinning();
 		}
 
+		// インデックスバッファの作成
 		CreateIndexResource(modelData);
 
+		// マテリアルバッファの初期化
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -275,12 +292,13 @@ namespace EwanEngine {
 		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
 		materialData->environmentCoefficient = 0.0f;
 
+		// デフォルト環境マップテクスチャのロード
 		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
+		// デフォルトカラーの初期化
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
-
 	}
 
 	std::unique_ptr<Model> Model::CreateSphere(uint32_t textureHandle) {
@@ -306,6 +324,7 @@ namespace EwanEngine {
 
 		std::vector<VertexData> vertices;
 
+		// 緯度・経度からポリゴン頂点データを自動生成する
 		for (uint32_t latIndex = 0; latIndex < kSubdivision; ++latIndex) {
 			float lat = -pi / 2.0f + kLatEvery * latIndex;
 			for (uint32_t lonIndex = 0; lonIndex < kSubdivision; ++lonIndex) {
@@ -333,6 +352,7 @@ namespace EwanEngine {
 
 		vertexCount = static_cast<UINT>(vertices.size());
 
+		// 頂点バッファの割り当て
 		vertexResource = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount);
 		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
@@ -343,6 +363,7 @@ namespace EwanEngine {
 		std::memcpy(vertexData, vertices.data(), sizeof(VertexData) * vertexCount);
 		vertexResource->Unmap(0, nullptr);
 
+		// マテリアルの割り当て
 		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -351,7 +372,6 @@ namespace EwanEngine {
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
-
 	}
 
 	std::unique_ptr<Model> Model::CreateCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
@@ -373,6 +393,7 @@ namespace EwanEngine {
 		clothPoints_.clear();
 		clothConstraints_.clear();
 
+		// 1. 各質点の初期グリッド配置（一番上の行は重み0.0で完全固定）
 		for (uint32_t y = 0; y <= div; ++y) {
 			for (uint32_t x = 0; x <= div; ++x) {
 				ClothPoint p;
@@ -383,6 +404,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// 2. 制約（バネ）を接続するラムダ関数
 		auto AddConstraint = [&](int x, int y, int offsetX, int offsetY, ConstraintType type) {
 			int targetX = x + offsetX;
 			int targetY = y + offsetY;
@@ -397,6 +419,7 @@ namespace EwanEngine {
 			}
 			};
 
+		// 3. 構成バネ、せん断バネ、曲げバネをグリッド全体に網羅
 		for (int y = 0; y <= (int)div; ++y) {
 			for (int x = 0; x <= (int)div; ++x) {
 				AddConstraint(x, y, -1, 0, ConstraintType::kStructural);
@@ -408,6 +431,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// 4. リソース生成とマテリアルの初期化
 		vertexCount = div * div * 6;
 		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
 		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
@@ -424,10 +448,10 @@ namespace EwanEngine {
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 
+		// 初回頂点ビルド
 		UpdateCloth(0.0f, { 0.0f, 0.0f, 0.0f });
 	}
 
-	// --- 簡易マントの生成と初期化 ---
 	std::unique_ptr<Model> Model::CreateSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
@@ -494,18 +518,20 @@ namespace EwanEngine {
 	}
 
 	void Model::UpdateCloth(float dt, const Vector3& gravity, const ClothWindField* windField, const std::function<void(MyMath::Vector3&)>& collisionResolver) {
-		// シミュレーション方式に応じてdispatch
+		// PBD方式が指定されている場合はそちらへ分岐
 		if (clothParams_.simType == ClothSimType::kPBD) {
 			UpdateClothPBD(dt, gravity, windField, collisionResolver);
 			return;
 		}
 
+		// --- 速度ベルレ（Verlet質量バネ）方式の実装 ---
 		if (dt > 0.0f) {
 			clothTotalTime_ += dt;
 
 			float subDt = dt / static_cast<float>(clothParams_.subSteps);
 
 			for (int step = 0; step < clothParams_.subSteps; ++step) {
+				// 外力（重力・風力）と空気抵抗による位置更新
 				for (uint32_t y = 0; y <= clothDiv_; ++y) {
 					for (uint32_t x = 0; x <= clothDiv_; ++x) {
 						int index = y * (clothDiv_ + 1) + x;
@@ -515,6 +541,7 @@ namespace EwanEngine {
 
 						Vector3 force = gravity;
 
+						// 風力計算
 						if (windField && windField->isActive) {
 							if (p.pos.x >= windField->area.min.x && p.pos.x <= windField->area.max.x &&
 								p.pos.y >= windField->area.min.y && p.pos.y <= windField->area.max.y &&
@@ -547,11 +574,14 @@ namespace EwanEngine {
 							}
 						}
 
+						// ベルレ積分
 						Vector3 v = (p.pos - p.pre_pos) * clothParams_.damping;
 						p.pre_pos = p.pos;
 						p.pos += v + force * (subDt * subDt);
 					}
 				}
+
+				// リラクゼーション（バネ制約の反復補正演算）
 				for (int i = 0; i < clothParams_.relaxationCount; ++i) {
 					for (auto& c : clothConstraints_) {
 						ClothPoint& p1 = clothPoints_[c.p1_index];
@@ -590,6 +620,7 @@ namespace EwanEngine {
 						if (p2.weight > 0.0f) p2.pos -= correction * (p2.weight / totalWeight);
 					}
 
+					// 外部コリジョン解決
 					if (collisionResolver) {
 						for (auto& p : clothPoints_) {
 							if (p.weight == 0.0f) continue;
@@ -605,16 +636,15 @@ namespace EwanEngine {
 							int index = y * (clothDiv_ + 1) + x;
 							if (clothPoints_[index].weight == 0.0f) continue;
 
+							// 左右の隣接ノードへXZ軸のみブレンドして形状の広がりを制御
 							Vector3& currentPos = clothPoints_[index].pos;
 							Vector3 neighborSum = { 0.0f, 0.0f, 0.0f };
 							float count = 0.0f;
 
-							// 左隣の点
 							if (x > 0) {
 								neighborSum += clothPoints_[index - 1].pos;
 								count += 1.0f;
 							}
-							// 右隣の点
 							if (x < clothDiv_) {
 								neighborSum += clothPoints_[index + 1].pos;
 								count += 1.0f;
@@ -622,7 +652,6 @@ namespace EwanEngine {
 
 							if (count > 0.0f) {
 								Vector3 targetPos = neighborSum / count;
-								// 縦方向(Y)はバネに任せ、XZ方向のみ横隣りに寄せる
 								currentPos.x = currentPos.x + (targetPos.x - currentPos.x) * clothParams_.horizontalBlend;
 								currentPos.z = currentPos.z + (targetPos.z - currentPos.z) * clothParams_.horizontalBlend;
 							}
@@ -632,6 +661,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// 計算された質点座標から描画用の三角形頂点バッファを再構築する
 		VertexData* mapped = nullptr;
 		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
 
@@ -663,6 +693,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// 面法線の自動再計算
 		for (uint32_t i = 0; i < vertexCount; i += 3) {
 			Vector3 v0 = { mapped[i].position.x, mapped[i].position.y, mapped[i].position.z };
 			Vector3 v1 = { mapped[i + 1].position.x, mapped[i + 1].position.y, mapped[i + 1].position.z };
@@ -678,25 +709,8 @@ namespace EwanEngine {
 		vertexResource->Unmap(0, nullptr);
 	}
 
-	/*void Model::Update(const WorldTransform& worldTransform, const Camera& camera) {
-		if (hasAnimation_) {
-			animationTime_ += 1.0f / 60.0f;
-			animationTime_ = std::fmod(animationTime_, animation_.duration);
-		}
-
-		UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
-
-		TransformationMatrix* transformData = nullptr;
-		worldTransform.GetConstBuffer()->Map(0, nullptr, reinterpret_cast<void**>(&transformData));
-
-
-		transformData->WVP = rootNode_.worldMatrix * camera.matView * camera.matProjection;
-		transformData->World = rootNode_.worldMatrix;
-
-		worldTransform.GetConstBuffer()->Unmap(0, nullptr);
-	}*/
-
 	void Model::Update(WorldTransform& worldTransform, const Camera& camera) {
+		// アニメーション時間の進行
 		if (hasAnimation_) {
 			animationTime_ += 1.0f / 60.0f;
 			animationTime_ = std::fmod(animationTime_, animation_.duration);
@@ -706,10 +720,11 @@ namespace EwanEngine {
 			}
 		}
 
+		// スケルトンの有無によってワールド行列の適用方法やスキニングの実行を分ける
 		if (hasSkeleton_) {
 			EwanEngine::Update(skeleton_);
 			EwanEngine::Update(skinCluster_, skeleton_);
-			DispatchSkinning();
+			DispatchSkinning(); // GPUスキニングのコンピュートシェーダを実行
 			worldTransform.TransferMatrix(worldTransform.matWorld_);
 		} else {
 			UpdateNodeRecursive(rootNode_, worldTransform.matWorld_);
@@ -732,6 +747,7 @@ namespace EwanEngine {
 	}
 
 	void Model::PostDraw() {
+		// 空でOK
 	}
 
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor) {
@@ -741,18 +757,13 @@ namespace EwanEngine {
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
-		/*PipelineType pipelineType;
-		if (hasSkeleton_) {
-			pipelineType = PipelineType::kSkinning;
-		} else {
-			pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
-		}*/
-
+		// 布か通常の3Dオブジェクトかでパイプラインを分ける
 		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
 
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
 
+		// ダミー用静的ライトオブジェクトの初期生成
 		if (!dummyPointLight_) {
 			dummyPointLight_ = std::make_unique<PointLight>();
 			dummyPointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
@@ -765,67 +776,51 @@ namespace EwanEngine {
 			dummySpotLight_->data->active = 0;
 		}
 
-		/*if (hasSkeleton_) {
-			D3D12_VERTEX_BUFFER_VIEW vbvs[2] = {
-				vertexBufferView,
-				skinCluster_.influenceBufferView
-			};
-			commandList->IASetVertexBuffers(0, 2, vbvs);
-		} else {
-			commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-		}*/
-
+		// スキニング有効時はCompute Skinningの出力バッファを、それ以外は標準の頂点バッファをセット
 		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
 		commandList->IASetVertexBuffers(0, 1, &vbv);
 
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
+		// 定数バッファ・記述子テーブルのセット
 		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
-
 		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetConstBuffer()->GetGPUVirtualAddress());
-
 		commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
 
+		// 平行光源の適用
 		DirectionalLight* lightToUse = directionalLight_ ? directionalLight_ : defaultDirectionalLight_;
 		if (lightToUse) {
 			commandList->SetGraphicsRootConstantBufferView(3, lightToUse->GetGPUVirtualAddress());
 		}
 		commandList->SetGraphicsRootConstantBufferView(4, camera.GetConstBuffer()->GetGPUVirtualAddress());
 
+		// オブジェクトカラーの適用
 		ObjectColor* colorToUse = objectColor ? objectColor : defaultObjectColor_.get();
 		commandList->SetGraphicsRootConstantBufferView(5, colorToUse->GetConstBuffer()->GetGPUVirtualAddress());
 
+		// 点光源の適用
 		PointLight* pointLight = pointLight_ ? pointLight_ : defaultPointLight_;
 		if (!pointLight) {
 			pointLight = dummyPointLight_.get();
 		}
 		commandList->SetGraphicsRootConstantBufferView(6, pointLight->GetGPUVirtualAddress());
 
+		// スポットライトの適用
 		SpotLight* spotLightToUse = spotLight_ ? spotLight_ : defaultSpotLight_;
 		if (!spotLightToUse) {
 			spotLightToUse = dummySpotLight_.get();
 		}
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		// 環境マップ用SRV
+		// 環境マップ用SRVのバインド
 		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
-
-		//if (hasSkeleton_) {
-		//	// kSkinning: 8番=MatrixPalette, 9番=環境マップ
-		//	commandList->SetGraphicsRootDescriptorTable(8, skinCluster_.paletteSrvHandle.second);
-		//	commandList->SetGraphicsRootDescriptorTable(9, envHandle);
-		//} else {
-		//	// kObject3d / kCloth3d: 8番=環境マップ
-		//	commandList->SetGraphicsRootDescriptorTable(8, envHandle);
-		//}
-
 		commandList->SetGraphicsRootDescriptorTable(8, envHandle);
 
+		// インデックスバッファの有無でDrawコールを分岐
 		if (indexCount_ > 0) {
 			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 		} else {
 			commandList->DrawInstanced(vertexCount, 1, 0, 0);
-
 		}
 	}
 
@@ -854,11 +849,6 @@ namespace EwanEngine {
 		dummySpotLight_.reset();
 	}
 
-	// ============================================================
-	// PBD (Position-Based Dynamics) 実装
-	// Verletとの違い：明示的な速度でムーブ → 位置制約射影 → 射影後の位置差分から速度を再計算
-	// pre_pos はここでは「制約射影前の予測位置」として使用（Verletの「前フレーム位置」とは別物）
-	// ============================================================
 	void Model::UpdateClothPBD(float dt, const Vector3& gravity, const ClothWindField* windField,
 		const std::function<void(Vector3&)>& collisionResolver) {
 
@@ -877,7 +867,7 @@ namespace EwanEngine {
 
 						Vector3 force = gravity;
 
-						// 風力計算（UpdateClothのVerlet版と同一ロジック）
+						// 風力計算
 						if (windField && windField->isActive) {
 							if (p.pos.x >= windField->area.min.x && p.pos.x <= windField->area.max.x &&
 								p.pos.y >= windField->area.min.y && p.pos.y <= windField->area.max.y &&
@@ -907,18 +897,17 @@ namespace EwanEngine {
 							}
 						}
 
-						// 速度を更新して減衰（Verletの damping は (pos-pre_pos) に乗算するが
-						// PBDでは速度に直接乗算。同じパラメータで近似的に同じ減衰感になる）
+						// 速度に直接外力を乗算
 						p.velocity += force * subDt;
 						p.velocity = p.velocity * clothParams_.damping;
 
-						// 予測位置を計算。制約射影後に速度を更新するため射影前の位置をpre_posに保存
+						// 予測位置を計算。制約射影前に位置をpre_posに退避
 						p.pre_pos = p.pos;
 						p.pos += p.velocity * subDt;
 					}
 				}
 
-				// ---- Step 2: 距離制約を反復的に射影（Verletと同一ロジック） ----
+				// ---- Step 2: 距離制約を反復的に射影 ----
 				for (int i = 0; i < clothParams_.relaxationCount; ++i) {
 					for (auto& c : clothConstraints_) {
 						ClothPoint& p1 = clothPoints_[c.p1_index];
@@ -960,14 +949,12 @@ namespace EwanEngine {
 				}
 
 				// ---- Step 3: 制約射影後の位置変化から速度を再計算（PBDの核心）----
-				// Verletは制約射影後も pos-pre_pos が暗黙の速度になるが、
-				// PBDでは明示的に再計算することでダンピング制御が分離できる
 				for (auto& p : clothPoints_) {
 					if (p.weight == 0.0f) continue;
 					p.velocity = (p.pos - p.pre_pos) / subDt;
 				}
 
-				// ---- 簡易マントモードの横方向ブレンド（Verletと同一） ----
+				// ---- 簡易マントモードの横方向ブレンド ----
 				if (isSimpleCape_ && clothParams_.horizontalBlend > 0.0f) {
 					for (uint32_t y = 1; y <= clothDiv_; ++y) {
 						for (uint32_t x = 0; x <= clothDiv_; ++x) {
@@ -992,7 +979,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 頂点バッファの更新（UpdateClothのVerlet版と同一） ----
+		// ---- 頂点バッファの更新 ----
 		VertexData* mapped = nullptr;
 		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
 
@@ -1036,6 +1023,7 @@ namespace EwanEngine {
 	void Model::DrawWireframe(const WorldTransform& worldTransform, bool drawStructural, bool drawShear, bool drawBending) {
 		auto primitiveDrawer = PrimitiveDrawer::GetInstance();
 
+		// ローカル座標をワールド座標へ変換するラムダ関数
 		auto TransformPosition = [](const MyMath::Vector3& v, const MyMath::Matrix4x4& m) {
 			MyMath::Vector3 result;
 			result.x = v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0] + m.m[3][0];
@@ -1044,6 +1032,7 @@ namespace EwanEngine {
 			return result;
 			};
 
+		// 制約の種類（Structural / Shear / Bending）に応じて色を切り替えてデバッグ線を描画
 		for (const auto& c : clothConstraints_) {
 			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 			bool shouldDraw = false;
@@ -1082,6 +1071,7 @@ namespace EwanEngine {
 
 		auto* drawer = PrimitiveDrawer::GetInstance();
 
+		// 全ジョイントの骨組み構造を走査して線・球を描画
 		for (const Joint& joint : skeleton_.joints) {
 			Matrix4x4 jointWorldMatrix = joint.skeletonSpaceMatrix * worldTransform.matWorld_;
 			Vector3 jointPos = {
@@ -1090,10 +1080,10 @@ namespace EwanEngine {
 				jointWorldMatrix.m[3][2]
 			};
 
-			// ジョイント位置に小さな球
-			drawer->DrawSphere(jointPos, 0.05f, { 1.0f, 1.0f, 0.0f, 1.0f }); // 黄色
+			// ジョイント位置に小さな球（黄色）
+			drawer->DrawSphere(jointPos, 0.05f, { 1.0f, 1.0f, 0.0f, 1.0f });
 
-			// 親ジョイントとの間に線を引く
+			// 親ジョイントとの間にボーン接続線（緑色）を引く
 			if (joint.parent) {
 				Matrix4x4 parentWorldMatrix = skeleton_.joints[*joint.parent].skeletonSpaceMatrix * worldTransform.matWorld_;
 				Vector3 parentPos = {
@@ -1101,7 +1091,7 @@ namespace EwanEngine {
 					parentWorldMatrix.m[3][1],
 					parentWorldMatrix.m[3][2]
 				};
-				drawer->DrawLine3d(parentPos, jointPos, { 0.0f, 1.0f, 0.0f, 1.0f }); // 緑色
+				drawer->DrawLine3d(parentPos, jointPos, { 0.0f, 1.0f, 0.0f, 1.0f });
 			}
 		}
 	}
@@ -1127,11 +1117,11 @@ namespace EwanEngine {
 		Assimp::Importer importer;
 		std::string filePath = directoryPath + "/" + filename;
 
+		// 巻き込み順反転・UV反転・三角形化をアタッチしてReadFileを実行
 		const aiScene* scene = importer.ReadFile(filePath.c_str(),
 			aiProcess_FlipWindingOrder | aiProcess_FlipUVs | aiProcess_Triangulate);
 
 		OutputDebugStringA(("Loading: " + filePath + "\n").c_str());
-		// さらにエラー詳細も出す
 		if (!scene) {
 			OutputDebugStringA(importer.GetErrorString());
 			OutputDebugStringA("\n");
@@ -1141,12 +1131,14 @@ namespace EwanEngine {
 
 		OutputDebugStringA(("Opening file: " + filePath + "\n").c_str());
 
+		// メッシュデータのパース
 		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
 			aiMesh* mesh = scene->mMeshes[meshIndex];
 			assert(mesh->HasNormals());
 			assert(mesh->HasTextureCoords(0));
 			modelData.vertices.resize(mesh->mNumVertices);
 
+			// 頂点情報（座標、法線、テクスチャ座標）を右手系から左手系へ変換しつつ抽出
 			for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
 				aiVector3D& position = mesh->mVertices[vertexIndex];
 				aiVector3D& normal = mesh->mNormals[vertexIndex];
@@ -1156,6 +1148,7 @@ namespace EwanEngine {
 				modelData.vertices[vertexIndex].texcoord = { texcoord.x, texcoord.y };
 			}
 
+			// インデックス情報（三角形面）の抽出
 			for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
 				aiFace& face = mesh->mFaces[faceIndex];
 				assert(face.mNumIndices == 3);
@@ -1166,24 +1159,26 @@ namespace EwanEngine {
 				}
 			}
 
+			// ボーン・スキンウェイト情報の抽出
 			for (uint32_t boneIndex = 0; boneIndex < mesh->mNumBones; ++boneIndex) {
 				aiBone* bone = mesh->mBones[boneIndex];
 				std::string jointName = bone->mName.C_Str();
 				JointWeightData& jointWeightData = modelData.skinClusterData[jointName];
 
 				aiMatrix4x4 bindPoseMatrixAssimp = bone->mOffsetMatrix.Inverse();
-				aiVector3D scale,translate;
+				aiVector3D scale, translate;
 				aiQuaternion rotation;
 				bindPoseMatrixAssimp.Decompose(scale, rotation, translate);
-				Matrix4x4 bindPoseMatrix = MakeAffineMatrix({scale.x,scale.y,scale.z},{rotation.x,-rotation.y,-rotation.z,rotation.w}, {-translate.x,translate.y,translate.z});
+				Matrix4x4 bindPoseMatrix = MakeAffineMatrix({ scale.x,scale.y,scale.z }, { rotation.x,-rotation.y,-rotation.z,rotation.w }, { -translate.x,translate.y,translate.z });
 				jointWeightData.inverseBindPoseMatrix = Inverse(bindPoseMatrix);
 
 				for (uint32_t weightIndex = 0; weightIndex < bone->mNumWeights; ++weightIndex) {
-					jointWeightData.vertexWeights.push_back({bone->mWeights[weightIndex].mWeight,bone->mWeights[weightIndex].mVertexId});
+					jointWeightData.vertexWeights.push_back({ bone->mWeights[weightIndex].mWeight,bone->mWeights[weightIndex].mVertexId });
 				}
 			}
 		}
 
+		// マテリアル情報のパース（ディフューズテクスチャパスの抽出）
 		for (uint32_t materialIndex = 0; materialIndex < scene->mNumMaterials; ++materialIndex) {
 			aiMaterial* material = scene->mMaterials[materialIndex];
 			if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
@@ -1193,6 +1188,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// ルートノード木の構築
 		modelData.rootNode = ReadNode(scene->mRootNode);
 
 		return modelData;
@@ -1204,6 +1200,7 @@ namespace EwanEngine {
 		std::ifstream file(directoryPath + "/" + filename);
 		assert(file.is_open());
 
+		// .mtlファイルを一行ずつ解析してmap_Kd（テクスチャファイルパス指定）を探す
 		while (std::getline(file, line)) {
 			std::string identifier;
 			std::istringstream s(line);
@@ -1220,6 +1217,7 @@ namespace EwanEngine {
 				if (!tokens.empty()) {
 					materialData.textureFilePath = directoryPath + "/" + tokens.back();
 
+					// `-s` オプションによるUVスケール指定が存在すれば抽出
 					if (tokens.size() > 3) {
 						for (size_t i = 0; i <= tokens.size() - 4; ++i) {
 							if (tokens[i] == "-s") {
@@ -1236,5 +1234,4 @@ namespace EwanEngine {
 
 		return materialData;
 	}
-
 }

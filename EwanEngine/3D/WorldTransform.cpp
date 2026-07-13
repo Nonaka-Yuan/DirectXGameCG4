@@ -3,8 +3,8 @@
 #include <cassert>
 
 namespace EwanEngine {
+	// 初期化
 	void WorldTransform::Initialize() {
-		ID3D12Device* device = DirectXCommon::GetInstance()->GetDevice().Get();
 		// 1. 定数バッファの作成
 		CreateConstBuffer();
 		// 2. マッピング
@@ -13,7 +13,9 @@ namespace EwanEngine {
 		matWorld_ = MyMath::MakeIdentity4x4();
 	}
 
+	// 定数バッファ生成
 	void WorldTransform::CreateConstBuffer() {
+		// シングルトンからDeviceを安全に取得
 		ID3D12Device* device = DirectXCommon::GetInstance()->GetDevice().Get();
 
 		D3D12_HEAP_PROPERTIES uploadHeapProps{};
@@ -21,7 +23,7 @@ namespace EwanEngine {
 
 		D3D12_RESOURCE_DESC resourceDesc{};
 		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-		// 256バイトアライメント
+		// 256バイトアライメントの計算規則に則ってサイズを設定
 		resourceDesc.Width = (sizeof(ConstBufferDataWorldTransform) + 255) & ~255;
 		resourceDesc.Height = 1;
 		resourceDesc.DepthOrArraySize = 1;
@@ -35,14 +37,16 @@ namespace EwanEngine {
 		assert(SUCCEEDED(hr));
 	}
 
+	// マッピングの確立
 	void WorldTransform::Map() {
-		// マップして書き込み用のアドレスを保持しておく
+		// 常時マッピングを行い、CPUから高速にアクセスできる書き込みアドレスポインタを固定
 		HRESULT hr = constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 		assert(SUCCEEDED(hr));
 	}
 
+	// SRTおよび親子関係の行列計算
 	void WorldTransform::UpdateMatrix() {
-		// 1. アフィン変換行列の作成（SRT）
+		// 1. アフィン変換行列の作成（Scale -> Rotate -> Translate）
 		matWorld_ = MyMath::MakeAffineMatrix(scale_, rotation_, translation_);
 
 		// 2. 親が存在すれば、親のワールド行列を掛けて階層構造を反映する
@@ -51,13 +55,17 @@ namespace EwanEngine {
 		}
 	}
 
+	// 標準転送
 	void WorldTransform::TransferMatrix() {
 		TransferMatrix(matWorld_);
 	}
 
+	// 行列のGPU転送処理の実体
 	void WorldTransform::TransferMatrix(const MyMath::Matrix4x4& overrideWorldMatrix) {
+		// ワールド変換行列の書き込み
 		constMap_->matWorld = overrideWorldMatrix;
 
+		// ライティング計算（法線の変換）でスケール歪みを防ぐため、逆行列を転置して転送
 		MyMath::Matrix4x4 matInverse = MyMath::Inverse(overrideWorldMatrix);
 		constMap_->matWorldInverseTranspose = MyMath::Transpose(matInverse);
 	}

@@ -142,8 +142,11 @@ namespace EwanEngine {
 	};
 
 	/// <summary>
-	/// 3D空間の描画に使用するモデルクラス
-	/// スキニングやクロスシミュレーション機能もある
+	/// 3D空間の描画に使用するモデルクラス。
+	/// 外部3Dモデルファイル（OBJ/gLTF）の読み込み、描画制御、マテリアル・ライトの設定をはじめ、
+	/// スケルトン構造に基づいたアニメーション、Compute Shaderを使用したGPUスキニング（Compute Skinning）、
+	/// さらにはVerlet法およびPBD（Position-Based Dynamics）を用いたクロスシミュレーション（布・マント）など、
+	/// 多岐にわたる3Dグラフィックスオブジェクトの表現・演算の責務を持ちます。
 	/// </summary>
 	class Model {
 	public:
@@ -166,65 +169,234 @@ namespace EwanEngine {
 			float padding1[3];
 		};
 
+		/// <summary>
+		/// OBJファイルから3Dモデルのインスタンスを生成します。
+		/// </summary>
+		/// <param name="modelName">モデル名（フォルダ名およびファイル名）</param>
+		/// <returns>生成されたModelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateFromOBJ(const std::string& modelName);
+
+		/// <summary>
+		/// GLTFファイルから3Dモデルのインスタンスを生成します。
+		/// </summary>
+		/// <param name="modelName">モデル名（フォルダ名およびファイル名）</param>
+		/// <returns>生成されたModelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateFromGLTF(const std::string& modelName);
 
+		/// <summary>
+		/// モデルファイル（OBJ/gLTF）からデータを読み込み、各種バッファリソースや骨組み等の初期化を行います。
+		/// </summary>
+		/// <param name="directoryPath">モデルファイルが格納されているディレクトリパス</param>
+		/// <param name="filename">モデルのファイル名</param>
 		void Initialize(const std::string& directoryPath, const std::string& filename);
 
+		/// <summary>
+		/// 簡易的な球体モデルのインスタンスを生成します。
+		/// </summary>
+		/// <param name="textureHandle">球体に適用するテクスチャのハンドル（0の場合は白テクスチャ）</param>
+		/// <returns>生成された球体Modelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateSphere(uint32_t textureHandle = 0);
+
+		/// <summary>
+		/// 簡易的な球体モデルの頂点・インデックス・マテリアルリソースを初期化します。
+		/// </summary>
+		/// <param name="textureHandle">球体に適用するテクスチャのハンドル</param>
 		void InitializeSphere(uint32_t textureHandle);
 
+		/// <summary>
+		/// クロスシミュレーション（布物理）モデルのインスタンスを生成します。
+		/// </summary>
+		/// <param name="size">布の全体サイズ（幅、高さ）</param>
+		/// <param name="div">グリッドの分割数</param>
+		/// <param name="textureHandle">布に適用するテクスチャのハンドル（0の場合は白テクスチャ）</param>
+		/// <returns>生成された布Modelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateCloth(const MyMath::Vector2& size, uint32_t div, uint32_t textureHandle = 0);
+
+		/// <summary>
+		/// クロスシミュレーション（布物理）用の各種質点、制約、バッファリソースを初期化します。
+		/// </summary>
+		/// <param name="size">布の全体サイズ（幅、高さ）</param>
+		/// <param name="div">グリッドの分割数</param>
+		/// <param name="textureHandle">布に適用するテクスチャのハンドル</param>
 		void InitializeCloth(const MyMath::Vector2& size, uint32_t div, uint32_t textureHandle);
 
-		// --- 簡易マントの生成 ---
+		/// <summary>
+		/// 縦方向の制約のみを維持する簡易マントモデルのインスタンスを生成します。
+		/// </summary>
+		/// <param name="size">マントの全体サイズ（幅、高さ）</param>
+		/// <param name="div">グリッドの分割数</param>
+		/// <param name="textureHandle">マントに適用するテクスチャのハンドル（0の場合は白テクスチャ）</param>
+		/// <returns>生成された簡易マントModelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateSimpleCape(const MyMath::Vector2& size, uint32_t div, uint32_t textureHandle = 0);
+
+		/// <summary>
+		/// 簡易マントモデル用の各種質点（一番上の行を固定）、縦方向のバネ制約、バッファリソースを初期化します。
+		/// </summary>
+		/// <param name="size">マントの全体サイズ（幅、高さ）</param>
+		/// <param name="div">グリッドの分割数</param>
+		/// <param name="textureHandle">マントに適用するテクスチャのハンドル</param>
 		void InitializeSimpleCape(const MyMath::Vector2& size, uint32_t div, uint32_t textureHandle);
 
+		/// <summary>
+		/// 設定されたシミュレーション方式（Verlet / PBD）に応じてクロスシミュレーションを更新し、頂点バッファを書き換えます。
+		/// </summary>
+		/// <param name="dt">デルタタイム（経過時間）</param>
+		/// <param name="gravity">適用する重力加速度</param>
+		/// <param name="windField">風の効果範囲およびパラメータ（省略時はnullptr）</param>
+		/// <param name="collisionResolver">衝突判定と座標解決を行う外部関数（省略時はnullptr）</param>
 		void UpdateCloth(float dt, const MyMath::Vector3& gravity, const ClothWindField* windField = nullptr, const std::function<void(MyMath::Vector3&)>& collisionResolver = nullptr);
 
+		/// <summary>
+		/// アニメーションや階層ノード構造、骨組み（Skeleton）、スキニングクラスター（SkinCluster）の行列更新を行います。
+		/// スキニング有効時はCompute Shaderを用いた頂点計算（DispatchSkinning）も内部で実行します。
+		/// </summary>
+		/// <param name="worldTransform">モデルの配置情報を管理するワールド変換クラス</param>
+		/// <param name="camera">描画に使用するカメラクラス</param>
 		void Update(WorldTransform& worldTransform, const Camera& camera);
 
-		// 描画前処理
+		/// <summary>
+		/// 3Dオブジェクト描画前の共通パイプライン設定（ルートシグネチャ、パイプラインステート、トポロジの設定）を行います。
+		/// </summary>
+		/// <param name="blendMode">適用するブレンドモード（デフォルトはkNormal）</param>
 		static void PreDraw(BlendMode blendMode = BlendMode::kNormal);
-		// 描画後処理
+
+		/// <summary>
+		/// 3Dオブジェクト描画後の処理を行います（現在は空の実装）。
+		/// </summary>
 		static void PostDraw();
 
-		// 描画（標準）
+		/// <summary>
+		/// 標準のテクスチャハンドルを使用して、3Dモデルを画面に描画します。
+		/// </summary>
+		/// <param name="worldTransform">ワールド変換データ</param>
+		/// <param name="camera">表示用のカメラ</param>
+		/// <param name="objectColor">適用するカラーオブジェクト（省略時はデフォルトカラーを使用）</param>
 		void Draw(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor = nullptr);
-		// 描画（テクスチャ差し替え版）
+
+		/// <summary>
+		/// 外部から明示的にテクスチャハンドルを指定して、3Dモデルを画面に描画します。
+		/// </summary>
+		/// <param name="worldTransform">ワールド変換データ</param>
+		/// <param name="camera">表示用のカメラ</param>
+		/// <param name="textureHandle">差し替えるテクスチャのハンドル</param>
+		/// <param name="objectColor">適用するカラーオブジェクト（省略時はデフォルトカラーを使用）</param>
 		void Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor = nullptr);
 
+		/// <summary>
+		/// 全てのインスタンスに共通で適用されるデフォルトの平行光源を設定します。
+		/// </summary>
+		/// <param name="light">デフォルトにする平行光源へのポインタ</param>
 		static void SetDefaultDirectionalLight(DirectionalLight* light) { defaultDirectionalLight_ = light; }
+
+		/// <summary>
+		/// このインスタンス固有の平行光源を設定します。
+		/// </summary>
+		/// <param name="light">使用する平行光源へのポインタ</param>
 		void SetDirectionalLight(DirectionalLight* light) { directionalLight_ = light; }
 
+		/// <summary>
+		/// 全てのインスタンスに共通で適用されるデフォルトの点光源を設定します。
+		/// </summary>
+		/// <param name="light">デフォルトにする点光源へのポインタ</param>
 		static void SetDefaultPointLight(PointLight* light) { defaultPointLight_ = light; }
+
+		/// <summary>
+		/// このインスタンス固有の点光源を設定します。
+		/// </summary>
+		/// <param name="light">使用する点光源へのポインタ</param>
 		void SetPointLight(PointLight* light) { pointLight_ = light; }
 
+		/// <summary>
+		/// 全てのインスタンスに共通で適用されるデフォルトのスポットライトを設定します。
+		/// </summary>
+		/// <param name="light">デフォルトにするスポットライトへのポインタ</param>
 		static void SetDefaultSpotLight(SpotLight* light) { defaultSpotLight_ = light; }
+
+		/// <summary>
+		/// このインスタンス固有のスポットライトを設定します。
+		/// </summary>
+		/// <param name="light">使用するスポットライトへのポインタ</param>
 		void SetSpotLight(SpotLight* light) { spotLight_ = light; }
 
+		/// <summary>
+		/// デフォルトのオブジェクトカラーを設定します。
+		/// </summary>
+		/// <param name="color">適用するRGBAカラーベクトル</param>
 		void SetColor(const MyMath::Vector4& color);
 
+		/// <summary>
+		/// マテリアルの輝き具合（鏡面反射の強さ）を設定します。
+		/// </summary>
+		/// <param name="shininess">輝度（乗算値）</param>
 		void SetShininess(float shininess);
 
+		/// <summary>
+		/// マテリアルの輝き具合（鏡面反射の強さ）を取得します。
+		/// </summary>
+		/// <returns>輝度（設定されていない場合は0.0f）</returns>
 		float GetShininess() const { return materialData ? materialData->shininess : 0.0f; }
 
+		/// <summary>
+		/// 環境マップ（鏡面反射等）に使用するテクスチャハンドルを設定します。
+		/// </summary>
+		/// <param name="textureHandle">環境マップのテクスチャハンドル</param>
 		void SetEnvironmentTexture(uint32_t textureHandle) { environmentTextureHandle_ = textureHandle; }
+
+		/// <summary>
+		/// 環境マップの適用割合（影響度係数）を設定します。
+		/// </summary>
+		/// <param name="coefficient">環境マップ係数（0.0fで無効、1.0fで最大）</param>
 		void SetEnvironmentCoefficient(float coefficient);
 
-
+		/// <summary>
+		/// マテリアルのベースカラー（RGBA）を取得します。
+		/// </summary>
+		/// <returns>カラーベクトルへの参照</returns>
 		const MyMath::Vector4& GetColor() const { return materialData->color; }
+
+		/// <summary>
+		/// クロスシミュレーションの物理パラメータ構造体を取得します。
+		/// </summary>
+		/// <returns>物理パラメータ構造体への参照</returns>
 		ClothParameters& GetClothParams() { return clothParams_; }
 
+		/// <summary>
+		/// クロスシミュレーションを構成する全質点（点）の配列を取得します。
+		/// </summary>
+		/// <returns>質点ベクターへの参照</returns>
 		std::vector<ClothPoint>& GetClothPoints() { return clothPoints_; }
+
+		/// <summary>
+		/// 布の分割数を取得します。
+		/// </summary>
+		/// <returns>分割数</returns>
 		uint32_t GetClothDiv() const { return clothDiv_; }
 
+		/// <summary>
+		/// システム終了時にダミー光源などの静的リソースを解放します。
+		/// </summary>
 		static void Finalize();
 
+		/// <summary>
+		/// クロスシミュレーションの構造体をワイヤーフレーム（線画）として描画します。
+		/// </summary>
+		/// <param name="worldTransform">適用するワールド変換データ</param>
+		/// <param name="drawStructural">構成バネ（白）を描画するかどうか</param>
+		/// <param name="drawShear">せん断バネ（黄）を描画するかどうか</param>
+		/// <param name="drawBending">曲げバネ（水色）を描画するかどうか</param>
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
+		/// <summary>
+		/// 指定したアニメーションファイルをロードし、モデルに紐付けて再生を開始します。
+		/// </summary>
+		/// <param name="directoryPath">アニメーションファイルのあるディレクトリパス</param>
+		/// <param name="filename">アニメーションファイル名</param>
 		void PlayAnimation(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>
+		/// デバッグ用にスケルトンの骨組み（ジョイント球、ボーン接続線）を3D空間に描画します。
+		/// </summary>
+		/// <param name="worldTransform">適用するワールド変換データ</param>
 		void DrawSkeleton(const WorldTransform& worldTransform) const;
 
 	private:
@@ -236,6 +408,10 @@ namespace EwanEngine {
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 		UINT indexCount_ = 0;
 
+		/// <summary>
+		/// モデルデータに基づいてインデックスバッファリソースを作成・初期化します。
+		/// </summary>
+		/// <param name="modelData">解析済みのモデルデータ構造体</param>
 		void CreateIndexResource(const ModelData& modelData);
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
@@ -244,7 +420,20 @@ namespace EwanEngine {
 		UINT vertexCount = 0;
 		uint32_t textureHandle_ = 0;
 
+		/// <summary>
+		/// Assimpライブラリを使用して外部3Dモデルファイルをパースし、各種頂点・ボーンデータを抽出します。
+		/// </summary>
+		/// <param name="directoryPath">ファイルのあるディレクトリパス</param>
+		/// <param name="filename">ファイル名</param>
+		/// <returns>読み込まれたModelData構造体</returns>
 		ModelData LoadModelFile(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>
+		/// Wavefront .mtl テンプレートファイルからテクスチャパスやUVスケールなどの情報を読み込みます。
+		/// </summary>
+		/// <param name="directoryPath">ファイルのあるディレクトリパス</param>
+		/// <param name="filename">マテリアルファイル名</param>
+		/// <returns>読み込まれたMaterialData構造体</returns>
 		MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
 
 		static DirectionalLight* defaultDirectionalLight_;
@@ -272,12 +461,30 @@ namespace EwanEngine {
 		// 風のゆらぎ計算用のタイマー
 		float clothTotalTime_ = 0.0f;
 
-		// PBD実装（UpdateCloth()からdispatchされる）
+		/// <summary>
+		/// Position-Based Dynamics (PBD) スキームを用いたクロスシミュレーション更新処理です。
+		/// 位置制約射影から明示的な速度の再計算、横ブレンド処理などを行い、頂点を更新します。
+		/// </summary>
+		/// <param name="dt">デルタタイム（経過時間）</param>
+		/// <param name="gravity">適用する重力加速度</param>
+		/// <param name="windField">風の効果範囲およびパラメータ</param>
+		/// <param name="collisionResolver">衝突解決用のコールバック関数</param>
 		void UpdateClothPBD(float dt, const MyMath::Vector3& gravity, const ClothWindField* windField, const std::function<void(MyMath::Vector3&)>& collisionResolver);
 
 		Node rootNode_;
+
+		/// <summary>
+		/// Assimpのノード構造をエンジン独自のNode構造体に再帰的に読み替え、SRTの右手系から左手系への変換を行います。
+		/// </summary>
+		/// <param name="node">Assimpの入力ノード構造体</param>
+		/// <returns>変換後のNode構造体</returns>
 		Node ReadNode(aiNode* node);
-		// 階層構造を計算するための再帰関数
+
+		/// <summary>
+		/// 階層ノード木構造を再帰的に巡回し、各ノードのアニメーション補間および親行列との合成を行ってworldMatrixを算出します。
+		/// </summary>
+		/// <param name="node">計算対象の現在のノード</param>
+		/// <param name="parentMatrix">親ノードの合成ワールド行列</param>
 		void UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix);
 
 		// アニメーション再生用
@@ -289,6 +496,13 @@ namespace EwanEngine {
 		bool hasSkeleton_ = false;
 
 		SkinCluster skinCluster_;
+
+		/// <summary>
+		/// スケルトン構造とモデルデータから、GPUパレットリソース、インフルエンスリソース、バッファビュー等をセットアップしたSkinClusterを構築します。
+		/// </summary>
+		/// <param name="skeleton">モデルが持つスケルトン構造体</param>
+		/// <param name="modelData">解析済みのモデルデータ構造体</param>
+		/// <returns>構築されたSkinCluster構造体</returns>
 		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
 
 		uint32_t environmentTextureHandle_ = 0;
@@ -307,7 +521,14 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> skinningInfoResource_;
 		SkinningInformation* skinningInfoData_ = nullptr;
 
+		/// <summary>
+		/// Compute Shaderを使用したGPUスキニングに必要な各種SRV、UAV（出力バッファ）、定数バッファ等の初期設定を行います。
+		/// </summary>
 		void InitializeComputeSkinning();
+
+		/// <summary>
+		/// Compute Pipelineにリソースをバインドし、GPU上でスキニング計算を行うCompute Shader（Dispatch）を実行します。
+		/// </summary>
 		void DispatchSkinning();
 	};
 }
