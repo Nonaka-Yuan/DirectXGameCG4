@@ -9,6 +9,11 @@
 #include <memory>
 
 namespace EwanEngine {
+	/// <summary>
+	/// 2Dスプライトの生成および描画を管理するクラス。
+	/// 通常の四角形スプライトだけでなく、三角形スプライトの生成や、
+	/// 水面などの波エフェクト（WaveSprite）に対応したマテリアル更新機能を持ちます。
+	/// </summary>
 	class Sprite {
 	public:
 
@@ -34,24 +39,61 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 WVP;
 		};
 
+		/// <summary>
+		/// 四角形スプライトのインスタンスを生成します。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
+		/// <param name="position">初期配置する2D座標</param>
+		/// <returns>生成されたSpriteのユニークポインタ</returns>
 		static std::unique_ptr<Sprite> Create(uint32_t textureHandle, MyMath::Vector2 position);
+
+		/// <summary>
+		/// 四角形スプライト用の各種リソース（頂点、インデックス、マテリアル等）を初期化します。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
 		void Initialize(uint32_t textureHandle);
 
+		/// <summary>
+		/// 三角形スプライトのインスタンスを生成します。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
+		/// <param name="position">初期配置する2D座標</param>
+		/// <returns>生成されたSprite（三角形）のユニークポインタ</returns>
 		static std::unique_ptr<Sprite> CreateTriangle(uint32_t textureHandle, MyMath::Vector2 position);
+
+		/// <summary>
+		/// 三角形スプライト用の各種リソースを初期化します。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
 		void InitializeTriangle(uint32_t textureHandle);
 
-		// 更新
+		/// <summary>
+		/// スプライトの状態を更新します。
+		/// アンカーポイントを考慮した頂点座標の計算、波エフェクト用のマテリアル更新、2D用WVP行列の作成を行います。
+		/// </summary>
 		void Update();
 
-		// 描画前処理
+		/// <summary>
+		/// スプライト描画前の共通コマンド（プリミティブトポロジの設定など）を発行します。
+		/// </summary>
 		static void PreDraw();
 
-		// 描画後処理
+		/// <summary>
+		/// スプライト描画後の処理を行います（現在は空の実装）。
+		/// </summary>
 		static void PostDraw();
 
-		// 描画
+		/// <summary>
+		/// 指定されたテクスチャインデックスを使用して、スプライトを描画します。
+		/// </summary>
+		/// <param name="textureIndex">使用するテクスチャのインデックス番号</param>
 		void Draw(uint32_t textureIndex);
 
+		/// <summary>
+		/// 特殊なパイプライン（複数のテクスチャ等）向けに、ハンドルを直接指定して描画を行います。
+		/// </summary>
+		/// <param name="srvHandle">メインで使用するSRVのGPUハンドル</param>
+		/// <param name="myTextureIndex">自身のテクスチャインデックス（RootParameter[3]用）</param>
 		void DrawWithHandle(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle, uint32_t myTextureIndex);
 
 		// --- セッター・ゲッター ---
@@ -64,8 +106,16 @@ namespace EwanEngine {
 		void SetAnchorPoint(const MyMath::Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
 		const MyMath::Vector2& GetAnchorPoint() const { return anchorPoint_; }
 
+		/// <summary>
+		/// スプライト全体の色をObjectColor形式で設定します。
+		/// </summary>
+		/// <param name="objectColor">適用するオブジェクトカラー</param>
 		void SetColor(const EwanEngine::ObjectColor& objectColor);
 
+		/// <summary>
+		/// スプライト全体の色をVector4形式で設定します。
+		/// </summary>
+		/// <param name="color">適用するRGBAカラー</param>
 		void SetColor(const MyMath::Vector4& color);
 
 		// UVの切り出し設定
@@ -84,6 +134,11 @@ namespace EwanEngine {
 		void SetWaveFrequencyX(float frequency) { waveFrequencyX_ = frequency; }
 
 		void SetWaterTopY(float y) { waterTopY_ = y; }
+
+		/// <summary>
+		/// 水面の反射・屈折モードを設定します。
+		/// </summary>
+		/// <param name="isReflection">trueなら反射(1.0f)、falseなら屈折(0.0f)として設定</param>
 		void SetIsReflection(bool isReflection) { isReflection_ = isReflection ? 1.0f : 0.0f; }
 
 		float GetWaveAmplitudeY() const { return waveAmplitudeY_; }

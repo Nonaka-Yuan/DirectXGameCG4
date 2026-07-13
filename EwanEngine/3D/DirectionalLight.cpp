@@ -34,5 +34,6 @@ namespace EwanEngine {
 	}
 
 	void DirectionalLight::Update() {
+		// 現在は特に行う更新処理はありません
 	}
 }

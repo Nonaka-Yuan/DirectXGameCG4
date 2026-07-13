@@ -170,13 +170,6 @@ namespace EwanEngine {
 			vertexData[2].position = { position_.x + right,   position_.y + bottom, 0.0f, 1.0f };
 			// テクスチャの右下
 			vertexData[2].texcoord = { texBase_.x + texSize_.x,  texBase_.y + texSize_.y };
-
-			//vertexData[0].position = { position_.x + left,  position_.y + bottom, 0.0f, 1.0f };
-			//vertexData[0].texcoord = { texBase_.x,             texBase_.y + texSize_.y };
-			//vertexData[1].position = { position_.x + left,  position_.y + top,    0.0f, 1.0f };
-			//vertexData[1].texcoord = { texBase_.x,             texBase_.y };
-			//vertexData[2].position = { position_.x + right, position_.y + bottom, 0.0f, 1.0f };
-			//vertexData[2].texcoord = { texBase_.x + texSize_.x, texBase_.y + texSize_.y };
 		}
 		vertexResource->Unmap(0, nullptr);
 
@@ -292,4 +285,3 @@ namespace EwanEngine {
 		objectColor_->SetColor(color);
 	}
 }
-

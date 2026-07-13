@@ -11,6 +11,11 @@
 
 namespace EwanEngine {
 
+	/// <summary>
+	/// 2Dおよび3Dビルボード対応のパーティクル管理・描画クラス。
+	/// DirectX12のインスタンシング描画を利用し、大量のパーティクルを効率的に処理します。
+	/// エミッターを用いた発生、加速度フィールドによる物理挙動の適用、寿命管理、イージングなどを一元管理します。
+	/// </summary>
 	class Particle2D {
 	public:
 		struct VertexData {
@@ -43,8 +48,8 @@ namespace EwanEngine {
 		struct Particle {
 			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
 			MyMath::Vector3 velocity = { 0.0f, 0.0f, 0.0f };
-			MyMath::Vector2 scale={ 1.0f, 1.0f };
-			float rotation = 0.0f;      
+			MyMath::Vector2 scale = { 1.0f, 1.0f };
+			float rotation = 0.0f;
 			float rotationSpeed = 0.0f;
 			float lifeTime = 0.0f;
 			float currentTime = 0.0f;
@@ -68,9 +73,9 @@ namespace EwanEngine {
 		};
 
 		struct Emitter {
-			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f }; 
+			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
 			uint32_t count = 1; // 発生数
-			float frequency = 0.1f ; // 発生頻度
+			float frequency = 0.1f; // 発生頻度
 			float frequencyTime = 0.0f; // 頻度用時刻
 
 			MyMath::Vector3 minVelocity = { -1.0f, -1.0f, -1.0f }; // 最小初速
@@ -99,45 +104,150 @@ namespace EwanEngine {
 			MyMath::AABB area; // 効果範囲（AABB）
 		};
 
+		/// <summary>
+		/// パーティクルインスタンスを生成します。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
+		/// <returns>生成されたParticle2Dのユニークポインタ</returns>
 		static std::unique_ptr<Particle2D> Create(uint32_t textureHandle);
+
+		/// <summary>
+		/// パーティクルシステムの初期化を行います。
+		/// </summary>
+		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
 		void Initialize(uint32_t textureHandle);
 
+		/// <summary>
+		/// 発生中の全パーティクルの状態（位置、寿命、回転、アルファ値のイージングなど）を更新します。
+		/// </summary>
 		void Update();
+
+		/// <summary>
+		/// パーティクルのインスタンシング描画を行います。
+		/// </summary>
+		/// <param name="camera">描画に使用するカメラ情報</param>
 		void Draw(const Camera& camera);
 
-		// 粒子発生
+		/// <summary>
+		/// 詳細なパラメータを指定してパーティクルを単発発生させます。
+		/// </summary>
+		/// <param name="position">発生位置</param>
+		/// <param name="velocity">初速度</param>
+		/// <param name="scale">スケール</param>
+		/// <param name="rotation">初期回転角（ラジアン）</param>
+		/// <param name="rotationSpeed">回転速度</param>
+		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="color">パーティクルの色</param>
+		/// <param name="easingType">寿命に応じたアルファ値のイージングタイプ</param>
 		void EmitParticle(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float rotation, float rotationSpeed, float lifeTime, const MyMath::Vector4& color, EasingType easingType = EasingType::EaseIn);
-		void Emit2D(const MyMath::Vector2& position, const MyMath::Vector2& velocity,const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color);
-		void Emit3D(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color); 
-		
+
+		/// <summary>
+		/// 2D空間向けにパーティクルを単発発生させます。
+		/// </summary>
+		/// <param name="position">発生位置(2D)</param>
+		/// <param name="velocity">初速度(2D)</param>
+		/// <param name="scale">スケール(2D)</param>
+		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="color">パーティクルの色</param>
+		void Emit2D(const MyMath::Vector2& position, const MyMath::Vector2& velocity, const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color);
+
+		/// <summary>
+		/// 3D空間向けにパーティクルを単発発生させます。
+		/// </summary>
+		/// <param name="position">発生位置(3D)</param>
+		/// <param name="velocity">初速度(3D)</param>
+		/// <param name="scale">スケール(2D)</param>
+		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="color">パーティクルの色</param>
+		void Emit3D(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color);
+
+		/// <summary>
+		/// エミッターの設定に基づいて継続的にパーティクルを発生させます。
+		/// </summary>
+		/// <param name="emitter">パーティクル発生条件を定義したエミッター</param>
 		void UpdateEmitter(Emitter& emitter);
+
+		/// <summary>
+		/// 発生中の全パーティクルを強制的に非アクティブ（消去）にします。
+		/// </summary>
 		void Clear();
 
+		/// <summary>
+		/// 描画空間モード（2Dまたは3Dビルボード）を設定します。
+		/// </summary>
+		/// <param name="mode">適用する描画空間のモード</param>
 		void SetSpaceMode(ParticleSpace mode) { spaceMode_ = mode; }
 
+		/// <summary>
+		/// ブレンドモードを設定します。
+		/// </summary>
+		/// <param name="blendMode">適用するブレンドモード</param>
 		void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
+
+		/// <summary>
+		/// 現在設定されているブレンドモードを取得します。
+		/// </summary>
+		/// <returns>現在のブレンドモード</returns>
 		BlendMode GetBlendMode() const { return blendMode_; }
 
 		// 設定
 
+		/// <summary>
+		/// パーティクル全体の色（マテリアルカラー）をObjectColor形式で設定します。
+		/// </summary>
+		/// <param name="objectColor">適用するオブジェクトカラー情報</param>
 		void SetColor(const EwanEngine::ObjectColor& objectColor);
 
+		/// <summary>
+		/// パーティクル全体の色（マテリアルカラー）をVector4形式で設定します。
+		/// </summary>
+		/// <param name="color">適用するRGBAカラー</param>
 		void SetColor(const MyMath::Vector4& color);
-		
+
+		/// <summary>
+		/// 完全ランダムな色（アルファ値は1.0固定）を取得します。
+		/// </summary>
+		/// <returns>ランダムに生成されたRGBAカラー</returns>
 		MyMath::Vector4 GetRandomColor() { return { distColor_(mt_), distColor_(mt_), distColor_(mt_), 1.0f }; }
 
+		/// <summary>
+		/// 指定した基準色から一定範囲内のランダムな色を取得します。
+		/// </summary>
+		/// <param name="center">基準となる色</param>
+		/// <param name="range">変動幅（0.0 ~ 1.0のスケール）</param>
+		/// <returns>範囲内でランダムにばらけさせたカラー</returns>
 		MyMath::Vector4 GetRandomColorInRange(const MyMath::Vector4& center, float range);
 
+		/// <summary>
+		/// パーティクルに適用するテクスチャのハンドルを設定します。
+		/// </summary>
+		/// <param name="textureHandle">テクスチャハンドル</param>
 		void SetTextureHandle(uint32_t textureHandle) { textureHandle_ = textureHandle; }
 
-		// 必要なら外から最大数を変えられるようにする
+		/// <summary>
+		/// パーティクルの最大発生可能数を変更します。
+		/// インスタンシング用リソースも再生成されるため、初期化時などの呼び出しを推奨します。
+		/// </summary>
+		/// <param name="count">最大インスタンス数</param>
 		void SetMaxInstanceCount(uint32_t count);
 
-		// publicメンバに追加
+		/// <summary>
+		/// 指定範囲（AABB）内にいるパーティクルに対して加速度（風や重力など）を適用します。
+		/// </summary>
+		/// <param name="field">加速度と影響範囲を定義した構造体</param>
 		void ApplyAccelerationField(const AccelerationField& field);
 
 		// デバック
+		/// <summary>
+		/// エミッターの発生位置をデバッグ用のライン（クロスヘア）で描画します。
+		/// </summary>
+		/// <param name="emitter">対象のエミッター</param>
 		static void DrawDebugEmitter(const Emitter& emitter);
+
+		/// <summary>
+		/// 加速度フィールドの範囲と方向をデバッグ用のライン（ワイヤーフレーム）で描画します。
+		/// </summary>
+		/// <param name="field">対象の加速度フィールド</param>
 		static void DrawDebugAccelerationField(const AccelerationField& field);
 
 		Particle2D() = default;

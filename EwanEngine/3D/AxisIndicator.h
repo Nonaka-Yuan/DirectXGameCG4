@@ -6,23 +6,47 @@
 #include <memory>
 
 namespace EwanEngine {
+    /// <summary>
+    /// メインカメラの向きに連動して、画面右上に3D空間のXYZ軸を描画するシングルトンクラス。
+    /// </summary>
     class AxisIndicator {
     public:
-        // シングルトンインスタンスの取得
+        /// <summary>
+        /// AxisIndicatorのシングルトンインスタンスを取得します。
+        /// </summary>
+        /// <returns>AxisIndicatorのインスタンスポインタ</returns>
         static AxisIndicator* GetInstance();
 
-        // 初期化
+        /// <summary>
+        /// 軸表示用のモデル、トランスフォーム、専用カメラの初期化を行います。
+        /// </summary>
         void Initialize();
 
+        /// <summary>
+        /// 確保したリソース（モデル、トランスフォーム、カメラ）を解放し、終了処理を行います。
+        /// </summary>
         void Finalize();
 
-        // 描画
+        /// <summary>
+        /// 軸の描画を行います。
+        /// 対象のカメラがセットされており、かつ表示フラグが有効な場合のみ描画されます。
+        /// </summary>
+        /// <remarks>
+        /// ウィンドウサイズの変更（フルスクリーン化など）に対応するため、
+        /// 描画時に現在の画面幅を動的に取得し、常に画面右上に配置されるようビューポートを計算します。
+        /// </remarks>
         void Draw();
 
-        // 表示切り替え
+        /// <summary>
+        /// 軸インジケーターの表示・非表示を切り替えます。
+        /// </summary>
+        /// <param name="isVisible">表示する場合はtrue、非表示にする場合はfalse</param>
         void SetVisible(bool isVisible) { isVisible_ = isVisible; }
 
-        // トレースするカメラのセット
+        /// <summary>
+        /// 軸の回転を同期させる（トレースする）対象のメインカメラを設定します。
+        /// </summary>
+        /// <param name="targetCamera">追従対象となるカメラへのポインタ</param>
         void SetTargetCamera(const Camera* targetCamera) { targetCamera_ = targetCamera; }
 
     private:

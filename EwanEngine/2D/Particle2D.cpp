@@ -6,7 +6,6 @@
 #include <cassert>
 #include <algorithm>
 
-
 using namespace MyMath;
 
 namespace EwanEngine {
@@ -231,7 +230,6 @@ namespace EwanEngine {
 			position, velocity, scale, 0.0f, 0.0f, lifeTime, color
 		);
 	}
-
 
 	void Particle2D::UpdateEmitter(Emitter& emitter) {
 		const float kDeltaTime = 1.0f / 60.0f;
