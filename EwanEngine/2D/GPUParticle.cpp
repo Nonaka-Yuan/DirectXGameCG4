@@ -127,6 +127,18 @@ namespace EwanEngine {
 		emitterData_->translate = { 0.0f, 0.0f, 0.0f };
 		emitterData_->radius = 1.0f;
 		emitterData_->emit = 0;
+
+		// Mapしたポインタへの直接書き込みなのでC++側のデフォルトメンバ初期化子は
+		// 効かない（コンストラクタが走らない）。min/maxレンジもここで明示的に設定する。
+		emitterData_->minScale = { 0.1f, 0.1f, 0.1f };
+		emitterData_->maxScale = { 0.3f, 0.3f, 0.3f };
+		emitterData_->minVelocity = { -0.02f, -0.02f, -0.02f };
+		emitterData_->maxVelocity = { 0.02f, 0.02f, 0.02f };
+		emitterData_->minLifeTime = 0.5f;
+		emitterData_->maxLifeTime = 1.5f;
+
+		emitterData_->minColor = { 1.0f, 1.0f, 1.0f };
+		emitterData_->maxColor = { 1.0f, 1.0f, 1.0f };
 	}
 
 	void GPUParticle::CreatePerFrameResource() {
@@ -252,6 +264,28 @@ namespace EwanEngine {
 			return;
 		}
 
+		// ---- 単発バースト（Emit()呼び出し） ----
+		// 頻度タイマーには触れず、このフレームだけemitを立てて即座に消費させる。
+		if (pendingBurst_) {
+			emitterData_->count = pendingBurstCount_;
+			emitterData_->emit = 1;
+			pendingBurst_ = false;
+			return;
+		}
+
+		// バースト直後や前フレームでcountを上書きしていた場合に備えて、
+		// 通常時のcountに戻しておく
+		emitterData_->count = defaultEmitCount_;
+
+		// ---- Active/非Activeの切り替え ----
+		// falseの間はfrequencyTimeの蓄積も止め、再度Activeになったときに
+		// 溜まっていた分でいきなり大量発生しないようにする。
+		if (!isActive_) {
+			emitterData_->emit = 0;
+			return;
+		}
+
+		// ---- 通常のループ発生 ----
 		// δタイムを加算
 		emitterData_->frequencyTime += kDeltaTime;
 

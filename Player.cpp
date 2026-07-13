@@ -42,11 +42,15 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     particleEffect_->SetBlendMode(BlendMode::kAdd);
 
     // ---- GPU Particle 動作確認用 ----
-   // Compute Shaderでの更新はまだ実装していないため、パーティクルは
-   // 1024個ぶんリソースに存在するが、scaleが未初期化(=0扱い)であれば
-   // 画面には何も表示されないのが正しい。まずはPIXでDrawコールと
-   // ルートシグネチャのバインドが正しく発行されているかを確認する。
     gpuParticleTest_ = GPUParticle::Create(textureHandle_);
+    gpuParticleTest_->SetScaleRange({ 0.1f,0.1f,0.1f }, { 0.3f,0.3f,0.3f });
+    gpuParticleTest_->SetVelocityRange({ -0.02f,-0.02f,-0.02f }, { 0.02f,0.02f,0.02f });
+    gpuParticleTest_->SetLifeTimeRange(0.5f, 1.5f);
+    gpuParticleTest_->SetColorRange({ 0.8f, 0.4f, 0.1f }, { 1.0f, 0.8f, 0.3f }); // オレンジ〜黄色系でばらつかせる
+    gpuParticleTest_->SetEmitPosition({ 0.0f, 1.0f, 0.0f }); // 発生位置（球の中心）
+    gpuParticleTest_->SetEmitRadius(0.3f);                   // 発生範囲の半径
+    gpuParticleTest_->SetEmitCount(1);
+    gpuParticleTest_->SetEmitFrequency(0.1f);
 
     emitter_.count = 4;
     emitter_.frequency = 0.05f;

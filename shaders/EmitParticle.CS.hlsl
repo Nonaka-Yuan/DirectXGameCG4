@@ -16,6 +16,7 @@ RWStructuredBuffer<uint> gFreeList : register(u2);
 
 static const uint kMaxParticles = 1024;
 
+// GPUParticle::EmitterSphere と1:1でレイアウトを合わせること（cbufferパッキング）
 struct EmitterSphere
 {
     float3 translate;
@@ -24,6 +25,25 @@ struct EmitterSphere
     float frequency;
     float frequencyTime;
     uint emit;
+
+    float3 minScale;
+    float padScale0;
+    float3 maxScale;
+    float padScale1;
+
+    float3 minVelocity;
+    float padVelocity0;
+    float3 maxVelocity;
+    float padVelocity1;
+
+    float minLifeTime;
+    float maxLifeTime;
+    float2 padLifeTime;
+
+    float3 minColor;
+    float padColor0;
+    float3 maxColor;
+    float padColor1;
 };
 ConstantBuffer<EmitterSphere> gEmitter : register(b0);
 
@@ -58,6 +78,28 @@ class RandomGenerator
         seed.x = result;
         return result;
     }
+    // 0〜1の乱数を[minValue, maxValue]の範囲にマッピングする
+    float3 GenerateRange3d(float3 minValue, float3 maxValue)
+    {
+        return minValue + Generate3d() * (maxValue - minValue);
+    }
+    float GenerateRange1d(float minValue, float maxValue)
+    {
+        return minValue + Generate1d() * (maxValue - minValue);
+    }
+    // center を中心に、半径radiusの球の内部にほぼ均等に散らばる位置を生成する
+    float3 GenerateSphere(float3 center, float radius)
+    {
+        float3 dir = Generate3d() * 2.0f - 1.0f; // -1〜1 の方向ベクトル（近似）
+        if (length(dir) < 1e-5f)
+        {
+            dir = float3(0.0f, 1.0f, 0.0f);
+        }
+        dir = normalize(dir);
+        // 体積が半径に対して均等になるように立方根でスケールする
+        float r = radius * pow(Generate1d(), 1.0f / 3.0f);
+        return center + dir * r;
+    }
 };
 
 // 今回スレッド数は1。複数のEmitterを扱い、同時に処理したいような場合は適宜スレッド数を増やすと良い
@@ -80,11 +122,12 @@ void main(uint3 DTid : SV_DispatchThreadID)
                 uint particleIndex = gFreeList[freeListIndex];
 
                 // 取得できたParticleIndexに対してParticleの初期値を入れていく
-                gParticles[particleIndex].scale = generator.Generate3d();
-                gParticles[particleIndex].translate = generator.Generate3d();
-                gParticles[particleIndex].lifeTime = generator.Generate1d();
-                gParticles[particleIndex].velocity = (generator.Generate3d() - 0.5f) * 0.05f; // -0.025〜0.025、全方位
-                gParticles[particleIndex].color.rgb = generator.Generate3d();
+                // min/maxレンジを使ってばらつきを持たせる
+                gParticles[particleIndex].scale = generator.GenerateRange3d(gEmitter.minScale, gEmitter.maxScale);
+                gParticles[particleIndex].translate = generator.GenerateSphere(gEmitter.translate, gEmitter.radius);
+                gParticles[particleIndex].lifeTime = generator.GenerateRange1d(gEmitter.minLifeTime, gEmitter.maxLifeTime);
+                gParticles[particleIndex].velocity = generator.GenerateRange3d(gEmitter.minVelocity, gEmitter.maxVelocity);
+                gParticles[particleIndex].color.rgb = generator.GenerateRange3d(gEmitter.minColor, gEmitter.maxColor);
                 gParticles[particleIndex].currentTime = 0.0f;
                 gParticles[particleIndex].color.a = 1.0f;
             }

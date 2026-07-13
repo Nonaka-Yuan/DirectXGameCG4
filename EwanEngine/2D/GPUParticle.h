@@ -11,9 +11,6 @@ namespace EwanEngine {
 
 	// GPU(Compute Shader)側で更新することを前提としたパーティクルシステム。
 	// Particle2D（CPU側でTransformationMatrixを書き込むインスタンシング方式）とは別系統。
-	//
-	// 現状: EmitterSphereの射出タイミングに応じてEmitParticle.CS.hlslで射出し、
-	// 続けてUpdateParticle.CS.hlslでtranslate移動・寿命に応じたalpha減衰を行うところまで実装済み。
 	class GPUParticle {
 	public:
 		struct VertexData {
@@ -38,7 +35,33 @@ namespace EwanEngine {
 			float frequency;
 			float frequencyTime;
 			uint32_t emit;
+
+			// 見た目の幅を持たせるためのmin/maxレンジ。
+			// ConstantBufferとして送るので、16バイト境界をまたぐVector3の後には
+			// 明示的にpaddingを入れてHLSL側のcbufferパッキングと一致させている。
+			// 注意: ここに書いてあるデフォルト値は「Mapしたポインタへの直接書き込み」では
+			// 反映されない（コンストラクタが走らないため）。実際の初期値は
+			// GPUParticle::CreateEmitterResource() で明示的に代入している。
+			MyMath::Vector3 minScale = { 0.1f, 0.1f, 0.1f };
+			float padScale0 = 0.0f;
+			MyMath::Vector3 maxScale = { 0.3f, 0.3f, 0.3f };
+			float padScale1 = 0.0f;
+
+			MyMath::Vector3 minVelocity = { -0.02f, -0.02f, -0.02f };
+			float padVelocity0 = 0.0f;
+			MyMath::Vector3 maxVelocity = { 0.02f, 0.02f, 0.02f };
+			float padVelocity1 = 0.0f;
+
+			float minLifeTime = 0.5f;
+			float maxLifeTime = 1.5f;
+			float padLifeTime[2] = { 0.0f, 0.0f };
+
+			MyMath::Vector3 minColor = { 1.0f, 1.0f, 1.0f };
+			float padColor0 = 0.0f;
+			MyMath::Vector3 maxColor = { 1.0f, 1.0f, 1.0f };
+			float padColor1 = 0.0f;
 		};
+		static_assert(sizeof(EmitterSphere) == 144, "GPUParticle::EmitterSphere のレイアウトがHLSL側(cbuffer)と一致していません");
 
 		// b0 : PerView（gPerView）
 		struct PerView {
@@ -72,6 +95,42 @@ namespace EwanEngine {
 
 		void SetTextureHandle(uint32_t textureHandle) { textureHandle_ = textureHandle; }
 		void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
+
+		// ---- Emitterの見た目・挙動を調整するための設定用API ----
+		void SetEmitCount(uint32_t count) {
+			defaultEmitCount_ = count;
+			if (emitterData_) emitterData_->count = count;
+		}
+		void SetEmitFrequency(float frequency) { if (emitterData_) emitterData_->frequency = frequency; }
+		void SetEmitPosition(const MyMath::Vector3& position) { if (emitterData_) emitterData_->translate = position; } // 発生位置（球の中心）
+		void SetEmitRadius(float radius) { if (emitterData_) emitterData_->radius = radius; } // 発生範囲の半径
+
+		void SetScaleRange(const MyMath::Vector3& minScale, const MyMath::Vector3& maxScale) {
+			if (emitterData_) { emitterData_->minScale = minScale; emitterData_->maxScale = maxScale; }
+		}
+		void SetVelocityRange(const MyMath::Vector3& minVelocity, const MyMath::Vector3& maxVelocity) {
+			if (emitterData_) { emitterData_->minVelocity = minVelocity; emitterData_->maxVelocity = maxVelocity; }
+		}
+		void SetLifeTimeRange(float minLifeTime, float maxLifeTime) {
+			if (emitterData_) { emitterData_->minLifeTime = minLifeTime; emitterData_->maxLifeTime = maxLifeTime; }
+		}
+		void SetColorRange(const MyMath::Vector3& minColor, const MyMath::Vector3& maxColor) {
+			if (emitterData_) { emitterData_->minColor = minColor; emitterData_->maxColor = maxColor; }
+		}
+
+		// ---- 発生モードの制御 ----
+		// trueの間だけfrequency間隔で自動発生し続ける（デフォルトtrue＝これまでの挙動）。
+		// falseにするとfrequencyTimeの蓄積も止まり、発生も止まる。
+		void SetActive(bool active) { isActive_ = active; }
+		bool IsActive() const { return isActive_; }
+
+		// 頻度タイマーを無視して、次のUpdate()で1回だけ即座に発生させる（単発バースト）。
+		// countを省略した場合はSetEmitCount()で設定した値を使う。
+		void Emit() { Emit(defaultEmitCount_); }
+		void Emit(uint32_t count) {
+			pendingBurst_ = true;
+			pendingBurstCount_ = count;
+		}
 
 		GPUParticle() = default;
 		~GPUParticle() = default;
@@ -138,6 +197,12 @@ namespace EwanEngine {
 		// Emitter（球状射出範囲。CBufferとしてUploadHeapに作成）
 		Microsoft::WRL::ComPtr<ID3D12Resource> emitterResource_;
 		EmitterSphere* emitterData_ = nullptr;
+
+		// 発生モード制御（CPU側のみで完結する状態）
+		bool isActive_ = true;             // falseの間はループ発生を止める
+		bool pendingBurst_ = false;        // 単発バーストの予約フラグ
+		uint32_t pendingBurstCount_ = 0;   // 単発バースト時に使うcount
+		uint32_t defaultEmitCount_ = 10;   // ループ発生時に使う通常のcount（SetEmitCountで更新）
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> perFrameResource_;
 		PerFrame* perFrameData_ = nullptr;
