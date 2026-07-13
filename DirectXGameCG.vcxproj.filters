@@ -40,11 +40,17 @@
     <Filter Include="EwanEngine\Input">
       <UniqueIdentifier>{dceed04f-baf4-4dd4-90b5-fb5f8eb35334}</UniqueIdentifier>
     </Filter>
-    <Filter Include="EwanEngine\Utility">
-      <UniqueIdentifier>{231b8d5a-e31e-4e61-9c5e-d45a399b7c9a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="shaders">
       <UniqueIdentifier>{73107ac8-fae1-45fa-aead-b20bde931189}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Animation">
+      <UniqueIdentifier>{07210a44-e9e6-436e-b1a7-d7092a3321c1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Physics">
+      <UniqueIdentifier>{3d572353-2103-4aa9-ba1c-98f3bb05093f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EwanEngine\Debug">
+      <UniqueIdentifier>{dc436b0e-ce14-486d-bd22-4f52a4573e92}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -111,15 +117,6 @@
     <ClCompile Include="EwanEngine\Input\Input.cpp">
       <Filter>EwanEngine\Input</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\DebugCamera.cpp">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\ImGuiManager.cpp">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\Logger.cpp">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClCompile>
     <ClCompile Include="EwanEngine\3D\Camera.cpp">
       <Filter>EwanEngine\3D</Filter>
     </ClCompile>
@@ -150,23 +147,50 @@
     <ClCompile Include="EwanEngine\2D\Particle2D.cpp">
       <Filter>EwanEngine\2D</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\CollisionFunction.cpp">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClCompile>
     <ClCompile Include="EwanEngine\3D\PointLight.cpp">
       <Filter>EwanEngine\3D</Filter>
     </ClCompile>
     <ClCompile Include="EwanEngine\3D\SpotLight.cpp">
       <Filter>EwanEngine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\ClothUtility.cpp">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClCompile Include="EwanEngine\3D\Primitive.cpp">
+      <Filter>EwanEngine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\BodyPartsManager.cpp">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClCompile Include="EwanEngine\Base\Logger.cpp">
+      <Filter>EwanEngine\Base</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Utility\KeyframeAnimator.cpp">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Physics\ClothUtility.cpp">
+      <Filter>EwanEngine\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Physics\CollisionFunction.cpp">
+      <Filter>EwanEngine\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Debug\DebugCamera.cpp">
+      <Filter>EwanEngine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Debug\ImGuiManager.cpp">
+      <Filter>EwanEngine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Math\JsonConverter.cpp">
+      <Filter>EwanEngine\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Animation\Animatior.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\Skybox.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine\2D\GPUParticle.cpp">
+      <Filter>EwanEngine\2D</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -233,15 +257,6 @@
     <ClInclude Include="EwanEngine\Input\Input.h">
       <Filter>EwanEngine\Input</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\DebugCamera.h">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\ImGuiManager.h">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\Logger.h">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClInclude>
     <ClInclude Include="EwanEngine\3D\Camera.h">
       <Filter>EwanEngine\3D</Filter>
     </ClInclude>
@@ -272,23 +287,50 @@
     <ClInclude Include="EwanEngine\2D\Particle2D.h">
       <Filter>EwanEngine\2D</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\CollisionFunction.h">
-      <Filter>EwanEngine\Utility</Filter>
-    </ClInclude>
     <ClInclude Include="EwanEngine\3D\PointLight.h">
       <Filter>EwanEngine\3D</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\3D\SpotLight.h">
       <Filter>EwanEngine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\ClothUtility.h">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClInclude Include="EwanEngine\3D\Primitive.h">
+      <Filter>EwanEngine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\BodyPartsManager.h">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClInclude Include="EwanEngine\Base\Logger.h">
+      <Filter>EwanEngine\Base</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Utility\KeyframeAnimator.h">
-      <Filter>EwanEngine\Utility</Filter>
+    <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Physics\ClothUtility.h">
+      <Filter>EwanEngine\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Physics\CollisionFunction.h">
+      <Filter>EwanEngine\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Debug\DebugCamera.h">
+      <Filter>EwanEngine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Debug\ImGuiManager.h">
+      <Filter>EwanEngine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Math\JsonConverter.h">
+      <Filter>EwanEngine\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Animation\Animatior.h">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Animation\Skeleton.h">
+      <Filter>EwanEngine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\Skybox.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\2D\GPUParticle.h">
+      <Filter>EwanEngine\2D</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -304,6 +346,9 @@
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\Particle2D.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="Skybox.hlsli">
       <Filter>shaders</Filter>
     </None>
   </ItemGroup>
@@ -333,6 +378,30 @@
       <Filter>shaders</Filter>
     </FxCompile>
     <FxCompile Include="shaders\Particle2D.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\SkinningObject3d.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Skinning.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\InitializeParticle2D.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\GPUParticle.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\EmitParticle.CS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\UpdateParticle.CS.hlsl">
       <Filter>shaders</Filter>
     </FxCompile>
   </ItemGroup>

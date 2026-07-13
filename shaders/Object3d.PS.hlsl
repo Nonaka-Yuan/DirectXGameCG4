@@ -6,6 +6,8 @@ struct Material
     int enableLighting;
     float shininess;
     float4x4 uvTransform;
+    float environmentCoefficient;
+    float3 padding;
 };
 
 struct ObjectColor
@@ -14,6 +16,7 @@ struct ObjectColor
 };
 
 Texture2D<float4> gTexture : register(t0);
+TextureCube<float4> gEnvironmentTexture : register(t1);
 SamplerState gSampler : register(s0);
 
 ConstantBuffer<Material> gMaterial : register(b0);
@@ -129,6 +132,14 @@ PixelShaderOutput main(VertexShaderOutput input)
     else{
         output.color = gMaterial.color * textureColor * gObjectColor.color;
     }
+    
+    // ==========================================
+    // 環境マップによる反射）
+    // ==========================================
+    float3 cameraToPosition = normalize(input.worldPosition - input.cameraPos);
+    float3 reflectedVector = reflect(cameraToPosition, normalize(input.normal));
+    float4 environmentColor = gEnvironmentTexture.Sample(gSampler, reflectedVector);
+    output.color.rgb += environmentColor.rgb * gMaterial.environmentCoefficient;
     
     if (textureColor.a <= 0.5f)
     {

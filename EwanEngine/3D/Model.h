@@ -1,4 +1,8 @@
 #pragma once
+#include "Math/MyMath.h"
+#include "Graphics/GraphicsPipeline.h"
+#include "Animation/Animatior.h"
+#include "Animation/Skeleton.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <vector>
@@ -7,9 +11,10 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
-#include  "Math\MyMath.h"
-#include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include <functional>
+#include <span>
+#include <array> 
+#include <map>
 
 namespace EwanEngine {
 	class WorldTransform;
@@ -25,10 +30,42 @@ namespace EwanEngine {
 	};
 
 	struct Node {
+		MyMath::QuaternionTransform transform;
 		MyMath::Matrix4x4 localMatrix;
 		MyMath::Matrix4x4 worldMatrix;
 		std::string name;
 		std::vector<Node> children;
+	};
+
+	struct VertexWeightData {
+		float weight;
+		uint32_t vertexIndex;
+	};
+
+	struct JointWeightData {
+		MyMath::Matrix4x4 inverseBindPoseMatrix;
+		std::vector<VertexWeightData> vertexWeights;
+	};
+
+	const uint32_t kNumMaxInfluence = 4;
+	struct VertexInfluence {
+		std::array<float, kNumMaxInfluence> weights;
+		std::array<int32_t, kNumMaxInfluence> jointIndices;
+	};
+
+	struct WellForGPU {
+		MyMath::Matrix4x4 skeletonSpaceMatrix; // 位置用
+		MyMath::Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
+	};
+
+	struct SkinCluster {
+		std::vector<MyMath::Matrix4x4> inverseBindPoseMatrices;
+		Microsoft::WRL::ComPtr<ID3D12Resource> influenceResource;
+		D3D12_VERTEX_BUFFER_VIEW influenceBufferView;
+		std::span<VertexInfluence> mappedInfluence;
+		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
+		std::span<WellForGPU> mappedPalette;
+		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
 	};
 
 	struct ModelData {
@@ -37,7 +74,9 @@ namespace EwanEngine {
 			MyMath::Vector2 texcoord;
 			MyMath::Vector3 normal;
 		};
+		std::map<std::string, JointWeightData> skinClusterData;
 		std::vector<VertexData> vertices;
+		std::vector<uint32_t> indices;
 		MaterialData material;
 		Node rootNode;
 	};
@@ -117,13 +156,10 @@ namespace EwanEngine {
 			MyMath::Vector4 color;
 			int32_t enableLighting;
 			float shininess;
-			float padding[2];
+			float padding0[2];
 			MyMath::Matrix4x4 uvTransform;
-		};
-
-		struct TransformationMatrix {
-			MyMath::Matrix4x4 WVP;
-			MyMath::Matrix4x4 World;
+			float environmentCoefficient;
+			float padding1[3];
 		};
 
 		static std::unique_ptr<Model> CreateFromOBJ(const std::string& modelName);
@@ -143,7 +179,7 @@ namespace EwanEngine {
 
 		void UpdateCloth(float dt, const MyMath::Vector3& gravity, const ClothWindField* windField = nullptr, const std::function<void(MyMath::Vector3&)>& collisionResolver = nullptr);
 
-		void Update(const WorldTransform& worldTransform, const Camera& camera);
+		void Update(WorldTransform& worldTransform, const Camera& camera);
 
 		// 描画前処理
 		static void PreDraw(BlendMode blendMode = BlendMode::kNormal);
@@ -170,6 +206,10 @@ namespace EwanEngine {
 
 		float GetShininess() const { return materialData ? materialData->shininess : 0.0f; }
 
+		void SetEnvironmentTexture(uint32_t textureHandle) { environmentTextureHandle_ = textureHandle; }
+		void SetEnvironmentCoefficient(float coefficient);
+
+
 		const MyMath::Vector4& GetColor() const { return materialData->color; }
 		ClothParameters& GetClothParams() { return clothParams_; }
 
@@ -180,10 +220,19 @@ namespace EwanEngine {
 
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
+		void PlayAnimation(const std::string& directoryPath, const std::string& filename);
+		void DrawSkeleton(const WorldTransform& worldTransform) const;
+
 	private:
 		// リソース関連
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
+		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
+		UINT indexCount_ = 0;
+
+		void CreateIndexResource(const ModelData& modelData);
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
 		Material* materialData = nullptr;
@@ -226,5 +275,35 @@ namespace EwanEngine {
 		Node ReadNode(aiNode* node);
 		// 階層構造を計算するための再帰関数
 		void UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix);
+
+		// アニメーション再生用
+		Animation animation_;
+		float animationTime_ = 0.0f;
+		bool hasAnimation_ = false;
+
+		Skeleton skeleton_;
+		bool hasSkeleton_ = false;
+
+		SkinCluster skinCluster_;
+		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
+
+		uint32_t environmentTextureHandle_ = 0;
+
+		// Compute Skinning用
+		uint32_t inputVertexSrvIndex_ = 0;
+		uint32_t influenceSrvIndex_ = 0;
+		D3D12_GPU_DESCRIPTOR_HANDLE inputVertexSrvHandle_{};
+		D3D12_GPU_DESCRIPTOR_HANDLE influenceSrvHandle_{};
+
+		Microsoft::WRL::ComPtr<ID3D12Resource> outputVerticesResource_;
+		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};
+		uint32_t outputUavIndex_ = 0;
+
+		struct SkinningInformation { uint32_t numVertices; };
+		Microsoft::WRL::ComPtr<ID3D12Resource> skinningInfoResource_;
+		SkinningInformation* skinningInfoData_ = nullptr;
+
+		void InitializeComputeSkinning();
+		void DispatchSkinning();
 	};
 }

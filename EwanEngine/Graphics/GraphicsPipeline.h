@@ -10,10 +10,14 @@ namespace EwanEngine {
 		kSprite,      // 2Dスプライト用
 		kWaveSprite,  // 波スプライト用
 		kParticle2D,  // 2Dパーティクル用
+		kSkinning,    // スキニング用
+		kSkybox,      // スカイボックス用
+		kGPUParticle, // GPU(Compute Shader)パーティクル用
 		kCount        // 種類の数
 	};
 
 	enum class BlendMode {
+		kNone,
 		kNormal,
 		kAdd,
 		kSubtract,
@@ -40,6 +44,18 @@ namespace EwanEngine {
 			return pipelineStates_[static_cast<int>(type)][static_cast<int>(blendMode)].Get();
 		}
 
+		ID3D12RootSignature* GetSkinningComputeRootSignature() const { return skinningComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetSkinningComputePipelineState() const { return skinningComputePipelineState_.Get(); }
+
+		ID3D12RootSignature* GetGPUParticleInitComputeRootSignature() const { return gpuParticleInitComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetGPUParticleInitComputePipelineState() const { return gpuParticleInitComputePipelineState_.Get(); }
+
+		ID3D12RootSignature* GetEmitParticleComputeRootSignature() const { return emitParticleComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetEmitParticleComputePipelineState() const { return emitParticleComputePipelineState_.Get(); }
+
+		ID3D12RootSignature* GetUpdateParticleComputeRootSignature() const { return updateParticleComputeRootSignature_.Get(); }
+		ID3D12PipelineState* GetUpdateParticleComputePipelineState() const { return updateParticleComputePipelineState_.Get(); }
+
 		void Finalize();
 
 	private:
@@ -56,6 +72,30 @@ namespace EwanEngine {
 		void CreateSpritePipeline(ID3D12Device* device);
 		void CreateWaveSpritePipeline(ID3D12Device* device);
 		void CreateParticle2DPipeline(ID3D12Device* device);
+		void CreateSkinningPipeline(ID3D12Device* device);
+		void CreateSkyboxPipeline(ID3D12Device* device);
+		void CreateGPUParticlePipeline(ID3D12Device* device);
+
+		// CS用
+		void CreateSkinningComputePipeline(ID3D12Device* device); // 追加
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> skinningComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> skinningComputePipelineState_;
+
+		// GPUParticle初期化用CS
+		void CreateGPUParticleInitComputePipeline(ID3D12Device* device);
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> gpuParticleInitComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> gpuParticleInitComputePipelineState_;
+
+		// GPUParticle射出用CS（EmitterSphere + Particles UAV）
+		void CreateEmitParticleComputePipeline(ID3D12Device* device);
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> emitParticleComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> emitParticleComputePipelineState_;
+
+		// GPUParticle移動更新用CS（PerFrame(b1) + Particles UAV）
+		void CreateUpdateParticleComputePipeline(ID3D12Device* device);
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> updateParticleComputeRootSignature_;
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> updateParticleComputePipelineState_;
+
 
 		// 複数持てるように配列にする
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignatures_[static_cast<int>(PipelineType::kCount)];

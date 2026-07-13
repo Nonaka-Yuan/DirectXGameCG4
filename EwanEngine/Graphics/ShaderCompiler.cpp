@@ -1,5 +1,5 @@
 #include "ShaderCompiler.h"
-#include "EwanEngine\Utility\Logger.h"
+#include "base/Logger.h"
 #include <cassert>
 #include <format>
 

@@ -1,10 +1,9 @@
 #pragma once
-#include <d3d12.h>
-#include <memory>
 #include "Model.h"
 #include "Camera.h"
 #include "WorldTransform.h"
-#include "EwanEngine\Math\MyMath.h"
+#include <d3d12.h>
+#include <memory>
 
 namespace EwanEngine {
     class AxisIndicator {

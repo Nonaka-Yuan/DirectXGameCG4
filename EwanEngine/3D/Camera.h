@@ -1,9 +1,8 @@
 #pragma once
+#include "Math/MyMath.h"
 #include <d3d12.h>
 #include <wrl.h>
-#include <type_traits> // static_assert用
-#include  "EwanEngine\Math\MyMath.h"
-#include "EwanEngine\Base\DirectXCommon.h"
+#include <type_traits>
 
 namespace EwanEngine {
 	// 定数バッファ用データ構造体

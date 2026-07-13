@@ -1,6 +1,8 @@
 #include "Particle2D.h"
-#include "EwanEngine/base/DirectXCommon.h"
-#include "EwanEngine/Graphics/TextureManager.h"
+#include "base/DirectXCommon.h"
+#include "3D/PrimitiveDrawer.h"
+#include "Graphics/TextureManager.h"
+#include "Physics/CollisionFunction.h"
 #include <cassert>
 #include <algorithm>
 

@@ -38,6 +38,8 @@ private:
 	std::unique_ptr<SkyDome> skyDome_;
 	std::unique_ptr<EwanEngine::Model> skyDomeModel_; // スカイドーム用のモデル
 
+	std::unique_ptr<EwanEngine::Skybox> skybox_;
+
 	// キーボード入力
 	EwanEngine::Input* input_ = nullptr;
 

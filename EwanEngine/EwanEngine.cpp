@@ -1,4 +1,5 @@
 #include "EwanEngine.h"
+#include "3D/Model.h"
 
 namespace EwanEngine {
     void Initialize(const wchar_t* title, int32_t width, int32_t height) {
@@ -50,6 +51,8 @@ namespace EwanEngine {
 
         DirectXCommon* dxCommon = DirectXCommon::GetInstance();
         dxCommon->Finalize();
+
+        DirectXCommon::Destroy();
 
         // 音声、入力などの終了処理があれば追加
         CoUninitialize();

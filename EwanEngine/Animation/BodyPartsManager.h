@@ -1,11 +1,16 @@
 #pragma once
-#include "EwanEngine.h"
+#include"Math/MyMath.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include <unordered_set>
 
 namespace EwanEngine {
+
+    // 前方宣言
+    class Model;
+    class WorldTransform;
+    class Camera;
 
     class BodyPartsManager {
     public:

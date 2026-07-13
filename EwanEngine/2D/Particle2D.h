@@ -3,11 +3,11 @@
 #include <wrl.h>
 #include <memory>
 #include <vector>
-#include "EwanEngine.h"
-#include "EwanEngine/Math/MyMath.h"
-#include "EwanEngine/Graphics/GraphicsPipeline.h"
-#include "EwanEngine\3D\ObjectColor.h"
 #include <random>
+#include "3D/Camera.h"
+#include "Math/MyMath.h"
+#include "Graphics/GraphicsPipeline.h"
+#include "3D/ObjectColor.h"
 
 namespace EwanEngine {
 
@@ -51,6 +51,20 @@ namespace EwanEngine {
 			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 			bool isActive = false;
 			EasingType easingType = EasingType::EaseIn;
+		};
+
+		struct ParticleCS {
+			MyMath::Vector3 translate;
+			MyMath::Vector3 scale;
+			float lifeTime;
+			MyMath::Vector3 velocity;
+			float currentTime;
+			MyMath::Vector4 color;
+		};
+
+		struct PerView {
+			MyMath::Matrix4x4 viewProjection;
+			MyMath::Matrix4x4 billboardMatrix;
 		};
 
 		struct Emitter {

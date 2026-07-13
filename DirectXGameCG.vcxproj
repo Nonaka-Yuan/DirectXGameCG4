@@ -90,7 +90,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir)Engine\Math;$(ProjectDir);$(ProjectDir)Engine;$(ProjectDir)EwanEngine;$(ProjectDir)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)EwanEngine;$(ProjectDir)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -108,6 +108,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="EwanEngine\2D\GPUParticle.cpp" />
     <ClCompile Include="EwanEngine\2D\Particle2D.cpp" />
     <ClCompile Include="EwanEngine\2D\Sprite.cpp" />
     <ClCompile Include="EwanEngine\3D\AxisIndicator.cpp" />
@@ -116,25 +117,30 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="EwanEngine\3D\Model.cpp" />
     <ClCompile Include="EwanEngine\3D\ObjectColor.cpp" />
     <ClCompile Include="EwanEngine\3D\PointLight.cpp" />
+    <ClCompile Include="EwanEngine\3D\Primitive.cpp" />
     <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp" />
     <ClCompile Include="EwanEngine\3D\SpotLight.cpp" />
     <ClCompile Include="EwanEngine\3D\WorldTransform.cpp" />
+    <ClCompile Include="EwanEngine\Animation\Animatior.cpp" />
+    <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp" />
+    <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp" />
+    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp" />
     <ClCompile Include="EwanEngine\Audio\Audio.cpp" />
     <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp" />
+    <ClCompile Include="EwanEngine\Base\Logger.cpp" />
     <ClCompile Include="EwanEngine\Base\WinApp.cpp" />
+    <ClCompile Include="EwanEngine\Debug\DebugCamera.cpp" />
+    <ClCompile Include="EwanEngine\Debug\ImGuiManager.cpp" />
     <ClCompile Include="EwanEngine\EwanEngine.cpp" />
     <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp" />
     <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp" />
+    <ClCompile Include="EwanEngine\Graphics\Skybox.cpp" />
     <ClCompile Include="EwanEngine\Graphics\TextureManager.cpp" />
     <ClCompile Include="EwanEngine\Input\Input.cpp" />
+    <ClCompile Include="EwanEngine\Math\JsonConverter.cpp" />
     <ClCompile Include="EwanEngine\Math\MyMath.cpp" />
-    <ClCompile Include="EwanEngine\Utility\BodyPartsManager.cpp" />
-    <ClCompile Include="EwanEngine\Utility\ClothUtility.cpp" />
-    <ClCompile Include="EwanEngine\Utility\CollisionFunction.cpp" />
-    <ClCompile Include="EwanEngine\Utility\DebugCamera.cpp" />
-    <ClCompile Include="EwanEngine\Utility\ImGuiManager.cpp" />
-    <ClCompile Include="EwanEngine\Utility\KeyframeAnimator.cpp" />
-    <ClCompile Include="EwanEngine\Utility\Logger.cpp" />
+    <ClCompile Include="EwanEngine\Physics\ClothUtility.cpp" />
+    <ClCompile Include="EwanEngine\Physics\CollisionFunction.cpp" />
     <ClCompile Include="externals\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -164,6 +170,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="SkyDome.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="EwanEngine\2D\GPUParticle.h" />
     <ClInclude Include="EwanEngine\2D\Particle2D.h" />
     <ClInclude Include="EwanEngine\2D\Sprite.h" />
     <ClInclude Include="EwanEngine\3D\AxisIndicator.h" />
@@ -172,25 +179,30 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="EwanEngine\3D\Model.h" />
     <ClInclude Include="EwanEngine\3D\ObjectColor.h" />
     <ClInclude Include="EwanEngine\3D\PointLight.h" />
+    <ClInclude Include="EwanEngine\3D\Primitive.h" />
     <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h" />
     <ClInclude Include="EwanEngine\3D\SpotLight.h" />
     <ClInclude Include="EwanEngine\3D\WorldTransform.h" />
+    <ClInclude Include="EwanEngine\Animation\Animatior.h" />
+    <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h" />
+    <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h" />
+    <ClInclude Include="EwanEngine\Animation\Skeleton.h" />
     <ClInclude Include="EwanEngine\Audio\Audio.h" />
     <ClInclude Include="EwanEngine\Base\DirectXCommon.h" />
+    <ClInclude Include="EwanEngine\Base\Logger.h" />
     <ClInclude Include="EwanEngine\Base\WinApp.h" />
+    <ClInclude Include="EwanEngine\Debug\DebugCamera.h" />
+    <ClInclude Include="EwanEngine\Debug\ImGuiManager.h" />
     <ClInclude Include="EwanEngine\EwanEngine.h" />
     <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h" />
     <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h" />
+    <ClInclude Include="EwanEngine\Graphics\Skybox.h" />
     <ClInclude Include="EwanEngine\Graphics\TextureManager.h" />
     <ClInclude Include="EwanEngine\Input\Input.h" />
+    <ClInclude Include="EwanEngine\Math\JsonConverter.h" />
     <ClInclude Include="EwanEngine\Math\MyMath.h" />
-    <ClInclude Include="EwanEngine\Utility\BodyPartsManager.h" />
-    <ClInclude Include="EwanEngine\Utility\ClothUtility.h" />
-    <ClInclude Include="EwanEngine\Utility\CollisionFunction.h" />
-    <ClInclude Include="EwanEngine\Utility\DebugCamera.h" />
-    <ClInclude Include="EwanEngine\Utility\ImGuiManager.h" />
-    <ClInclude Include="EwanEngine\Utility\KeyframeAnimator.h" />
-    <ClInclude Include="EwanEngine\Utility\Logger.h" />
+    <ClInclude Include="EwanEngine\Physics\ClothUtility.h" />
+    <ClInclude Include="EwanEngine\Physics\CollisionFunction.h" />
     <ClInclude Include="externals\imgui\imconfig.h" />
     <ClInclude Include="externals\imgui\imgui.h" />
     <ClInclude Include="externals\imgui\imgui_impl_dx12.h" />
@@ -220,6 +232,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </None>
+    <None Include="Skybox.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Primitive.PS.hlsl">
@@ -234,6 +247,14 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
+    <FxCompile Include="shaders\EmitParticle.CS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\GPUParticle.VS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="shaders\Object3d.PS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
@@ -242,6 +263,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
+    <FxCompile Include="shaders\InitializeParticle2D.CS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="shaders\Particle2D.PS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
@@ -249,6 +274,22 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <FxCompile Include="shaders\Particle2D.VS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\Skinning.CS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\SkinningObject3d.VS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.PS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\Skybox.VS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="shaders\Sprite.PS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
@@ -259,6 +300,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <FxCompile Include="shaders\Sprite.VS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shaders\UpdateParticle.CS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>

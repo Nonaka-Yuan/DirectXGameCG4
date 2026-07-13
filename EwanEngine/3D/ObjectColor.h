@@ -1,6 +1,5 @@
 #pragma once
-#pragma once
-#include "EwanEngine/Math/MyMath.h"
+#include "Math/MyMath.h"
 #include <d3d12.h>
 #include <wrl.h>
 

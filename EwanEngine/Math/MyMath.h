@@ -86,6 +86,17 @@ namespace MyMath {
 		Vector3 size;
 	} OBB;
 
+	struct EulerTransform {
+		Vector3 scale;
+		Vector3 rotate;
+		Vector3 translate;
+	};
+
+	struct QuaternionTransform {
+		Vector3 scale;
+		Quaternion rotate;
+		Vector3 translate;
+	};
 
 	// --- 演算子オーバーロード (Vector2) --- //
 	inline Vector2 operator*(const Vector2& v, float scalar) { return { v.x * scalar, v.y * scalar }; }
@@ -127,6 +138,7 @@ namespace MyMath {
 	Vector3 RotateVector(const Vector3& vector, const Quaternion& rotation);
 	Matrix4x4 MakeRotateMatrix(const Quaternion& q);
 	Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t);
+	Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const Vector3& translate);
 
 
 	// --- ベクトル・行列関数 --- //

@@ -1,5 +1,5 @@
 #pragma once
-#include "EwanEngine.h"
+#include "Math/MyMath.h"
 
 class CollisionFunction {
 public:

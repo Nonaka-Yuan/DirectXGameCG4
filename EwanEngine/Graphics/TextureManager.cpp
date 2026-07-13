@@ -34,14 +34,16 @@ namespace EwanEngine {
 	}
 
 	uint32_t TextureManager::Load(const std::string& filePath) {
-		// 1. すでに読み込まれているかチェック
-		auto it = textureHandleMap_.find(filePath);
+		std::string actualPath = filePath.empty() ? "resources/white1x1.png" : filePath;
+
+
+		auto it = textureHandleMap_.find(actualPath);
 		if (it != textureHandleMap_.end()) {
 			return it->second; // 読み込み済みならそのハンドルを返す
 		}
 
 		// 2. 新しいテクスチャの読み込み・リソース作成・転送
-		DirectX::ScratchImage mipImages = LoadTextureFile(filePath);
+		DirectX::ScratchImage mipImages = LoadTextureFile(actualPath);
 		const DirectX::TexMetadata& metadata = mipImages.GetMetadata();
 
 		TextureData textureData;
@@ -54,9 +56,16 @@ namespace EwanEngine {
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 		srvDesc.Format = metadata.format;
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-		srvDesc.Texture2D.MipLevels = UINT(metadata.mipLevels);
-
+		
+		if (metadata.IsCubemap()) {
+			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+			srvDesc.TextureCube.MostDetailedMip = 0;
+			srvDesc.TextureCube.MipLevels = UINT_MAX;
+			srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
+		} else {
+			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+			srvDesc.Texture2D.MipLevels = UINT(metadata.mipLevels);
+		}
 		// DirectXCommonからハンドルの取得
 		textureData.cpuHandle = dxCommon_->GetSrvCPUHandle(textureData.srvIndex);
 		textureData.gpuHandle = dxCommon_->GetSrvGPUHandle(textureData.srvIndex);
@@ -66,7 +75,7 @@ namespace EwanEngine {
 		// 4. 管理用コンテナに登録
 		uint32_t handle = static_cast<uint32_t>(textures_.size());
 		textures_.push_back(textureData);
-		textureHandleMap_[filePath] = handle;
+		textureHandleMap_[actualPath] = handle;
 
 		return handle;
 	}
@@ -82,18 +91,27 @@ namespace EwanEngine {
 			return DirectX::ScratchImage();
 		}
 		DirectX::ScratchImage image{};
+		HRESULT hr;
 		std::wstring filePathW = ConvertString(filePath);
-		HRESULT hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_NONE, nullptr, image);
+		if (filePathW.ends_with(L"dds")) {
+			hr = DirectX::LoadFromDDSFile(filePathW.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image);
+		} else {
+			hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
+		}
 		assert(SUCCEEDED(hr));
 
 		DirectX::ScratchImage mipImages{};
-		if (image.GetMetadata().width == 1 && image.GetMetadata().height == 1) {
-			mipImages = std::move(image); // 元の画像をそのまま使う
+
+		if (DirectX::IsCompressed(image.GetMetadata().format)) {
+			mipImages = std::move(image);
 		} else {
-			// 通常のサイズ（2x2以上）なら今まで通りミップマップを生成する
-			hr = DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::TEX_FILTER_DEFAULT, 0, mipImages);
-			assert(SUCCEEDED(hr));
+			hr = DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::TEX_FILTER_SRGB, 0, mipImages);
+			if (FAILED(hr)) {
+				// ミップマップ生成に失敗した場合（1x1画像など）は、元画像をそのまま使う
+				mipImages = std::move(image);
+			}
 		}
+
 
 		return mipImages;
 	}
