@@ -8,51 +8,105 @@
 #include "externals/DirectXTex/DirectXTex.h"
 
 namespace EwanEngine {
+
+	/// <summary>
+	/// テクスチャの読み込み、SRV管理、およびリソース転送を統括するマネージャークラス
+	/// </summary>
+	/// <remarks>
+	/// シングルトンパターンを適用しています。
+	/// WIC形式(PNG/JPG等)に加え、DDS形式(キューブマップ等)の読み込み、およびミップマップの自動生成に対応しています。
+	/// </remarks>
 	class TextureManager {
 	public:
-		// シングルトンインスタンスの取得
+		/// <summary>
+		/// シングルトンインスタンスを取得します。
+		/// </summary>
+		/// <returns>TextureManagerのユニークインスタンスへのポインタ</returns>
 		static TextureManager* GetInstance();
 
-		// 初期化
+		/// <summary>
+		/// マネージャーの初期化を行います。
+		/// </summary>
+		/// <param name="dxCommon">共通のDirectXコンテキストへのポインタ</param>
 		void Initialize(DirectXCommon* dxCommon);
 
+		/// <summary>
+		/// 管理している全リソースを解放し、終了処理を行います。
+		/// </summary>
 		void Finalize();
 
-		// テクスチャの読み込み (ファイルパスを指定して、テクスチャハンドルを返す)
+		/// <summary>
+		/// テクスチャファイルを読み込み、管理用のハンドルを返します。
+		/// </summary>
+		/// <param name="filePath">読み込むテクスチャのファイルパス (空文字の場合はデフォルトの白テクスチャをロード)</param>
+		/// <returns>テクスチャを識別する一意のハンドル(インデックス)</returns>
+		/// <remarks>
+		/// 既に同じパスのファイルが読み込まれている場合は、既存のハンドルを返して二重ロードを防止します。
+		/// </remarks>
 		uint32_t Load(const std::string& filePath);
 
-		// 描画時に使用するSRVのGPUハンドルを取得
+		/// <summary>
+		/// コマンドリストへの設定に必要な、SRVのGPU記述子ハンドルを取得します。
+		/// </summary>
+		/// <param name="textureHandle">Load関数から取得したテクスチャハンドル</param>
+		/// <returns>D3D12_GPU_DESCRIPTOR_HANDLE</returns>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(uint32_t textureHandle);
 
 	private:
+		// シングルトンのため外部からの生成・コピーを禁止
 		TextureManager() = default;
 		~TextureManager() = default;
 		TextureManager(const TextureManager&) = delete;
 		TextureManager& operator=(const TextureManager&) = delete;
 
-		// 内部で使用するヘルパー関数 (main.cpp から移動)
+		/// <summary>
+		/// ディスク上のテクスチャファイルを読み込み、イメージデータを生成します。
+		/// </summary>
+		/// <param name="filePath">ファイルパス (.dds または WIC対応形式)</param>
+		/// <returns>読み込まれた、またはミップマップ生成済みのイメージデータ</returns>
 		DirectX::ScratchImage LoadTextureFile(const std::string& filePath);
+
+		/// <summary>
+		/// メタデータに基づいて、GPU上のデフォルトヒープにテクスチャリソースを作成します。
+		/// </summary>
+		/// <param name="metadata">テクスチャの解像度やフォーマット情報</param>
+		/// <returns>作成されたID3D12ResourceへのComPtr</returns>
 		Microsoft::WRL::ComPtr<ID3D12Resource> CreateTextureResource(const DirectX::TexMetadata& metadata);
+
+		/// <summary>
+		/// 中間バッファを介して、GPUのデフォルトヒープへテクスチャデータをアップロード(転送)します。
+		/// </summary>
+		/// <param name="texture">転送先となるデフォルトヒープのリソース</param>
+		/// <param name="mipImages">転送元となるイメージデータ</param>
+		/// <returns>コマンド完了まで保持する必要がある中間(アップロード)リソース</returns>
 		Microsoft::WRL::ComPtr<ID3D12Resource> UploadTextureData(
 			Microsoft::WRL::ComPtr<ID3D12Resource> texture,
 			const DirectX::ScratchImage& mipImages);
 
 	private:
+		/// <summary>DirectXの基盤コンテキスト</summary>
 		DirectXCommon* dxCommon_ = nullptr;
 
-		// 1つのテクスチャに関するデータをまとめた構造体
+		/// <summary>
+		/// 1つのテクスチャに関する各種リソースやハンドルをまとめた内部構造体
+		/// </summary>
 		struct TextureData {
+			/// <summary>GPU側のテクスチャリソース本体 (Default Heap)</summary>
 			Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-			Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource; // 転送用バッファ（実行完了まで保持）
+			/// <summary>GPUへの転送完了まで保持が必要な中間リソース (Upload Heap)</summary>
+			Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource;
+			/// <summary>DirectXCommon内で割り当てられたSRVインデックス</summary>
 			uint32_t srvIndex;
+			/// <summary>CPU側記述子ハンドル</summary>
 			D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;
+			/// <summary>GPU側記述子ハンドル（描画コマンド用）</summary>
 			D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle;
 		};
 
-		// <ファイルパス, テクスチャハンドル> のマップ (二重読み込み防止用)
+		/// <summary>ファイルパスとハンドルを結びつける二重読み込み防止用マップ</summary>
 		std::unordered_map<std::string, uint32_t> textureHandleMap_;
 
-		// 実際のテクスチャデータを格納する配列
+		/// <summary>読み込み済みのテクスチャデータを一括管理する配列</summary>
 		std::vector<TextureData> textures_;
 	};
 }
