@@ -141,6 +141,10 @@ namespace EwanEngine {
 		MyMath::AABB area = { {-10.0f, -10.0f, -10.0f}, {10.0f, 10.0f, 10.0f} }; // 効果範囲
 	};
 
+	/// <summary>
+	/// 3D空間の描画に使用するモデルクラス
+	/// スキニングやクロスシミュレーション機能もある
+	/// </summary>
 	class Model {
 	public:
 
