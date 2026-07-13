@@ -1014,7 +1014,7 @@ namespace EwanEngine {
 		D3D12_DESCRIPTOR_RANGE freeListRange{};
 		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[3] = {};
+		D3D12_ROOT_PARAMETER rootParameters[4] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Computeは常にALL
 		rootParameters[0].DescriptorTable.pDescriptorRanges = &particleRange;
@@ -1029,6 +1029,13 @@ namespace EwanEngine {
 		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[2].DescriptorTable.pDescriptorRanges = &freeListRange;
 		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
+
+		// b2: 最大パーティクル数（インスタンスごとに毎回SetComputeRoot32BitConstantで渡す）
+		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[3].Constants.ShaderRegister = 2; // b2
+		rootParameters[3].Constants.RegisterSpace = 0;
+		rootParameters[3].Constants.Num32BitValues = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
@@ -1066,7 +1073,7 @@ namespace EwanEngine {
 		D3D12_DESCRIPTOR_RANGE freeListRange{};
 		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[5] = {};
+		D3D12_ROOT_PARAMETER rootParameters[6] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 0; // b0
@@ -1089,6 +1096,13 @@ namespace EwanEngine {
 		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[4].DescriptorTable.pDescriptorRanges = &freeListRange;
 		rootParameters[4].DescriptorTable.NumDescriptorRanges = 1;
+
+		// b2: 最大パーティクル数（インスタンスごとに毎回SetComputeRoot32BitConstantで渡す）
+		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+		rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[5].Constants.ShaderRegister = 2; // b2
+		rootParameters[5].Constants.RegisterSpace = 0;
+		rootParameters[5].Constants.Num32BitValues = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);
@@ -1127,7 +1141,7 @@ namespace EwanEngine {
 		D3D12_DESCRIPTOR_RANGE freeListRange{};
 		freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[4] = {};
+		D3D12_ROOT_PARAMETER rootParameters[5] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 1; // b1
@@ -1146,6 +1160,13 @@ namespace EwanEngine {
 		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[3].DescriptorTable.pDescriptorRanges = &freeListRange;
 		rootParameters[3].DescriptorTable.NumDescriptorRanges = 1;
+
+		// b2: 最大パーティクル数（インスタンスごとに毎回SetComputeRoot32BitConstantで渡す）
+		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[4].Constants.ShaderRegister = 2; // b2
+		rootParameters[4].Constants.RegisterSpace = 0;
+		rootParameters[4].Constants.Num32BitValues = 1;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);

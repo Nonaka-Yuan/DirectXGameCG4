@@ -14,7 +14,12 @@ RWStructuredBuffer<int> gFreeListIndex : register(u1);
 // 死んでいる（未使用の）ParticleのIndexを積んでおくスタック本体
 RWStructuredBuffer<uint> gFreeList : register(u2);
 
-static const uint kMaxParticles = 1024;
+// インスタンスごとに異なるバッファ容量を扱えるように、ルート定数(32bit constant)として
+// 最大パーティクル数を毎回渡す（シェーダー側にベタ書きしない）
+cbuffer MaxParticleCountBuffer : register(b2)
+{
+    uint gMaxParticleCount;
+};
 
 struct PerFrame
 {
@@ -23,11 +28,13 @@ struct PerFrame
 };
 ConstantBuffer<PerFrame> gPerFrame : register(b1);
 
+// 1グループ最大1024スレッド。gMaxParticleCountが1024を超える場合は
+// Dispatch側でグループ数を増やして対応する
 [numthreads(1024, 1, 1)]
 void main(uint3 DTid : SV_DispatchThreadID)
 {
     uint particleIndex = DTid.x;
-    if (particleIndex < kMaxParticles)
+    if (particleIndex < gMaxParticleCount)
     {
         if (gParticles[particleIndex].color.a != 0)
         {
@@ -45,7 +52,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
                 int freeListIndex;
                 InterlockedAdd(gFreeListIndex[0], 1, freeListIndex);
                 // 最新のFreeListIndexの場所に死んだParticleのIndexを設定する
-                if ((freeListIndex + 1) < (int) kMaxParticles)
+                if ((freeListIndex + 1) < (int) gMaxParticleCount)
                 {
                     gFreeList[freeListIndex + 1] = particleIndex;
                 }

@@ -7,14 +7,15 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
-	std::unique_ptr<GPUParticle> GPUParticle::Create(uint32_t textureHandle) {
+	std::unique_ptr<GPUParticle> GPUParticle::Create(uint32_t textureHandle, uint32_t maxParticleCount) {
 		auto particle = std::make_unique<GPUParticle>();
-		particle->Initialize(textureHandle);
+		particle->Initialize(textureHandle, maxParticleCount);
 		return particle;
 	}
 
-	void GPUParticle::Initialize(uint32_t textureHandle) {
+	void GPUParticle::Initialize(uint32_t textureHandle, uint32_t maxParticleCount) {
 		textureHandle_ = textureHandle;
+		maxParticleCount_ = maxParticleCount;
 
 		CreateVertexResource();
 		CreateParticleResource();
@@ -63,7 +64,7 @@ namespace EwanEngine {
 		// アップロード（Upload->Copy）やCompute Shaderでの初期化はまだ行わない。
 		// scaleが0（未初期化域はCOMMON状態のゼロクリアに依存）の場合は
 		// 何も見えなくて正しい。
-		particleResource_ = dxCommon->CreateUAVBufferResource(sizeof(Particle) * kMaxParticleCount);
+		particleResource_ = dxCommon->CreateUAVBufferResource(sizeof(Particle) * maxParticleCount_);
 	}
 
 	void GPUParticle::CreateParticleUAV() {
@@ -73,7 +74,7 @@ namespace EwanEngine {
 		dxCommon->CreateBufferUAV(
 			particleResource_.Get(),
 			particleUavIndex_,
-			kMaxParticleCount,
+			maxParticleCount_,
 			sizeof(Particle)
 		);
 
@@ -87,7 +88,7 @@ namespace EwanEngine {
 		dxCommon->CreateBufferSRV(
 			particleResource_.Get(),
 			particleSrvIndex_,
-			kMaxParticleCount,
+			maxParticleCount_,
 			sizeof(Particle)
 		);
 
@@ -164,13 +165,13 @@ namespace EwanEngine {
 		);
 		freeListIndexUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListIndexUavIndex_);
 
-		// gFreeList: uint32_t × kMaxParticleCount。死んでいるParticleのIndexを積むスタック本体
-		freeListResource_ = dxCommon->CreateUAVBufferResource(sizeof(uint32_t) * kMaxParticleCount);
+		// gFreeList: uint32_t × maxParticleCount_。死んでいるParticleのIndexを積むスタック本体
+		freeListResource_ = dxCommon->CreateUAVBufferResource(sizeof(uint32_t) * maxParticleCount_);
 		freeListUavIndex_ = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferUAV(
 			freeListResource_.Get(),
 			freeListUavIndex_,
-			kMaxParticleCount,
+			maxParticleCount_,
 			sizeof(uint32_t)
 		);
 		freeListUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListUavIndex_);
@@ -217,9 +218,12 @@ namespace EwanEngine {
 		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(1, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(2, freeListUavHandleGPU_);      // u2
+		commandList->SetComputeRoot32BitConstant(3, maxParticleCount_, 0);         // b2
 
-		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
-		commandList->Dispatch(1, 1, 1);
+		// numthreads(1024, 1, 1)なので、1024を超えるmaxParticleCount_にも対応できるよう
+		// グループ数を切り上げで計算する
+		uint32_t groupCount = (maxParticleCount_ + 1023) / 1024;
+		commandList->Dispatch(groupCount, 1, 1);
 
 		// UAV書き込み完了を保証してから状態遷移する
 		D3D12_RESOURCE_BARRIER uavBarrier{};
@@ -314,6 +318,7 @@ namespace EwanEngine {
 		commandList->SetComputeRootDescriptorTable(2, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(3, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(4, freeListUavHandleGPU_);      // u2
+		commandList->SetComputeRoot32BitConstant(5, maxParticleCount_, 0);         // b2
 
 		// Emitterは1つなのでDispatchは(1,1,1)でよい
 		commandList->Dispatch(1, 1, 1);
@@ -333,9 +338,12 @@ namespace EwanEngine {
 		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(2, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(3, freeListUavHandleGPU_);      // u2
+		commandList->SetComputeRoot32BitConstant(4, maxParticleCount_, 0);         // b2
 
-		// numthreads(1024, 1, 1) なので Dispatch は (1, 1, 1) でよい
-		commandList->Dispatch(1, 1, 1);
+		// numthreads(1024, 1, 1)なので、1024を超えるmaxParticleCount_にも対応できるよう
+		// グループ数を切り上げで計算する
+		uint32_t groupCount = (maxParticleCount_ + 1023) / 1024;
+		commandList->Dispatch(groupCount, 1, 1);
 	}
 
 	void GPUParticle::DispatchParticleComputeShaders() {
@@ -416,8 +424,8 @@ namespace EwanEngine {
 
 		commandList->SetGraphicsRootConstantBufferView(3, perViewResource_->GetGPUVirtualAddress());
 
-		// 更新はまだ行っていないので、Resource内に存在する分すべて（kMaxParticleCount個）を描画する。
+		// 更新はまだ行っていないので、Resource内に存在する分すべて（maxParticleCount_個）を描画する。
 		// Scaleが0（未初期化）であれば何も見えないのが正しい。
-		commandList->DrawInstanced(vertexCount_, kMaxParticleCount, 0, 0);
+		commandList->DrawInstanced(vertexCount_, maxParticleCount_, 0, 0);
 	}
 }

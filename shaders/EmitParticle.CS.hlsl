@@ -14,7 +14,12 @@ RWStructuredBuffer<int> gFreeListIndex : register(u1);
 // 死んでいる（未使用の）ParticleのIndexを積んでおくスタック本体
 RWStructuredBuffer<uint> gFreeList : register(u2);
 
-static const uint kMaxParticles = 1024;
+// インスタンスごとに異なるバッファ容量を扱えるように、ルート定数(32bit constant)として
+// 最大パーティクル数を毎回渡す（シェーダー側にベタ書きしない）
+cbuffer MaxParticleCountBuffer : register(b2)
+{
+    uint gMaxParticleCount;
+};
 
 // GPUParticle::EmitterSphere と1:1でレイアウトを合わせること（cbufferパッキング）
 struct EmitterSphere
@@ -117,7 +122,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
             // FreeListのIndexを1つ前に設定し、現在のIndexを取得する
             InterlockedAdd(gFreeListIndex[0], -1, freeListIndex);
 
-            if (0 <= freeListIndex && freeListIndex < (int) kMaxParticles)
+            if (0 <= freeListIndex && freeListIndex < (int) gMaxParticleCount)
             {
                 uint particleIndex = gFreeList[freeListIndex];
 

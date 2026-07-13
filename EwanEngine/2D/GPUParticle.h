@@ -11,6 +11,9 @@ namespace EwanEngine {
 
 	// GPU(Compute Shader)側で更新することを前提としたパーティクルシステム。
 	// Particle2D（CPU側でTransformationMatrixを書き込むインスタンシング方式）とは別系統。
+	//
+	// 現状: EmitterSphereの射出タイミングに応じてEmitParticle.CS.hlslで射出し、
+	// 続けてUpdateParticle.CS.hlslでtranslate移動・寿命に応じたalpha減衰を行うところまで実装済み。
 	class GPUParticle {
 	public:
 		struct VertexData {
@@ -80,11 +83,12 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 uvTransform;
 		};
 
-		static const uint32_t kMaxParticleCount = 1024;
 		static constexpr float kDeltaTime = 1.0f / 60.0f;
 
-		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle);
-		void Initialize(uint32_t textureHandle);
+		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle, uint32_t maxParticleCount = 1024);
+		void Initialize(uint32_t textureHandle, uint32_t maxParticleCount);
+
+		uint32_t GetMaxParticleCount() const { return maxParticleCount_; }
 
 		// CPU側: Emitterの射出タイミング更新（frequencyTimeの加算とemitフラグの判定）
 		// GPU側: EmitParticle.CS.hlsl（射出） → UpdateParticle.CS.hlsl（移動・寿命更新）を
@@ -171,6 +175,7 @@ namespace EwanEngine {
 
 	private:
 		uint32_t textureHandle_ = 0;
+		uint32_t maxParticleCount_ = 1024; // Create()で指定した、このインスタンスが扱う最大パーティクル数
 		BlendMode blendMode_ = BlendMode::kAdd;
 
 		uint32_t vertexCount_ = 6; // インデックスバッファを使わず6頂点で1枚の板ポリを構成
