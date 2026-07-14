@@ -8,60 +8,162 @@
 #include <dinput.h>
 
 namespace EwanEngine {
+	/// <summary>
+	/// 入力管理クラス（キーボード、マウス、ゲームパッド対応）
+	/// </summary>
+	/// <remarks>
+	/// シングルトンパターンを適用しています。
+	/// </remarks>
 	class Input {
 	public:
-
+		/// <summary>
+		/// 使用しているパッドの種類
+		/// </summary>
 		enum class PadType {
 			DirectInput,
 			XInput,
 		};
 
+		/// <summary>
+		/// パッドの状態を保持する共用体
+		/// </summary>
 		union State {
-			XINPUT_STATE xInput_;
-			DIJOYSTATE2 directInput_;
+			XINPUT_STATE xInput_;       /// <summary>XInput用ステート</summary>
+			DIJOYSTATE2 directInput_;   /// <summary>DirectInput用ステート</summary>
 		};
 
+		/// <summary>
+		/// 接続されているジョイスティックの情報をまとめた構造体
+		/// </summary>
 		struct Joystick {
-			Microsoft::WRL::ComPtr<IDirectInputDevice8> device_;
-			int32_t deadZoneL_;
-			int32_t deadZoneR_;
-			PadType type_;
-			State state_;
-			State statePre_;
-			int32_t port_; // XInput用ポート番号
+			Microsoft::WRL::ComPtr<IDirectInputDevice8> device_; ///< <summary>DirectInput用デバイス</summary>
+			int32_t deadZoneL_;      /// <summary>左スティックのデッドゾーン基準値</summary>
+			int32_t deadZoneR_;      /// <summary>右スティックのデッドゾーン基準値</summary>
+			PadType type_;           /// <summary>パッドの種類</summary>
+			State state_;            /// <summary>現在のフレームの状態</summary>
+			State statePre_;         /// <summary>前のフレームの状態</summary>
+			int32_t port_;           /// <summary>XInput用のポート番号（0〜3、DirectInputの場合は-1）</summary>
 		};
 
-		// シングルトンインスタンスの取得
+		/// <summary>
+		/// シングルトンインスタンスを取得します。
+		/// </summary>
+		/// <returns>Inputクラスのインスタンスポインタ</returns>
 		static Input* GetInstance();
 
+		/// <summary>
+		/// 入力システムを初期化します。
+		/// </summary>
+		/// <param name="hInstance">アプリケーションインスタンスのハンドル</param>
+		/// <param name="hwnd">対象となるウィンドウのハンドル</param>
 		void Initialize(HINSTANCE hInstance, HWND hwnd);
+
+		/// <summary>
+		/// 入力情報の更新処理を行います。
+		/// </summary>
+		/// <remarks>
+		/// 毎フレームの最初（Gameループの先頭など）に必ず呼び出してください。
+		/// </remarks>
 		void Update();
 
-		// キーの状態判定
-		bool PushKey(BYTE dikCode);    // 押しっぱなし
-		bool TriggerKey(BYTE dikCode); // 押した瞬間
-		bool ReleaseKey(BYTE dikCode); // 離した瞬間
+		// --- キーボード入力判定 ---
 
-		// --- マウス ---
-		// マウスの移動量を取得 (x, y, wheel)
-		DIMOUSESTATE GetMouseMove() const { return mouseState; }
-		// ボタンの状態 (0:左, 1:右, 2:中)
+		/// <summary>
+		/// 指定したキーが押されているか（押しっぱなし判定）を取得します。
+		/// </summary>
+		/// <param name="dikCode">DIK_ から始まるキーコード（例: DIK_SPACE）</param>
+		/// <returns>押されている場合は true</returns>
+		bool PushKey(BYTE dikCode);
+
+		/// <summary>
+		/// 指定したキーが押された瞬間か（トリガー判定）を取得します。
+		/// </summary>
+		/// <param name="dikCode">DIK_ から始まるキーコード（例: DIK_SPACE）</param>
+		/// <returns>押された瞬間のみ true</returns>
+		bool TriggerKey(BYTE dikCode);
+
+		/// <summary>
+		/// 指定したキーが離された瞬間かを取得します。
+		/// </summary>
+		/// <param name="dikCode">DIK_ から始まるキーコード（例: DIK_SPACE）</param>
+		/// <returns>離された瞬間のみ true</returns>
+		bool ReleaseKey(BYTE dikCode);
+
+		// --- マウス入力判定 ---
+
+		/// <summary>
+		/// 前フレームからのマウスの移動量を取得します。
+		/// </summary>
+		/// <returns>DIMOUSESTATE構造体（lX, lY に移動差分、lZ にホイール差分が入ります）</returns>
+		DIMOUSESTATE GetMouseMove() const;
+
+		/// <summary>
+		/// 指定したマウスボタンが押されているか（押しっぱなし判定）を取得します。
+		/// </summary>
+		/// <param name="buttonNumber">ボタン番号（0:左ボタン, 1:右ボタン, 2:ホイールボタン）</param>
+		/// <returns>押されている場合は true</returns>
 		bool PushMouseButton(int buttonNumber) const;
 
-		// --- ジョイスティック（パッド） ---
-		// 現在のジョイスティック状態を取得する(DirectInput)
+		/// <summary>
+		/// 指定したマウスボタンが押された瞬間か（クリック判定）を取得します。
+		/// </summary>
+		/// <param name="buttonNumber">ボタン番号（0:左ボタン, 1:右ボタン, 2:ホイールボタン）</param>
+		/// <returns>押された瞬間のみ true</returns>
+		bool TriggerMouseButton(int buttonNumber) const;
+
+		/// <summary>
+		/// 指定したマウスボタンが離された瞬間かを取得します。
+		/// </summary>
+		/// <param name="buttonNumber">ボタン番号（0:左ボタン, 1:右ボタン, 2:ホイールボタン）</param>
+		/// <returns>離された瞬間のみ true</returns>
+		bool ReleaseMouseButton(int buttonNumber) const;
+
+		// --- ジョイスティック（パッド）入力判定 ---
+
+		/// <summary>
+		/// 現在のジョイスティック状態を取得します（DirectInput用）。
+		/// </summary>
+		/// <param name="stickNo">接続インデックス（0番〜）</param>
+		/// <param name="out">状態を格納する構造体の参照</param>
+		/// <returns>取得に成功した場合は true</returns>
 		bool GetJoystickState(int32_t stickNo, DIJOYSTATE2& out) const;
-		// 前回のジョイスティック状態を取得する(DirectInput)
+
+		/// <summary>
+		/// 前回のジョイスティック状態を取得します（DirectInput用）。
+		/// </summary>
+		/// <param name="stickNo">接続インデックス（0番〜）</param>
+		/// <param name="out">状態を格納する構造体の参照</param>
+		/// <returns>取得に成功した場合は true</returns>
 		bool GetJoystickStatePrevious(int32_t stickNo, DIJOYSTATE2& out) const;
 
-		// 現在のジョイスティック状態を取得する(XInput)
+		/// <summary>
+		/// 現在のジョイスティック状態を取得します（XInput用）。
+		/// </summary>
+		/// <param name="stickNo">接続インデックス（0番〜）</param>
+		/// <param name="out">状態を格納する構造体の参照</param>
+		/// <returns>取得に成功した場合は true</returns>
 		bool GetJoystickState(int32_t stickNo, XINPUT_STATE& out) const;
-		// 前回のジョイスティック状態を取得する(XInput)
+
+		/// <summary>
+		/// 前回のジョイスティック状態を取得します（XInput用）。
+		/// </summary>
+		/// <param name="stickNo">接続インデックス（0番〜）</param>
+		/// <param name="out">状態を格納する構造体の参照</param>
+		/// <returns>取得に成功した場合は true</returns>
 		bool GetJoystickStatePrevious(int32_t stickNo, XINPUT_STATE& out) const;
 
-		// デッドゾーンを設定する
+		/// <summary>
+		/// スティックのデッドゾーン（遊び）を設定します。
+		/// </summary>
+		/// <param name="stickNo">接続インデックス（0番〜）</param>
+		/// <param name="deadZoneL">左スティックのデッドゾーン値</param>
+		/// <param name="deadZoneR">右スティックのデッドゾーン値</param>
 		void SetJoystickDeadZone(int32_t stickNo, int32_t deadZoneL, int32_t deadZoneR);
-		// 接続されているジョイスティック数を取得する
+
+		/// <summary>
+		/// 現在接続されているジョイスティック（パッド）の総数を取得します。
+		/// </summary>
+		/// <returns>接続数</returns>
 		size_t GetNumberOfJoysticks() const;
 
 	private:
@@ -70,25 +172,28 @@ namespace EwanEngine {
 		Input(const Input&) = delete;
 		Input& operator=(const Input&) = delete;
 
-		// ジョイスティックのセットアップ
+		/// <summary>
+		/// 接続されているパッドを検出してセットアップします。
+		/// </summary>
 		void SetupJoysticks();
+
+		/// <summary>
+		/// DirectInputのゲームパッド検出用コールバック関数
+		/// </summary>
 		static BOOL CALLBACK EnumJoysticksCallback(const DIDEVICEINSTANCE* pdidInstance, VOID* pContext) noexcept;
 
-		Microsoft::WRL::ComPtr<IDirectInput8> directInput;
-		Microsoft::WRL::ComPtr<IDirectInputDevice8> keyboard;
-		Microsoft::WRL::ComPtr<IDirectInputDevice8> mouse;
+		Microsoft::WRL::ComPtr<IDirectInput8> directInput;       /// <summary>DirectInputのルートオブジェクト</summary>
+		Microsoft::WRL::ComPtr<IDirectInputDevice8> keyboard;    /// <summary>キーボードデバイス</summary>
+		Microsoft::WRL::ComPtr<IDirectInputDevice8> mouse;       /// <summary>マウスデバイス</summary>
 
-		// 接続されている全ジョイスティック
-		std::vector<Joystick> joysticks;
+		std::vector<Joystick> joysticks;                         /// <summary>接続された全パッドの一覧</summary>
 
-		BYTE key[256] = {};
-		BYTE keyPre[256] = {};
+		BYTE key[256] = {};                                      /// <summary>今フレームのキー状態配列</summary>
+		BYTE keyPre[256] = {};                                   /// <summary>前フレームのキー状態配列</summary>
 
-		// マウス状態
-		DIMOUSESTATE mouseState = {};
-		DIMOUSESTATE mouseStatePre = {};
+		DIMOUSESTATE mouseState = {};                            /// <summary>今フレームのマウス状態</summary>
+		DIMOUSESTATE mouseStatePre = {};                         /// <summary>前フレームのマウス状態</summary>
 
-		HWND hwnd_ = nullptr;
+		HWND hwnd_ = nullptr;                                    /// <summary>アプリケーションのウィンドウハンドル</summary>
 	};
 }
-

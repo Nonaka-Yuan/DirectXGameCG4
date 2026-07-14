@@ -12,52 +12,73 @@ namespace EwanEngine {
     // 前方宣言
     class WorldTransform;
 
+    /// <summary>
+    /// 布と衝突する球体（Sphere）コライダー構造体[cite: 8]
+    /// </summary>
     struct ClothSphereCollider {
-        MyMath::Sphere sphere = { {0.0f, 0.0f, 0.0f}, 1.0f };
-        bool isLocal = true; 
+        MyMath::Sphere sphere = { {0.0f, 0.0f, 0.0f}, 1.0f }; // 中心座標と半径[cite: 8]
+        bool isLocal = true;                                   // 布のローカル空間に追従するかどうか[cite: 8]
     };
 
+    /// <summary>
+    /// 布と衝突する軸平行境界ボックス（AABB）コライダー構造体[cite: 8]
+    /// </summary>
     struct ClothAABBCollider {
-        MyMath::AABB aabb = { {-1.0f, -1.0f, -1.0f}, {1.0f, 1.0f, 1.0f} };
-        bool isLocal = false; 
+        MyMath::AABB aabb = { {-1.0f, -1.0f, -1.0f}, {1.0f, 1.0f, 1.0f} }; // 最小・最大座標[cite: 8]
+        bool isLocal = false;                                              // 布のローカル空間に追従するかどうか[cite: 8]
     };
 
+    /// <summary>
+    /// 布と衝突する有向境界ボックス（OBB）コライダー構造体[cite: 8]
+    /// </summary>
     struct ClothOBBCollider {
-        MyMath::OBB obb = { {0.0f, 0.0f, 0.0f}, {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}, {1.0f, 1.0f, 1.0f} };
-        MyMath::Vector3 rotation = { 0.0f, 0.0f, 0.0f }; 
-        bool isLocal = false;
-        std::string targetPartName = "";
+        MyMath::OBB obb = { {0.0f, 0.0f, 0.0f}, {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}, {1.0f, 1.0f, 1.0f} }; // 中心、各軸の向き、半サイズ[cite: 8]
+        MyMath::Vector3 rotation = { 0.0f, 0.0f, 0.0f }; // オイラー角による回転（ImGuiでの操作・JSON保存用）[cite: 8]
+        bool isLocal = false;                            // 特定のパーツ、あるいは布に追従するかどうか[cite: 8]
+        std::string targetPartName = "";                 // 追従対象のキャラクタパーツ名（空文字なら布自身に追従）[cite: 8]
     };
 
-    // コライダーの設定をまとめた構造体
+    /// <summary>
+    /// 布シミュレーションで使用するコライダーを一括管理するコンテナ[cite: 8]
+    /// </summary>
     struct ClothColliderData {
-        std::vector<ClothSphereCollider> spheres;
-        std::vector<ClothAABBCollider> aabbs;
-        std::vector<ClothOBBCollider> obbs;
+        std::vector<ClothSphereCollider> spheres; // 登録された全Sphereコライダー[cite: 8]
+        std::vector<ClothAABBCollider> aabbs;     // 登録された全AABBコライダー[cite: 8]
+        std::vector<ClothOBBCollider> obbs;       // 登録された全OBBコライダー[cite: 8]
     };
 
-    // シミュレーションやデバッグ描画の設定をまとめた構造体
+    /// <summary>
+    /// シミュレーションパラメータやデバッグ描画のオプション[cite: 8]
+    /// </summary>
     struct ClothSimulationData {
-        float dt = 0.016f;
-        MyMath::Vector3 gravity = { 0.0f, -9.8f, 0.0f };
+        float dt = 0.016f;                          // 1フレームあたりのシミュレーション時間[cite: 8]
+        MyMath::Vector3 gravity = { 0.0f, -9.8f, 0.0f }; // 重力加速度[cite: 8]
 
-        MyMath::Vector2 size = { 4.0f, 4.0f };
-        int div = 16;
+        MyMath::Vector2 size = { 4.0f, 4.0f };       // 布の縦横サイズ[cite: 8]
+        int div = 16;                               // 布の分割数（格子サイズ）[cite: 8]
 
-        bool drawPolygon = true;
-        bool drawWireStruct = false;
-        bool drawWireShear = false;
-        bool drawWireBend = false;
+        // 描画関連のフラグ[cite: 8]
+        bool drawPolygon = true;                    // ポリゴン（面）を描画するか[cite: 8]
+        bool drawWireStruct = false;                // 構成バネ（Structural）のワイヤーフレームを描画するか[cite: 8]
+        bool drawWireShear = false;                 // せん断バネ（Shear）のワイヤーフレームを描画するか[cite: 8]
+        bool drawWireBend = false;                  // 曲げバネ（Bending）のワイヤーフレームを描画するか[cite: 8]
 
-        int selectedX = 0;
-        int selectedY = 0;
+        // デバッグ操作用に現在選択されている格子のインデックス[cite: 8]
+        int selectedX = 0;                          //[cite: 8]
+        int selectedY = 0;                          //[cite: 8]
     };
 
+    // 特定のキャラクターパーツ名から、その関節のワールド行列を取得するための関数型（コールバック）[cite: 8]
     using PartMatrixProvider = std::function<MyMath::Matrix4x4(const std::string&)>;
 
+    /// <summary>
+    /// 布シミュレーションの補助処理（衝突解決、風、デバッグ描画、入出力）を行うユーティリティクラス[cite: 8]
+    /// </summary>
     class ClothUtility {
     public:
-        // 1. 当たり判定（衝突解決）用のラムダ式を生成する関数
+        /// <summary>
+        /// ワールド座標系の1点に対して、全コライダーとの衝突判定を行い、めり込みを解決（押し戻し）する[cite: 8]
+        /// </summary>
         static void ResolveCollision(
             MyMath::Vector3& worldPos,
             const ClothColliderData& colliders,
@@ -66,7 +87,10 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
-        // 1. 当たり判定（衝突解決）用のラムダ式を生成する関数
+        /// <summary>
+        /// 【超重要・最適化】頂点シミュレーションループ内で高速に動く衝突解決用の関数オブジェクト（ラムダ）を生成する
+        /// ※ 毎フレーム1回呼び出し、得られたラムダを数千回ある頂点ループに引き渡すことで高負荷処理をスキップできる[cite: 8]
+        /// </summary>
         static std::function<void(MyMath::Vector3&)> CreateCollisionResolver(
             const ClothColliderData& colliders,
             const MyMath::Matrix4x4& matWorld,
@@ -74,15 +98,18 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
-        // 風パーティクル用のParticle2Dを生成し、初期パラメータを設定して返す
+        /// <summary>
+        /// 風の視覚効果を表現するための2D/3Dパーティクルエフェクトを生成・初期化する[cite: 8]
+        /// </summary>
         static std::unique_ptr<Particle2D> CreateWindParticleEffect(
             uint32_t textureHandle,
             Particle2D::Emitter& windEmitter,
             uint32_t maxInstanceCount = 200
         );
 
-        // clothWindFieldの状態(方向・強さ・エリア)をwindEmitterに反映し、
-        // windParticleEffectのUpdateEmitter/Update()まで実行する
+        /// <summary>
+        /// 風フィールドの状態（強さや揺らぎなど）に合わせてパーティクルエミッターの位置や初速を動的に更新する[cite: 8]
+        /// </summary>
         static void UpdateWindParticle(
             const ClothWindField& windField,
             const MyMath::Matrix4x4& clothWorldMatrix,
@@ -90,14 +117,18 @@ namespace EwanEngine {
             Particle2D* windParticleEffect
         );
 
-        // 風フィールドのデバッグ表示（AABB・中心マーカー・方向矢印・エミッターのクロスヘア）
+        /// <summary>
+        /// 開発用に、風のエリア（AABB）や風向きのベクトルを3D空間上にワイヤーフレームとして描画する[cite: 8]
+        /// </summary>
         static void DrawDebugWindField(
             const ClothWindField& windField,
             const MyMath::Matrix4x4& clothWorldMatrix,
             const Particle2D::Emitter& windEmitter
         );
 
-        // 2. ImGuiでのデバッグUIを描画・処理する関数
+        /// <summary>
+        /// ImGuiを用いたデバッグUIウィンドウを描画する（布の各種バネ定数、コライダー追加、風設定など）[cite: 8]
+        /// </summary>
         static void DrawDebugUI(
             const char* windowName,
             std::unique_ptr<Model>& clothModel,
@@ -109,7 +140,9 @@ namespace EwanEngine {
             Particle2D* windParticleEffect = nullptr
         );
 
-        // 3. 選択マーカーやコライダーのワイヤーフレームを描画する関数
+        /// <summary>
+        /// コライダーの形状や、現在選択されている布の頂点マーカーを3D空間に直接ワイヤーフレーム描画する[cite: 8]
+        /// </summary>
         static void DrawDebugPrimitives(
             const Model* clothModel,
             const WorldTransform& transform,
@@ -118,6 +151,9 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
+        /// <summary>
+        /// 布の設定、トランスフォーム、コライダー情報、および頂点の固定状態等をJSONファイルに保存する[cite: 8]
+        /// </summary>
         static void SaveConfig(
             const std::string& filePath,
             const ClothSimulationData& simData,
@@ -126,7 +162,9 @@ namespace EwanEngine {
             Model* clothModel = nullptr
         );
 
-        // 設定をJSONファイルから読み込む（ファイルがない場合はfalseを返す）
+        /// <summary>
+        /// JSONファイルから設定をロードし、ゲーム内の構造体に流し込む[cite: 8]
+        /// </summary>
         static bool LoadConfig(
             const std::string& filePath,
             ClothSimulationData& simData,

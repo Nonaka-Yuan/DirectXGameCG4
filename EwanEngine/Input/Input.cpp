@@ -1,66 +1,100 @@
 #include "Input.h"
+#include <cmath> // std::abs 用
 
+// 必要な静的ライブラリのリンク
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
 #pragma comment(lib, "xinput.lib")
 
 namespace EwanEngine {
+
     Input* Input::GetInstance() {
         static Input instance;
         return &instance;
     }
 
     void Input::Initialize(HINSTANCE hInstance, HWND hwnd) {
+        // ウィンドウハンドルを保存（DirectInputのコールバック関数等で使用するため）
+        hwnd_ = hwnd;
+
+        // 1. DirectInputオブジェクトの生成
         DirectInput8Create(hInstance, DIRECTINPUT_VERSION, IID_IDirectInput8, (void**)directInput.GetAddressOf(), nullptr);
+
+        // 2. キーボードデバイスの初期化と設定
         directInput->CreateDevice(GUID_SysKeyboard, keyboard.GetAddressOf(), nullptr);
-        keyboard->SetDataFormat(&c_dfDIKeyboard);
+        keyboard->SetDataFormat(&c_dfDIKeyboard); // データフォーマットの指定
+        // 協調レベルの設定：フォアグラウンド（アクティブ時のみ受付）かつノンエクスクルーシブ（他のアプリと共有）
         keyboard->SetCooperativeLevel(hwnd, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE | DISCL_NOWINKEY);
 
-        // マウスの初期化 (追加)
+        // 3. マウスデバイスの初期化と設定
         directInput->CreateDevice(GUID_SysMouse, mouse.GetAddressOf(), nullptr);
         mouse->SetDataFormat(&c_dfDIMouse);
         mouse->SetCooperativeLevel(hwnd, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE | DISCL_NOWINKEY);
 
-        // ジョイスティック（パッド）の初期化
+        // 4. ジョイスティック（ゲームパッド）の初期検出とセットアップ
         SetupJoysticks();
     }
 
     void Input::Update() {
-        // 前のフレームの情報をコピー
+        // --------------------------------------------------------
+        // キーボードの更新
+        // --------------------------------------------------------
+        // 前フレームのキー情報を退避
         memcpy(keyPre, key, sizeof(key));
-
-        // 最新の状態を取得
+        // 入力制御権の取得（フォーカス外れ対策）
         keyboard->Acquire();
+        // 最新の状態を読み込み
         keyboard->GetDeviceState(sizeof(key), key);
 
-        // マウス更新 (追加)
+        // --------------------------------------------------------
+        // マウスの更新
+        // --------------------------------------------------------
+        // 前フレームのマウス情報を退避
         mouseStatePre = mouseState;
         mouse->Acquire();
-        mouse->GetDeviceState(sizeof(DIMOUSESTATE), &mouseState);
+        // 最新の状態を読み込み（取得失敗時は入力値をリセットして安全性を確保）
+        if (FAILED(mouse->GetDeviceState(sizeof(DIMOUSESTATE), &mouseState))) {
+            ZeroMemory(&mouseState, sizeof(DIMOUSESTATE));
+        }
 
-        // ジョイスティックの更新
+        // --------------------------------------------------------
+        // ジョイスティック（パッド）の更新
+        // --------------------------------------------------------
         for (auto& joystick : joysticks) {
+            // 前フレームのパッド情報を退避
             joystick.statePre_ = joystick.state_;
 
+            // --- XInput対応のパッドの場合 ---
             if (joystick.type_ == PadType::XInput) {
                 XINPUT_STATE state{};
+                // 接続されているポートから状態を取得
                 if (XInputGetState(joystick.port_, &state) == ERROR_SUCCESS) {
-                    // デッドゾーンの適用
-                    if (std::abs(state.Gamepad.sThumbLX) < joystick.deadZoneL_ && std::abs(state.Gamepad.sThumbLY) < joystick.deadZoneL_) {
+
+                    // 左スティックのデッドゾーン（遊び）処理
+                    if (std::abs(state.Gamepad.sThumbLX) < joystick.deadZoneL_ &&
+                        std::abs(state.Gamepad.sThumbLY) < joystick.deadZoneL_) {
                         state.Gamepad.sThumbLX = 0;
                         state.Gamepad.sThumbLY = 0;
                     }
-                    if (std::abs(state.Gamepad.sThumbRX) < joystick.deadZoneR_ && std::abs(state.Gamepad.sThumbRY) < joystick.deadZoneR_) {
+
+                    // 右スティックのデッドゾーン（遊び）処理
+                    if (std::abs(state.Gamepad.sThumbRX) < joystick.deadZoneR_ &&
+                        std::abs(state.Gamepad.sThumbRY) < joystick.deadZoneR_) {
                         state.Gamepad.sThumbRX = 0;
                         state.Gamepad.sThumbRY = 0;
                     }
+
                     joystick.state_.xInput_ = state;
                 } else {
-                    // 接続が切れた場合はリセット
+                    // 途中で接続が切れた場合は安全のためにデータをクリア
                     ZeroMemory(&joystick.state_.xInput_, sizeof(XINPUT_STATE));
                 }
-            } else if (joystick.type_ == PadType::DirectInput) {
+            }
+            // --- DirectInput対応のパッドの場合 ---
+            else if (joystick.type_ == PadType::DirectInput) {
+                // デバイスの状態を強制更新
                 joystick.device_->Poll();
+                // 制御権の確保と状態取得
                 HRESULT hr = joystick.device_->Acquire();
                 if (SUCCEEDED(hr)) {
                     joystick.device_->GetDeviceState(sizeof(DIJOYSTATE2), &joystick.state_.directInput_);
@@ -69,22 +103,46 @@ namespace EwanEngine {
         }
     }
 
+    // --------------------------------------------------------
+    // キーボードの入力状態判定
+    // --------------------------------------------------------
     bool Input::PushKey(BYTE dikCode) {
+        // 最上位ビットが1(0x80)なら「押されている」
         return key[dikCode] & 0x80;
     }
 
     bool Input::TriggerKey(BYTE dikCode) {
+        // 現在押されていて、かつ前フレームで押されていなければ「押された瞬間」
         return (key[dikCode] & 0x80) && !(keyPre[dikCode] & 0x80);
     }
 
     bool Input::ReleaseKey(BYTE dikCode) {
+        // 現在押されておらず、かつ前フレームで押されていれば「離された瞬間」
         return !(key[dikCode] & 0x80) && (keyPre[dikCode] & 0x80);
+    }
+
+    // --------------------------------------------------------
+    // マウスの入力状態判定
+    // --------------------------------------------------------
+    DIMOUSESTATE Input::GetMouseMove() const {
+        return mouseState;
     }
 
     bool Input::PushMouseButton(int buttonNumber) const {
         return mouseState.rgbButtons[buttonNumber] & 0x80;
     }
 
+    bool Input::TriggerMouseButton(int buttonNumber) const {
+        return (mouseState.rgbButtons[buttonNumber] & 0x80) && !(mouseStatePre.rgbButtons[buttonNumber] & 0x80);
+    }
+
+    bool Input::ReleaseMouseButton(int buttonNumber) const {
+        return !(mouseState.rgbButtons[buttonNumber] & 0x80) && (mouseStatePre.rgbButtons[buttonNumber] & 0x80);
+    }
+
+    // --------------------------------------------------------
+    // ジョイスティックの状態取得
+    // --------------------------------------------------------
     bool Input::GetJoystickState(int32_t stickNo, DIJOYSTATE2& out) const {
         if (stickNo < 0 || stickNo >= joysticks.size()) return false;
         if (joysticks[stickNo].type_ != PadType::DirectInput) return false;
@@ -123,17 +181,23 @@ namespace EwanEngine {
         return joysticks.size();
     }
 
+    // --------------------------------------------------------
+    // ジョイスティックの自動検出処理
+    // --------------------------------------------------------
     void Input::SetupJoysticks() {
         joysticks.clear();
 
-        // XInputの接続チェック
+        // 1. まず XInput 規格のゲームパッド（Xboxコントローラーなど）を最大4台まで検出
         for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
             XINPUT_STATE state;
             ZeroMemory(&state, sizeof(XINPUT_STATE));
+
+            // 接続チェックが成功したらリストに追加
             if (XInputGetState(i, &state) == ERROR_SUCCESS) {
                 Joystick joy{};
                 joy.type_ = PadType::XInput;
-                joy.port_ = i; // XInputポートを記憶
+                joy.port_ = i;
+                // 初期値として標準のデッドゾーン値を設定
                 joy.deadZoneL_ = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
                 joy.deadZoneR_ = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE;
                 joy.state_.xInput_ = state;
@@ -142,35 +206,45 @@ namespace EwanEngine {
             }
         }
 
-        // DirectInputの接続チェック (XInputで検出されなかったものを補完)
-        directInput->EnumDevices(DI8DEVCLASS_GAMECTRL, EnumJoysticksCallback, this, DIEDFL_ATTACHEDONLY);
+        // 2. 次に DirectInput 規格のデバイスを検出して補完
+        if (directInput) {
+            // DI8DEVCLASS_GAMECTRL（ゲームコントローラ型）のデバイスを列挙。検出時に関数を呼び出す
+            directInput->EnumDevices(DI8DEVCLASS_GAMECTRL, EnumJoysticksCallback, this, DIEDFL_ATTACHEDONLY);
+        }
     }
 
+    // DirectInputデバイスが見つかるたびにWindowsシステムから自動で呼び出されるコールバック関数
     BOOL CALLBACK Input::EnumJoysticksCallback(const DIDEVICEINSTANCE* pdidInstance, VOID* pContext) noexcept {
         Input* input = static_cast<Input*>(pContext);
 
+        // デバイスの生成
         Microsoft::WRL::ComPtr<IDirectInputDevice8> joystick;
         HRESULT hr = input->directInput->CreateDevice(pdidInstance->guidInstance, &joystick, nullptr);
-        if (FAILED(hr)) return DIENUM_CONTINUE;
+        if (FAILED(hr)) return DIENUM_CONTINUE; // 失敗したら次のデバイスの検出へ
 
+        // ジョイスティック用のデータフォーマットを設定
         hr = joystick->SetDataFormat(&c_dfDIJoystick2);
         if (FAILED(hr)) return DIENUM_CONTINUE;
 
+        // ウィンドウとの協調レベルを設定
         hr = joystick->SetCooperativeLevel(input->hwnd_, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE);
         if (FAILED(hr)) return DIENUM_CONTINUE;
 
+        // 管理用構造体に情報を詰めてベクターへ追加
         Joystick joy{};
         joy.type_ = PadType::DirectInput;
         joy.device_ = joystick;
-        joy.deadZoneL_ = 0;
+        joy.deadZoneL_ = 0; // DirectInputは機器ごとに範囲が異なるため初期値は0
         joy.deadZoneR_ = 0;
-        joy.port_ = -1; // DirectInputの場合は不使用
+        joy.port_ = -1;     // DirectInputのため不使用
+
+        // 初回の状態を読み込んでおく
         joy.device_->Acquire();
         joy.device_->GetDeviceState(sizeof(DIJOYSTATE2), &joy.state_.directInput_);
         joy.statePre_ = joy.state_;
 
         input->joysticks.push_back(joy);
 
-        return DIENUM_CONTINUE;
+        return DIENUM_CONTINUE; // 次のデバイスがあれば列挙を続ける
     }
 }

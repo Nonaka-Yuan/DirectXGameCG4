@@ -10,6 +10,10 @@ namespace EwanEngine {
 		blendDesc.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
 		switch (blendMode) {
+		case BlendMode::kNone: // ブレンドなし（不透明）
+			blendDesc.BlendEnable = FALSE;
+			break;
+
 		case BlendMode::kNormal: // 通常ブレンド（半透明）
 			blendDesc.BlendEnable = TRUE;
 			blendDesc.SrcBlend = D3D12_BLEND_SRC_ALPHA;
@@ -50,7 +54,7 @@ namespace EwanEngine {
 			blendDesc.BlendOpAlpha = D3D12_BLEND_OP_ADD;
 			break;
 
-		case BlendMode::kScreen: // スクーンブレンド
+		case BlendMode::kScreen: // スクリーンブレンド
 			blendDesc.BlendEnable = TRUE;
 			blendDesc.SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
 			blendDesc.DestBlend = D3D12_BLEND_ONE;
@@ -403,7 +407,7 @@ namespace EwanEngine {
 		psoDesc.SampleDesc.Count = 1;
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-		// 🛠【修正】通常スプライトでも加算・減算などのブレンドモードが動くようにループ処理へ拡張
+		// 通常スプライトでも加算・減算などのブレンドモードが動くようにループ処理
 		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
@@ -498,7 +502,7 @@ namespace EwanEngine {
 		psoDesc.SampleDesc.Count = 1;
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-		// 🛠【修正】通常スプライトへの誤上書きバグを修正し、全てのブレンドループを回して kWaveSprite へ正しく登録
+		// 全てのブレンドループを回して kWaveSprite へ登録
 		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
@@ -640,7 +644,7 @@ namespace EwanEngine {
 		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[5].Descriptor.ShaderRegister = 3;
 		rootParameters[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[6].Descriptor.ShaderRegister = 4;
 		rootParameters[7].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[7].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[7].Descriptor.ShaderRegister = 5;
-		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangePalette; rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette); // 追加：ボーン行列パレット
+		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangePalette; rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette); // ボーン行列パレット
 		rootParameters[9].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[9].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[9].DescriptorTable.pDescriptorRanges = descriptorRangeEnv; rootParameters[9].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeEnv);
 
 		descriptionRootSignature.pParameters = rootParameters;
@@ -787,7 +791,7 @@ namespace EwanEngine {
 		D3D12_ROOT_PARAMETER rootParameters[5] = {};
 		for (int i = 0; i < 4; ++i) {
 			rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-			rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // ※Compute Shaderは常にALLを指定
+			rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Compute Shaderは常にALLを指定
 			rootParameters[i].DescriptorTable.pDescriptorRanges = &ranges[i];
 			rootParameters[i].DescriptorTable.NumDescriptorRanges = 1;
 		}
@@ -838,7 +842,7 @@ namespace EwanEngine {
 		rootParameters[2].DescriptorTable.pDescriptorRanges = &freeListRange;
 		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
 
-		// 32ビット定数：最大パーティクル数 (b2)。動的変更が多いため定数バッファを作成せず直接プッシュ
+		// 32ビット定数：最大パーティクル数 (b2)
 		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
 		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[3].Constants.ShaderRegister = 2;
@@ -1014,7 +1018,7 @@ namespace EwanEngine {
 		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRangePS;
 		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePS);
 
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: PerView(ビュープロジェクション行列等) (Vertex)
+		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: PerView (Vertex)
 		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 		rootParameters[3].Descriptor.ShaderRegister = 0;
 
