@@ -32,6 +32,7 @@
 #include <objbase.h>
 #include <cassert>  
 #include "EwanEngine\Graphics\GraphicsPipeline.h"
+#include "EwanEngine\Graphics\ComputePipeline.h"
 
 namespace EwanEngine {
 	const int32_t kClientWidth = 1280;

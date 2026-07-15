@@ -1,6 +1,7 @@
 #include "GPUParticle.h"
 #include "base/DirectXCommon.h"
 #include "Graphics/TextureManager.h"
+#include "Graphics/ComputePipeline.h"
 #include <cassert>
 
 using namespace MyMath;
@@ -203,10 +204,10 @@ namespace EwanEngine {
 		commandList->ResourceBarrier(3, barriers);
 
 		commandList->SetComputeRootSignature(
-			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputeRootSignature()
+			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kGPUParticleInit)
 		);
 		commandList->SetPipelineState(
-			GraphicsPipeline::GetInstance()->GetGPUParticleInitComputePipelineState()
+			ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kGPUParticleInit)
 		);
 
 		// PreDraw()より前（メインループ開始前）に呼ばれるため、まだ
@@ -307,10 +308,10 @@ namespace EwanEngine {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		commandList->SetComputeRootSignature(
-			GraphicsPipeline::GetInstance()->GetEmitParticleComputeRootSignature()
+			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kEmitParticle)
 		);
 		commandList->SetPipelineState(
-			GraphicsPipeline::GetInstance()->GetEmitParticleComputePipelineState()
+			ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kEmitParticle)
 		);
 
 		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress()); // b0
@@ -328,10 +329,10 @@ namespace EwanEngine {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		commandList->SetComputeRootSignature(
-			GraphicsPipeline::GetInstance()->GetUpdateParticleComputeRootSignature()
+			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kUpdateParticle)
 		);
 		commandList->SetPipelineState(
-			GraphicsPipeline::GetInstance()->GetUpdateParticleComputePipelineState()
+			ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kUpdateParticle)
 		);
 
 		commandList->SetComputeRootConstantBufferView(0, perFrameResource_->GetGPUVirtualAddress()); // b1

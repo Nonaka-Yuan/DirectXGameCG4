@@ -1,6 +1,7 @@
 #include "Model.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Graphics/ComputePipeline.h"
 #include "WorldTransform.h"
 #include "3D/Camera.h"
 #include "DirectionalLight.h"
@@ -195,7 +196,6 @@ namespace EwanEngine {
 
 	void Model::DispatchSkinning() {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
-		auto* pipeline = GraphicsPipeline::GetInstance();
 
 		// 前フレームの描画で頂点バッファ状態になっているので、UAVに戻す
 		D3D12_RESOURCE_BARRIER toUAV{};
@@ -207,8 +207,8 @@ namespace EwanEngine {
 		commandList->ResourceBarrier(1, &toUAV);
 
 		// パイプラインステートの設定
-		commandList->SetComputeRootSignature(pipeline->GetSkinningComputeRootSignature());
-		commandList->SetPipelineState(pipeline->GetSkinningComputePipelineState());
+		commandList->SetComputeRootSignature(ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kSkinning));
+		commandList->SetPipelineState(ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kSkinning));
 
 		ID3D12DescriptorHeap* descriptorHeaps[] = { DirectXCommon::GetInstance()->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);

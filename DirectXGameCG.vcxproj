@@ -132,6 +132,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="EwanEngine\Debug\DebugCamera.cpp" />
     <ClCompile Include="EwanEngine\Debug\ImGuiManager.cpp" />
     <ClCompile Include="EwanEngine\EwanEngine.cpp" />
+    <ClCompile Include="EwanEngine\Graphics\ComputePipeline.cpp" />
     <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp" />
     <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp" />
     <ClCompile Include="EwanEngine\Graphics\Skybox.cpp" />
@@ -194,6 +195,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="EwanEngine\Debug\DebugCamera.h" />
     <ClInclude Include="EwanEngine\Debug\ImGuiManager.h" />
     <ClInclude Include="EwanEngine\EwanEngine.h" />
+    <ClInclude Include="EwanEngine\Graphics\ComputePipeline.h" />
     <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h" />
     <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h" />
     <ClInclude Include="EwanEngine\Graphics\Skybox.h" />

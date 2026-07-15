@@ -22,6 +22,7 @@ namespace EwanEngine {
         // 5. 各マネージャー・コンパイラ
         ShaderCompiler::GetInstance()->Initialize();
         GraphicsPipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+        ComputePipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 
         TextureManager::GetInstance()->Initialize(dxCommon);
         Input::GetInstance()->Initialize(win->GetHinstance(), win->GetHwnd());
@@ -45,6 +46,7 @@ namespace EwanEngine {
         Audio::GetInstance()->Finalize();
         TextureManager::GetInstance()->Finalize();
         GraphicsPipeline::GetInstance()->Finalize();
+        ComputePipeline::GetInstance()->Finalize();
         AxisIndicator::GetInstance()->Finalize();
         PrimitiveDrawer::GetInstance()->Finalize();
         Model::Finalize();
