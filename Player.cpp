@@ -21,6 +21,12 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
 	ringTextureHandle_ = TextureManager::GetInstance()->Load("resources/gradationLine.png");
 
+    sphereModel_ = Model::CreateSphere(uvCheckerHandle_);
+    sphereTransform_.Initialize();
+
+    sprite_ = Sprite::Create(uvCheckerHandle_, { 0.0f, 0.0f });
+    spriteTransform_.Initialize();
+
     worldTransform_.Initialize();
     worldTransform_.translation_ = position;
     worldTransform_.rotation_.y = std::numbers::pi_v<float>;
@@ -145,6 +151,18 @@ void Player::Update() {
         model_->Update(worldTransform_, *camera_);
     }
 
+    // 球体の行列更新と転送
+    if (sphereModel_) {
+        sphereTransform_.UpdateMatrix();
+        sphereTransform_.TransferMatrix();
+    }
+
+    if (sprite_) {
+        spriteTransform_.UpdateMatrix();
+        spriteTransform_.TransferMatrix();
+        sprite_->Update(spriteTransform_);
+    }
+
     if (clothModel_) {
         clothWorldTransform_.UpdateMatrix();
         clothWorldTransform_.TransferMatrix();
@@ -211,10 +229,27 @@ void Player::Update() {
 #ifdef _DEBUG
     ImGui::Begin("Player Debug");
 
-    if (ImGui::TreeNode("Player Transform")) {
-        ImGui::DragFloat3("Position", &worldTransform_.translation_.x, 0.1f);
-        ImGui::DragFloat3("Rotation", &worldTransform_.rotation_.x, 0.05f);
-        ImGui::DragFloat3("Scale", &worldTransform_.scale_.x, 0.1f);
+    if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::TreeNodeEx("Object", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::DragFloat3("Translate", &sphereTransform_.translation_.x, 0.1f);
+            ImGui::DragFloat3("Rotate", &sphereTransform_.rotation_.x, 0.05f);
+            ImGui::DragFloat3("Scale", &sphereTransform_.scale_.x, 0.1f);
+            ImGui::TreePop();
+        }
+        if (ImGui::TreeNode("Material")) {
+            // 今後マテリアルパラメータ(Shininess等)を追加可能
+            ImGui::TreePop();
+        }
+        if (ImGui::TreeNode("Light")) {
+            // 今後ライトパラメータを追加可能
+            ImGui::TreePop();
+        }
+    }
+
+    if (ImGui::TreeNode("Sprite Transform")) {
+        ImGui::DragFloat3("Translate", &spriteTransform_.translation_.x, 0.1f);
+        ImGui::DragFloat3("Rotate", &spriteTransform_.rotation_.x, 0.05f);
+        ImGui::DragFloat3("Scale", &spriteTransform_.scale_.x, 0.1f);
         ImGui::TreePop();
     }
 
@@ -277,6 +312,10 @@ void Player::Draw(const Camera& camera) {
     //    ClothUtility::DrawDebugPrimitives(clothModel_.get(), clothWorldTransform_, clothSimData_, clothColliderData_, matrixProvider);
     //}
 
+    if (sphereModel_) {
+        sphereModel_->Draw(sphereTransform_, camera);
+    }
+
 #ifdef _DEBUG
 
     /*if (model_) {
@@ -303,6 +342,10 @@ void Player::DrawParticle(const Camera& camera) {
     // GPU Particle 動作確認用の描画
     if (gpuParticleTest_) {
         gpuParticleTest_->Draw(camera);
+    }
+
+    if (sprite_) {
+        sprite_->Draw(uvCheckerHandle_);
     }
 
     // リングエフェクトもパーティクルと同じタイミングで描画

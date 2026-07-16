@@ -1,5 +1,6 @@
 #pragma once
 #include "3D/ObjectColor.h"
+#include "3D/WorldTransform.h"  
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include <memory>
@@ -74,6 +75,13 @@ namespace EwanEngine {
 		void Update();
 
 		/// <summary>
+		/// WorldTransformを使ってSRT（Scale/Rotate/Translate）を反映して更新します。
+		/// sphereTransform_ などと同様に、ImGuiでtranslation_/rotation_/scale_を直接いじれます。
+		/// </summary>
+		/// <param name="transform">位置・回転・拡縮を持つワールドトランスフォーム</param>
+		void Update(const WorldTransform& transform);
+
+		/// <summary>
 		/// スプライト描画前の共通コマンド（プリミティブトポロジの設定など）を発行します。
 		/// </summary>
 		static void PreDraw();
@@ -102,6 +110,12 @@ namespace EwanEngine {
 
 		void SetSize(const MyMath::Vector2& size) { size_ = size; }
 		const MyMath::Vector2& GetSize() const { return size_; }
+
+		void SetRotation(float rotation) { rotation_ = rotation; }
+		float GetRotation() const { return rotation_; }
+
+		void SetScale(const MyMath::Vector2& scale) { scale_ = scale; }
+		const MyMath::Vector2& GetScale() const { return scale_; }
 
 		void SetAnchorPoint(const MyMath::Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
 		const MyMath::Vector2& GetAnchorPoint() const { return anchorPoint_; }
@@ -154,6 +168,8 @@ namespace EwanEngine {
 		MyMath::Vector2 position_ = { 0.0f, 0.0f };
 		MyMath::Vector2 size_ = { 100.0f, 100.0f };
 		MyMath::Vector2 anchorPoint_ = { 0.0f, 0.0f };
+		float rotation_ = 0.0f;
+		MyMath::Vector2 scale_ = { 1.0f, 1.0f };
 		MyMath::Vector2 texBase_ = { 0.0f, 0.0f };
 		MyMath::Vector2 texSize_ = { 1.0f, 1.0f };
 		std::unique_ptr<ObjectColor> objectColor_;
@@ -187,5 +203,8 @@ namespace EwanEngine {
 
 		// 行列関連
 		Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource;
+
+		// 共通処理（頂点・マテリアル更新）をまとめるヘルパー
+		void UpdateVertexAndMaterial(bool useLocalOnlyPosition);
 	};
 }

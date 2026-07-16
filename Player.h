@@ -24,6 +24,12 @@ private:
     EwanEngine::WorldTransform worldTransform_;
     EwanEngine::Model* model_ = nullptr;
 
+    std::unique_ptr<EwanEngine::Model> sphereModel_;
+    EwanEngine::WorldTransform sphereTransform_;
+
+    std::unique_ptr<EwanEngine::Sprite> sprite_;
+    EwanEngine::WorldTransform spriteTransform_;
+
     EwanEngine::BodyPartsManager bodyPartsManager_;
     EwanEngine::KeyframeAnimator keyframeAnimator_;
 

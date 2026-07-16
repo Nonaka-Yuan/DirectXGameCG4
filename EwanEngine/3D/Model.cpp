@@ -328,22 +328,26 @@ namespace EwanEngine {
 		for (uint32_t latIndex = 0; latIndex < kSubdivision; ++latIndex) {
 			float lat = -pi / 2.0f + kLatEvery * latIndex;
 			for (uint32_t lonIndex = 0; lonIndex < kSubdivision; ++lonIndex) {
-				uint32_t lonIndexNext = (lonIndex + 1) % kSubdivision;
+				uint32_t lonIndexNext = (lonIndex + 1) % kSubdivision; // 位置(座標)用：巻き戻しでOK
 				float lon = lonIndex * kLonEvery;
 				float lonNext = lonIndexNext * kLonEvery;
 
-				auto makeVertex = [&](float la, float lo) {
+				// UV用のu座標は巻き戻さず、常に単調増加させる
+				float u0 = static_cast<float>(lonIndex) / kSubdivision;
+				float u1 = static_cast<float>(lonIndex + 1) / kSubdivision; // 最後の区画でも 1.0 になる
+
+				auto makeVertex = [&](float la, float lo, float u) {
 					VertexData v;
 					v.position = { std::cos(la) * std::cos(lo), std::sin(la), std::cos(la) * std::sin(lo), 1.0f };
 					v.normal = { v.position.x, v.position.y, v.position.z };
-					v.texcoord = { lo / (2.0f * pi), 1.0f - (la + pi / 2.0f) / pi };
+					v.texcoord = { u, 1.0f - (la + pi / 2.0f) / pi };
 					return v;
 					};
 
-				VertexData v0 = makeVertex(lat, lon);
-				VertexData v1 = makeVertex(lat + kLatEvery, lon);
-				VertexData v2 = makeVertex(lat, lonNext);
-				VertexData v3 = makeVertex(lat + kLatEvery, lonNext);
+				VertexData v0 = makeVertex(lat, lon, u0);
+				VertexData v1 = makeVertex(lat + kLatEvery, lon, u0);
+				VertexData v2 = makeVertex(lat, lonNext, u1);
+				VertexData v3 = makeVertex(lat + kLatEvery, lonNext, u1);
 
 				vertices.push_back(v0); vertices.push_back(v1); vertices.push_back(v2);
 				vertices.push_back(v1); vertices.push_back(v3); vertices.push_back(v2);
@@ -369,6 +373,12 @@ namespace EwanEngine {
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->enableLighting = true;
 		materialData->uvTransform = MyMath::MakeIdentity4x4();
+		materialData->environmentCoefficient = 0.0f;
+
+		static uint32_t defaultEnvironmentTextureHandle =
+			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
+
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();

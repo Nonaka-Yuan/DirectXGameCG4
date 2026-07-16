@@ -192,7 +192,7 @@ void GameScene::Draw() {
 	// 3Dモデル描画前処理
 	Model::PreDraw();
 
-	/*skybox_->Draw(camera_);*/
+	skybox_->Draw(camera_);
 	/*skyDome_->Draw(camera_);*/
 
 	// プレイヤー描画

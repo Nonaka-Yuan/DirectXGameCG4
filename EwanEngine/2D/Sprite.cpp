@@ -125,91 +125,26 @@ namespace EwanEngine {
 	}
 
 	void Sprite::Update() {
-		// ==========================================
-		 //  頂点データ（位置とUV）の書き換え
-		 // ==========================================
-		VertexData* vertexData = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+		// 従来通り：position_を頂点に直接焼き込む（SRTなし）
+		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/false);
 
-		// アンカーポイントを考慮した上下左右のローカル座標
-		float left = (0.0f - anchorPoint_.x) * size_.x;
-		float right = (1.0f - anchorPoint_.x) * size_.x;
-		float top = (0.0f - anchorPoint_.y) * size_.y;
-		float bottom = (1.0f - anchorPoint_.y) * size_.y;
-
-		if (vertexCount_ == 4) {
-			// 各頂点にスクリーン座標を足し込んで配置＆UV切り出しを設定
-			// [0] 左下
-			vertexData[0].position = { position_.x + left,  position_.y + bottom, 0.0f, 1.0f };
-			vertexData[0].texcoord = { texBase_.x,             texBase_.y + texSize_.y };
-			// [1] 左上
-			vertexData[1].position = { position_.x + left,  position_.y + top,    0.0f, 1.0f };
-			vertexData[1].texcoord = { texBase_.x,             texBase_.y };
-			// [2] 右下
-			vertexData[2].position = { position_.x + right, position_.y + bottom, 0.0f, 1.0f };
-			vertexData[2].texcoord = { texBase_.x + texSize_.x, texBase_.y + texSize_.y };
-			// [3] 右上
-			vertexData[3].position = { position_.x + right, position_.y + top,    0.0f, 1.0f };
-			vertexData[3].texcoord = { texBase_.x + texSize_.x, texBase_.y };
-
-		} else if (vertexCount_ == 3) {
-			// --- 追加: X座標の中心を計算 ---
-			float centerX = (0.5f - anchorPoint_.x) * size_.x;
-
-			// [0] 左下
-			vertexData[0].position = { position_.x + left,    position_.y + bottom, 0.0f, 1.0f };
-			// テクスチャの左下
-			vertexData[0].texcoord = { texBase_.x,               texBase_.y + texSize_.y };
-
-			// [1] 上の中央 (ここが上向きの「角」になります！)
-			vertexData[1].position = { position_.x + centerX, position_.y + top,    0.0f, 1.0f };
-			// テクスチャの上中央
-			vertexData[1].texcoord = { texBase_.x + texSize_.x * 0.5f, texBase_.y };
-
-			// [2] 右下
-			vertexData[2].position = { position_.x + right,   position_.y + bottom, 0.0f, 1.0f };
-			// テクスチャの右下
-			vertexData[2].texcoord = { texBase_.x + texSize_.x,  texBase_.y + texSize_.y };
-		}
-		vertexResource->Unmap(0, nullptr);
-
-		// ==========================================
-		// 2. マテリアル（色）の更新
-		// ==========================================
-		Material* materialData = nullptr;
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
-		if (objectColor_) {
-			materialData->color = objectColor_->GetColor();
-		} // 変更した色を反映
-		materialData->time = time_;
-		materialData->waveAmplitudeY = waveAmplitudeY_;
-		materialData->waveFrequencyY = waveFrequencyY_;
-		materialData->waveAmplitudeX = waveAmplitudeX_;
-		materialData->waveFrequencyX = waveFrequencyX_;
-		if (pipelineType_ == PipelineType::kWaveSprite) {
-			float physicalTopY = position_.y + (0.0f - anchorPoint_.y) * size_.y;
-
-			// 2. 波の最大振幅を「ピクセル単位」に変換する
-			// (UV空間の振幅 waveAmplitudeY_ に画面の高さ 720.0f を掛ける)
-			float waveMaxHeightPixels = waveAmplitudeY_ * 720.0f;
-
-			// メンバ変数とマテリアルの両方にセット
-			waterTopY_ = physicalTopY + waveMaxHeightPixels;
-			materialData->waterTopY = waterTopY_;
-		} else {
-			// 通常のスプライトなら手動設定値(または初期値)をそのまま使う
-			materialData->waterTopY = waterTopY_;
-		}
-		materialData->isReflection = isReflection_;
-		materialResource->Unmap(0, nullptr);
-
-		// ==========================================
-		// 3. 行列の更新 (正投影行列をそのまま渡す)
-		// ==========================================
 		TransformationMatrix* wvpData = nullptr;
 		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
 		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, 1280, 720, 0.0f, 1.0f);
-		wvpData->WVP = projectionMatrix2D; // 2D用カメラ行列
+		wvpData->WVP = projectionMatrix2D; // 従来通り
+		wvpResource->Unmap(0, nullptr);
+	}
+
+	// ★追加：WorldTransform版
+	void Sprite::Update(const WorldTransform& transform) {
+		// 頂点はローカル座標のみ（position_は使わず、matWorld_側で平行移動する）
+		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/true);
+
+		TransformationMatrix* wvpData = nullptr;
+		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
+		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, 1280, 720, 0.0f, 1.0f);
+		// ★SRTはWorldTransform側（transform.matWorld_）にすべて反映済み
+		wvpData->WVP = MyMath::Multiply(transform.matWorld_, projectionMatrix2D);
 		wvpResource->Unmap(0, nullptr);
 	}
 
@@ -283,5 +218,66 @@ namespace EwanEngine {
 			objectColor_->Initialize();
 		}
 		objectColor_->SetColor(color);
+	}
+
+	void Sprite::UpdateVertexAndMaterial(bool useLocalOnlyPosition) {
+		// ==========================================
+		//  頂点データ（位置とUV）の書き換え
+		// ==========================================
+		VertexData* vertexData = nullptr;
+		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+
+		float left = (0.0f - anchorPoint_.x) * size_.x;
+		float right = (1.0f - anchorPoint_.x) * size_.x;
+		float top = (0.0f - anchorPoint_.y) * size_.y;
+		float bottom = (1.0f - anchorPoint_.y) * size_.y;
+
+		// useLocalOnlyPosition が true のときは position_ を足さない（matWorld_側で平行移動するため）
+		float offsetX = useLocalOnlyPosition ? 0.0f : position_.x;
+		float offsetY = useLocalOnlyPosition ? 0.0f : position_.y;
+
+		if (vertexCount_ == 4) {
+			vertexData[0].position = { offsetX + left,  offsetY + bottom, 0.0f, 1.0f };
+			vertexData[0].texcoord = { texBase_.x,             texBase_.y + texSize_.y };
+			vertexData[1].position = { offsetX + left,  offsetY + top,    0.0f, 1.0f };
+			vertexData[1].texcoord = { texBase_.x,             texBase_.y };
+			vertexData[2].position = { offsetX + right, offsetY + bottom, 0.0f, 1.0f };
+			vertexData[2].texcoord = { texBase_.x + texSize_.x, texBase_.y + texSize_.y };
+			vertexData[3].position = { offsetX + right, offsetY + top,    0.0f, 1.0f };
+			vertexData[3].texcoord = { texBase_.x + texSize_.x, texBase_.y };
+		} else if (vertexCount_ == 3) {
+			float centerX = (0.5f - anchorPoint_.x) * size_.x;
+			vertexData[0].position = { offsetX + left,    offsetY + bottom, 0.0f, 1.0f };
+			vertexData[0].texcoord = { texBase_.x,               texBase_.y + texSize_.y };
+			vertexData[1].position = { offsetX + centerX, offsetY + top,    0.0f, 1.0f };
+			vertexData[1].texcoord = { texBase_.x + texSize_.x * 0.5f, texBase_.y };
+			vertexData[2].position = { offsetX + right,   offsetY + bottom, 0.0f, 1.0f };
+			vertexData[2].texcoord = { texBase_.x + texSize_.x,  texBase_.y + texSize_.y };
+		}
+		vertexResource->Unmap(0, nullptr);
+
+		// ==========================================
+		// マテリアル（色）の更新　※既存と同じ
+		// ==========================================
+		Material* materialData = nullptr;
+		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		if (objectColor_) {
+			materialData->color = objectColor_->GetColor();
+		}
+		materialData->time = time_;
+		materialData->waveAmplitudeY = waveAmplitudeY_;
+		materialData->waveFrequencyY = waveFrequencyY_;
+		materialData->waveAmplitudeX = waveAmplitudeX_;
+		materialData->waveFrequencyX = waveFrequencyX_;
+		if (pipelineType_ == PipelineType::kWaveSprite) {
+			float physicalTopY = position_.y + (0.0f - anchorPoint_.y) * size_.y;
+			float waveMaxHeightPixels = waveAmplitudeY_ * 720.0f;
+			waterTopY_ = physicalTopY + waveMaxHeightPixels;
+			materialData->waterTopY = waterTopY_;
+		} else {
+			materialData->waterTopY = waterTopY_;
+		}
+		materialData->isReflection = isReflection_;
+		materialResource->Unmap(0, nullptr);
 	}
 }
