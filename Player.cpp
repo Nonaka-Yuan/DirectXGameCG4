@@ -30,6 +30,7 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 	multiMeshModel_ = Model::CreateFromOBJ("multiMesh");
 	multiMaterialModel_ = Model::CreateFromOBJ("multiMaterial");
 	suzanneModel_ = Model::CreateFromOBJ("suzanne");
+	bunnyModel_ = Model::CreateFromOBJ("bunny");
 
 	slotTransform1_.Initialize();
 	slotTransform1_.rotation_.y = std::numbers::pi_v<float>;
@@ -266,7 +267,7 @@ void Player::Update() {
 	}
 
 	if (ImGui::TreeNode("Model Slot 1")) {
-		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne" };
+		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny"};
 		ImGui::Combo("Model", &slotModelIndex1_, kModelNames, IM_ARRAYSIZE(kModelNames));
 
 		ImGui::DragFloat3("Translate", &slotTransform1_.translation_.x, 0.1f);
@@ -280,7 +281,7 @@ void Player::Update() {
 
 	// スロット2
 	if (ImGui::TreeNode("Model Slot 2")) {
-		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne" };
+		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny"};
 		ImGui::Combo("Model", &slotModelIndex2_, kModelNames, IM_ARRAYSIZE(kModelNames));
 
 		ImGui::DragFloat3("Translate", &slotTransform2_.translation_.x, 0.1f);
@@ -426,6 +427,7 @@ Model* Player::GetModelBySlotIndex(int index) const {
 	case 3: return multiMeshModel_.get();
 	case 4: return multiMaterialModel_.get();
 	case 5: return suzanneModel_.get();
+	case 6: return bunnyModel_.get();
 	default: return nullptr;
 	}
 }

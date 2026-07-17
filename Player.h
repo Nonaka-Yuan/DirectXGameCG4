@@ -33,6 +33,7 @@ private:
     std::unique_ptr<EwanEngine::Model> multiMeshModel_;
     std::unique_ptr<EwanEngine::Model> multiMaterialModel_;
     std::unique_ptr<EwanEngine::Model> suzanneModel_;
+    std::unique_ptr<EwanEngine::Model> bunnyModel_;
 
     EwanEngine::WorldTransform slotTransform1_;
     EwanEngine::WorldTransform slotTransform2_;
