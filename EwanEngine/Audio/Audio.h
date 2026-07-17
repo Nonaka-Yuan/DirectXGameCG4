@@ -24,7 +24,7 @@ namespace EwanEngine {
         /// メモリ上にデコード・展開された生音声データとフォーマット情報を保持する構造体。
         /// </summary>
         struct SoundData {
-            WAVEFORMATEX wfex;       /// <summary>サンプリングレートやチャンネル数を含むWAVEフォーマット構造体</summary>
+            WAVEFORMATEXTENSIBLE wfex;       /// <summary>サンプリングレートやチャンネル数を含むWAVEフォーマット構造体</summary>
             BYTE* pBuffer;           /// <summary>デコード済みのPCMオーディオデータバッファへのポインタ</summary>
             unsigned int bufferSize; /// <summary>オーディオデータバッファの全体サイズ（バイト数）</summary>
         };

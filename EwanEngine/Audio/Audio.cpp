@@ -133,7 +133,8 @@ namespace EwanEngine {
 
         // 6. 永続管理用となる戻り値の作成（ローカル配列データをヒープメモリへディープコピー）
         SoundData soundData = {};
-        soundData.wfex = *waveFormat;
+        size_t formatSize = sizeof(WAVEFORMATEX) + waveFormat->cbSize;
+        memcpy(&soundData.wfex, waveFormat, formatSize);
         soundData.bufferSize = static_cast<unsigned int>(mediaData.size());
         soundData.pBuffer = new BYTE[soundData.bufferSize];
         memcpy(soundData.pBuffer, mediaData.data(), soundData.bufferSize);
@@ -160,7 +161,7 @@ namespace EwanEngine {
         IXAudio2SourceVoice* pSourceVoice = nullptr;
 
         // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
-        hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex);
+        hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format);
         assert(SUCCEEDED(hr));
 
         // XAudio2用バッファ送信構造体のセットアップ

@@ -9,7 +9,12 @@ using namespace EwanEngine;
 using namespace MyMath;
 
 Player::Player() {}
-Player::~Player() {}
+Player::~Player() {
+	Audio::GetInstance()->SoundUnload(&padBubbleSE_);
+	Audio::GetInstance()->SoundUnload(&padDesideSE_);
+	Audio::GetInstance()->SoundUnload(&padPiyoSE_);
+	Audio::GetInstance()->SoundUnload(&padDoSE_);
+}
 
 void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& position) {
 	assert(playerModel);
@@ -38,9 +43,12 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 	slotTransform2_.translation_.x = 2.0f;
 	slotTransform2_.rotation_.y = std::numbers::pi_v<float>;
 
-	sprite_ = Sprite::Create(uvCheckerHandle_, { 0.0f, 0.0f });
+	sprite_ = Sprite::Create(uvCheckerHandle_, { 640.0f, 200.0f });
 	sprite_->SetSize({ 320,180 });
+	sprite_->SetPosition({ 640.0f, 200.0f });
 	spriteTransform_.Initialize();
+	spriteTransform_.translation_.x = 300.0f;
+	spriteTransform_.translation_.y = 200.0f;
 
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
@@ -50,6 +58,11 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 	color_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
 
 	input_ = Input::GetInstance();
+
+	padBubbleSE_ = Audio::GetInstance()->SoundLoadWave("resources/SE/Cartoon Bubbles Short.wav");
+	padDesideSE_ = Audio::GetInstance()->SoundLoadWave("resources/SE/Game Entry Happy Short.wav");
+	padPiyoSE_ = Audio::GetInstance()->SoundLoadWave("resources/SE/UIMisc_Kalimba 3 Up_CB Sounddesign_APPlicable Sounds.wav");
+	padDoSE_ = Audio::GetInstance()->SoundLoadWave("resources/SE/Interface Accept Glassy Snap.wav");
 
 	bodyPartsManager_.Initialize(&worldTransform_, kBodyPartsConfigPath_);
 	keyframeAnimator_.Initialize(kAnimationConfigPath_);
@@ -154,6 +167,22 @@ void Player::Update() {
 
 	worldTransform_.UpdateMatrix();
 	worldTransform_.TransferMatrix();
+
+	if (IsPadButtonTriggered(XINPUT_GAMEPAD_A)) {
+		Audio::GetInstance()->SoundPlayWave(padBubbleSE_);
+	}
+
+	if (IsPadButtonTriggered(XINPUT_GAMEPAD_X)) {
+		Audio::GetInstance()->SoundPlayWave(padDesideSE_);
+	}
+
+	if (IsPadButtonTriggered(XINPUT_GAMEPAD_Y)) {
+		Audio::GetInstance()->SoundPlayWave(padPiyoSE_);
+	}
+
+	if (IsPadButtonTriggered(XINPUT_GAMEPAD_B)) {
+		Audio::GetInstance()->SoundPlayWave(padDoSE_);
+	}
 
 	keyframeAnimator_.UpdatePlayback(&bodyPartsManager_);
 	bodyPartsManager_.Update();
@@ -467,4 +496,20 @@ void Player::DrawMaterialEditor(const std::string& label, EwanEngine::Model* mod
 		ImGui::TreePop();
 	}
 #endif
+}
+
+bool Player::IsPadButtonTriggered(WORD button, int32_t padIndex) const {
+	XINPUT_STATE current{};
+	XINPUT_STATE previous{};
+
+	if (!input_->GetJoystickState(padIndex, current)) {
+		return false; // 指定インデックスのパッドが接続されていない
+	}
+	if (!input_->GetJoystickStatePrevious(padIndex, previous)) {
+		return false;
+	}
+
+	bool isPressed = (current.Gamepad.wButtons & button) != 0;
+	bool wasPressed = (previous.Gamepad.wButtons & button) != 0;
+	return isPressed && !wasPressed;
 }

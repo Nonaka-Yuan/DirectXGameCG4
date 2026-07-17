@@ -46,6 +46,13 @@ private:
     // 指定モデルのマテリアル編集UIを描画する共通ヘルパー
     void DrawMaterialEditor(const std::string& label, EwanEngine::Model* model);
 
+    bool IsPadButtonTriggered(WORD button, int32_t padIndex = 0) const;
+
+    EwanEngine::Audio::SoundData padBubbleSE_{};
+    EwanEngine::Audio::SoundData padDesideSE_{};
+    EwanEngine::Audio::SoundData padPiyoSE_{};
+    EwanEngine::Audio::SoundData padDoSE_{};
+
     std::unique_ptr<EwanEngine::Sprite> sprite_;
     EwanEngine::WorldTransform spriteTransform_;
 
