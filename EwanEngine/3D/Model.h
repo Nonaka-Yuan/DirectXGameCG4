@@ -29,6 +29,12 @@ namespace EwanEngine {
 		MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
 	};
 
+	struct SubMeshData {
+		uint32_t indexOffset = 0; // 連結後indices配列内での開始位置
+		uint32_t indexCount = 0;  // このサブメッシュのインデックス数
+		MaterialData material;    // このサブメッシュ専用のマテリアル（テクスチャ等）
+	};
+
 	struct Node {
 		MyMath::QuaternionTransform transform;
 		MyMath::Matrix4x4 localMatrix;
@@ -75,9 +81,10 @@ namespace EwanEngine {
 			MyMath::Vector3 normal;
 		};
 		std::map<std::string, JointWeightData> skinClusterData;
-		std::vector<VertexData> vertices;
-		std::vector<uint32_t> indices;
-		MaterialData material;
+		std::vector<VertexData> vertices;       // 全サブメッシュの頂点を連結
+		std::vector<uint32_t> indices;          // 全サブメッシュのインデックスを連結（頂点オフセット加算済み）
+		std::vector<SubMeshData> subMeshes;     // メッシュごとの範囲・マテリアル
+		MaterialData material;                  // 後方互換用（subMeshes[0]と同じ内容が入る）
 		Node rootNode;
 	};
 
@@ -167,6 +174,14 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 uvTransform;
 			float environmentCoefficient;
 			float padding1[3];
+		};
+
+		struct SubMesh {
+			uint32_t indexOffset = 0;
+			uint32_t indexCount = 0;
+			uint32_t textureHandle = 0;
+			Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
+			Material* materialData = nullptr;
 		};
 
 		/// <summary>
@@ -405,6 +420,16 @@ namespace EwanEngine {
 		/// <param name="coefficient">環境マップ係数（0.0fで無効、1.0fで最大）</param>
 		void SetEnvironmentCoefficient(float coefficient);
 
+
+		// サブメッシュ数（1以下ならマルチメッシュではない従来モデル）
+		size_t GetSubMeshCount() const { return subMeshes_.size(); }
+
+		// サブメッシュ単位でのプロパティ変更
+		void SetSubMeshTexture(size_t index, uint32_t textureHandle);
+		void SetSubMeshShininess(size_t index, float shininess);
+		void SetSubMeshLightingMode(size_t index, LightingMode mode);
+		void SetSubMeshColor(size_t index, const MyMath::Vector4& color);
+
 		/// <summary>
 		/// マテリアルのベースカラー（RGBA）を取得します。
 		/// </summary>
@@ -514,6 +539,8 @@ namespace EwanEngine {
 
 		// uvTranslate_/uvScale_/uvRotate_ から materialData->uvTransform を再計算する
 		void UpdateUVTransform();
+
+		std::vector<SubMesh> subMeshes_;
 
 		std::vector<ClothPoint> clothPoints_;             // 質点の配列
 		std::vector<ClothConstraint> clothConstraints_;   // バネ制約の配列
