@@ -1,6 +1,7 @@
 #include "Sprite.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Math/MyMath.h"
 #include <cassert>
 
 using namespace MyMath;
@@ -130,7 +131,7 @@ namespace EwanEngine {
 
 		TransformationMatrix* wvpData = nullptr;
 		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
-		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, 1280, 720, 0.0f, 1.0f);
+		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
 		wvpData->WVP = projectionMatrix2D; // 従来通り
 		wvpResource->Unmap(0, nullptr);
 	}
@@ -142,7 +143,7 @@ namespace EwanEngine {
 
 		TransformationMatrix* wvpData = nullptr;
 		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
-		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, 1280, 720, 0.0f, 1.0f);
+		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
 		// ★SRTはWorldTransform側（transform.matWorld_）にすべて反映済み
 		wvpData->WVP = MyMath::Multiply(transform.matWorld_, projectionMatrix2D);
 		wvpResource->Unmap(0, nullptr);
@@ -264,6 +265,13 @@ namespace EwanEngine {
 		if (objectColor_) {
 			materialData->color = objectColor_->GetColor();
 		}
+
+		materialData->uvTransform = MyMath::MakeAffineMatrix(
+			MyMath::Vector3{ uvScale_.x, uvScale_.y, 1.0f },
+			MyMath::Vector3{ 0.0f, 0.0f, uvRotation_ },
+			MyMath::Vector3{ uvTranslate_.x, uvTranslate_.y, 0.0f }
+		);
+
 		materialData->time = time_;
 		materialData->waveAmplitudeY = waveAmplitudeY_;
 		materialData->waveFrequencyY = waveFrequencyY_;

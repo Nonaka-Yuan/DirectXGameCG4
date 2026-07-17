@@ -27,6 +27,9 @@ private:
     std::unique_ptr<EwanEngine::Model> sphereModel_;
     EwanEngine::WorldTransform sphereTransform_;
 
+    std::unique_ptr<EwanEngine::Model> teapotModel_;
+    EwanEngine::WorldTransform teapotTransform_;
+
     std::unique_ptr<EwanEngine::Sprite> sprite_;
     EwanEngine::WorldTransform spriteTransform_;
 
@@ -49,9 +52,8 @@ private:
     std::unique_ptr<EwanEngine::Particle2D> windParticleEffect_;
     EwanEngine::Particle2D::Emitter windEmitter_;
 
-    // GPU Particle 動作確認用（Compute Shader更新はまだ未実装）
+    // GPU Particle 動作確認用
     std::unique_ptr<EwanEngine::GPUParticle> gpuParticleTest_;
-
 
     EwanEngine::Input* input_ = nullptr;
     EwanEngine::ObjectColor color_;

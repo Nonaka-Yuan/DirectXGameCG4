@@ -132,6 +132,16 @@ namespace EwanEngine {
 		/// <param name="color">適用するRGBAカラー</param>
 		void SetColor(const MyMath::Vector4& color);
 
+		// UVTransform関連
+		void SetUVTranslate(const MyMath::Vector2& translate) { uvTranslate_ = translate; }
+		const MyMath::Vector2& GetUVTranslate() const { return uvTranslate_; }
+
+		void SetUVScale(const MyMath::Vector2& scale) { uvScale_ = scale; }
+		const MyMath::Vector2& GetUVScale() const { return uvScale_; }
+
+		void SetUVRotation(float rotation) { uvRotation_ = rotation; }
+		float GetUVRotation() const { return uvRotation_; }
+
 		// UVの切り出し設定
 		void SetTexBase(const MyMath::Vector2& texBase) { texBase_ = texBase; }
 		const MyMath::Vector2& GetTexBase() const { return texBase_; }
@@ -167,12 +177,16 @@ namespace EwanEngine {
 
 		MyMath::Vector2 position_ = { 0.0f, 0.0f };
 		MyMath::Vector2 size_ = { 100.0f, 100.0f };
-		MyMath::Vector2 anchorPoint_ = { 0.0f, 0.0f };
+		MyMath::Vector2 anchorPoint_ = { 0.5f, 0.5f };
 		float rotation_ = 0.0f;
 		MyMath::Vector2 scale_ = { 1.0f, 1.0f };
 		MyMath::Vector2 texBase_ = { 0.0f, 0.0f };
 		MyMath::Vector2 texSize_ = { 1.0f, 1.0f };
 		std::unique_ptr<ObjectColor> objectColor_;
+
+		MyMath::Vector2 uvTranslate_ = { 0.0f, 0.0f };
+		MyMath::Vector2 uvScale_ = { 1.0f, 1.0f };
+		float uvRotation_ = 0.0f;
 
 		PipelineType pipelineType_ = PipelineType::kSprite;
 		uint32_t textureHandle_ = 0; // 自分のテクスチャ番号を覚えておく

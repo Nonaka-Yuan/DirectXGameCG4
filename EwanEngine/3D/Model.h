@@ -161,12 +161,21 @@ namespace EwanEngine {
 
 		struct Material {
 			MyMath::Vector4 color;
-			int32_t enableLighting;
+			int lightingMode; // (0=なし, 1=Lambert, 2=HalfLambert)
 			float shininess;
 			float padding0[2];
 			MyMath::Matrix4x4 uvTransform;
 			float environmentCoefficient;
 			float padding1[3];
+		};
+
+		/// <summary>
+		/// ライティングの計算方式を表す列挙型。
+		/// </summary>
+		enum class LightingMode : int32_t {
+			kNone = 0,        // ライティングなし
+			kLambert = 1,      // 通常のランバート反射
+			kHalfLambert = 2,  // ハーフランバート反射
 		};
 
 		/// <summary>
@@ -337,6 +346,54 @@ namespace EwanEngine {
 		float GetShininess() const { return materialData ? materialData->shininess : 0.0f; }
 
 		/// <summary>
+		/// ライティングの種類を設定します
+		/// </summary>
+		/// <param name="mode">ライティングモード</param>
+		void SetLightingMode(LightingMode mode);
+
+		/// <summary>
+		/// ライティングの種類を取得します
+		/// </summary>
+		/// <returns>ライティングモード</returns>
+		LightingMode GetLightingMode() const { return materialData ? static_cast<LightingMode>(materialData->lightingMode) : LightingMode::kNone; }
+
+		/// <summary>
+		/// UVTransformを設定します
+		/// </summary>
+		/// <param name="translate">適応するUV座標</param>
+		void SetUVTranslate(const MyMath::Vector3& translate) { uvTranslate_ = translate; UpdateUVTransform(); }
+
+		/// <summary>
+		/// UVTransformを取得します
+		/// </summary>
+		/// <returns>適応するUV座標</returns>
+		const MyMath::Vector3& GetUVTranslate() const { return uvTranslate_; }
+
+		/// <summary>
+		/// UVScaleを設定します
+		/// </summary>
+		/// <param name="scale">適応するUVScale</param>
+		void SetUVScale(const MyMath::Vector3& scale) { uvScale_ = scale; UpdateUVTransform(); }
+
+		/// <summary>
+		/// UVScaleを取得します
+		/// </summary>
+		/// <returns>UVScale</returns>
+		const MyMath::Vector3& GetUVScale() const { return uvScale_; }
+
+		/// <summary>
+		/// UVRotateを設定します
+		/// </summary>
+		/// <param name="rotate">UVRotate</param>
+		void SetUVRotate(const MyMath::Vector3& rotate) { uvRotate_ = rotate; UpdateUVTransform(); }
+
+		/// <summary>
+		/// UVRotateを取得します
+		/// </summary>
+		/// <returns>UVRotate</returns>
+		const MyMath::Vector3& GetUVRotate() const { return uvRotate_; }
+
+		/// <summary>
 		/// 環境マップ（鏡面反射等）に使用するテクスチャハンドルを設定します。
 		/// </summary>
 		/// <param name="textureHandle">環境マップのテクスチャハンドル</param>
@@ -450,6 +507,13 @@ namespace EwanEngine {
 		SpotLight* spotLight_ = nullptr;
 
 		static std::unique_ptr<SpotLight> dummySpotLight_;
+
+		MyMath::Vector3 uvTranslate_ = { 0.0f, 0.0f, 0.0f };
+		MyMath::Vector3 uvScale_ = { 1.0f, 1.0f, 1.0f };
+		MyMath::Vector3 uvRotate_ = { 0.0f, 0.0f, 0.0f };
+
+		// uvTranslate_/uvScale_/uvRotate_ から materialData->uvTransform を再計算する
+		void UpdateUVTransform();
 
 		std::vector<ClothPoint> clothPoints_;             // 質点の配列
 		std::vector<ClothConstraint> clothConstraints_;   // バネ制約の配列

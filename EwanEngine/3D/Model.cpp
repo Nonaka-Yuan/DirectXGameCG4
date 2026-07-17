@@ -287,9 +287,10 @@ namespace EwanEngine {
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
+		uvScale_ = modelData.material.uvScale; // 既存のOBJマテリアルのuvScaleを初期値として引き継ぐ
+		UpdateUVTransform();
 		materialData->environmentCoefficient = 0.0f;
 
 		// デフォルト環境マップテクスチャのロード
@@ -371,8 +372,8 @@ namespace EwanEngine {
 		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
-		materialData->uvTransform = MyMath::MakeIdentity4x4();
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
+		UpdateUVTransform();
 		materialData->environmentCoefficient = 0.0f;
 
 		static uint32_t defaultEnvironmentTextureHandle =
@@ -451,9 +452,9 @@ namespace EwanEngine {
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MakeIdentity4x4();
+		UpdateUVTransform();
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -517,9 +518,9 @@ namespace EwanEngine {
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MakeIdentity4x4();
+		UpdateUVTransform();
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -848,6 +849,12 @@ namespace EwanEngine {
 		}
 	}
 
+	void Model::SetLightingMode(LightingMode mode) {
+		if (materialData) {
+			materialData->lightingMode = static_cast<int32_t>(mode);
+		}
+	}
+
 	void Model::SetEnvironmentCoefficient(float coefficient) {
 		if (materialData) {
 			materialData->environmentCoefficient = coefficient;
@@ -857,6 +864,12 @@ namespace EwanEngine {
 	void Model::Finalize() {
 		dummyPointLight_.reset();
 		dummySpotLight_.reset();
+	}
+
+	void Model::UpdateUVTransform() {
+		if (materialData) {
+			materialData->uvTransform = MyMath::MakeAffineMatrix(uvScale_, uvRotate_, uvTranslate_);
+		}
 	}
 
 	void Model::UpdateClothPBD(float dt, const Vector3& gravity, const ClothWindField* windField,

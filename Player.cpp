@@ -24,6 +24,9 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     sphereModel_ = Model::CreateSphere(uvCheckerHandle_);
     sphereTransform_.Initialize();
 
+    teapotModel_ = Model::CreateFromOBJ("teapot");
+    teapotTransform_.Initialize();
+
     sprite_ = Sprite::Create(uvCheckerHandle_, { 0.0f, 0.0f });
     spriteTransform_.Initialize();
 
@@ -42,10 +45,10 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     bodyPartsManager_.Update(); // 初期行列を即時反映
 
     // ---- 通常パーティクルエフェクト ----
-    particleEffect_ = Particle2D::Create(textureHandle_);
+    /*particleEffect_ = Particle2D::Create(textureHandle_);
     particleEffect_->SetMaxInstanceCount(10);
     particleEffect_->SetColor({ 1.0f, 1.0f, 1.0f, 0.5f });
-    particleEffect_->SetBlendMode(BlendMode::kAdd);
+    particleEffect_->SetBlendMode(BlendMode::kAdd);*/
 
     // ---- GPU Particle 動作確認用 ----
     gpuParticleTest_ = GPUParticle::Create(textureHandle_);
@@ -58,70 +61,70 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
     gpuParticleTest_->SetEmitCount(1);
     gpuParticleTest_->SetEmitFrequency(0.1f);
 
-    emitter_.count = 4;
-    emitter_.frequency = 0.05f;
-    emitter_.minVelocity = { 0.0f, 0.0f, 0.0f };
-    emitter_.maxVelocity = { 0.0f,  0.0f, 0.0f };
-    emitter_.minScale = { 0.05f, 1.0f };
-    emitter_.maxScale = { 0.05f, 1.0f };
-    emitter_.minRotation = 0.0f;
-    emitter_.maxRotation = std::numbers::pi_v<float> *2.0f;
-    emitter_.minRotationSpeed = 0.0f;
-    emitter_.maxRotationSpeed = 0.0f;
-    emitter_.minLifeTime = 1.0f;
-    emitter_.maxLifeTime = 1.0f;
-    emitter_.minColor = { 0.0f, 0.0f, 0.0f, 0.5f };
-    emitter_.maxColor = { 1.0f, 1.0f, 1.0f, 0.5f };
-    emitter_.easingType = Particle2D::EasingType::Linear;
+ //   emitter_.count = 4;
+ //   emitter_.frequency = 0.05f;
+ //   emitter_.minVelocity = { 0.0f, 0.0f, 0.0f };
+ //   emitter_.maxVelocity = { 0.0f,  0.0f, 0.0f };
+ //   emitter_.minScale = { 0.05f, 1.0f };
+ //   emitter_.maxScale = { 0.05f, 1.0f };
+ //   emitter_.minRotation = 0.0f;
+ //   emitter_.maxRotation = std::numbers::pi_v<float> *2.0f;
+ //   emitter_.minRotationSpeed = 0.0f;
+ //   emitter_.maxRotationSpeed = 0.0f;
+ //   emitter_.minLifeTime = 1.0f;
+ //   emitter_.maxLifeTime = 1.0f;
+ //   emitter_.minColor = { 0.0f, 0.0f, 0.0f, 0.5f };
+ //   emitter_.maxColor = { 1.0f, 1.0f, 1.0f, 0.5f };
+ //   emitter_.easingType = Particle2D::EasingType::Linear;
 
-    accelerationField_.acceleration = { 15.0f, 0.0f, 0.0f };
-    accelerationField_.area.min = { -1.0f, -1.0f, -1.0f };
-    accelerationField_.area.max = { 1.0f,  1.0f,  1.0f };
+ //   accelerationField_.acceleration = { 15.0f, 0.0f, 0.0f };
+ //   accelerationField_.area.min = { -1.0f, -1.0f, -1.0f };
+ //   accelerationField_.area.max = { 1.0f,  1.0f,  1.0f };
 
-    // ---- 風フィールド用パーティクルエフェクト ----
-    // clothWindField_.direction の方向にパーティクルが流れる
-    windParticleEffect_ = ClothUtility::CreateWindParticleEffect(textureHandle_, windEmitter_);
+ //   // ---- 風フィールド用パーティクルエフェクト ----
+ //   // clothWindField_.direction の方向にパーティクルが流れる
+ //   windParticleEffect_ = ClothUtility::CreateWindParticleEffect(textureHandle_, windEmitter_);
 
-    // 速度・色はUpdate()でclothWindFieldと毎フレーム同期するため、ここでは初期値のみ設定
-    windEmitter_.count = 3;
-    windEmitter_.frequency = 0.05f;
-    windEmitter_.minScale = { 0.5f, 0.5f };
-    windEmitter_.maxScale = { 3.0f, 3.0f };
-    windEmitter_.minRotation = 0.0f;
-    windEmitter_.maxRotation = std::numbers::pi_v<float> *2.0f;
-    windEmitter_.minRotationSpeed = -1.0f;
-    windEmitter_.maxRotationSpeed = 1.0f;
-    windEmitter_.minLifeTime = 0.5f;
-    windEmitter_.maxLifeTime = 1.5f;
-    // 淡い青白色：風の流れを視覚的に表現
-    windEmitter_.minColor = { 0.6f, 0.85f, 1.0f, 0.1f };
-    windEmitter_.maxColor = { 0.9f, 1.0f,  1.0f, 0.35f };
-    windEmitter_.easingType = Particle2D::EasingType::EaseOut;
+ //   // 速度・色はUpdate()でclothWindFieldと毎フレーム同期するため、ここでは初期値のみ設定
+ //   windEmitter_.count = 3;
+ //   windEmitter_.frequency = 0.05f;
+ //   windEmitter_.minScale = { 0.5f, 0.5f };
+ //   windEmitter_.maxScale = { 3.0f, 3.0f };
+ //   windEmitter_.minRotation = 0.0f;
+ //   windEmitter_.maxRotation = std::numbers::pi_v<float> *2.0f;
+ //   windEmitter_.minRotationSpeed = -1.0f;
+ //   windEmitter_.maxRotationSpeed = 1.0f;
+ //   windEmitter_.minLifeTime = 0.5f;
+ //   windEmitter_.maxLifeTime = 1.5f;
+ //   // 淡い青白色：風の流れを視覚的に表現
+ //   windEmitter_.minColor = { 0.6f, 0.85f, 1.0f, 0.1f };
+ //   windEmitter_.maxColor = { 0.9f, 1.0f,  1.0f, 0.35f };
+ //   windEmitter_.easingType = Particle2D::EasingType::EaseOut;
 
-    Primitive::RingDesc ringDesc;
-    ringDesc.innerRadius = 0.6f;
-    ringDesc.outerRadius = 1.0f;
-    ringDesc.segments = 32;
-    ringDesc.mode = Primitive::RingMode::kBillboard2D; // 地面に出したいなら kFlat3D に変更
+ //   Primitive::RingDesc ringDesc;
+ //   ringDesc.innerRadius = 0.6f;
+ //   ringDesc.outerRadius = 1.0f;
+ //   ringDesc.segments = 32;
+ //   ringDesc.mode = Primitive::RingMode::kBillboard2D; // 地面に出したいなら kFlat3D に変更
 
-    ringEffect_ = Primitive::CreateRing(ringDesc, ringTextureHandle_);
-    ringEffect_->SetBlendMode(BlendMode::kAdd);
-    ringEffect_->SetPosition(GetWorldPosition());
-    ringEffect_->Play(1.0f, /*startScale*/1.0f, /*endScale*/1.0f, /*startAlpha*/0.6f, /*endAlpha*/0.0f);
+ //   ringEffect_ = Primitive::CreateRing(ringDesc, ringTextureHandle_);
+ //   ringEffect_->SetBlendMode(BlendMode::kAdd);
+ //   ringEffect_->SetPosition(GetWorldPosition());
+ //   ringEffect_->Play(1.0f, /*startScale*/1.0f, /*endScale*/1.0f, /*startAlpha*/0.6f, /*endAlpha*/0.0f);
 
-    Primitive::CylinderDesc cylinderDesc;
-    cylinderDesc.radiusTop = 0.8f;
-    cylinderDesc.radiusBottom = 0.8f;
-    cylinderDesc.height = 3.0f;
-    cylinderDesc.segments = 16;
+ //   Primitive::CylinderDesc cylinderDesc;
+ //   cylinderDesc.radiusTop = 0.8f;
+ //   cylinderDesc.radiusBottom = 0.8f;
+ //   cylinderDesc.height = 3.0f;
+ //   cylinderDesc.segments = 16;
 
-	cylinderEffect_ = Primitive::CreateCylinder(cylinderDesc, ringTextureHandle_);
-    cylinderEffect_->SetBlendMode(BlendMode::kAdd);
-    cylinderEffect_->SetPosition(GetWorldPosition());
-    cylinderEffect_->SetColor({ 0.4f, 0.8f, 1.0f, 1.0f }); // ObjectColor経由で反映される
-    cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> });
-    cylinderEffect_->SetUVScrollSpeed({ 1.0f, 0.0f });
-    cylinderEffect_->Play(0.5f, /*startScale*/0.1f, /*endScale*/1.0f, /*startAlpha*/1.0f, /*endAlpha*/0.3f);
+	//cylinderEffect_ = Primitive::CreateCylinder(cylinderDesc, ringTextureHandle_);
+ //   cylinderEffect_->SetBlendMode(BlendMode::kAdd);
+ //   cylinderEffect_->SetPosition(GetWorldPosition());
+ //   cylinderEffect_->SetColor({ 0.4f, 0.8f, 1.0f, 1.0f }); // ObjectColor経由で反映される
+ //   cylinderEffect_->SetRotation({ 0.0f, 0.0f, std::numbers::pi_v<float> });
+ //   cylinderEffect_->SetUVScrollSpeed({ 1.0f, 0.0f });
+ //   cylinderEffect_->Play(0.5f, /*startScale*/0.1f, /*endScale*/1.0f, /*startAlpha*/1.0f, /*endAlpha*/0.3f);
 
     // ---- 布シミュレーション ----
     clothWorldTransform_.Initialize();
@@ -155,6 +158,11 @@ void Player::Update() {
     if (sphereModel_) {
         sphereTransform_.UpdateMatrix();
         sphereTransform_.TransferMatrix();
+    }
+
+    if (teapotModel_) {
+        teapotTransform_.UpdateMatrix();
+        teapotTransform_.TransferMatrix();
     }
 
     if (sprite_) {
@@ -231,13 +239,37 @@ void Player::Update() {
 
     if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::TreeNodeEx("Object", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::DragFloat3("Translate", &sphereTransform_.translation_.x, 0.1f);
-            ImGui::DragFloat3("Rotate", &sphereTransform_.rotation_.x, 0.05f);
-            ImGui::DragFloat3("Scale", &sphereTransform_.scale_.x, 0.1f);
+            ImGui::DragFloat3("Translate", &worldTransform_.translation_.x, 0.1f);
+            ImGui::DragFloat3("Rotate", &worldTransform_.rotation_.x, 0.05f);
+            ImGui::DragFloat3("Scale", &worldTransform_.scale_.x, 0.1f);
             ImGui::TreePop();
         }
         if (ImGui::TreeNode("Material")) {
-            // 今後マテリアルパラメータ(Shininess等)を追加可能
+            float shininess = sphereModel_->GetShininess();
+            if (ImGui::SliderFloat("Shininess", &shininess, 0.0f, 50.0f)) {
+                sphereModel_->SetShininess(shininess);
+            }
+
+            // ライティングモードの切り替え
+            static const char* kLightingModeNames[] = { "None", "Lambert", "Half Lambert" };
+            int currentMode = static_cast<int>(sphereModel_->GetLightingMode());
+            if (ImGui::Combo("Lighting Mode", &currentMode, kLightingModeNames, IM_ARRAYSIZE(kLightingModeNames))) {
+                sphereModel_->SetLightingMode(static_cast<Model::LightingMode>(currentMode));
+            }
+
+            MyMath::Vector3 uvTranslate = sphereModel_->GetUVTranslate();
+            if (ImGui::DragFloat3("UV Translate", &uvTranslate.x, 0.01f)) {
+                sphereModel_->SetUVTranslate(uvTranslate);
+            }
+            MyMath::Vector3 uvScale = sphereModel_->GetUVScale();
+            if (ImGui::DragFloat3("UV Scale", &uvScale.x, 0.01f)) {
+                sphereModel_->SetUVScale(uvScale);
+            }
+            MyMath::Vector3 uvRotate = sphereModel_->GetUVRotate();
+            if (ImGui::DragFloat3("UV Rotate", &uvRotate.x, 0.01f)) {
+                sphereModel_->SetUVRotate(uvRotate);
+            }
+
             ImGui::TreePop();
         }
         if (ImGui::TreeNode("Light")) {
@@ -250,6 +282,22 @@ void Player::Update() {
         ImGui::DragFloat3("Translate", &spriteTransform_.translation_.x, 0.1f);
         ImGui::DragFloat3("Rotate", &spriteTransform_.rotation_.x, 0.05f);
         ImGui::DragFloat3("Scale", &spriteTransform_.scale_.x, 0.1f);
+        ImGui::TreePop();
+    }
+
+    if (ImGui::TreeNode("Sprite UV Transform")) {
+        MyMath::Vector2 uvTranslate = sprite_->GetUVTranslate();
+        if (ImGui::DragFloat2("UV Translate", &uvTranslate.x, 0.01f)) {
+            sprite_->SetUVTranslate(uvTranslate);
+        }
+        MyMath::Vector2 uvScale = sprite_->GetUVScale();
+        if (ImGui::DragFloat2("UV Scale", &uvScale.x, 0.01f)) {
+            sprite_->SetUVScale(uvScale);
+        }
+        float uvRotation = sprite_->GetUVRotation();
+        if (ImGui::DragFloat("UV Rotation", &uvRotation, 0.01f)) {
+            sprite_->SetUVRotation(uvRotation);
+        }
         ImGui::TreePop();
     }
 
@@ -313,7 +361,11 @@ void Player::Draw(const Camera& camera) {
     //}
 
     if (sphereModel_) {
-        sphereModel_->Draw(sphereTransform_, camera);
+        sphereModel_->Draw(worldTransform_, camera);
+    }
+
+    if (teapotModel_) {
+        teapotModel_->Draw(teapotTransform_, camera);
     }
 
 #ifdef _DEBUG
