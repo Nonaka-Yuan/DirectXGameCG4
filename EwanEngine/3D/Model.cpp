@@ -483,7 +483,9 @@ namespace EwanEngine {
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
 		UpdateUVTransform();
-
+		static uint32_t defaultEnvironmentTextureHandle =
+			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 
@@ -798,7 +800,6 @@ namespace EwanEngine {
 
 		// 布か通常の3Dオブジェクトかでパイプラインを分ける
 		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
-
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
 
@@ -808,23 +809,21 @@ namespace EwanEngine {
 			dummyPointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 			dummyPointLight_->data->intensity = 0.0f;
 		}
-
 		if (!dummySpotLight_) {
 			dummySpotLight_ = std::make_unique<SpotLight>();
 			dummySpotLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 			dummySpotLight_->data->active = 0;
 		}
 
+
 		// スキニング有効時はCompute Skinningの出力バッファを、それ以外は標準の頂点バッファをセット
 		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
 		commandList->IASetVertexBuffers(0, 1, &vbv);
-
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
-		// 定数バッファ・記述子テーブルのセット
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+		// ★共通の定数バッファ（Transform/Light/Camera/ObjectColor/環境マップ）は
+		//   サブメッシュ間で共有するので、ループの外で1回だけセットする
 		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetConstBuffer()->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
 
 		// 平行光源の適用
 		DirectionalLight* lightToUse = directionalLight_ ? directionalLight_ : defaultDirectionalLight_;
@@ -839,27 +838,37 @@ namespace EwanEngine {
 
 		// 点光源の適用
 		PointLight* pointLight = pointLight_ ? pointLight_ : defaultPointLight_;
-		if (!pointLight) {
-			pointLight = dummyPointLight_.get();
-		}
+		if (!pointLight) pointLight = dummyPointLight_.get();
 		commandList->SetGraphicsRootConstantBufferView(6, pointLight->GetGPUVirtualAddress());
 
 		// スポットライトの適用
 		SpotLight* spotLightToUse = spotLight_ ? spotLight_ : defaultSpotLight_;
-		if (!spotLightToUse) {
-			spotLightToUse = dummySpotLight_.get();
-		}
+		if (!spotLightToUse) spotLightToUse = dummySpotLight_.get();
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		// 環境マップ用SRVのバインド
 		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(8, envHandle);
 
-		// インデックスバッファの有無でDrawコールを分岐
-		if (indexCount_ > 0) {
-			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+		if (!subMeshes_.empty()) {
+			// マルチメッシュ・マルチマテリアル：サブメッシュごとにマテリアル/テクスチャを切り替えて描画
+			// 呼び出し側が明示的に別テクスチャを渡した場合（textureHandle != textureHandle_）は全サブメッシュに強制適用
+			bool overrideTexture = (textureHandle != textureHandle_);
+			for (const auto& subMesh : subMeshes_) {
+				commandList->SetGraphicsRootConstantBufferView(0, subMesh.materialResource->GetGPUVirtualAddress());
+				uint32_t texToUse = overrideTexture ? textureHandle : subMesh.textureHandle;
+				commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(texToUse));
+				commandList->DrawIndexedInstanced(subMesh.indexCount, 1, subMesh.indexOffset, 0, 0);
+			}
 		} else {
-			commandList->DrawInstanced(vertexCount, 1, 0, 0);
+			// 従来通り：単一メッシュ・単一マテリアル
+			commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+			commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
+
+			if (indexCount_ > 0) {
+				commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+			} else {
+				commandList->DrawInstanced(vertexCount, 1, 0, 0);
+			}
 		}
 	}
 
@@ -886,6 +895,30 @@ namespace EwanEngine {
 	void Model::SetEnvironmentCoefficient(float coefficient) {
 		if (materialData) {
 			materialData->environmentCoefficient = coefficient;
+		}
+	}
+
+	void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].textureHandle = textureHandle;
+		}
+	}
+
+	void Model::SetSubMeshShininess(size_t index, float shininess) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->shininess = shininess;
+		}
+	}
+
+	void Model::SetSubMeshLightingMode(size_t index, LightingMode mode) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->lightingMode = static_cast<int32_t>(mode);
+		}
+	}
+
+	void Model::SetSubMeshColor(size_t index, const MyMath::Vector4& color) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->color = color;
 		}
 	}
 
@@ -1185,8 +1218,15 @@ namespace EwanEngine {
 		// メッシュデータのパース
 		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
 			aiMesh* mesh = scene->mMeshes[meshIndex];
-			assert(mesh->HasNormals());
-			assert(mesh->HasTextureCoords(0));
+			bool hasUV = mesh->HasTextureCoords(0);
+			bool hasNormal = mesh->HasNormals();
+
+			if (!hasUV) {
+				OutputDebugStringA(("WARNING: mesh has no UV coordinates: " + std::string(mesh->mName.C_Str()) + "\n").c_str());
+			}
+			if (!hasNormal) {
+				OutputDebugStringA(("WARNING: mesh has no normals: " + std::string(mesh->mName.C_Str()) + "\n").c_str());
+			}
 
 			// このメッシュの頂点・インデックスが、連結後バッファのどこから始まるか記録
 			uint32_t vertexOffset = static_cast<uint32_t>(modelData.vertices.size());
@@ -1195,13 +1235,26 @@ namespace EwanEngine {
 			// 頂点情報を「push_back」で連結（★resize上書きバグの修正）
 			for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
 				aiVector3D& position = mesh->mVertices[vertexIndex];
-				aiVector3D& normal = mesh->mNormals[vertexIndex];
-				aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
 
 				ModelData::VertexData v;
 				v.position = { -position.x, position.y, position.z, 1.0f };
-				v.normal = { -normal.x, normal.y, normal.z };
-				v.texcoord = { texcoord.x, texcoord.y };
+
+				// 変更：法線がなければ上向き(0,1,0)などのデフォルト値
+				if (hasNormal) {
+					aiVector3D& normal = mesh->mNormals[vertexIndex];
+					v.normal = { -normal.x, normal.y, normal.z };
+				} else {
+					v.normal = { 0.0f, 1.0f, 0.0f };
+				}
+
+				// ★変更：UVがなければ(0,0)埋め
+				if (hasUV) {
+					aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
+					v.texcoord = { texcoord.x, texcoord.y };
+				} else {
+					v.texcoord = { 0.0f, 0.0f };
+				}
+
 				modelData.vertices.push_back(v);
 			}
 
@@ -1215,7 +1268,7 @@ namespace EwanEngine {
 			}
 
 			// このメッシュのサブメッシュ情報（描画範囲）を登録
-			ModelData::SubMeshData subMeshData;
+			SubMeshData subMeshData;
 			subMeshData.indexOffset = indexOffset;
 			subMeshData.indexCount = static_cast<uint32_t>(modelData.indices.size()) - indexOffset;
 

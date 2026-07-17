@@ -211,7 +211,7 @@ void GameScene::Draw() {
 #endif
 
 	Model::PreDraw();
-	AxisIndicator::GetInstance()->Draw();
+	/*AxisIndicator::GetInstance()->Draw();*/
 	Model::PostDraw();
 
 }

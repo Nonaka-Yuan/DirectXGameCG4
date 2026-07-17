@@ -30,6 +30,21 @@ private:
     std::unique_ptr<EwanEngine::Model> teapotModel_;
     EwanEngine::WorldTransform teapotTransform_;
 
+    std::unique_ptr<EwanEngine::Model> multiMeshModel_;
+    std::unique_ptr<EwanEngine::Model> multiMaterialModel_;
+    std::unique_ptr<EwanEngine::Model> suzanneModel_;
+
+    EwanEngine::WorldTransform slotTransform1_;
+    EwanEngine::WorldTransform slotTransform2_;
+    int slotModelIndex1_ = 0; // ImGuiコンボの選択インデックス
+    int slotModelIndex2_ = 0;
+
+    // インデックスから対応するModelポインタを取得するヘルパー
+    EwanEngine::Model* GetModelBySlotIndex(int index) const;
+
+    // 指定モデルのマテリアル編集UIを描画する共通ヘルパー
+    void DrawMaterialEditor(const std::string& label, EwanEngine::Model* model);
+
     std::unique_ptr<EwanEngine::Sprite> sprite_;
     EwanEngine::WorldTransform spriteTransform_;
 
