@@ -6,6 +6,8 @@
 #include <mfreadwrite.h>
 #include <cstdint>
 #include <string>
+#include <vector>
+#include <atomic>
 
 #pragma comment(lib, "Mf.lib")
 #pragma comment(lib, "mfplat.lib")
@@ -66,7 +68,32 @@ namespace EwanEngine {
         /// <param name="soundData">再生対象となる読み込み済みのSoundData参照</param>
         void SoundPlayWave(const SoundData& soundData);
 
+        /// <summary>
+        /// 再生が完了したソースボイスを検出し、DestroyVoice()による解放を行います。
+        /// 毎フレーム（メインスレッドから）呼び出してください。
+        /// </summary>
+        void Update();
+
     private:
+        /// <summary>
+        /// ソースボイスの再生終了をメインスレッド側で検知するためのコールバック。
+        /// OnStreamEnd自体はXAudio2の内部（オーディオ）スレッドから呼ばれるため、
+        /// ここでDestroyVoice()を直接呼ぶことは禁止されている（デッドロックの危険）。
+        /// そのためフラグを立てるだけに留め、実際の破棄はUpdate()内で行う。
+        /// </summary>
+        struct VoiceCallback : public IXAudio2VoiceCallback {
+            IXAudio2SourceVoice* voice = nullptr;
+            std::atomic<bool> isFinished{ false };
+
+            void OnStreamEnd() noexcept override { isFinished = true; }
+            void OnVoiceProcessingPassEnd() noexcept override {}
+            void OnVoiceProcessingPassStart(UINT32) noexcept override {}
+            void OnBufferEnd(void*) noexcept override {}
+            void OnBufferStart(void*) noexcept override {}
+            void OnLoopEnd(void*) noexcept override {}
+            void OnVoiceError(void*, HRESULT) noexcept override {}
+        };
+
         // シングルトン設計のためコンストラクタ・デストラクタを隠蔽
         Audio() = default;
         ~Audio() = default;
@@ -83,6 +110,8 @@ namespace EwanEngine {
         static std::wstring ConvertString(const std::string& str);
 
         Microsoft::WRL::ComPtr<IXAudio2> xAudio2_; /// <summary>XAudio2 APIのコアインターフェースポインタ</summary>
-        IXAudio2MasteringVoice* masterVoice_ = nullptr; /// <summary>最終的なオーディオ出力先となるマスターボイス。Finalize時に自動解放</summary>
+        IXAudio2MasteringVoice* masterVoice_ = nullptr; /// <summary>最終的なオーディオ出力先となるマスターボイス。Finalize時に明示的解放</summary>
+
+        std::vector<VoiceCallback*> activeVoices_; /// <summary>再生中（破棄待ち）のソースボイスコールバック一覧</summary>
     };
 }

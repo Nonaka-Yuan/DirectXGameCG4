@@ -89,6 +89,8 @@ void GameScene::Initialize() {
 
 void GameScene::Update() {
 
+	Audio::GetInstance()->Update();
+
 #ifdef _DEBUG
 
 	if (input_->TriggerKey(DIK_F1)) {

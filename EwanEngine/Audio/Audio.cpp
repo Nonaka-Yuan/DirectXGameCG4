@@ -49,7 +49,23 @@ namespace EwanEngine {
 
     // オーディオシステムの終了処理
     void Audio::Finalize() {
-        // ComPtrの参照をリセット（マスターボイス等の関連リソースが先に安全に破棄されるようにする）
+        // 再生中に終了を迎えた場合に備え、残っているソースボイスを強制的に破棄
+        for (VoiceCallback* callback : activeVoices_) {
+            if (callback->voice) {
+                callback->voice->Stop(0);
+                callback->voice->DestroyVoice();
+            }
+            delete callback;
+        }
+        activeVoices_.clear();
+
+        // マスターボイスを明示的に破棄
+        if (masterVoice_) {
+            masterVoice_->DestroyVoice();
+            masterVoice_ = nullptr;
+        }
+
+        // ComPtrの参照をリセット（上記ボイス群を先に安全に破棄した後で解放する）
         xAudio2_.Reset();
 
         // MediaFoundationおよびCOMの終了手続き
@@ -160,9 +176,16 @@ namespace EwanEngine {
         HRESULT hr;
         IXAudio2SourceVoice* pSourceVoice = nullptr;
 
+        // 再生終了を検知するためのコールバックを生成（破棄はUpdate()側で行う）
+        VoiceCallback* callback = new VoiceCallback();
+
         // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
-        hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format);
+        hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format, 0,
+            XAUDIO2_DEFAULT_FREQ_RATIO, callback);
         assert(SUCCEEDED(hr));
+
+        callback->voice = pSourceVoice;
+        activeVoices_.push_back(callback);
 
         // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
@@ -172,6 +195,26 @@ namespace EwanEngine {
 
         // 再生用ボイスに音声バッファを送信し、即座に発音開始
         hr = pSourceVoice->SubmitSourceBuffer(&buf);
+        assert(SUCCEEDED(hr));
         hr = pSourceVoice->Start(0);
+        assert(SUCCEEDED(hr));
+    }
+
+    // 再生完了済みソースボイスの後始末（毎フレーム呼び出し）
+    void Audio::Update() {
+        for (size_t i = 0; i < activeVoices_.size(); ) {
+            VoiceCallback* callback = activeVoices_[i];
+            if (callback->isFinished) {
+                // メインスレッドからであればStop/DestroyVoiceの呼び出しは安全
+                callback->voice->DestroyVoice();
+                delete callback;
+
+                // 削除した要素を末尾と入れ替えて縮める（順序は問わないため高速なswap&pop）
+                activeVoices_[i] = activeVoices_.back();
+                activeVoices_.pop_back();
+            } else {
+                ++i;
+            }
+        }
     }
 } // namespace EwanEngine
