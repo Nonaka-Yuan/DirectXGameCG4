@@ -287,9 +287,10 @@ namespace EwanEngine {
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MyMath::MakeScaleMatrix(modelData.material.uvScale);
+		uvScale_ = modelData.material.uvScale; // 既存のOBJマテリアルのuvScaleを初期値として引き継ぐ
+		UpdateUVTransform();
 		materialData->environmentCoefficient = 0.0f;
 
 		// デフォルト環境マップテクスチャのロード
@@ -299,6 +300,35 @@ namespace EwanEngine {
 		// デフォルトカラーの初期化
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
+
+		// ★追加：マルチメッシュ・マルチマテリアル対応（メッシュが複数ある場合のみサブメッシュを構築）
+		if (modelData.subMeshes.size() > 1) {
+			subMeshes_.reserve(modelData.subMeshes.size());
+			for (const auto& subMeshData : modelData.subMeshes) {
+				SubMesh subMesh;
+				subMesh.indexOffset = subMeshData.indexOffset;
+				subMesh.indexCount = subMeshData.indexCount;
+
+				// サブメッシュ専用テクスチャの読み込み
+				if (subMeshData.material.textureFilePath.empty()) {
+					subMesh.textureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+				} else {
+					subMesh.textureHandle = TextureManager::GetInstance()->Load(subMeshData.material.textureFilePath);
+				}
+
+				// サブメッシュ専用マテリアル定数バッファ
+				subMesh.materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
+				subMesh.materialResource->Map(0, nullptr, reinterpret_cast<void**>(&subMesh.materialData));
+				subMesh.materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+				subMesh.materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
+				subMesh.materialData->shininess = 32.0f;
+				subMesh.uvScale = subMeshData.material.uvScale; // 既存マテリアルのuvScaleを初期値として引き継ぐ
+				subMesh.materialData->uvTransform = MyMath::MakeAffineMatrix(subMesh.uvScale, subMesh.uvRotate, subMesh.uvTranslate);
+				subMesh.materialData->environmentCoefficient = 0.0f;
+
+				subMeshes_.push_back(std::move(subMesh));
+			}
+		}
 	}
 
 	std::unique_ptr<Model> Model::CreateSphere(uint32_t textureHandle) {
@@ -328,22 +358,26 @@ namespace EwanEngine {
 		for (uint32_t latIndex = 0; latIndex < kSubdivision; ++latIndex) {
 			float lat = -pi / 2.0f + kLatEvery * latIndex;
 			for (uint32_t lonIndex = 0; lonIndex < kSubdivision; ++lonIndex) {
-				uint32_t lonIndexNext = (lonIndex + 1) % kSubdivision;
+				uint32_t lonIndexNext = (lonIndex + 1) % kSubdivision; // 位置(座標)用：巻き戻しでOK
 				float lon = lonIndex * kLonEvery;
 				float lonNext = lonIndexNext * kLonEvery;
 
-				auto makeVertex = [&](float la, float lo) {
+				// UV用のu座標は巻き戻さず、常に単調増加させる
+				float u0 = static_cast<float>(lonIndex) / kSubdivision;
+				float u1 = static_cast<float>(lonIndex + 1) / kSubdivision; // 最後の区画でも 1.0 になる
+
+				auto makeVertex = [&](float la, float lo, float u) {
 					VertexData v;
 					v.position = { std::cos(la) * std::cos(lo), std::sin(la), std::cos(la) * std::sin(lo), 1.0f };
 					v.normal = { v.position.x, v.position.y, v.position.z };
-					v.texcoord = { lo / (2.0f * pi), 1.0f - (la + pi / 2.0f) / pi };
+					v.texcoord = { u, 1.0f - (la + pi / 2.0f) / pi };
 					return v;
 					};
 
-				VertexData v0 = makeVertex(lat, lon);
-				VertexData v1 = makeVertex(lat + kLatEvery, lon);
-				VertexData v2 = makeVertex(lat, lonNext);
-				VertexData v3 = makeVertex(lat + kLatEvery, lonNext);
+				VertexData v0 = makeVertex(lat, lon, u0);
+				VertexData v1 = makeVertex(lat + kLatEvery, lon, u0);
+				VertexData v2 = makeVertex(lat, lonNext, u1);
+				VertexData v3 = makeVertex(lat + kLatEvery, lonNext, u1);
 
 				vertices.push_back(v0); vertices.push_back(v1); vertices.push_back(v2);
 				vertices.push_back(v1); vertices.push_back(v3); vertices.push_back(v2);
@@ -367,8 +401,14 @@ namespace EwanEngine {
 		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
-		materialData->uvTransform = MyMath::MakeIdentity4x4();
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
+		UpdateUVTransform();
+		materialData->environmentCoefficient = 0.0f;
+
+		static uint32_t defaultEnvironmentTextureHandle =
+			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
+
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -441,10 +481,12 @@ namespace EwanEngine {
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MakeIdentity4x4();
-
+		UpdateUVTransform();
+		static uint32_t defaultEnvironmentTextureHandle =
+			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 
@@ -507,9 +549,9 @@ namespace EwanEngine {
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData->enableLighting = true;
+		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		materialData->uvTransform = MakeIdentity4x4();
+		UpdateUVTransform();
 
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -759,7 +801,6 @@ namespace EwanEngine {
 
 		// 布か通常の3Dオブジェクトかでパイプラインを分ける
 		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
-
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
 
@@ -769,23 +810,21 @@ namespace EwanEngine {
 			dummyPointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 			dummyPointLight_->data->intensity = 0.0f;
 		}
-
 		if (!dummySpotLight_) {
 			dummySpotLight_ = std::make_unique<SpotLight>();
 			dummySpotLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 			dummySpotLight_->data->active = 0;
 		}
 
+
 		// スキニング有効時はCompute Skinningの出力バッファを、それ以外は標準の頂点バッファをセット
 		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
 		commandList->IASetVertexBuffers(0, 1, &vbv);
-
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
-		// 定数バッファ・記述子テーブルのセット
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+		// ★共通の定数バッファ（Transform/Light/Camera/ObjectColor/環境マップ）は
+		//   サブメッシュ間で共有するので、ループの外で1回だけセットする
 		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetConstBuffer()->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
 
 		// 平行光源の適用
 		DirectionalLight* lightToUse = directionalLight_ ? directionalLight_ : defaultDirectionalLight_;
@@ -800,27 +839,37 @@ namespace EwanEngine {
 
 		// 点光源の適用
 		PointLight* pointLight = pointLight_ ? pointLight_ : defaultPointLight_;
-		if (!pointLight) {
-			pointLight = dummyPointLight_.get();
-		}
+		if (!pointLight) pointLight = dummyPointLight_.get();
 		commandList->SetGraphicsRootConstantBufferView(6, pointLight->GetGPUVirtualAddress());
 
 		// スポットライトの適用
 		SpotLight* spotLightToUse = spotLight_ ? spotLight_ : defaultSpotLight_;
-		if (!spotLightToUse) {
-			spotLightToUse = dummySpotLight_.get();
-		}
+		if (!spotLightToUse) spotLightToUse = dummySpotLight_.get();
 		commandList->SetGraphicsRootConstantBufferView(7, spotLightToUse->GetGPUVirtualAddress());
 
-		// 環境マップ用SRVのバインド
 		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(8, envHandle);
 
-		// インデックスバッファの有無でDrawコールを分岐
-		if (indexCount_ > 0) {
-			commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+		if (!subMeshes_.empty()) {
+			// マルチメッシュ・マルチマテリアル：サブメッシュごとにマテリアル/テクスチャを切り替えて描画
+			// 呼び出し側が明示的に別テクスチャを渡した場合（textureHandle != textureHandle_）は全サブメッシュに強制適用
+			bool overrideTexture = (textureHandle != textureHandle_);
+			for (const auto& subMesh : subMeshes_) {
+				commandList->SetGraphicsRootConstantBufferView(0, subMesh.materialResource->GetGPUVirtualAddress());
+				uint32_t texToUse = overrideTexture ? textureHandle : subMesh.textureHandle;
+				commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(texToUse));
+				commandList->DrawIndexedInstanced(subMesh.indexCount, 1, subMesh.indexOffset, 0, 0);
+			}
 		} else {
-			commandList->DrawInstanced(vertexCount, 1, 0, 0);
+			// 従来通り：単一メッシュ・単一マテリアル
+			commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+			commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
+
+			if (indexCount_ > 0) {
+				commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+			} else {
+				commandList->DrawInstanced(vertexCount, 1, 0, 0);
+			}
 		}
 	}
 
@@ -838,15 +887,79 @@ namespace EwanEngine {
 		}
 	}
 
+	void Model::SetLightingMode(LightingMode mode) {
+		if (materialData) {
+			materialData->lightingMode = static_cast<int32_t>(mode);
+		}
+	}
+
 	void Model::SetEnvironmentCoefficient(float coefficient) {
 		if (materialData) {
 			materialData->environmentCoefficient = coefficient;
 		}
 	}
 
+	void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].textureHandle = textureHandle;
+		}
+	}
+
+	void Model::SetSubMeshShininess(size_t index, float shininess) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->shininess = shininess;
+		}
+	}
+
+	void Model::SetSubMeshLightingMode(size_t index, LightingMode mode) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->lightingMode = static_cast<int32_t>(mode);
+		}
+	}
+
+	void Model::SetSubMeshColor(size_t index, const MyMath::Vector4& color) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			subMeshes_[index].materialData->color = color;
+		}
+	}
+
+	void Model::SetSubMeshUVTranslate(size_t index, const MyMath::Vector3& translate) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvTranslate = translate;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::SetSubMeshUVScale(size_t index, const MyMath::Vector3& scale) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvScale = scale;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::SetSubMeshUVRotate(size_t index, const MyMath::Vector3& rotate) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvRotate = rotate;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::UpdateSubMeshUVTransform(size_t index) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			SubMesh& subMesh = subMeshes_[index];
+			subMesh.materialData->uvTransform = MyMath::MakeAffineMatrix(subMesh.uvScale, subMesh.uvRotate, subMesh.uvTranslate);
+		}
+	}
+
 	void Model::Finalize() {
 		dummyPointLight_.reset();
 		dummySpotLight_.reset();
+	}
+
+	void Model::UpdateUVTransform() {
+		if (materialData) {
+			materialData->uvTransform = MyMath::MakeAffineMatrix(uvScale_, uvRotate_, uvTranslate_);
+		}
 	}
 
 	void Model::UpdateClothPBD(float dt, const Vector3& gravity, const ClothWindField* windField,
@@ -1134,32 +1247,72 @@ namespace EwanEngine {
 		// メッシュデータのパース
 		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
 			aiMesh* mesh = scene->mMeshes[meshIndex];
-			assert(mesh->HasNormals());
-			assert(mesh->HasTextureCoords(0));
-			modelData.vertices.resize(mesh->mNumVertices);
+			bool hasUV = mesh->HasTextureCoords(0);
+			bool hasNormal = mesh->HasNormals();
 
-			// 頂点情報（座標、法線、テクスチャ座標）を右手系から左手系へ変換しつつ抽出
-			for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
-				aiVector3D& position = mesh->mVertices[vertexIndex];
-				aiVector3D& normal = mesh->mNormals[vertexIndex];
-				aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
-				modelData.vertices[vertexIndex].position = { -position.x, position.y, position.z, 1.0f };
-				modelData.vertices[vertexIndex].normal = { -normal.x, normal.y, normal.z };
-				modelData.vertices[vertexIndex].texcoord = { texcoord.x, texcoord.y };
+			if (!hasUV) {
+				OutputDebugStringA(("WARNING: mesh has no UV coordinates: " + std::string(mesh->mName.C_Str()) + "\n").c_str());
+			}
+			if (!hasNormal) {
+				OutputDebugStringA(("WARNING: mesh has no normals: " + std::string(mesh->mName.C_Str()) + "\n").c_str());
 			}
 
-			// インデックス情報（三角形面）の抽出
+			// このメッシュの頂点・インデックスが、連結後バッファのどこから始まるか記録
+			uint32_t vertexOffset = static_cast<uint32_t>(modelData.vertices.size());
+			uint32_t indexOffset = static_cast<uint32_t>(modelData.indices.size());
+
+			// 頂点情報を「push_back」で連結（★resize上書きバグの修正）
+			for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
+				aiVector3D& position = mesh->mVertices[vertexIndex];
+
+				ModelData::VertexData v;
+				v.position = { -position.x, position.y, position.z, 1.0f };
+
+				// 変更：法線がなければ上向き(0,1,0)などのデフォルト値
+				if (hasNormal) {
+					aiVector3D& normal = mesh->mNormals[vertexIndex];
+					v.normal = { -normal.x, normal.y, normal.z };
+				} else {
+					v.normal = { 0.0f, 1.0f, 0.0f };
+				}
+
+				// ★変更：UVがなければ(0,0)埋め
+				if (hasUV) {
+					aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
+					v.texcoord = { texcoord.x, texcoord.y };
+				} else {
+					v.texcoord = { 0.0f, 0.0f };
+				}
+
+				modelData.vertices.push_back(v);
+			}
+
+			// インデックス情報を連結（頂点オフセットを加算してグローバルインデックス化）
 			for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
 				aiFace& face = mesh->mFaces[faceIndex];
 				assert(face.mNumIndices == 3);
-
 				for (uint32_t element = 0; element < face.mNumIndices; ++element) {
-					uint32_t vertexIndex = face.mIndices[element];
-					modelData.indices.push_back(vertexIndex);
+					modelData.indices.push_back(vertexOffset + face.mIndices[element]);
 				}
 			}
 
-			// ボーン・スキンウェイト情報の抽出
+			// このメッシュのサブメッシュ情報（描画範囲）を登録
+			SubMeshData subMeshData;
+			subMeshData.indexOffset = indexOffset;
+			subMeshData.indexCount = static_cast<uint32_t>(modelData.indices.size()) - indexOffset;
+
+			// ★このメッシュが参照するマテリアルのテクスチャを個別に取得（最後の1つで上書きしない）
+			if (mesh->mMaterialIndex < scene->mNumMaterials) {
+				aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
+				if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
+					aiString texturePath;
+					material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
+					subMeshData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
+				}
+			}
+			modelData.subMeshes.push_back(subMeshData);
+
+			// ボーン・スキンウェイト情報の抽出（頂点オフセットを加算してグローバル化）
 			for (uint32_t boneIndex = 0; boneIndex < mesh->mNumBones; ++boneIndex) {
 				aiBone* bone = mesh->mBones[boneIndex];
 				std::string jointName = bone->mName.C_Str();
@@ -1169,23 +1322,24 @@ namespace EwanEngine {
 				aiVector3D scale, translate;
 				aiQuaternion rotation;
 				bindPoseMatrixAssimp.Decompose(scale, rotation, translate);
-				Matrix4x4 bindPoseMatrix = MakeAffineMatrix({ scale.x,scale.y,scale.z }, { rotation.x,-rotation.y,-rotation.z,rotation.w }, { -translate.x,translate.y,translate.z });
+				Matrix4x4 bindPoseMatrix = MakeAffineMatrix(
+					{ scale.x, scale.y, scale.z },
+					{ rotation.x, -rotation.y, -rotation.z, rotation.w },
+					{ -translate.x, translate.y, translate.z });
 				jointWeightData.inverseBindPoseMatrix = Inverse(bindPoseMatrix);
 
 				for (uint32_t weightIndex = 0; weightIndex < bone->mNumWeights; ++weightIndex) {
-					jointWeightData.vertexWeights.push_back({ bone->mWeights[weightIndex].mWeight,bone->mWeights[weightIndex].mVertexId });
+					jointWeightData.vertexWeights.push_back({
+						bone->mWeights[weightIndex].mWeight,
+						vertexOffset + bone->mWeights[weightIndex].mVertexId // ★オフセット加算
+						});
 				}
 			}
 		}
 
-		// マテリアル情報のパース（ディフューズテクスチャパスの抽出）
-		for (uint32_t materialIndex = 0; materialIndex < scene->mNumMaterials; ++materialIndex) {
-			aiMaterial* material = scene->mMaterials[materialIndex];
-			if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
-				aiString texturePath;
-				material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
-				modelData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
-			}
+		// 後方互換：既存コードがmodelData.materialを直接見ている箇所のためにsubMeshes[0]を反映
+		if (!modelData.subMeshes.empty()) {
+			modelData.material = modelData.subMeshes[0].material;
 		}
 
 		// ルートノード木の構築

@@ -24,6 +24,38 @@ private:
     EwanEngine::WorldTransform worldTransform_;
     EwanEngine::Model* model_ = nullptr;
 
+    std::unique_ptr<EwanEngine::Model> sphereModel_;
+    EwanEngine::WorldTransform sphereTransform_;
+
+    std::unique_ptr<EwanEngine::Model> teapotModel_;
+    EwanEngine::WorldTransform teapotTransform_;
+
+    std::unique_ptr<EwanEngine::Model> multiMeshModel_;
+    std::unique_ptr<EwanEngine::Model> multiMaterialModel_;
+    std::unique_ptr<EwanEngine::Model> suzanneModel_;
+    std::unique_ptr<EwanEngine::Model> bunnyModel_;
+
+    EwanEngine::WorldTransform slotTransform1_;
+    EwanEngine::WorldTransform slotTransform2_;
+    int slotModelIndex1_ = 0; // ImGuiコンボの選択インデックス
+    int slotModelIndex2_ = 0;
+
+    // インデックスから対応するModelポインタを取得するヘルパー
+    EwanEngine::Model* GetModelBySlotIndex(int index) const;
+
+    // 指定モデルのマテリアル編集UIを描画する共通ヘルパー
+    void DrawMaterialEditor(const std::string& label, EwanEngine::Model* model);
+
+    bool IsPadButtonTriggered(WORD button, int32_t padIndex = 0) const;
+
+    EwanEngine::Audio::SoundData padBubbleSE_{};
+    EwanEngine::Audio::SoundData padDesideSE_{};
+    EwanEngine::Audio::SoundData padPiyoSE_{};
+    EwanEngine::Audio::SoundData padDoSE_{};
+
+    std::unique_ptr<EwanEngine::Sprite> sprite_;
+    EwanEngine::WorldTransform spriteTransform_;
+
     EwanEngine::BodyPartsManager bodyPartsManager_;
     EwanEngine::KeyframeAnimator keyframeAnimator_;
 
@@ -43,9 +75,8 @@ private:
     std::unique_ptr<EwanEngine::Particle2D> windParticleEffect_;
     EwanEngine::Particle2D::Emitter windEmitter_;
 
-    // GPU Particle 動作確認用（Compute Shader更新はまだ未実装）
+    // GPU Particle 動作確認用
     std::unique_ptr<EwanEngine::GPUParticle> gpuParticleTest_;
-
 
     EwanEngine::Input* input_ = nullptr;
     EwanEngine::ObjectColor color_;

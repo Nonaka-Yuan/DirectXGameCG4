@@ -75,6 +75,7 @@ namespace EwanEngine {
 		struct PerFrame {
 			float time;
 			float deltaTime;
+			uint32_t emitCount = 0;
 		};
 
 		// b0(PS) : Material（描画確認用に最低限だけ用意）

@@ -56,32 +56,43 @@ struct PerFrame
 {
     float time;
     float deltaTime;
+    // 射出(Emit)が実際に発生するたびに+1される通し番号。乱数seedのベースに使う。
+    // (以前はtimeを2乗してseedにしていたため、時間経過でfloat32の精度が落ち、
+    //  連続フレームでseedがほぼ変化しなくなって乱数が固定化する不具合があった)
+    uint emitCount;
 };
 ConstantBuffer<PerFrame> gPerFrame : register(b1);
 
-// 3Dベクトルから3Dベクトルの疑似乱数を生成する関数
-float3 rand3dTo3d(float3 value)
+// ---- PCGハッシュベースの疑似乱数 ----
+// sin()/frac()ベースの乱数はfloatの精度に依存しており、入力(seed)が大きくなると
+// 精度が劣化して出力がほぼ固定値になってしまう問題があった。
+// 整数のビット演算のみで完結するPCGハッシュは、入力がuint32の範囲でオーバーフロー
+// してもmod 2^32でラップするだけで破綻せず、常に一様な分布を保つ。
+uint PcgHash(uint input)
 {
-    return frac(sin(float3(
-        dot(value, float3(127.1, 311.7, 74.7)),
-        dot(value, float3(269.5, 183.3, 246.1)),
-        dot(value, float3(113.5, 271.9, 124.6))
-    )) * 43758.5453123);
+    uint state = input * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+// 上位24bitを使って[0, 1)にマッピングする（float32の仮数部でちょうど正確に表現できる範囲）
+float HashToFloat01(uint h)
+{
+    return (h & 0x00FFFFFFu) / 16777216.0f;
 }
 
 class RandomGenerator
 {
-    float3 seed;
-    float3 Generate3d()
-    {
-        seed = rand3dTo3d(seed);
-        return seed;
-    }
+    uint state;
+
     float Generate1d()
     {
-        float result = rand3dTo3d(seed).x;
-        seed.x = result;
-        return result;
+        state = PcgHash(state);
+        return HashToFloat01(state);
+    }
+    float3 Generate3d()
+    {
+        return float3(Generate1d(), Generate1d(), Generate1d());
     }
     // 0〜1の乱数を[minValue, maxValue]の範囲にマッピングする
     float3 GenerateRange3d(float3 minValue, float3 maxValue)
@@ -114,7 +125,9 @@ void main(uint3 DTid : SV_DispatchThreadID)
     if (gEmitter.emit != 0)
     { // 射出許可が出たので射出
         RandomGenerator generator;
-        generator.seed = (DTid + gPerFrame.time) * gPerFrame.time;
+        // emitCountは射出のたびにしか増えない整数なので、timeのように大きくなり続けても
+        // 精度が劣化することはない。DTid.xも混ぜて複数スレッド化した場合にも備えている。
+        generator.state = gEmitter.count * 9781u + gPerFrame.emitCount * 747796405u + DTid.x * 6271u + 1u;
 
         for (uint countIndex = 0; countIndex < gEmitter.count; ++countIndex)
         {

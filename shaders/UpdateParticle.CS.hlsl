@@ -25,6 +25,10 @@ struct PerFrame
 {
     float time;
     float deltaTime;
+    // EmitParticle.CS側の乱数seedに使う射出通し番号。
+    // このシェーダーでは使わないが、EmitParticle.CSとcbufferレイアウトを
+    // 一致させるためにフィールドだけ揃えておく。
+    uint emitCount;
 };
 ConstantBuffer<PerFrame> gPerFrame : register(b1);
 

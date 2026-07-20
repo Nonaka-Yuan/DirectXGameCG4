@@ -89,6 +89,8 @@ void GameScene::Initialize() {
 
 void GameScene::Update() {
 
+	Audio::GetInstance()->Update();
+
 #ifdef _DEBUG
 
 	if (input_->TriggerKey(DIK_F1)) {
@@ -150,17 +152,17 @@ void GameScene::Update() {
 
 	ImGui::End();
 
-	ImGui::Begin("Material Debug");
-	if (ImGui::CollapsingHeader("Player Material")) {
-		// 現在の shininess を取得
-		float shininess = playerModel_->GetShininess();
+	//ImGui::Begin("Material Debug");
+	//if (ImGui::CollapsingHeader("Player Material")) {
+	//	// 現在の shininess を取得
+	//	float shininess = playerModel_->GetShininess();
 
-		// スライダーで 0.0 ~ 128.0 まで動かせるようにする
-		if (ImGui::SliderFloat("Shininess", &shininess, 0.0f, 50.0f)) {
-			playerModel_->SetShininess(shininess);
-		}
-	}
-	ImGui::End();
+	//	// スライダーで 0.0 ~ 128.0 まで動かせるようにする
+	//	if (ImGui::SliderFloat("Shininess", &shininess, 0.0f, 50.0f)) {
+	//		playerModel_->SetShininess(shininess);
+	//	}
+	//}
+	//ImGui::End();
 
 #endif
 
@@ -192,7 +194,7 @@ void GameScene::Draw() {
 	// 3Dモデル描画前処理
 	Model::PreDraw();
 
-	/*skybox_->Draw(camera_);*/
+	skybox_->Draw(camera_);
 	/*skyDome_->Draw(camera_);*/
 
 	// プレイヤー描画
@@ -211,7 +213,7 @@ void GameScene::Draw() {
 #endif
 
 	Model::PreDraw();
-	AxisIndicator::GetInstance()->Draw();
+	/*AxisIndicator::GetInstance()->Draw();*/
 	Model::PostDraw();
 
 }
