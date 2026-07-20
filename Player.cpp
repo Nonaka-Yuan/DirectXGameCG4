@@ -296,7 +296,7 @@ void Player::Update() {
 	}
 
 	if (ImGui::TreeNode("Model Slot 1")) {
-		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny"};
+		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny" };
 		ImGui::Combo("Model", &slotModelIndex1_, kModelNames, IM_ARRAYSIZE(kModelNames));
 
 		ImGui::DragFloat3("Translate", &slotTransform1_.translation_.x, 0.1f);
@@ -310,7 +310,7 @@ void Player::Update() {
 
 	// スロット2
 	if (ImGui::TreeNode("Model Slot 2")) {
-		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny"};
+		static const char* kModelNames[] = { "None", "Sphere", "Teapot", "MultiMesh", "MultiMaterial", "Suzanne","Bunny" };
 		ImGui::Combo("Model", &slotModelIndex2_, kModelNames, IM_ARRAYSIZE(kModelNames));
 
 		ImGui::DragFloat3("Translate", &slotTransform2_.translation_.x, 0.1f);
@@ -376,10 +376,10 @@ void Player::Draw(const Camera& camera) {
 			clothModel_->Draw(clothWorldTransform_, camera/*,uvCheckerHandle_*/);
 		}
 		clothModel_->DrawWireframe(clothWorldTransform_, clothSimData_.drawWireStruct, clothSimData_.drawWireShear, clothSimData_.drawWireBend);
-	
 
-	    auto matrixProvider = [this](const std::string& name) { return GetPartWorldMatrix(name); };
-	    ClothUtility::DrawDebugPrimitives(clothModel_.get(), clothWorldTransform_, clothSimData_, clothColliderData_, matrixProvider);
+
+		auto matrixProvider = [this](const std::string& name) { return GetPartWorldMatrix(name); };
+		ClothUtility::DrawDebugPrimitives(clothModel_.get(), clothWorldTransform_, clothSimData_, clothColliderData_, matrixProvider);
 	}
 
 
@@ -408,7 +408,7 @@ void Player::DrawParticle(const Camera& camera) {
 		 particleEffect_->Draw(camera);
 	 }*/
 
-	// GPU Particle 動作確認用の描画
+	 // GPU Particle 動作確認用の描画
 	if (gpuParticleTest_) {
 		gpuParticleTest_->Draw(camera);
 	}
@@ -481,7 +481,7 @@ void Player::DrawMaterialEditor(const std::string& label, EwanEngine::Model* mod
 				std::string subLabel = "SubMesh " + std::to_string(i);
 				ImGui::PushID(static_cast<int>(i));
 
-				int currentMode = static_cast<int>(model->GetSubMeshLightingMode(i)); 
+				int currentMode = static_cast<int>(model->GetSubMeshLightingMode(i));
 				if (ImGui::Combo("Lighting Mode", &currentMode, kLightingModeNames, IM_ARRAYSIZE(kLightingModeNames))) {
 					model->SetSubMeshLightingMode(i, static_cast<Model::LightingMode>(currentMode));
 				}
@@ -496,17 +496,39 @@ void Player::DrawMaterialEditor(const std::string& label, EwanEngine::Model* mod
 			}
 		}
 
-		MyMath::Vector3 uvTranslate = model->GetUVTranslate();
-		if (ImGui::DragFloat3("UV Translate", &uvTranslate.x, 0.01f)) {
-			model->SetUVTranslate(uvTranslate);
-		}
-		MyMath::Vector3 uvScale = model->GetUVScale();
-		if (ImGui::DragFloat3("UV Scale", &uvScale.x, 0.01f)) {
-			model->SetUVScale(uvScale);
-		}
-		MyMath::Vector3 uvRotate = model->GetUVRotate();
-		if (ImGui::DragFloat3("UV Rotate", &uvRotate.x, 0.01f)) {
-			model->SetUVRotate(uvRotate);
+		if (model->GetSubMeshCount() > 1) {
+			// マルチメッシュ／マルチマテリアルモデル: サブメッシュごとに編集
+			for (size_t i = 0; i < model->GetSubMeshCount(); ++i) {
+				ImGui::PushID(static_cast<int>(i + 1000)); // Lighting ModeループとのID衝突を避ける
+
+				MyMath::Vector3 uvTranslate = model->GetSubMeshUVTranslate(i);
+				if (ImGui::DragFloat3("UV Translate", &uvTranslate.x, 0.01f)) {
+					model->SetSubMeshUVTranslate(i, uvTranslate);
+				}
+				MyMath::Vector3 uvScale = model->GetSubMeshUVScale(i);
+				if (ImGui::DragFloat3("UV Scale", &uvScale.x, 0.01f)) {
+					model->SetSubMeshUVScale(i, uvScale);
+				}
+				MyMath::Vector3 uvRotate = model->GetSubMeshUVRotate(i);
+				if (ImGui::DragFloat3("UV Rotate", &uvRotate.x, 0.01f)) {
+					model->SetSubMeshUVRotate(i, uvRotate);
+				}
+
+				ImGui::PopID();
+			}
+		} else {
+			MyMath::Vector3 uvTranslate = model->GetUVTranslate();
+			if (ImGui::DragFloat3("UV Translate", &uvTranslate.x, 0.01f)) {
+				model->SetUVTranslate(uvTranslate);
+			}
+			MyMath::Vector3 uvScale = model->GetUVScale();
+			if (ImGui::DragFloat3("UV Scale", &uvScale.x, 0.01f)) {
+				model->SetUVScale(uvScale);
+			}
+			MyMath::Vector3 uvRotate = model->GetUVRotate();
+			if (ImGui::DragFloat3("UV Rotate", &uvRotate.x, 0.01f)) {
+				model->SetUVRotate(uvRotate);
+			}
 		}
 
 		ImGui::TreePop();

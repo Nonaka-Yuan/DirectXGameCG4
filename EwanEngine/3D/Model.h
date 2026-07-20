@@ -182,6 +182,11 @@ namespace EwanEngine {
 			uint32_t textureHandle = 0;
 			Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
 			Material* materialData = nullptr;
+
+			// サブメッシュ単位のUVパラメータ（materialData->uvTransformの再計算元）
+			MyMath::Vector3 uvTranslate = { 0.0f, 0.0f, 0.0f };
+			MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
+			MyMath::Vector3 uvRotate = { 0.0f, 0.0f, 0.0f };
 		};
 
 		/// <summary>
@@ -436,6 +441,21 @@ namespace EwanEngine {
 				: LightingMode::kNone;
 		}
 
+		// サブメッシュ単位のUV設定
+		void SetSubMeshUVTranslate(size_t index, const MyMath::Vector3& translate);
+		void SetSubMeshUVScale(size_t index, const MyMath::Vector3& scale);
+		void SetSubMeshUVRotate(size_t index, const MyMath::Vector3& rotate);
+
+		MyMath::Vector3 GetSubMeshUVTranslate(size_t index) const {
+			return index < subMeshes_.size() ? subMeshes_[index].uvTranslate : MyMath::Vector3{ 0.0f, 0.0f, 0.0f };
+		}
+		MyMath::Vector3 GetSubMeshUVScale(size_t index) const {
+			return index < subMeshes_.size() ? subMeshes_[index].uvScale : MyMath::Vector3{ 1.0f, 1.0f, 1.0f };
+		}
+		MyMath::Vector3 GetSubMeshUVRotate(size_t index) const {
+			return index < subMeshes_.size() ? subMeshes_[index].uvRotate : MyMath::Vector3{ 0.0f, 0.0f, 0.0f };
+		}
+
 		/// <summary>
 		/// マテリアルのベースカラー（RGBA）を取得します。
 		/// </summary>
@@ -545,6 +565,9 @@ namespace EwanEngine {
 
 		// uvTranslate_/uvScale_/uvRotate_ から materialData->uvTransform を再計算する
 		void UpdateUVTransform();
+
+		// サブメッシュのuvTranslate/uvScale/uvRotate から subMeshes_[index].materialData->uvTransform を再計算する
+		void UpdateSubMeshUVTransform(size_t index);
 
 		std::vector<SubMesh> subMeshes_;
 

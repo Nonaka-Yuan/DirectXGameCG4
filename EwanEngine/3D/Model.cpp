@@ -322,7 +322,8 @@ namespace EwanEngine {
 				subMesh.materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 				subMesh.materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 				subMesh.materialData->shininess = 32.0f;
-				subMesh.materialData->uvTransform = MyMath::MakeIdentity4x4();
+				subMesh.uvScale = subMeshData.material.uvScale; // 既存マテリアルのuvScaleを初期値として引き継ぐ
+				subMesh.materialData->uvTransform = MyMath::MakeAffineMatrix(subMesh.uvScale, subMesh.uvRotate, subMesh.uvTranslate);
 				subMesh.materialData->environmentCoefficient = 0.0f;
 
 				subMeshes_.push_back(std::move(subMesh));
@@ -919,6 +920,34 @@ namespace EwanEngine {
 	void Model::SetSubMeshColor(size_t index, const MyMath::Vector4& color) {
 		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
 			subMeshes_[index].materialData->color = color;
+		}
+	}
+
+	void Model::SetSubMeshUVTranslate(size_t index, const MyMath::Vector3& translate) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvTranslate = translate;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::SetSubMeshUVScale(size_t index, const MyMath::Vector3& scale) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvScale = scale;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::SetSubMeshUVRotate(size_t index, const MyMath::Vector3& rotate) {
+		if (index < subMeshes_.size()) {
+			subMeshes_[index].uvRotate = rotate;
+			UpdateSubMeshUVTransform(index);
+		}
+	}
+
+	void Model::UpdateSubMeshUVTransform(size_t index) {
+		if (index < subMeshes_.size() && subMeshes_[index].materialData) {
+			SubMesh& subMesh = subMeshes_[index];
+			subMesh.materialData->uvTransform = MyMath::MakeAffineMatrix(subMesh.uvScale, subMesh.uvRotate, subMesh.uvTranslate);
 		}
 	}
 
