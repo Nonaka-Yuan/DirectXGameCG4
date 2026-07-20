@@ -430,6 +430,12 @@ namespace EwanEngine {
 		void SetSubMeshLightingMode(size_t index, LightingMode mode);
 		void SetSubMeshColor(size_t index, const MyMath::Vector4& color);
 
+		LightingMode GetSubMeshLightingMode(size_t index) const {
+			return (index < subMeshes_.size() && subMeshes_[index].materialData)
+				? static_cast<LightingMode>(subMeshes_[index].materialData->lightingMode)
+				: LightingMode::kNone;
+		}
+
 		/// <summary>
 		/// マテリアルのベースカラー（RGBA）を取得します。
 		/// </summary>

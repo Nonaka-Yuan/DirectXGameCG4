@@ -475,9 +475,25 @@ void Player::DrawMaterialEditor(const std::string& label, EwanEngine::Model* mod
 
 		// ライティングモードの切り替え
 		static const char* kLightingModeNames[] = { "None", "Lambert", "Half Lambert" };
-		int currentMode = static_cast<int>(model->GetLightingMode());
-		if (ImGui::Combo("Lighting Mode", &currentMode, kLightingModeNames, IM_ARRAYSIZE(kLightingModeNames))) {
-			model->SetLightingMode(static_cast<Model::LightingMode>(currentMode));
+		if (model->GetSubMeshCount() > 1) {
+			// マルチメッシュ／マルチマテリアルモデル: サブメッシュごとに編集
+			for (size_t i = 0; i < model->GetSubMeshCount(); ++i) {
+				std::string subLabel = "SubMesh " + std::to_string(i);
+				ImGui::PushID(static_cast<int>(i));
+
+				int currentMode = static_cast<int>(model->GetSubMeshLightingMode(i)); 
+				if (ImGui::Combo("Lighting Mode", &currentMode, kLightingModeNames, IM_ARRAYSIZE(kLightingModeNames))) {
+					model->SetSubMeshLightingMode(i, static_cast<Model::LightingMode>(currentMode));
+				}
+
+				ImGui::PopID();
+			}
+		} else {
+
+			int currentMode = static_cast<int>(model->GetLightingMode());
+			if (ImGui::Combo("Lighting Mode", &currentMode, kLightingModeNames, IM_ARRAYSIZE(kLightingModeNames))) {
+				model->SetLightingMode(static_cast<Model::LightingMode>(currentMode));
+			}
 		}
 
 		MyMath::Vector3 uvTranslate = model->GetUVTranslate();
