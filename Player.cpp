@@ -409,9 +409,9 @@ void Player::DrawParticle(const Camera& camera) {
 	 }*/
 
 	 // GPU Particle 動作確認用の描画
-	/*if (gpuParticleTest_) {
+	if (gpuParticleTest_) {
 		gpuParticleTest_->Draw(camera);
-	}*/
+	}
 
 	if (sprite_) {
 		sprite_->Draw(uvCheckerHandle_);

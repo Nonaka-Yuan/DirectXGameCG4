@@ -150,6 +150,7 @@ namespace EwanEngine {
 
 		perFrameData_->time = 0.0f;
 		perFrameData_->deltaTime = kDeltaTime;
+		perFrameData_->emitCount = 0;
 	}
 
 	void GPUParticle::CreateFreeListResources() {
@@ -398,6 +399,9 @@ namespace EwanEngine {
 		}
 
 		UpdateEmitterData();
+		if (emitterData_ != nullptr && emitterData_->emit != 0 && perFrameData_ != nullptr) {
+			perFrameData_->emitCount += 1;
+		}
 		DispatchParticleComputeShaders();
 	}
 
