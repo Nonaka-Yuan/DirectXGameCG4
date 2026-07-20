@@ -152,7 +152,7 @@ void GameScene::Update() {
 
 	ImGui::End();
 
-	ImGui::Begin("Material Debug");
+	//ImGui::Begin("Material Debug");
 	//if (ImGui::CollapsingHeader("Player Material")) {
 	//	// 現在の shininess を取得
 	//	float shininess = playerModel_->GetShininess();
@@ -162,7 +162,7 @@ void GameScene::Update() {
 	//		playerModel_->SetShininess(shininess);
 	//	}
 	//}
-	ImGui::End();
+	//ImGui::End();
 
 #endif
 
