@@ -1,6 +1,7 @@
 #include "SpotLight.h"
 #include <cassert>
 #include <cmath>
+#include <numbers>
 
 namespace EwanEngine {
 	// クラスの初期化処理
@@ -35,8 +36,8 @@ namespace EwanEngine {
 		data->decay = 2.0f;
 
 		// 角度の初期値（シェーダー側での計算負荷削減のため、コサイン値に変換して渡す）
-		data->cosAngle = std::cos(3.141592654f / 6.0f); // 30度
-		data->cosFalloffStart = std::cos(3.141592654f / 9.0f); // 20度
+		data->cosAngle = std::cos(std::numbers::pi_v<float> / 6.0f); // 30度
+		data->cosFalloffStart = std::cos(std::numbers::pi_v<float> / 9.0f); // 20度
 		data->active = 1; // デフォルトで有効
 	}
 

@@ -3,6 +3,7 @@
 #include <d3d12.h>
 #include <wrl.h>
 #include <type_traits>
+#include <numbers>
 
 namespace EwanEngine {
 	/// <summary>
@@ -37,7 +38,7 @@ namespace EwanEngine {
 		/// <summary>
 		/// 垂直方向の視野角（ラジアン）
 		/// </summary>
-		float fovAngleY = 45.0f * 3.141592654f / 180.0f;
+		float fovAngleY = 45.0f * std::numbers::pi_v<float> / 180.0f;
 
 		/// <summary>
 		/// ビューポートのアスペクト比（デフォルトは 1280 / 720 = 16 / 9）

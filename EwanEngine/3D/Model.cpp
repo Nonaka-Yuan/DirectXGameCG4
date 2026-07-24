@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring> 
 #include <algorithm> 
+#include <numbers>
 
 using namespace MyMath;
 
@@ -348,7 +349,7 @@ namespace EwanEngine {
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
 		const uint32_t kSubdivision = 16;
-		const float pi = 3.1415926535f;
+		const float pi = std::numbers::pi_v<float>;
 		const float kLonEvery = 2.0f * pi / kSubdivision;
 		const float kLatEvery = pi / kSubdivision;
 

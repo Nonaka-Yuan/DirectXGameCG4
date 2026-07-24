@@ -145,8 +145,8 @@ void GameScene::Update() {
 		isAngleChanged |= ImGui::SliderFloat("Spot Falloff (Inner)", &falloffDegree, 0.0f, angleDegree);
 
 		if (isAngleChanged) {
-			spotLight_->data->cosAngle = std::cos(angleDegree * (3.141592654f / 180.0f));
-			spotLight_->data->cosFalloffStart = std::cos(falloffDegree * (3.141592654f / 180.0f));
+			spotLight_->data->cosAngle = std::cos(angleDegree * (std::numbers::pi_v<float> / 180.0f));
+			spotLight_->data->cosFalloffStart = std::cos(falloffDegree * (std::numbers::pi_v<float> / 180.0f));
 		}
 	}
 
