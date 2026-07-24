@@ -121,7 +121,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp" />
     <ClCompile Include="EwanEngine\3D\SpotLight.cpp" />
     <ClCompile Include="EwanEngine\3D\WorldTransform.cpp" />
-    <ClCompile Include="EwanEngine\Animation\Animatior.cpp" />
+    <ClCompile Include="EwanEngine\Animation\Animator.cpp" />
     <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp" />
     <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp" />
     <ClCompile Include="EwanEngine\Animation\Skeleton.cpp" />
@@ -184,7 +184,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h" />
     <ClInclude Include="EwanEngine\3D\SpotLight.h" />
     <ClInclude Include="EwanEngine\3D\WorldTransform.h" />
-    <ClInclude Include="EwanEngine\Animation\Animatior.h" />
+    <ClInclude Include="EwanEngine\Animation\Animator.h" />
     <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h" />
     <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h" />
     <ClInclude Include="EwanEngine\Animation\Skeleton.h" />

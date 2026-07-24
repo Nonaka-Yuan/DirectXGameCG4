@@ -1,7 +1,7 @@
 #pragma once
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
-#include "Animation/Animatior.h"
+#include "Animation/Animator.h"
 #include "Animation/Skeleton.h"
 #include <d3d12.h>
 #include <wrl.h>

@@ -1,6 +1,6 @@
 #include "Skeleton.h"
 #include "3D/Model.h"
-#include "Animation/Animatior.h" 
+#include "Animation/Animator.h" 
 #include <cassert>
 
 namespace EwanEngine {
