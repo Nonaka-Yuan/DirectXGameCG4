@@ -64,30 +64,42 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		gameScene->Update();
 
+#ifdef _DEBUG
+
+
+
+		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+
+		// --- ゲーム画面を表示するビューポートウィンドウ ---
+		ImVec2 viewportSize;
+		ImGui::Begin("Game");
+		{
+			viewportSize = ImGui::GetContentRegionAvail();
+			ImTextureID texId = (ImTextureID)dxCommon->GetSurfaceSRV().ptr;
+			ImGui::Image(texId, viewportSize);
+		}
+		ImGui::End();
+
+#endif 
+
 		imGuiManager->End();
 
 		///=== 描画処理 ===///
-	   // -------------------------------------------------
-	   // Offscreenに「背景のスナップショット」を撮る
-	   // -------------------------------------------------
+		// -------------------------------------------------
+		// シーン全部をOffscreenへ描画
+		// -------------------------------------------------
 		dxCommon->PreDrawToOffscreen();
 
-		Sprite::PreDraw();
-
-		// 背景となるスプライトを描画
-
-		Sprite::PostDraw();
+		gameScene->Draw();  
 
 		dxCommon->PostDrawToOffscreen();
 
 		// -------------------------------------------------
-		// 本番画面（スワップチェーン）への描画
+		// 本番画面（スワップチェーン）にはImGuiだけ描画
 		// -------------------------------------------------
 		dxCommon->PreDraw();
 
-		gameScene->Draw();
-
-		imGuiManager->Draw();
+		imGuiManager->Draw();  
 
 		dxCommon->PostDraw();
 	}

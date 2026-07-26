@@ -39,6 +39,7 @@ namespace EwanEngine {
 
 		// 5. フォントテクスチャのビルド
 		ImGuiIO& io = ImGui::GetIO();
+		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 		io.Fonts->Build();
 #endif
 	}
