@@ -85,23 +85,31 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		imGuiManager->End();
 
 		///=== 描画処理 ===///
+#ifdef USE_IMGUI
 		// -------------------------------------------------
-		// シーン全部をOffscreenへ描画
+		// [Debug] シーン全部をOffscreenへ描画 → ImGui::Imageで表示
 		// -------------------------------------------------
 		dxCommon->PreDrawToOffscreen();
 
-		gameScene->Draw();  
+		gameScene->Draw();
 
 		dxCommon->PostDrawToOffscreen();
 
+		dxCommon->PreDraw();
+
+		imGuiManager->Draw();
+
+		dxCommon->PostDraw();
+#else
 		// -------------------------------------------------
-		// 本番画面（スワップチェーン）にはImGuiだけ描画
+		// [Release] 今まで通り、直接バックバッファへ描画
 		// -------------------------------------------------
 		dxCommon->PreDraw();
 
-		imGuiManager->Draw();  
+		gameScene->Draw();
 
 		dxCommon->PostDraw();
+#endif
 	}
 
 	dxCommon->WaitForGPU();
