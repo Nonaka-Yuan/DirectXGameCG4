@@ -35,8 +35,8 @@
 #include "EwanEngine\Graphics\ComputePipeline.h"
 
 namespace EwanEngine {
-	const int32_t kClientWidth = 1280;
-	const int32_t kClientHeight = 720;
+	const int32_t kClientWidth = 1920;
+	const int32_t kClientHeight = 1080;
 
 	void Initialize(const wchar_t* title = L"LE2A_20_ノナカ_ユアン", int32_t width = kClientWidth, int32_t height = kClientHeight);
 

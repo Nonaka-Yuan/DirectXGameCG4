@@ -14,11 +14,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// ===============================
 	// 1. エンジン初期化
 	// ===============================
-	Initialize(L"CG2", 1280, 720);
+	Initialize(L"CG2", 1920, 1080);
 
 	// DirectX基盤の初期化
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 	WinApp* winApp = WinApp::GetInstance();
+
+	// 起動時に自動でボーダーレスフルスクリーン化
+	winApp->ToggleFullscreen();
 
 	// ImGuiの初期化
 	ImGuiManager* imGuiManager = ImGuiManager::GetInstance();

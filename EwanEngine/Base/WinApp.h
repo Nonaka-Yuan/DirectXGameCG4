@@ -66,8 +66,8 @@ namespace EwanEngine {
 		HINSTANCE GetHinstance() const { return wc_.hInstance; }
 
 		// 標準解像度定数
-		static const int kWindowWidth = 1280;  // 標準横幅
-		static const int kWindowHeight = 720;  // 標準縦幅
+		static const int kWindowWidth = 1920;  // 標準横幅
+		static const int kWindowHeight = 1080;  // 標準縦幅
 
 	private:
 		// シングルトン運用のための隠蔽

@@ -1,7 +1,51 @@
 #include "ImGuiManager.h"
 #include "Base/WinApp.h"
+#include <vector>
 
 namespace EwanEngine {
+
+#ifdef USE_IMGUI
+	namespace {
+		// ImGuiバックエンドのコールバックは素の関数ポインタなので、
+		// SRVヒープの割り当て状態はここ（無名名前空間）で保持する。
+		DirectXCommon* g_srvAllocDxCommon = nullptr;
+		bool g_srvSlot0Used = false;              // ヒープ先頭(0番)はImGui用の予約枠
+		std::vector<uint32_t> g_srvFreeIndices;   // 解放されたスロットの再利用プール
+
+		// CPUハンドルからSRVヒープのインデックスを逆算する
+		uint32_t SrvIndexFromCPUHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) {
+			const SIZE_T start = g_srvAllocDxCommon->GetSrvCPUHandle(0).ptr;
+			const UINT stride = g_srvAllocDxCommon->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+			return static_cast<uint32_t>((handle.ptr - start) / stride);
+		}
+
+		// ImGuiがテクスチャ（フォントアトラス等）を作る際に呼ぶディスクリプタ確保処理
+		void ImGuiSrvDescriptorAlloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* outCpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* outGpuHandle) {
+			uint32_t index = 0;
+			if (!g_srvSlot0Used) {
+				index = 0;
+				g_srvSlot0Used = true;
+			} else if (!g_srvFreeIndices.empty()) {
+				index = g_srvFreeIndices.back();
+				g_srvFreeIndices.pop_back();
+			} else {
+				index = g_srvAllocDxCommon->AllocateSrvIndex();
+			}
+			*outCpuHandle = g_srvAllocDxCommon->GetSrvCPUHandle(index);
+			*outGpuHandle = g_srvAllocDxCommon->GetSrvGPUHandle(index);
+		}
+
+		// ImGuiがテクスチャを破棄する際に呼ぶディスクリプタ解放処理
+		void ImGuiSrvDescriptorFree(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE) {
+			const uint32_t index = SrvIndexFromCPUHandle(cpuHandle);
+			if (index == 0) {
+				g_srvSlot0Used = false;
+			} else {
+				g_srvFreeIndices.push_back(index);
+			}
+		}
+	}
+#endif
 
 	// インスタンスの取得
 	ImGuiManager* ImGuiManager::GetInstance() {
@@ -26,21 +70,31 @@ namespace EwanEngine {
 		ImGui_ImplWin32_Init(WinApp::GetInstance()->GetHwnd());
 
 		// 4. DirectX12用バックエンドの初期化
-		// ※動的リサイズ等でデバイスやSRVヒープの整合性を維持するため、最新の共通基盤から各種ハンドルを取得。
-		// ※現在はヒープの先頭(0番スロット)をImGuiのフォント・内部テクスチャ用として割り当て。
-		ImGui_ImplDX12_Init(
-			dxCommon_->GetDevice().Get(),
-			2,                                   // ダブルバッファリング構成
-			DXGI_FORMAT_R8G8B8A8_UNORM,          // バックバッファのレンダーターゲット形式に一致
-			dxCommon_->GetSrvHeap(),             // エンジン側で一括管理しているメインSRVヒープ
-			dxCommon_->GetSrvCPUHandle(0),       // ImGui用フォントアロケート用CPUハンドル
-			dxCommon_->GetSrvGPUHandle(0)        // ImGui用フォントアロケート用GPUハンドル
-		);
+		// ※旧シグネチャの ImGui_ImplDX12_Init() はフォント転送用に「別のコマンドキュー」を内部生成してしまい、
+		//   フォントテクスチャの COPY_DEST → PIXEL_SHADER_RESOURCE 遷移が描画キューとは別キュー上で行われる。
+		//   その結果、描画キュー側から見るとテクスチャが COPY_DEST のままとなり、GPUベースバリデーションが
+		//   GPU_BASED_VALIDATION_INCOMPATIBLE_TEXTURE_LAYOUT を不定期に報告する。
+		//   これを避けるため InitInfo 版を使い、エンジン本体のコマンドキューを明示的に渡す。
+		// ※ヒープの先頭(0番スロット)はImGuiのフォント用予約枠。動的フォントアトラスが追加テクスチャを
+		//   要求した場合はコールバック経由でエンジンのSRVアロケータから確保する。
+		g_srvAllocDxCommon = dxCommon_;
 
-		// 5. フォントテクスチャのビルド
+		ImGui_ImplDX12_InitInfo initInfo{};
+		initInfo.Device = dxCommon_->GetDevice().Get();
+		initInfo.CommandQueue = dxCommon_->GetCommandQueue().Get();  // 描画と同一のキューでテクスチャ転送を行う
+		initInfo.NumFramesInFlight = 2;                              // ダブルバッファリング構成
+		initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM;             // バックバッファのレンダーターゲット形式に一致
+		initInfo.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;          // PreDrawでバインドされる深度バッファの形式に一致
+		initInfo.SrvDescriptorHeap = dxCommon_->GetSrvHeap();        // エンジン側で一括管理しているメインSRVヒープ
+		initInfo.SrvDescriptorAllocFn = ImGuiSrvDescriptorAlloc;
+		initInfo.SrvDescriptorFreeFn = ImGuiSrvDescriptorFree;
+		ImGui_ImplDX12_Init(&initInfo);
+
+		// 5. フォント設定
+		// ※1.92以降のバックエンド（RendererHasTextures対応）ではアトラスは動的に構築されるため、
+		//   ここで Fonts->Build() を呼ぶ必要はない。
 		ImGuiIO& io = ImGui::GetIO();
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-		io.Fonts->Build();
 #endif
 	}
 
@@ -84,6 +138,11 @@ namespace EwanEngine {
 		// メンバ資源のクリア
 		srvHeap_.Reset();
 		dxCommon_ = nullptr;
+
+		// SRVスロット管理状態のリセット
+		g_srvAllocDxCommon = nullptr;
+		g_srvSlot0Used = false;
+		g_srvFreeIndices.clear();
 #endif
 	}
 } // namespace EwanEngine
