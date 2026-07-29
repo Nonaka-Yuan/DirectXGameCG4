@@ -209,7 +209,7 @@ namespace EwanEngine {
 		uint32_t descriptorSizeSRV;
 
 		// オフスクリーン・レンダリングターゲット資源
-		Microsoft::WRL::ComPtr<ID3D12Resource> surfaceResource_;
+		Microsoft::WRL::ComPtr<ID3D12Resource> offscreenResource_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapOffscreen_;
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleOffscreen_{};
 

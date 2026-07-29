@@ -7,7 +7,11 @@ namespace EwanEngine {
 	// 各ブレンドモードにおけるレンダーターゲットのブレンド設定を適用するヘルパー関数
 	void SetBlendState(D3D12_RENDER_TARGET_BLEND_DESC& blendDesc, BlendMode blendMode) {
 		// すべてのカラーチャンネル（RGBA）への書き込みを許可
-		blendDesc.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+		blendDesc.RenderTargetWriteMask =
+			D3D12_COLOR_WRITE_ENABLE_RED |
+			D3D12_COLOR_WRITE_ENABLE_GREEN |
+			D3D12_COLOR_WRITE_ENABLE_BLUE;
+
 
 		switch (blendMode) {
 		case BlendMode::kNone: // ブレンドなし（不透明）

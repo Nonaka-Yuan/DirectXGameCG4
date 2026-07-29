@@ -438,7 +438,7 @@ Vector3 Player::GetWorldPosition() {
 Vector2 Player::ProjectToScreen(const Vector3& worldPosition) const {
 	Vector3 projected = Project(
 		worldPosition,
-		0.0f, 0.0f, 1280.0f, 720.0f,
+		0.0f, 0.0f, WinApp::kWindowWidth, WinApp::kWindowHeight,
 		camera_->matView, camera_->matProjection
 	);
 	return { projected.x, projected.y };

@@ -1,5 +1,6 @@
 #include "AxisIndicator.h"
 #include "EwanEngine\Base\DirectXCommon.h"  
+#include <numbers>
 
 using namespace EwanEngine;
 using namespace MyMath;
@@ -18,7 +19,7 @@ namespace EwanEngine {
         camera_ = std::make_unique<Camera>();
         camera_->Initialize();
 
-        camera_->fovAngleY = 45.0f * 3.141592654f / 180.0f;
+        camera_->fovAngleY = 45.0f * std::numbers::pi_v<float> / 180.0f;
         camera_->aspectRatio = 1.0f;
         camera_->nearZ = 0.1f;
         camera_->farZ = 100.0f;

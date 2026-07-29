@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring> 
 #include <algorithm> 
+#include <numbers>
 
 using namespace MyMath;
 
@@ -348,7 +349,7 @@ namespace EwanEngine {
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
 		const uint32_t kSubdivision = 16;
-		const float pi = 3.1415926535f;
+		const float pi = std::numbers::pi_v<float>;
 		const float kLonEvery = 2.0f * pi / kSubdivision;
 		const float kLatEvery = pi / kSubdivision;
 
@@ -1308,6 +1309,20 @@ namespace EwanEngine {
 					aiString texturePath;
 					material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
 					subMeshData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
+				}
+
+				std::string mtlFileName = filename;
+				size_t dotPos = mtlFileName.find_last_of('.');
+				if (dotPos != std::string::npos) {
+					mtlFileName = mtlFileName.substr(0, dotPos) + ".mtl";
+					std::ifstream mtlCheck(directoryPath + "/" + mtlFileName);
+					if (mtlCheck.is_open()) {
+						mtlCheck.close();
+						MaterialData mtlData = LoadMaterialTemplateFile(directoryPath, mtlFileName);
+						if (mtlData.uvScale.x != 0.0f) { // パース成功していたら反映
+							subMeshData.material.uvScale = mtlData.uvScale;
+						}
+					}
 				}
 			}
 			modelData.subMeshes.push_back(subMeshData);

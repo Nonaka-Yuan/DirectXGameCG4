@@ -101,7 +101,7 @@ namespace EwanEngine {
 		hr = device_->CreateCommittedResource(
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-			&clearValue, IID_PPV_ARGS(&surfaceResource_));
+			&clearValue, IID_PPV_ARGS(&offscreenResource_));
 		assert(SUCCEEDED(hr));
 
 		// 2. オフスクリーンテクスチャ専用の独立したRTVヒープの生成
@@ -116,7 +116,7 @@ namespace EwanEngine {
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 		rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-		device_->CreateRenderTargetView(surfaceResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
+		device_->CreateRenderTargetView(offscreenResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
 
 		// 3. メインの srvDescriptorHeap のスロット「index: 3」を利用してSRVビューを作成
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -125,7 +125,7 @@ namespace EwanEngine {
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 		srvDesc.Texture2D.MipLevels = 1;
 
-		device_->CreateShaderResourceView(surfaceResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
+		device_->CreateShaderResourceView(offscreenResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
 	}
 
 	// オフスクリーン描画の前処理切り替え
@@ -133,7 +133,7 @@ namespace EwanEngine {
 		// 1. リソースバリア: 読み込み専用(SRV)から書き込みターゲット(RTV)へ排他遷移
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = surfaceResource_.Get();
+		barrier.Transition.pResource = offscreenResource_.Get();
 		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		commandList_->ResourceBarrier(1, &barrier);
@@ -159,7 +159,7 @@ namespace EwanEngine {
 		// リソースバリア: 書き込み完了に伴い、次のメイン描画でテクスチャサンプリング可能な「SRV」へ復帰遷移
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = surfaceResource_.Get();
+		barrier.Transition.pResource = offscreenResource_.Get();
 		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		commandList_->ResourceBarrier(1, &barrier);
@@ -486,7 +486,7 @@ namespace EwanEngine {
 
 		// ⑥ オフスクリーン用のレンダリングターゲットテクスチャ(surfaceResource)も新解像度に追従して再構築
 		{
-			surfaceResource_.Reset();
+			offscreenResource_.Reset();
 
 			D3D12_RESOURCE_DESC desc{};
 			desc.Width = static_cast<UINT>(width_);
@@ -509,7 +509,7 @@ namespace EwanEngine {
 			hr = device_->CreateCommittedResource(
 				&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
 				D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearVal,
-				IID_PPV_ARGS(&surfaceResource_));
+				IID_PPV_ARGS(&offscreenResource_));
 			assert(SUCCEEDED(hr));
 
 			// オフスクリーン専用RTVの再作成
@@ -517,7 +517,7 @@ namespace EwanEngine {
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 			rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-			device_->CreateRenderTargetView(surfaceResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
+			device_->CreateRenderTargetView(offscreenResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
 
 			// オフスクリーンをモデルに貼り付けるための共通SRVの再登録
 			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -526,7 +526,7 @@ namespace EwanEngine {
 			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 			srvDesc.Texture2D.MipLevels = 1;
 			device_->CreateShaderResourceView(
-				surfaceResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
+				offscreenResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
 		}
 
 		// ⑦ 標準の各種ビューポートパラメータ、シザー設定領域を新アスペクト比幅へ適合更新

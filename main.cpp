@@ -14,11 +14,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// ===============================
 	// 1. エンジン初期化
 	// ===============================
-	Initialize(L"CG2", 1280, 720);
+	Initialize(L"CG2", 1920, 1080);
 
 	// DirectX基盤の初期化
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 	WinApp* winApp = WinApp::GetInstance();
+
+	// 起動時に自動でボーダーレスフルスクリーン化
+	winApp->ToggleFullscreen();
 
 	// ImGuiの初期化
 	ImGuiManager* imGuiManager = ImGuiManager::GetInstance();
@@ -64,32 +67,52 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		gameScene->Update();
 
+#ifdef _DEBUG
+
+
+
+		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+
+		// --- ゲーム画面を表示するビューポートウィンドウ ---
+		ImVec2 viewportSize;
+		ImGui::Begin("Game");
+		{
+			viewportSize = ImGui::GetContentRegionAvail();
+			ImTextureID texId = (ImTextureID)dxCommon->GetSurfaceSRV().ptr;
+			ImGui::Image(texId, viewportSize);
+		}
+		ImGui::End();
+
+#endif 
+
 		imGuiManager->End();
 
 		///=== 描画処理 ===///
-	   // -------------------------------------------------
-	   // Offscreenに「背景のスナップショット」を撮る
-	   // -------------------------------------------------
+#ifdef USE_IMGUI
+		// -------------------------------------------------
+		// [Debug] シーン全部をOffscreenへ描画 → ImGui::Imageで表示
+		// -------------------------------------------------
 		dxCommon->PreDrawToOffscreen();
 
-		Sprite::PreDraw();
-
-		// 背景となるスプライトを描画
-
-		Sprite::PostDraw();
+		gameScene->Draw();
 
 		dxCommon->PostDrawToOffscreen();
 
+		dxCommon->PreDraw();
+
+		imGuiManager->Draw();
+
+		dxCommon->PostDraw();
+#else
 		// -------------------------------------------------
-		// 本番画面（スワップチェーン）への描画
+		// [Release] 今まで通り、直接バックバッファへ描画
 		// -------------------------------------------------
 		dxCommon->PreDraw();
 
 		gameScene->Draw();
 
-		imGuiManager->Draw();
-
 		dxCommon->PostDraw();
+#endif
 	}
 
 	dxCommon->WaitForGPU();
