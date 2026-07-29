@@ -1,5 +1,6 @@
 #pragma once
 #include "EwanEngine.h"
+#include "Ground.h"
 #include <memory>
 #include <sstream>
 
@@ -39,6 +40,10 @@ private:
 	std::unique_ptr<EwanEngine::Model> skyDomeModel_; // スカイドーム用のモデル
 
 	std::unique_ptr<EwanEngine::Skybox> skybox_;
+
+	// グラウンド
+	std::unique_ptr<Ground> ground_;
+	std::unique_ptr<EwanEngine::Model> groundModel_;
 
 	// キーボード入力
 	EwanEngine::Input* input_ = nullptr;

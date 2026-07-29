@@ -1,6 +1,7 @@
 #include "GameScene.h"
 #include "Player.h"
 #include "Skydome.h"
+#include "Ground.h"
 #include <EwanEngine/3D/AxisIndicator.h>
 #include <fstream>
 #include <numbers>
@@ -17,7 +18,7 @@ GameScene::~GameScene() {
 void GameScene::Initialize() {
 	debugCamera_.Initialize();
 	camera_.Initialize();
-	camera_.translation_.y = 0.0f;
+	camera_.translation_.y = 10.0f;
 
 	// テクスチャ読み込み
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
@@ -71,6 +72,10 @@ void GameScene::Initialize() {
 	skyDome_ = std::make_unique<SkyDome>();
 	skyDomeModel_ = Model::CreateFromOBJ("skyDome");
 	skyDome_->Initialize(skyDomeModel_.get());
+
+	// グラウンドの生成
+	ground_ = std::make_unique<Ground>();
+	ground_->Initialize();
 
 	// キーボード入力の初期化
 	input_ = Input::GetInstance();
@@ -185,6 +190,8 @@ void GameScene::Update() {
 	// スカイドームの更新
 	skyDome_->Update();
 
+	ground_->Update();
+
 }
 
 void GameScene::Draw() {
@@ -199,6 +206,9 @@ void GameScene::Draw() {
 
 	// プレイヤー描画
 	player_->Draw(camera_);
+
+	// 地面描画
+	ground_->Draw(camera_);
 
 
 	// 3Dモデル描画後処理
