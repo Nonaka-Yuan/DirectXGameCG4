@@ -20,6 +20,7 @@ void Locomotion::Initialize(const Vector3& position) {
 	state_ = State::Ground;
 	stateFrame_ = 0;
 	isOverheatLanding_ = false;
+	keepInertiaOnRise_ = false;
 }
 
 void Locomotion::Update(const InputCommand& command) {
@@ -38,6 +39,8 @@ void Locomotion::Update(const InputCommand& command) {
 		if (TryStartStep(command, inputDirection)) { break; }
 		if (command.jumpTrigger) {
 			ChangeState(State::Rise);
+			// 地上からの通常ジャンプなので慣性は引き継がない
+			keepInertiaOnRise_ = false;
 			// この場で上昇速度を与えて地面から離す。
 			// ここを次フレームに任せると、y速度0のまま接地判定に引っかかって
 			// 離陸できずに着地硬直へ落ちる
@@ -68,9 +71,16 @@ void Locomotion::Update(const InputCommand& command) {
 		}
 
 		velocity_.y = parameters_.riseSpeed;
+
+		// 慣性ジャンプ中は水平の勢いをほとんど殺さずに上昇する。
+		// 方向入力は軌道をわずかに曲げる程度にしか効かない
+		float responseRate = keepInertiaOnRise_
+			? parameters_.inertiaRiseFriction
+			: parameters_.airFriction * 4.0f;
+
 		Vector3 target = inputDirection * parameters_.riseMoveSpeed;
-		velocity_.x = Lerp(velocity_.x, target.x, parameters_.airFriction * 4.0f);
-		velocity_.z = Lerp(velocity_.z, target.z, parameters_.airFriction * 4.0f);
+		velocity_.x = Lerp(velocity_.x, target.x, responseRate);
+		velocity_.z = Lerp(velocity_.z, target.z, responseRate);
 		break;
 	}
 
@@ -78,8 +88,14 @@ void Locomotion::Update(const InputCommand& command) {
 	{
 		if (TryStartStep(command, inputDirection)) { break; }
 
-		// BD中に再度ジャンプ＋方向入力で方向転換（初動コストを再度支払う）
-		if (TryStartBoostDash(command, inputDirection)) { break; }
+		// BD中にジャンプを押し直すと慣性ジャンプ。
+		// BDの水平速度をそのまま持ち上げるので、勢いを保ったまま上昇できる
+		if (command.jumpTrigger && boostGauge_ > 0.0f) {
+			ChangeState(State::Rise);
+			keepInertiaOnRise_ = true;
+			velocity_.y = parameters_.riseSpeed;
+			break;
+		}
 
 		if (!command.jump) {
 			ChangeState(State::Fall);
@@ -90,7 +106,16 @@ void Locomotion::Update(const InputCommand& command) {
 			break;
 		}
 
-		// BD中は開始時の方向へ等速。高度は維持する
+		// 方向入力があればBDの進行方向を少しずつ寄せる。
+		// 角度で補間しているので、真後ろを入力してもベクトルが潰れない
+		if (Length(inputDirection) > kDirectionEpsilon) {
+			float currentYaw = std::atan2(lockedDirection_.x, lockedDirection_.z);
+			float targetYaw = std::atan2(inputDirection.x, inputDirection.z);
+			float turnedYaw = LerpShortAngle(currentYaw, targetYaw, parameters_.boostDashTurnRate);
+			lockedDirection_ = { std::sin(turnedYaw), 0.0f, std::cos(turnedYaw) };
+		}
+
+		// BDは常に等速。高度は維持する
 		velocity_ = lockedDirection_ * parameters_.boostDashSpeed;
 		velocity_.y = 0.0f;
 		facingDirection = lockedDirection_;
@@ -125,6 +150,8 @@ void Locomotion::Update(const InputCommand& command) {
 		if (TryStartBoostDash(command, inputDirection)) { break; }
 		if (command.jumpTrigger && boostGauge_ > 0.0f) {
 			ChangeState(State::Rise);
+			// 落下中に残っている水平の勢いをそのまま持ち上げる（BD解除後の慣性ジャンプ）
+			keepInertiaOnRise_ = true;
 			velocity_.y = parameters_.riseSpeed;
 			break;
 		}
@@ -282,7 +309,8 @@ const char* Locomotion::GetStateName(State state) {
 
 void Locomotion::DrawImGui() {
 #ifdef _DEBUG
-	ImGui::Text("State : %s (%d F)", GetStateName(state_), stateFrame_);
+	ImGui::Text("State : %s (%d F)%s", GetStateName(state_), stateFrame_,
+		(state_ == State::Rise && keepInertiaOnRise_) ? "  [Inertia]" : "");
 	ImGui::Text("Pos   : %.2f, %.2f, %.2f", position_.x, position_.y, position_.z);
 	ImGui::Text("Vel   : %.2f, %.2f, %.2f", velocity_.x, velocity_.y, velocity_.z);
 
@@ -321,6 +349,8 @@ void Locomotion::DrawImGui() {
 		ImGui::SliderFloat("Ground Response", &parameters_.groundFriction, 0.01f, 1.0f);
 		ImGui::SliderFloat("Air Response", &parameters_.airFriction, 0.001f, 1.0f);
 		ImGui::SliderFloat("Turn Rate", &parameters_.turnRate, 0.01f, 1.0f);
+		ImGui::SliderFloat("BD Turn Rate", &parameters_.boostDashTurnRate, 0.0f, 0.5f);
+		ImGui::SliderFloat("Inertia Rise Friction", &parameters_.inertiaRiseFriction, 0.0f, 0.2f, "%.4f");
 
 		ImGui::TreePop();
 	}

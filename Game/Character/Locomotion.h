@@ -58,6 +58,11 @@ public:
 		float groundFriction = 0.35f;///< 地上での目標速度への追従率（1で慣性なし）
 		float airFriction = 0.03f;   ///< 空中での目標速度への追従率（小さいほど慣性が残る）
 		float turnRate = 0.30f;      ///< 向きの追従速度（0〜1）
+
+		/// <summary>BD中に進行方向を入力方向へ寄せる率（0で完全固定、大きいほどよく曲がる）</summary>
+		float boostDashTurnRate = 0.03f;
+		/// <summary>慣性ジャンプ中の水平速度の減衰率（小さいほど勢いが残る）</summary>
+		float inertiaRiseFriction = 0.010f;
 	};
 
 	void Initialize(const MyMath::Vector3& position);
@@ -136,8 +141,14 @@ private:
 	bool hasFacingOverride_ = false;
 	float overrideYaw_ = 0.0f;
 
-	/// <summary>BD・ステップの開始時に固定した方向（EXVS流に途中で曲げない）</summary>
+	/// <summary>BD・ステップの進行方向（ステップは固定、BDは入力で緩やかに曲がる）</summary>
 	MyMath::Vector3 lockedDirection_ = { 0.0f, 0.0f, 1.0f };
+
+	/// <summary>
+	/// 慣性ジャンプ中か。BD・落下からジャンプで上昇に移った場合に立ち、
+	/// 水平の勢いを保ったまま上昇する。
+	/// </summary>
+	bool keepInertiaOnRise_ = false;
 
 	/// <summary>着地時に長い硬直を入れるためのフラグ</summary>
 	bool isOverheatLanding_ = false;
