@@ -59,7 +59,7 @@ void GameScene::Initialize() {
 	Model::SetDefaultSpotLight(spotLight_.get());
 
 	// プレイヤーモデルの生成
-	playerModel_ = Model::CreateFromGLTF("OO_run");
+	playerModel_ = Model::CreateFromGLTF("OO");
 	/*playerModel_->PlayAnimation("resources/sneakWalk", "sneakWalk.gltf");*/
 	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
 	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
