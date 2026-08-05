@@ -37,6 +37,8 @@ void Locomotion::Update(const InputCommand& command) {
 		velocity_.y = 0.0f;
 
 		if (TryStartStep(command, inputDirection)) { break; }
+		// 着地硬直明けに2度目の押下が来た場合でもBDを取りこぼさない
+		if (TryStartBoostDash(command, inputDirection)) { break; }
 		if (command.jumpTrigger) {
 			ChangeState(State::Rise);
 			// 地上からの通常ジャンプなので慣性は引き継がない
@@ -189,6 +191,7 @@ void Locomotion::Update(const InputCommand& command) {
 
 	// --- 位置の更新 ---
 	const float previousY = position_.y;
+	const float previousVelocityY = velocity_.y;
 	position_ += velocity_;
 
 	// --- 接地処理 ---
@@ -196,10 +199,12 @@ void Locomotion::Update(const InputCommand& command) {
 		position_.y = parameters_.groundY;
 		velocity_.y = 0.0f;
 
-		// 空中から降りてきた時だけ着地硬直に入れる。
-		// 地上ステップや離陸フレームを着地と誤判定しないための条件
+		// 降りてきた時だけ着地硬直に入れる。
+		// 地上ステップや離陸フレームを着地と誤判定しないための条件。
+		// 地面すれすれで降下に転じた場合も拾えるよう、下向きの速度でも成立させる
 		bool wasAirborne = previousY > parameters_.groundY + kDirectionEpsilon;
-		if (wasAirborne) {
+		bool isDescending = previousVelocityY < 0.0f;
+		if (wasAirborne || isDescending) {
 			switch (state_) {
 			case State::Rise:
 			case State::BoostDash:
@@ -257,7 +262,9 @@ bool Locomotion::TryStartStep(const InputCommand& command, const Vector3& inputD
 }
 
 bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& inputDirection) {
-	if (!command.jumpTrigger) { return false; }
+	// ジャンプの2度押しでのみ発動する。
+	// 単発の押し直しは Rise 側で慣性ジャンプとして処理される
+	if (!command.boostDashTrigger) { return false; }
 	if (Length(inputDirection) <= kDirectionEpsilon) { return false; }
 	if (boostGauge_ < parameters_.boostDashInitialCost) { return false; }
 

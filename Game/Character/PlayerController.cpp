@@ -27,6 +27,7 @@ void PlayerController::Update() {
 	}
 
 	UpdateStepDetection();
+	UpdateBoostDashDetection();
 }
 
 void PlayerController::ReadKeyboard() {
@@ -124,6 +125,26 @@ void PlayerController::UpdateStepDetection() {
 	}
 
 	previousDirection_ = direction;
+}
+
+void PlayerController::UpdateBoostDashDetection() {
+	if (framesSinceJumpTap_ < 9999) {
+		++framesSinceJumpTap_;
+	}
+
+	if (!command_.jumpTrigger) {
+		return;
+	}
+
+	if (framesSinceJumpTap_ <= kDoubleTapFrames) {
+		// 猶予内の2度目の押下だけをブーストダッシュにする。
+		// 単発の押し直しは慣性ジャンプに使いたいので、ここで明確に分ける
+		command_.boostDashTrigger = true;
+		// 3度目が続けて成立しないように計測をリセットする
+		framesSinceJumpTap_ = 9999;
+	} else {
+		framesSinceJumpTap_ = 0;
+	}
 }
 
 float PlayerController::NormalizeStick(SHORT value, SHORT deadZone) {

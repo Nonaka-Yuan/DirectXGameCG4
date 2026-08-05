@@ -30,8 +30,14 @@ struct InputCommand {
 	bool subTrigger = false;
 	bool specialTrigger = false;
 
-	/// <summary>ステップ要求（ダブルタップ or ステップボタンから生成済み）</summary>
+	/// <summary>ステップ要求（方向のダブルタップ or ステップボタンから生成済み）</summary>
 	bool stepTrigger = false;
+
+	/// <summary>
+	/// ブーストダッシュ要求（ジャンプボタンの2度押しから生成済み）。
+	/// 単発のジャンプと区別することで、押し直しを慣性ジャンプに割り当てられる。
+	/// </summary>
+	bool boostDashTrigger = false;
 
 	/// <summary>ロックオン切り替え要求（M1で使用）</summary>
 	bool targetSwitchTrigger = false;

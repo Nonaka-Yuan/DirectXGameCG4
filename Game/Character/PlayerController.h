@@ -27,6 +27,9 @@ private:
 	/// <summary>移動入力のダブルタップを検出して stepTrigger を立てます。</summary>
 	void UpdateStepDetection();
 
+	/// <summary>ジャンプの2度押しを検出して boostDashTrigger を立てます。</summary>
+	void UpdateBoostDashDetection();
+
 	/// <summary>スティックの生値をデッドゾーン処理して -1〜1 に正規化します。</summary>
 	static float NormalizeStick(SHORT value, SHORT deadZone);
 
@@ -45,6 +48,8 @@ private:
 	int lastTapDirection_ = -1;
 	/// <summary>直近のタップからの経過フレーム</summary>
 	int framesSinceTap_ = 9999;
+	/// <summary>直近のジャンプ押下からの経過フレーム</summary>
+	int framesSinceJumpTap_ = 9999;
 
 	/// <summary>ダブルタップとみなす猶予フレーム</summary>
 	static constexpr int kDoubleTapFrames = 16;
