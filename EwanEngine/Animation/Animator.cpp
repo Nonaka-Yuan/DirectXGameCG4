@@ -3,6 +3,8 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <cassert>
+#include <fstream>
+#include <Windows.h>
 
 namespace EwanEngine {
 	// アニメーションファイルのロード処理
@@ -10,7 +12,24 @@ namespace EwanEngine {
 		Animation animation; // 今回作るアニメーション
 		Assimp::Importer importer;
 		std::string filePath = directoryPath + "/" + filename;
+
+		// 指定の拡張子が無ければ.glbを探す（Model::CreateFromGLTFと同じ規約に合わせる）
+		std::ifstream fileCheck(filePath);
+		if (!fileCheck.is_open()) {
+			size_t dotPos = filename.find_last_of('.');
+			std::string baseName = (dotPos == std::string::npos) ? filename : filename.substr(0, dotPos);
+			filePath = directoryPath + "/" + baseName + ".glb";
+		}
+
 		const aiScene* scene = importer.ReadFile(filePath.c_str(), 0);
+
+		// ファイルが開けなかった場合、nullptrのまま参照すると原因の分からないクラッシュになるため先に検出する
+		if (!scene) {
+			OutputDebugStringA(("Failed to load animation file: " + filePath + "\n").c_str());
+			OutputDebugStringA(importer.GetErrorString());
+			OutputDebugStringA("\n");
+		}
+		assert(scene);
 
 		// アニメーションデータが1つも含まれていない場合はアサートで検出
 		assert(scene->mNumAnimations != 0);

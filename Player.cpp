@@ -17,6 +17,7 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 	assert(camera);
 
 	model_ = playerModel;
+	model_->PlayAnimation("resources/OO_run", "OO_run.glb");
 	camera_ = camera;
 
 
@@ -29,10 +30,10 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 
 	input_ = Input::GetInstance();
 
-	bodyPartsManager_.Initialize(&worldTransform_, kBodyPartsConfigPath_);
-	keyframeAnimator_.Initialize(kAnimationConfigPath_);
-	keyframeAnimator_.ApplyAnimationAtFrame(0, &bodyPartsManager_);
-	bodyPartsManager_.Update(); // 初期行列を即時反映
+	//bodyPartsManager_.Initialize(&worldTransform_, kBodyPartsConfigPath_);
+	//keyframeAnimator_.Initialize(kAnimationConfigPath_);
+	//keyframeAnimator_.ApplyAnimationAtFrame(0, &bodyPartsManager_);
+	//bodyPartsManager_.Update(); // 初期行列を即時反映
 
 	// ---- GPU Particle 動作確認用 ----
 	//gpuParticleTest_ = GPUParticle::Create(textureHandle_);
@@ -57,8 +58,6 @@ void Player::Update() {
 	}
 
 
-	
-
 	// ---- GPU Particle 更新 ----
 	/*if (gpuParticleTest_) {
 		gpuParticleTest_->Update();
@@ -71,7 +70,6 @@ void Player::Update() {
 }
 
 void Player::Draw(const Camera& camera) {
-	/*bodyPartsManager_.Draw(camera);*/
 
 	if (model_) {
 		model_->Draw(worldTransform_, camera);
@@ -86,10 +84,6 @@ void Player::Draw(const Camera& camera) {
 		model_->DrawSkeleton(worldTransform_);
 	}
 
-	//Particle2D::DrawDebugEmitter(emitter_);
-	//Particle2D::DrawDebugAccelerationField(accelerationField_);
-
-	//ClothUtility::DrawDebugWindField(clothWindField_, clothWorldTransform_.matWorld_, windEmitter_);
 #endif
 }
 
