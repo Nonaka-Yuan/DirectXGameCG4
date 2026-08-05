@@ -1,0 +1,144 @@
+#pragma once
+#include "InputCommand.h"
+#include "Math/MyMath.h"
+
+/// <summary>
+/// 機体の移動とブーストゲージを司るクラス。
+/// </summary>
+/// <remarks>
+/// EXVS系の移動挙動（ブースト上昇・ブーストダッシュ・ステップ・オーバーヒート）を
+/// すべてここに集約します。攻撃アクション側はこのクラスの状態を「問い合わせる」だけにし、
+/// 座標を直接書き換えないでください。
+///
+/// 時間はすべて 60fps 基準の「1フレームあたり」で扱います（秒で持たない）。
+/// 技の発生・硬直フレームと単位を揃えるためで、これを崩すと調整が破綻します。
+/// </remarks>
+class Locomotion {
+public:
+	/// <summary>移動状態</summary>
+	enum class State {
+		Ground,    ///< 接地（歩行・走行）
+		Rise,      ///< ブースト上昇
+		BoostDash, ///< ブーストダッシュ（BD）
+		Step,      ///< ステップ
+		Fall,      ///< 自由落下（ブースト非使用）
+		Landing,   ///< 着地硬直
+		Overheat,  ///< オーバーヒート落下（行動不能）
+	};
+
+	/// <summary>
+	/// 挙動の調整値。ImGuiから実行中に弄って手触りを詰めるための塊です。
+	/// </summary>
+	struct Parameters {
+		// --- ブーストゲージ ---
+		float boostMax = 100.0f;            ///< ゲージ最大値
+		float riseCost = 0.55f;             ///< 上昇1フレームあたりの消費
+		float boostDashInitialCost = 12.0f; ///< BD初動の消費（1回分）
+		float boostDashCost = 0.42f;        ///< BD継続1フレームあたりの消費
+		float stepCost = 14.0f;             ///< ステップ1回の消費
+
+		// --- 速度（1フレームあたりの移動量）---
+		float walkSpeed = 0.30f;      ///< 地上移動
+		float riseSpeed = 0.32f;      ///< 上昇
+		float riseMoveSpeed = 0.22f;  ///< 上昇中の水平移動
+		float boostDashSpeed = 0.72f; ///< BD
+		float stepSpeed = 0.95f;      ///< ステップ
+
+		// --- 落下 ---
+		float gravity = 0.020f;      ///< 重力加速度
+		float maxFallSpeed = 0.75f;  ///< 落下速度の上限
+
+		// --- 硬直 ---
+		int stepFrames = 13;             ///< ステップの持続フレーム
+		int landingFrames = 6;           ///< 通常着地の硬直
+		int overheatLandingFrames = 30;  ///< オーバーヒート着地の硬直
+
+		// --- その他 ---
+		float groundY = 0.0f;        ///< 地面の高さ
+		float groundFriction = 0.35f;///< 地上での目標速度への追従率（1で慣性なし）
+		float airFriction = 0.03f;   ///< 空中での目標速度への追従率（小さいほど慣性が残る）
+		float turnRate = 0.30f;      ///< 向きの追従速度（0〜1）
+	};
+
+	void Initialize(const MyMath::Vector3& position);
+
+	/// <summary>
+	/// 1フレーム分の移動処理を行います。
+	/// </summary>
+	/// <param name="command">抽象化済みの入力</param>
+	void Update(const InputCommand& command);
+
+	// --- 状態の取得 ---
+	const MyMath::Vector3& GetPosition() const { return position_; }
+	const MyMath::Vector3& GetVelocity() const { return velocity_; }
+	float GetFacingYaw() const { return facingYaw_; }
+	State GetState() const { return state_; }
+	int GetStateFrame() const { return stateFrame_; }
+	float GetBoostGauge() const { return boostGauge_; }
+	float GetBoostRate() const { return boostGauge_ / parameters_.boostMax; }
+	bool IsGrounded() const { return state_ == State::Ground || state_ == State::Landing; }
+	bool IsOverheat() const { return state_ == State::Overheat; }
+
+	/// <summary>行動を受け付けない状態か（着地硬直・オーバーヒート）</summary>
+	bool IsActionLocked() const { return state_ == State::Landing || state_ == State::Overheat; }
+
+	/// <summary>
+	/// 移動入力の基準となる向き（ラジアン）を設定します。
+	/// </summary>
+	/// <remarks>
+	/// M0ではカメラのyawを渡します。M1でロックオンを入れたら、
+	/// 「自機→ロック対象」の向きに差し替えるだけで EXVS の相対移動になります。
+	/// </remarks>
+	void SetMoveBasisYaw(float yaw) { moveBasisYaw_ = yaw; }
+
+	/// <summary>
+	/// 機体の向きを外部から固定します（ロックオン時に敵を向かせるため）。
+	/// </summary>
+	void SetFacingOverride(bool enable, float yaw = 0.0f);
+
+	Parameters& GetParameters() { return parameters_; }
+
+	/// <summary>ImGuiに調整UIとデバッグ表示を出します。</summary>
+	void DrawImGui();
+
+private:
+	/// <summary>状態を切り替えます（経過フレームのリセットを込みで行う）</summary>
+	void ChangeState(State next);
+
+	/// <summary>入力を moveBasisYaw_ 基準のワールド方向ベクトルに変換します。</summary>
+	MyMath::Vector3 MakeInputDirection(const InputCommand& command) const;
+
+	/// <summary>ステップ・BD・上昇への割り込みを判定します。成立したら true。</summary>
+	bool TryStartStep(const InputCommand& command, const MyMath::Vector3& inputDirection);
+	bool TryStartBoostDash(const InputCommand& command, const MyMath::Vector3& inputDirection);
+
+	/// <summary>ブーストを消費します。0を割ったら true（オーバーヒート）を返します。</summary>
+	bool ConsumeBoost(float amount);
+
+	/// <summary>目標の向きへ滑らかに機体を回します。</summary>
+	void UpdateFacing(const MyMath::Vector3& direction);
+
+	/// <summary>状態名を返します（ImGui表示用）。</summary>
+	static const char* GetStateName(State state);
+
+	Parameters parameters_;
+
+	State state_ = State::Ground;
+	int stateFrame_ = 0;
+
+	MyMath::Vector3 position_ = { 0.0f, 0.0f, 0.0f };
+	MyMath::Vector3 velocity_ = { 0.0f, 0.0f, 0.0f };
+
+	float boostGauge_ = 100.0f;
+	float facingYaw_ = 0.0f;
+	float moveBasisYaw_ = 0.0f;
+
+	bool hasFacingOverride_ = false;
+	float overrideYaw_ = 0.0f;
+
+	/// <summary>BD・ステップの開始時に固定した方向（EXVS流に途中で曲げない）</summary>
+	MyMath::Vector3 lockedDirection_ = { 0.0f, 0.0f, 1.0f };
+
+	/// <summary>着地時に長い硬直を入れるためのフラグ</summary>
+	bool isOverheatLanding_ = false;
+};

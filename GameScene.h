@@ -1,11 +1,13 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Ground.h"
+#include "Game/Camera/FollowCamera.h"
+#include "Game/Character/Character.h"
+#include "Game/Character/PlayerController.h"
 #include <memory>
 #include <sstream>
 
 // 前方宣言
-class Player;
 class SkyDome;
 
 class GameScene {
@@ -20,6 +22,7 @@ public:
 private:
 	// --- カメラ ---
 	EwanEngine::Camera camera_;
+	FollowCamera followCamera_;
 
 	// --- デバッグカメラ ---
 	bool isDebugCameraActive_ = false;
@@ -30,8 +33,11 @@ private:
 	std::unique_ptr<EwanEngine::PointLight> pointLight_;
 	std::unique_ptr<EwanEngine::SpotLight> spotLight_;
 
-	// --- プレイヤー ---
-	std::unique_ptr<Player> player_;
+	// --- 自機 ---
+	// Character は自機・敵機の共通クラス。人間が動かすかCPUが動かすかは
+	// 差し込む IController だけで決まる（M4でここに AIController の敵が並ぶ）
+	std::unique_ptr<Character> player_;
+	PlayerController playerController_;
 	std::unique_ptr<EwanEngine::Model> playerModel_; // プレイヤー用のモデル
 	uint32_t uvCheckerHandle_ = 0;
 
@@ -47,6 +53,4 @@ private:
 
 	// キーボード入力
 	EwanEngine::Input* input_ = nullptr;
-
-	
 };

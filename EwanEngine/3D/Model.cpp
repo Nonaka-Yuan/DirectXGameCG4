@@ -14,8 +14,9 @@
 #include <cassert>
 #include <cmath>
 #include <cstring> 
-#include <algorithm> 
+#include <algorithm>
 #include <numbers>
+#include <unordered_map>
 
 using namespace MyMath;
 
@@ -1236,10 +1237,22 @@ namespace EwanEngine {
 	}
 
 	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
+		// 同じファイルを何度もパースしないためのキャッシュ。
+		// 敵を複数体出すと assimp のパースがロード時間を支配するため、一度だけ読んで使い回す。
+		// ※ 頂点バッファ自体はインスタンスごとに作られるため、体数が増えたら
+		//    ModelResource（共有）と ModelInstance（個別）への分離が必要になる。
+		static std::unordered_map<std::string, ModelData> modelDataCache;
+
+		std::string filePath = directoryPath + "/" + filename;
+
+		auto cached = modelDataCache.find(filePath);
+		if (cached != modelDataCache.end()) {
+			return cached->second;
+		}
+
 		ModelData modelData;
 
 		Assimp::Importer importer;
-		std::string filePath = directoryPath + "/" + filename;
 
 		// 巻き込み順反転・UV反転・三角形化をアタッチしてReadFileを実行
 		const aiScene* scene = importer.ReadFile(filePath.c_str(),
@@ -1385,6 +1398,7 @@ namespace EwanEngine {
 		// ルートノード木の構築
 		modelData.rootNode = ReadNode(scene->mRootNode);
 
+		modelDataCache.emplace(filePath, modelData);
 		return modelData;
 	}
 

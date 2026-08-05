@@ -1,0 +1,328 @@
+#include "Locomotion.h"
+#include <algorithm>
+#include <cmath>
+
+#ifdef _DEBUG
+#include "Debug/ImGuiManager.h"
+#endif
+
+using namespace MyMath;
+
+namespace {
+	/// <summary>方向ベクトルが「入力あり」とみなせるかの下限</summary>
+	constexpr float kDirectionEpsilon = 0.01f;
+}
+
+void Locomotion::Initialize(const Vector3& position) {
+	position_ = position;
+	velocity_ = { 0.0f, 0.0f, 0.0f };
+	boostGauge_ = parameters_.boostMax;
+	state_ = State::Ground;
+	stateFrame_ = 0;
+	isOverheatLanding_ = false;
+}
+
+void Locomotion::Update(const InputCommand& command) {
+	++stateFrame_;
+
+	const Vector3 inputDirection = MakeInputDirection(command);
+	Vector3 facingDirection = inputDirection;
+
+	switch (state_) {
+	case State::Ground:
+	{
+		// 接地中はブースト全快（EXVSの「着地でゲージ回復」をこの形で表現している）
+		boostGauge_ = parameters_.boostMax;
+		velocity_.y = 0.0f;
+
+		if (TryStartStep(command, inputDirection)) { break; }
+		if (command.jumpTrigger) {
+			ChangeState(State::Rise);
+			// この場で上昇速度を与えて地面から離す。
+			// ここを次フレームに任せると、y速度0のまま接地判定に引っかかって
+			// 離陸できずに着地硬直へ落ちる
+			velocity_.y = parameters_.riseSpeed;
+			break;
+		}
+
+		// 目標速度へ寄せる。追従率を上げるほど地上移動がキビキビする
+		Vector3 target = inputDirection * parameters_.walkSpeed;
+		velocity_.x = Lerp(velocity_.x, target.x, parameters_.groundFriction);
+		velocity_.z = Lerp(velocity_.z, target.z, parameters_.groundFriction);
+		break;
+	}
+
+	case State::Rise:
+	{
+		if (TryStartStep(command, inputDirection)) { break; }
+		if (TryStartBoostDash(command, inputDirection)) { break; }
+
+		// ジャンプを離した時点で上昇をやめる（ここが降りテクの土台になる）
+		if (!command.jump) {
+			ChangeState(State::Fall);
+			break;
+		}
+		if (ConsumeBoost(parameters_.riseCost)) {
+			ChangeState(State::Overheat);
+			break;
+		}
+
+		velocity_.y = parameters_.riseSpeed;
+		Vector3 target = inputDirection * parameters_.riseMoveSpeed;
+		velocity_.x = Lerp(velocity_.x, target.x, parameters_.airFriction * 4.0f);
+		velocity_.z = Lerp(velocity_.z, target.z, parameters_.airFriction * 4.0f);
+		break;
+	}
+
+	case State::BoostDash:
+	{
+		if (TryStartStep(command, inputDirection)) { break; }
+
+		// BD中に再度ジャンプ＋方向入力で方向転換（初動コストを再度支払う）
+		if (TryStartBoostDash(command, inputDirection)) { break; }
+
+		if (!command.jump) {
+			ChangeState(State::Fall);
+			break;
+		}
+		if (ConsumeBoost(parameters_.boostDashCost)) {
+			ChangeState(State::Overheat);
+			break;
+		}
+
+		// BD中は開始時の方向へ等速。高度は維持する
+		velocity_ = lockedDirection_ * parameters_.boostDashSpeed;
+		velocity_.y = 0.0f;
+		facingDirection = lockedDirection_;
+		break;
+	}
+
+	case State::Step:
+	{
+		if (stateFrame_ >= parameters_.stepFrames) {
+			// ステップ終了時に慣性を完全に殺すのがEXVSのステップの肝
+			velocity_ = { 0.0f, 0.0f, 0.0f };
+
+			if (boostGauge_ <= 0.0f) {
+				ChangeState(State::Overheat);
+			} else if (position_.y <= parameters_.groundY) {
+				ChangeState(State::Ground);
+			} else {
+				ChangeState(State::Fall);
+			}
+			break;
+		}
+
+		velocity_ = lockedDirection_ * parameters_.stepSpeed;
+		velocity_.y = 0.0f;
+		facingDirection = lockedDirection_;
+		break;
+	}
+
+	case State::Fall:
+	{
+		if (TryStartStep(command, inputDirection)) { break; }
+		if (TryStartBoostDash(command, inputDirection)) { break; }
+		if (command.jumpTrigger && boostGauge_ > 0.0f) {
+			ChangeState(State::Rise);
+			velocity_.y = parameters_.riseSpeed;
+			break;
+		}
+
+		velocity_.y = (std::max)(velocity_.y - parameters_.gravity, -parameters_.maxFallSpeed);
+		// 自由落下中は水平の慣性が残る（方向転換はほぼ効かない）
+		velocity_.x = Lerp(velocity_.x, 0.0f, parameters_.airFriction);
+		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
+		break;
+	}
+
+	case State::Landing:
+	{
+		// 着地でブースト全回復。硬直が明けるまでは一切動けない
+		boostGauge_ = parameters_.boostMax;
+		velocity_ = { 0.0f, 0.0f, 0.0f };
+
+		int requiredFrames = isOverheatLanding_ ? parameters_.overheatLandingFrames : parameters_.landingFrames;
+		if (stateFrame_ >= requiredFrames) {
+			isOverheatLanding_ = false;
+			ChangeState(State::Ground);
+		}
+		break;
+	}
+
+	case State::Overheat:
+	{
+		// 入力を一切受け付けずに落ちるだけ
+		velocity_.y = (std::max)(velocity_.y - parameters_.gravity, -parameters_.maxFallSpeed);
+		velocity_.x = Lerp(velocity_.x, 0.0f, parameters_.airFriction);
+		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
+		break;
+	}
+	}
+
+	// --- 位置の更新 ---
+	const float previousY = position_.y;
+	position_ += velocity_;
+
+	// --- 接地処理 ---
+	if (position_.y <= parameters_.groundY) {
+		position_.y = parameters_.groundY;
+		velocity_.y = 0.0f;
+
+		// 空中から降りてきた時だけ着地硬直に入れる。
+		// 地上ステップや離陸フレームを着地と誤判定しないための条件
+		bool wasAirborne = previousY > parameters_.groundY + kDirectionEpsilon;
+		if (wasAirborne) {
+			switch (state_) {
+			case State::Rise:
+			case State::BoostDash:
+			case State::Fall:
+			case State::Overheat:
+				isOverheatLanding_ = (state_ == State::Overheat);
+				velocity_ = { 0.0f, 0.0f, 0.0f };
+				ChangeState(State::Landing);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+
+	// --- 向きの更新 ---
+	if (state_ != State::Landing && state_ != State::Overheat) {
+		UpdateFacing(facingDirection);
+	}
+}
+
+void Locomotion::ChangeState(State next) {
+	state_ = next;
+	stateFrame_ = 0;
+}
+
+Vector3 Locomotion::MakeInputDirection(const InputCommand& command) const {
+	Vector3 direction = { command.move.x, 0.0f, command.move.y };
+	if (std::abs(direction.x) < kDirectionEpsilon && std::abs(direction.z) < kDirectionEpsilon) {
+		return { 0.0f, 0.0f, 0.0f };
+	}
+
+	// 入力を「移動の基準となる向き」へ回す。
+	// M0はカメラyaw、M1以降はロック対象への向きを渡すことで相対移動になる
+	direction = TransformNormal(direction, MakeRotateYMatrix(moveBasisYaw_));
+	return Normalize(direction);
+}
+
+bool Locomotion::TryStartStep(const InputCommand& command, const Vector3& inputDirection) {
+	if (!command.stepTrigger) { return false; }
+	if (state_ == State::Step) { return false; } // ステップ中の再ステップはM2のキャンセルルートで解禁する
+	if (boostGauge_ < parameters_.stepCost) { return false; }
+
+	if (Length(inputDirection) > kDirectionEpsilon) {
+		lockedDirection_ = inputDirection;
+	} else {
+		// 方向入力が無ければ正面へステップ
+		lockedDirection_ = { std::sin(facingYaw_), 0.0f, std::cos(facingYaw_) };
+	}
+
+	// ゲージが尽きてもステップ自体は完走させ、終了時にオーバーヒートさせる
+	ConsumeBoost(parameters_.stepCost);
+	ChangeState(State::Step);
+	return true;
+}
+
+bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& inputDirection) {
+	if (!command.jumpTrigger) { return false; }
+	if (Length(inputDirection) <= kDirectionEpsilon) { return false; }
+	if (boostGauge_ < parameters_.boostDashInitialCost) { return false; }
+
+	lockedDirection_ = inputDirection;
+	ConsumeBoost(parameters_.boostDashInitialCost);
+	ChangeState(State::BoostDash);
+	return true;
+}
+
+bool Locomotion::ConsumeBoost(float amount) {
+	boostGauge_ -= amount;
+	if (boostGauge_ <= 0.0f) {
+		boostGauge_ = 0.0f;
+		return true;
+	}
+	return false;
+}
+
+void Locomotion::SetFacingOverride(bool enable, float yaw) {
+	hasFacingOverride_ = enable;
+	overrideYaw_ = yaw;
+}
+
+void Locomotion::UpdateFacing(const Vector3& direction) {
+	// ロックオン中は常に対象を向く（M1で有効化）
+	if (hasFacingOverride_) {
+		facingYaw_ = LerpShortAngle(facingYaw_, overrideYaw_, parameters_.turnRate);
+		return;
+	}
+	if (Length(direction) <= kDirectionEpsilon) {
+		return;
+	}
+	float targetYaw = std::atan2(direction.x, direction.z);
+	facingYaw_ = LerpShortAngle(facingYaw_, targetYaw, parameters_.turnRate);
+}
+
+const char* Locomotion::GetStateName(State state) {
+	switch (state) {
+	case State::Ground:    return "Ground";
+	case State::Rise:      return "Rise";
+	case State::BoostDash: return "BoostDash";
+	case State::Step:      return "Step";
+	case State::Fall:      return "Fall";
+	case State::Landing:   return "Landing";
+	case State::Overheat:  return "Overheat";
+	}
+	return "Unknown";
+}
+
+void Locomotion::DrawImGui() {
+#ifdef _DEBUG
+	ImGui::Text("State : %s (%d F)", GetStateName(state_), stateFrame_);
+	ImGui::Text("Pos   : %.2f, %.2f, %.2f", position_.x, position_.y, position_.z);
+	ImGui::Text("Vel   : %.2f, %.2f, %.2f", velocity_.x, velocity_.y, velocity_.z);
+
+	// ブーストゲージ。オーバーヒートが近いほど赤くする
+	float rate = GetBoostRate();
+	ImVec4 gaugeColor = (rate <= 0.0f) ? ImVec4(1.0f, 0.2f, 0.2f, 1.0f)
+		: (rate < 0.3f) ? ImVec4(1.0f, 0.6f, 0.1f, 1.0f)
+		: ImVec4(0.3f, 0.8f, 1.0f, 1.0f);
+	ImGui::PushStyleColor(ImGuiCol_PlotHistogram, gaugeColor);
+	ImGui::ProgressBar(rate, ImVec2(-1.0f, 0.0f));
+	ImGui::PopStyleColor();
+
+	if (ImGui::TreeNode("Parameters")) {
+		ImGui::SeparatorText("Boost");
+		ImGui::DragFloat("Boost Max", &parameters_.boostMax, 1.0f, 1.0f, 500.0f);
+		ImGui::DragFloat("Rise Cost / F", &parameters_.riseCost, 0.01f, 0.0f, 5.0f);
+		ImGui::DragFloat("BD Initial Cost", &parameters_.boostDashInitialCost, 0.1f, 0.0f, 50.0f);
+		ImGui::DragFloat("BD Cost / F", &parameters_.boostDashCost, 0.01f, 0.0f, 5.0f);
+		ImGui::DragFloat("Step Cost", &parameters_.stepCost, 0.1f, 0.0f, 50.0f);
+
+		ImGui::SeparatorText("Speed");
+		ImGui::DragFloat("Walk Speed", &parameters_.walkSpeed, 0.01f, 0.0f, 3.0f);
+		ImGui::DragFloat("Rise Speed", &parameters_.riseSpeed, 0.01f, 0.0f, 3.0f);
+		ImGui::DragFloat("Rise Move Speed", &parameters_.riseMoveSpeed, 0.01f, 0.0f, 3.0f);
+		ImGui::DragFloat("BD Speed", &parameters_.boostDashSpeed, 0.01f, 0.0f, 3.0f);
+		ImGui::DragFloat("Step Speed", &parameters_.stepSpeed, 0.01f, 0.0f, 3.0f);
+
+		ImGui::SeparatorText("Fall / Frames");
+		ImGui::DragFloat("Gravity", &parameters_.gravity, 0.001f, 0.0f, 0.5f, "%.4f");
+		ImGui::DragFloat("Max Fall Speed", &parameters_.maxFallSpeed, 0.01f, 0.0f, 3.0f);
+		ImGui::DragInt("Step Frames", &parameters_.stepFrames, 1, 1, 60);
+		ImGui::DragInt("Landing Frames", &parameters_.landingFrames, 1, 0, 120);
+		ImGui::DragInt("Overheat Landing Frames", &parameters_.overheatLandingFrames, 1, 0, 240);
+
+		ImGui::SeparatorText("Feel");
+		ImGui::SliderFloat("Ground Response", &parameters_.groundFriction, 0.01f, 1.0f);
+		ImGui::SliderFloat("Air Response", &parameters_.airFriction, 0.001f, 1.0f);
+		ImGui::SliderFloat("Turn Rate", &parameters_.turnRate, 0.01f, 1.0f);
+
+		ImGui::TreePop();
+	}
+#endif
+}

@@ -1,5 +1,4 @@
 #include "GameScene.h"
-#include "Player.h"
 #include "Skydome.h"
 #include "Ground.h"
 #include <EwanEngine/3D/AxisIndicator.h>
@@ -64,9 +63,14 @@ void GameScene::Initialize() {
 	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
 	playerModel_->SetEnvironmentCoefficient(0.8f);
 
-	// プレイヤーの生成と初期化
-	player_ = std::make_unique<Player>();
-	player_->Initialize(playerModel_.get(), &camera_, { 0.0f, 0.0f, 0.0f });
+	// 自機の生成と初期化
+	playerController_.Initialize(0);
+	player_ = std::make_unique<Character>();
+	player_->Initialize(playerModel_.get(), &playerController_, { 0.0f, 0.0f, 0.0f });
+
+	// 追従カメラ
+	followCamera_.Initialize(&camera_);
+	followCamera_.SetTarget(player_.get());
 
 	// スカイドームの生成
 	skyDome_ = std::make_unique<SkyDome>();
@@ -157,6 +161,12 @@ void GameScene::Update() {
 
 	ImGui::End();
 
+	// 移動の手触りを実行中に詰めるためのパネル
+	ImGui::Begin("Battle Debug");
+	player_->DrawImGui("Player");
+	followCamera_.DrawImGui();
+	ImGui::End();
+
 	//ImGui::Begin("Material Debug");
 	//if (ImGui::CollapsingHeader("Player Material")) {
 	//	// 現在の shininess を取得
@@ -171,18 +181,22 @@ void GameScene::Update() {
 
 #endif
 
-	// プレイヤーの更新
-	player_->Update();
+	// 移動入力の基準をカメラの向きに合わせる。
+	// M1でロックオンを入れたら、ここを「自機→ロック対象」の向きに差し替えるだけで
+	// EXVSの相対移動になる
+	player_->SetMoveBasisYaw(followCamera_.GetYaw());
 
-	// デバッグカメラの更新
+	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
+	player_->Update(camera_);
+
+	// カメラの更新
 	if (isDebugCameraActive_) {
 		debugCamera_.Update();
 		camera_.matView = debugCamera_.GetViewMatrix();
 		camera_.matProjection = debugCamera_.GetProjectionMatrix();
 		camera_.TransferMatrix();
 	} else {
-		camera_.UpdateViewMatrix();
-		camera_.TransferMatrix();
+		followCamera_.Update(playerController_.GetCommand());
 	}
 
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
@@ -204,7 +218,7 @@ void GameScene::Draw() {
 	skybox_->Draw(camera_);
 	/*skyDome_->Draw(camera_);*/
 
-	// プレイヤー描画
+	// 自機描画
 	player_->Draw(camera_);
 
 	// 地面描画
@@ -215,7 +229,6 @@ void GameScene::Draw() {
 	Model::PostDraw();
 
 	Sprite::PreDraw();
-	player_->DrawParticle(camera_);
 	Sprite::PostDraw();
 
 #ifdef _DEBUG
