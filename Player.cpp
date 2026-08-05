@@ -35,15 +35,15 @@ void Player::Initialize(Model* playerModel, Camera* camera, const Vector3& posit
 	bodyPartsManager_.Update(); // 初期行列を即時反映
 
 	// ---- GPU Particle 動作確認用 ----
-	gpuParticleTest_ = GPUParticle::Create(textureHandle_);
-	gpuParticleTest_->SetScaleRange({ 0.1f,0.1f,0.1f }, { 0.3f,0.3f,0.3f });
-	gpuParticleTest_->SetVelocityRange({ -0.02f,-0.02f,-0.02f }, { 0.02f,0.02f,0.02f });
-	gpuParticleTest_->SetLifeTimeRange(0.5f, 1.5f);
-	gpuParticleTest_->SetColorRange({ 0.8f, 0.4f, 0.1f }, { 1.0f, 0.8f, 0.3f }); // オレンジ〜黄色系でばらつかせる
-	gpuParticleTest_->SetEmitPosition({ 0.0f, 1.0f, 0.0f }); // 発生位置（球の中心）
-	gpuParticleTest_->SetEmitRadius(0.3f);                   // 発生範囲の半径
-	gpuParticleTest_->SetEmitCount(1);
-	gpuParticleTest_->SetEmitFrequency(0.1f);
+	//gpuParticleTest_ = GPUParticle::Create(textureHandle_);
+	//gpuParticleTest_->SetScaleRange({ 0.1f,0.1f,0.1f }, { 0.3f,0.3f,0.3f });
+	//gpuParticleTest_->SetVelocityRange({ -0.02f,-0.02f,-0.02f }, { 0.02f,0.02f,0.02f });
+	//gpuParticleTest_->SetLifeTimeRange(0.5f, 1.5f);
+	//gpuParticleTest_->SetColorRange({ 0.8f, 0.4f, 0.1f }, { 1.0f, 0.8f, 0.3f }); // オレンジ〜黄色系でばらつかせる
+	//gpuParticleTest_->SetEmitPosition({ 0.0f, 1.0f, 0.0f }); // 発生位置（球の中心）
+	//gpuParticleTest_->SetEmitRadius(0.3f);                   // 発生範囲の半径
+	//gpuParticleTest_->SetEmitCount(1);
+	//gpuParticleTest_->SetEmitFrequency(0.1f);
 }
 
 void Player::Update() {
@@ -60,9 +60,9 @@ void Player::Update() {
 	
 
 	// ---- GPU Particle 更新 ----
-	if (gpuParticleTest_) {
+	/*if (gpuParticleTest_) {
 		gpuParticleTest_->Update();
-	}
+	}*/
 
 
 #ifdef _DEBUG
@@ -73,18 +73,18 @@ void Player::Update() {
 void Player::Draw(const Camera& camera) {
 	/*bodyPartsManager_.Draw(camera);*/
 
-	/*if (model_) {
+	if (model_) {
 		model_->Draw(worldTransform_, camera);
-	}*/
+	}
 
 	
 
 
 #ifdef _DEBUG
 
-	/*if (model_) {
+	if (model_) {
 		model_->DrawSkeleton(worldTransform_);
-	}*/
+	}
 
 	//Particle2D::DrawDebugEmitter(emitter_);
 	//Particle2D::DrawDebugAccelerationField(accelerationField_);
@@ -96,9 +96,9 @@ void Player::Draw(const Camera& camera) {
 void Player::DrawParticle(const Camera& camera) {
 
 	 // GPU Particle 動作確認用の描画
-	if (gpuParticleTest_) {
+	/*if (gpuParticleTest_) {
 		gpuParticleTest_->Draw(camera);
-	}
+	}*/
 }
 
 Vector3 Player::GetWorldPosition() {

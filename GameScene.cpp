@@ -19,6 +19,7 @@ void GameScene::Initialize() {
 	debugCamera_.Initialize();
 	camera_.Initialize();
 	camera_.translation_.y = 10.0f;
+	camera_.translation_.z = -50.0f;
 
 	// テクスチャ読み込み
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
@@ -58,8 +59,8 @@ void GameScene::Initialize() {
 	Model::SetDefaultSpotLight(spotLight_.get());
 
 	// プレイヤーモデルの生成
-	playerModel_ = Model::CreateFromGLTF("sneakWalk");
-	playerModel_->PlayAnimation("resources/sneakWalk", "sneakWalk.gltf");
+	playerModel_ = Model::CreateFromGLTF("OO_run");
+	/*playerModel_->PlayAnimation("resources/sneakWalk", "sneakWalk.gltf");*/
 	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
 	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
 	playerModel_->SetEnvironmentCoefficient(0.8f);

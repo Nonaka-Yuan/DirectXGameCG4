@@ -35,7 +35,7 @@ private:
     uint32_t textureHandle_ = 0u;
 
     // GPU Particle 動作確認用
-    std::unique_ptr<EwanEngine::GPUParticle> gpuParticleTest_;
+    /*std::unique_ptr<EwanEngine::GPUParticle> gpuParticleTest_;*/
 
     EwanEngine::Input* input_ = nullptr;
     EwanEngine::ObjectColor color_;

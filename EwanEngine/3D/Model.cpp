@@ -47,7 +47,13 @@ namespace EwanEngine {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 
 		std::string directoryPath = "resources/" + modelName;
+
+		// .gltfが無ければ.glbを探す（バイナリ形式でも同じ関数で読めるようにする）
 		std::string fileName = modelName + ".gltf";
+		std::ifstream gltfCheck(directoryPath + "/" + fileName);
+		if (!gltfCheck.is_open()) {
+			fileName = modelName + ".glb";
+		}
 
 		// 2. 初期化
 		model->Initialize(directoryPath, fileName);
@@ -258,11 +264,7 @@ namespace EwanEngine {
 		indexCount_ = static_cast<UINT>(modelData.indices.size());
 
 		// テクスチャの読み込み
-		if (modelData.material.textureFilePath.empty()) {
-			textureHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
-		} else {
-			textureHandle_ = TextureManager::GetInstance()->Load(modelData.material.textureFilePath);
-		}
+		textureHandle_ = ResolveTextureHandle(modelData.material);
 
 		// 頂点バッファの作成
 		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
@@ -311,11 +313,7 @@ namespace EwanEngine {
 				subMesh.indexCount = subMeshData.indexCount;
 
 				// サブメッシュ専用テクスチャの読み込み
-				if (subMeshData.material.textureFilePath.empty()) {
-					subMesh.textureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
-				} else {
-					subMesh.textureHandle = TextureManager::GetInstance()->Load(subMeshData.material.textureFilePath);
-				}
+				subMesh.textureHandle = ResolveTextureHandle(subMeshData.material);
 
 				// サブメッシュ専用マテリアル定数バッファ
 				subMesh.materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
@@ -1225,6 +1223,18 @@ namespace EwanEngine {
 		indexResource_->Unmap(0, nullptr);
 	}
 
+	uint32_t Model::ResolveTextureHandle(const MaterialData& material) {
+		// .glbに埋め込まれたテクスチャ。textureFilePathはキャッシュキーとしてのみ使う
+		if (!material.embeddedTexture.empty()) {
+			return TextureManager::GetInstance()->LoadFromMemory(
+				material.textureFilePath, material.embeddedTexture.data(), material.embeddedTexture.size());
+		}
+		if (material.textureFilePath.empty()) {
+			return TextureManager::GetInstance()->Load("resources/white1x1.png");
+		}
+		return TextureManager::GetInstance()->Load(material.textureFilePath);
+	}
+
 	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
 		ModelData modelData;
 
@@ -1308,7 +1318,22 @@ namespace EwanEngine {
 				if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
 					aiString texturePath;
 					material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
-					subMeshData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
+
+					// .glbの場合、テクスチャはファイルではなくシーン内に埋め込まれている("*0"のような参照になる)
+					const aiTexture* embedded = scene->GetEmbeddedTexture(texturePath.C_Str());
+					if (embedded) {
+						if (embedded->mHeight == 0) {
+							// mHeight==0は圧縮済み(PNG/JPG等)を意味し、mWidthがバイト数になる
+							const uint8_t* raw = reinterpret_cast<const uint8_t*>(embedded->pcData);
+							subMeshData.material.embeddedTexture.assign(raw, raw + embedded->mWidth);
+							// 他モデルとキャッシュが衝突しないよう、ファイルパス込みのキーにする
+							subMeshData.material.textureFilePath = filePath + texturePath.C_Str();
+						} else {
+							OutputDebugStringA("WARNING: uncompressed embedded texture is not supported.\n");
+						}
+					} else {
+						subMeshData.material.textureFilePath = directoryPath + "/" + texturePath.C_Str();
+					}
 				}
 
 				std::string mtlFileName = filename;

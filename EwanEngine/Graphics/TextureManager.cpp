@@ -44,6 +44,22 @@ namespace EwanEngine {
 
 		// 2. 新しいテクスチャの読み込み・リソース作成・転送
 		DirectX::ScratchImage mipImages = LoadTextureFile(actualPath);
+		return RegisterTexture(actualPath, mipImages);
+	}
+
+	uint32_t TextureManager::LoadFromMemory(const std::string& key, const void* data, size_t byteSize) {
+		// 1. 読み込み済みならそのハンドルを返す
+		auto it = textureHandleMap_.find(key);
+		if (it != textureHandleMap_.end()) {
+			return it->second;
+		}
+
+		// 2. 新しいテクスチャの読み込み・リソース作成・転送
+		DirectX::ScratchImage mipImages = LoadTextureMemory(data, byteSize);
+		return RegisterTexture(key, mipImages);
+	}
+
+	uint32_t TextureManager::RegisterTexture(const std::string& key, const DirectX::ScratchImage& mipImages) {
 		const DirectX::TexMetadata& metadata = mipImages.GetMetadata();
 
 		TextureData textureData;
@@ -75,7 +91,7 @@ namespace EwanEngine {
 		// 4. 管理用コンテナに登録
 		uint32_t handle = static_cast<uint32_t>(textures_.size());
 		textures_.push_back(textureData);
-		textureHandleMap_[actualPath] = handle;
+		textureHandleMap_[key] = handle;
 
 		return handle;
 	}
@@ -112,6 +128,35 @@ namespace EwanEngine {
 			}
 		}
 
+
+		return mipImages;
+	}
+
+	DirectX::ScratchImage TextureManager::LoadTextureMemory(const void* data, size_t byteSize) {
+		if (!data || byteSize == 0) {
+			OutputDebugStringA("WARNING: embedded texture data is empty.\n");
+			return DirectX::ScratchImage();
+		}
+		DirectX::ScratchImage image{};
+
+		// 埋め込みデータは拡張子が分からないため、WIC(PNG/JPG等)で試してからDDSにフォールバックする
+		HRESULT hr = DirectX::LoadFromWICMemory(data, byteSize, DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
+		if (FAILED(hr)) {
+			hr = DirectX::LoadFromDDSMemory(data, byteSize, DirectX::DDS_FLAGS_NONE, nullptr, image);
+		}
+		assert(SUCCEEDED(hr));
+
+		DirectX::ScratchImage mipImages{};
+
+		if (DirectX::IsCompressed(image.GetMetadata().format)) {
+			mipImages = std::move(image);
+		} else {
+			hr = DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::TEX_FILTER_SRGB, 0, mipImages);
+			if (FAILED(hr)) {
+				// ミップマップ生成に失敗した場合（1x1画像など）は、元画像をそのまま使う
+				mipImages = std::move(image);
+			}
+		}
 
 		return mipImages;
 	}

@@ -27,6 +27,11 @@ namespace EwanEngine {
 	struct MaterialData {
 		std::string textureFilePath;
 		MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
+		/// <summary>
+		/// .glb内に埋め込まれたテクスチャの生バイト列(PNG/JPG等)。
+		/// 空でない場合はファイルではなくこのデータから読み込み、textureFilePathはキャッシュキーとして使う。
+		/// </summary>
+		std::vector<uint8_t> embeddedTexture;
 	};
 
 	struct SubMeshData {
@@ -535,6 +540,16 @@ namespace EwanEngine {
 		/// <param name="filename">ファイル名</param>
 		/// <returns>読み込まれたModelData構造体</returns>
 		ModelData LoadModelFile(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>
+		/// マテリアル情報からテクスチャハンドルを解決します。
+		/// </summary>
+		/// <param name="material">解決対象のマテリアル</param>
+		/// <returns>テクスチャハンドル</returns>
+		/// <remarks>
+		/// .glb埋め込み・外部ファイル・テクスチャ未設定(白テクスチャ)の全てに対応します。
+		/// </remarks>
+		static uint32_t ResolveTextureHandle(const MaterialData& material);
 
 		/// <summary>
 		/// Wavefront .mtl テンプレートファイルからテクスチャパスやUVスケールなどの情報を読み込みます。

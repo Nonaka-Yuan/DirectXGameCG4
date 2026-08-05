@@ -46,6 +46,19 @@ namespace EwanEngine {
 		uint32_t Load(const std::string& filePath);
 
 		/// <summary>
+		/// メモリ上にある画像データを読み込み、管理用のハンドルを返します。
+		/// </summary>
+		/// <param name="key">キャッシュ用の一意な識別名 (例: "resources/OO_run/OO_run.glb*0")</param>
+		/// <param name="data">画像ファイル(PNG/JPG/DDS等)のバイト列先頭</param>
+		/// <param name="byteSize">バイト列のサイズ</param>
+		/// <returns>テクスチャを識別する一意のハンドル(インデックス)</returns>
+		/// <remarks>
+		/// glTF(.glb)に埋め込まれたテクスチャのように、ディスク上にファイルが存在しない場合に使用します。
+		/// keyが既に読み込み済みの場合は、既存のハンドルを返して二重ロードを防止します。
+		/// </remarks>
+		uint32_t LoadFromMemory(const std::string& key, const void* data, size_t byteSize);
+
+		/// <summary>
 		/// コマンドリストへの設定に必要な、SRVのGPU記述子ハンドルを取得します。
 		/// </summary>
 		/// <param name="textureHandle">Load関数から取得したテクスチャハンドル</param>
@@ -65,6 +78,22 @@ namespace EwanEngine {
 		/// <param name="filePath">ファイルパス (.dds または WIC対応形式)</param>
 		/// <returns>読み込まれた、またはミップマップ生成済みのイメージデータ</returns>
 		DirectX::ScratchImage LoadTextureFile(const std::string& filePath);
+
+		/// <summary>
+		/// メモリ上の画像データを読み込み、イメージデータを生成します。
+		/// </summary>
+		/// <param name="data">画像ファイルのバイト列先頭</param>
+		/// <param name="byteSize">バイト列のサイズ</param>
+		/// <returns>読み込まれた、またはミップマップ生成済みのイメージデータ</returns>
+		DirectX::ScratchImage LoadTextureMemory(const void* data, size_t byteSize);
+
+		/// <summary>
+		/// 読み込み済みのイメージからGPUリソースとSRVを作成し、管理用コンテナに登録します。
+		/// </summary>
+		/// <param name="key">キャッシュ用の一意な識別名</param>
+		/// <param name="mipImages">登録するイメージデータ</param>
+		/// <returns>テクスチャを識別する一意のハンドル(インデックス)</returns>
+		uint32_t RegisterTexture(const std::string& key, const DirectX::ScratchImage& mipImages);
 
 		/// <summary>
 		/// メタデータに基づいて、GPU上のデフォルトヒープにテクスチャリソースを作成します。
