@@ -63,6 +63,22 @@ namespace EwanEngine {
 		Animation LoadAnimationFile(const std::string& directoryPath, const std::string& filename);
 
 		/// <summary>
+		/// アニメーションを読み込み、キャッシュ済みの実体への参照を返します。
+		/// </summary>
+		/// <param name="directoryPath">アニメーションファイルが格納されているディレクトリへのパス</param>
+		/// <param name="filename">拡張子を含むアニメーションファイル名</param>
+		/// <returns>キャッシュ内のAnimationへの参照（アプリ終了まで生存します）</returns>
+		/// <remarks>
+		/// 同じファイルは一度しかパースしません。キーフレーム列は体数によらず同一なので、
+		/// 複数の機体が同じモーションを再生する場合はこちらを使って参照だけ持ってください。
+		/// 返り値の参照は Finalize を呼ぶまで無効化されません。
+		/// </remarks>
+		static const Animation& Acquire(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>アニメーションキャッシュを破棄します（アプリ終了時に1度だけ）。</summary>
+		static void Finalize();
+
+		/// <summary>
 		/// 指定された時間に基づき、Vector3型のキーフレームリストから線形補間（Lerp）した値を算出します。
 		/// </summary>
 		/// <param name="keyframes">対象となるキーフレームのリスト</param>

@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "ModelResource.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/ComputePipeline.h"
@@ -28,6 +29,17 @@ namespace EwanEngine {
 	std::unique_ptr<SpotLight> Model::dummySpotLight_ = nullptr;
 
 	Model::~Model() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		if (!dxCommon) {
+			return;
+		}
+
+		// この機体専用に確保したSRV枠を返す。共有部（入力頂点・ウェイト）は ModelResource が返します。
+		// これを忘れると、敵を沸かせ続けたときに128枠のヒープが一方通行で埋まります
+		if (hasSkeleton_) {
+			dxCommon->FreeSrvIndex(paletteSrvIndex_);
+			dxCommon->FreeSrvIndex(outputUavIndex_);
+		}
 	}
 
 	std::unique_ptr<Model> Model::CreateFromOBJ(const std::string& modelName) {
@@ -88,8 +100,8 @@ namespace EwanEngine {
 
 		// アニメーションが有効な場合、現在の時間に応じたキーフレーム補間計算を行う
 		if (hasAnimation_) {
-			auto it = animation_.nodeAnimations.find(node.name);
-			if (it != animation_.nodeAnimations.end()) {
+			auto it = animation_->nodeAnimations.find(node.name);
+			if (it != animation_->nodeAnimations.end()) {
 				const NodeAnimation& nodeAnimation = it->second;
 
 				Vector3 translate = Animatior::CalculateValue(nodeAnimation.translate.keyframes, animationTime_);
@@ -112,64 +124,34 @@ namespace EwanEngine {
 		}
 	}
 
-	SkinCluster Model::CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData) {
+	SkinCluster Model::CreateInstanceSkinCluster() {
+		assert(resource_ && resource_->hasSkeleton);
+
 		auto* dxCommon = DirectXCommon::GetInstance();
 		SkinCluster skinCluster;
 
-		// 1. palette用のResourceを確保
-		skinCluster.paletteResource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * skeleton.joints.size());
+		const size_t jointCount = skeleton_.joints.size();
+
+		// 1. palette用のResourceを確保。ここだけは体ごとに違う姿勢が入るので共有できない
+		skinCluster.paletteResource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * jointCount);
 		WellForGPU* mappedPalette = nullptr;
 		skinCluster.paletteResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedPalette));
-		skinCluster.mappedPalette = { mappedPalette, skeleton.joints.size() }; // spanを使ってアクセスするようになる
+		skinCluster.mappedPalette = { mappedPalette, jointCount }; // spanを使ってアクセスするようになる
 
 		// パレット用SRVビューの生成
-		uint32_t paletteSrvIndex = dxCommon->AllocateSrvIndex();
+		paletteSrvIndex_ = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferSRV(
 			skinCluster.paletteResource.Get(),
-			paletteSrvIndex,
-			static_cast<UINT>(skeleton.joints.size()),
+			paletteSrvIndex_,
+			static_cast<UINT>(jointCount),
 			sizeof(WellForGPU)
 		);
-		skinCluster.paletteSrvHandle.first = dxCommon->GetSrvCPUHandle(paletteSrvIndex);
-		skinCluster.paletteSrvHandle.second = dxCommon->GetSrvGPUHandle(paletteSrvIndex);
+		skinCluster.paletteSrvHandle.first = dxCommon->GetSrvCPUHandle(paletteSrvIndex_);
+		skinCluster.paletteSrvHandle.second = dxCommon->GetSrvGPUHandle(paletteSrvIndex_);
 
-		// 2. influence用のResourceを確保
-		skinCluster.influenceResource = dxCommon->CreateBufferResource(sizeof(VertexInfluence) * modelData.vertices.size());
-		VertexInfluence* mappedInfluence = nullptr;
-		skinCluster.influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
-		std::memset(mappedInfluence, 0, sizeof(VertexInfluence) * modelData.vertices.size()); // 0埋め。weightを0にしておく
-		skinCluster.mappedInfluence = { mappedInfluence, modelData.vertices.size() };
-
-		// 3. influence用のVBVを作成
-		skinCluster.influenceBufferView.BufferLocation = skinCluster.influenceResource->GetGPUVirtualAddress();
-		skinCluster.influenceBufferView.SizeInBytes = UINT(sizeof(VertexInfluence) * modelData.vertices.size());
-		skinCluster.influenceBufferView.StrideInBytes = sizeof(VertexInfluence);
-
-		// InverseBindPoseMatrixを格納する場所を作成して、単位行列で埋める
-		skinCluster.inverseBindPoseMatrices.resize(skeleton.joints.size());
-		std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(), MakeIdentity4x4);
-
-		// 4. ModelのSkinCluster情報を解析しウェイトをマッピング
-		for (const auto& jointWeight : modelData.skinClusterData) {
-			auto it = skeleton.jointMap.find(jointWeight.first); // jointWeight.firstはjoint名なので、skeletonに対象となるjointが含まれているか判断
-			if (it == skeleton.jointMap.end()) {
-				continue; // そんな名前のJointは存在しない。なので次に回す
-			}
-
-			// (*it).secondにjointのindexが入っているので、該当のindexのinverseBindPoseMatrixを代入
-			skinCluster.inverseBindPoseMatrices[(*it).second] = jointWeight.second.inverseBindPoseMatrix;
-
-			for (const auto& vertexWeight : jointWeight.second.vertexWeights) {
-				auto& currentInfluence = skinCluster.mappedInfluence[vertexWeight.vertexIndex]; // 該当のvertexIndexのinfluence情報を参照しておく
-				for (uint32_t index = 0; index < kNumMaxInfluence; ++index) { // 空いているところに入れる
-					if (currentInfluence.weights[index] == 0.0f) { // weight==0が空いている状態なので、その場所にweightとjointのindexを代入
-						currentInfluence.weights[index] = vertexWeight.weight;
-						currentInfluence.jointIndices[index] = (*it).second;
-						break;
-					}
-				}
-			}
-		}
+		// 2. 逆バインド行列はジョイント数ぶんの小さな配列なので複製で済ませる。
+		//    頂点ウェイトのバッファは resource_ が持ったままで、ここには持ち込まない
+		skinCluster.inverseBindPoseMatrices = resource_->inverseBindPoseMatrices;
 
 		return skinCluster;
 	}
@@ -177,17 +159,11 @@ namespace EwanEngine {
 	void Model::InitializeComputeSkinning() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		// ① 入力頂点バッファのSRV（既存のvertexResourceにもう1つ視点を追加するだけ）
-		inputVertexSrvIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferSRV(vertexResource.Get(), inputVertexSrvIndex_, vertexCount, sizeof(VertexData));
-		inputVertexSrvHandle_ = dxCommon->GetSrvGPUHandle(inputVertexSrvIndex_);
+		// ①② 入力（バインドポーズ頂点・ウェイト）のSRVは ModelResource が1組だけ作って共有する。
+		//     ここで体数ぶん作ると、敵を増やしたときにSRVヒープを一番食うのがこの2つになる
 
-		// ② ウェイト・インデックス情報のSRV
-		influenceSrvIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferSRV(skinCluster_.influenceResource.Get(), influenceSrvIndex_, vertexCount, sizeof(VertexInfluence));
-		influenceSrvHandle_ = dxCommon->GetSrvGPUHandle(influenceSrvIndex_);
-
-		// ③ 出力先（UAV）。中身はVertexDataと同じレイアウト
+		// ③ 出力先（UAV）。中身はVertexDataと同じレイアウト。
+		//    スキニング結果は体ごとに違うので、これだけは個別に確保する
 		outputVerticesResource_ = dxCommon->CreateUAVBufferResource(sizeof(VertexData) * vertexCount);
 		outputUavIndex_ = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferUAV(outputVerticesResource_.Get(), outputUavIndex_, vertexCount, sizeof(VertexData));
@@ -221,10 +197,10 @@ namespace EwanEngine {
 		ID3D12DescriptorHeap* descriptorHeaps[] = { DirectXCommon::GetInstance()->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
-		// リソースのバインド
+		// リソースのバインド。t1/t2 は共有リソース側のSRVをそのまま指す
 		commandList->SetComputeRootDescriptorTable(0, skinCluster_.paletteSrvHandle.second); // t0
-		commandList->SetComputeRootDescriptorTable(1, inputVertexSrvHandle_);                 // t1
-		commandList->SetComputeRootDescriptorTable(2, influenceSrvHandle_);                   // t2
+		commandList->SetComputeRootDescriptorTable(1, resource_->inputVertexSrvHandle);       // t1
+		commandList->SetComputeRootDescriptorTable(2, resource_->influenceSrvHandle);         // t2
 		commandList->SetComputeRootDescriptorTable(3, DirectXCommon::GetInstance()->GetSrvGPUHandle(outputUavIndex_)); // u0
 		commandList->SetComputeRootConstantBufferView(4, skinningInfoResource_->GetGPUVirtualAddress());
 
@@ -251,49 +227,43 @@ namespace EwanEngine {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
-		// モデルファイルの読み込みと骨組みの解析
-		ModelData modelData = LoadModelFile(directoryPath, filename);
-		rootNode_ = modelData.rootNode;
-		skeleton_ = CreateSkeleton(rootNode_);
-		hasSkeleton_ = !modelData.skinClusterData.empty();
-
-		if (hasSkeleton_) {
-			skinCluster_ = CreateSkinCluster(skeleton_, modelData);
+		// --- 共有部の取得 ---
+		// 同じファイルから作る2体目以降は、パースも頂点バッファ確保もSRV確保も一切走らない
+		std::string resourceKey = directoryPath + "/" + filename;
+		resource_ = ModelResource::Find(resourceKey);
+		if (!resource_) {
+			resource_ = ModelResource::Build(resourceKey, LoadModelFile(directoryPath, filename));
 		}
 
-		vertexCount = static_cast<UINT>(modelData.vertices.size());
-		indexCount_ = static_cast<UINT>(modelData.indices.size());
+		// --- ここから下はインスタンス固有 ---
 
-		// テクスチャの読み込み
-		textureHandle_ = ResolveTextureHandle(modelData.material);
+		// 初期姿勢を複製して自分のポーズにする。ここを共有すると全員が同じ動きになる
+		rootNode_ = resource_->bindPoseRoot;
+		skeleton_ = resource_->bindPoseSkeleton;
+		hasSkeleton_ = resource_->hasSkeleton;
 
-		// 頂点バッファの作成
-		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
+		vertexCount = resource_->vertexCount;
+		indexCount_ = resource_->indexCount;
+		textureHandle_ = resource_->textureHandle;
 
-		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
-		vertexBufferView.StrideInBytes = sizeof(VertexData);
-
-		VertexData* vertexData = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
-		std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * vertexCount);
+		// 頂点・インデックスの実体は共有リソース側。ここにはビューだけを写す
+		vertexBufferView = resource_->vertexBufferView;
+		indexBufferView_ = resource_->indexBufferView;
 
 		// スキニング初期設定
 		if (hasSkeleton_) {
+			skinCluster_ = CreateInstanceSkinCluster();
 			InitializeComputeSkinning();
 		}
 
-		// インデックスバッファの作成
-		CreateIndexResource(modelData);
-
-		// マテリアルバッファの初期化
+		// マテリアルバッファの初期化。機体ごとに色やUVを変えられるよう個別に持つ
 		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
 		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
-		uvScale_ = modelData.material.uvScale; // 既存のOBJマテリアルのuvScaleを初期値として引き継ぐ
+		uvScale_ = resource_->baseUvScale; // 既存のOBJマテリアルのuvScaleを初期値として引き継ぐ
 		UpdateUVTransform();
 		materialData->environmentCoefficient = 0.0f;
 
@@ -306,15 +276,14 @@ namespace EwanEngine {
 		defaultObjectColor_->Initialize();
 
 		// ★追加：マルチメッシュ・マルチマテリアル対応（メッシュが複数ある場合のみサブメッシュを構築）
-		if (modelData.subMeshes.size() > 1) {
-			subMeshes_.reserve(modelData.subMeshes.size());
-			for (const auto& subMeshData : modelData.subMeshes) {
+		// 形状とテクスチャは共有リソースから借り、マテリアル定数バッファだけ個別に確保する
+		if (resource_->subMeshes.size() > 1) {
+			subMeshes_.reserve(resource_->subMeshes.size());
+			for (const auto& info : resource_->subMeshes) {
 				SubMesh subMesh;
-				subMesh.indexOffset = subMeshData.indexOffset;
-				subMesh.indexCount = subMeshData.indexCount;
-
-				// サブメッシュ専用テクスチャの読み込み
-				subMesh.textureHandle = ResolveTextureHandle(subMeshData.material);
+				subMesh.indexOffset = info.indexOffset;
+				subMesh.indexCount = info.indexCount;
+				subMesh.textureHandle = info.textureHandle;
 
 				// サブメッシュ専用マテリアル定数バッファ
 				subMesh.materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
@@ -322,7 +291,7 @@ namespace EwanEngine {
 				subMesh.materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 				subMesh.materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 				subMesh.materialData->shininess = 32.0f;
-				subMesh.uvScale = subMeshData.material.uvScale; // 既存マテリアルのuvScaleを初期値として引き継ぐ
+				subMesh.uvScale = info.uvScale; // 既存マテリアルのuvScaleを初期値として引き継ぐ
 				subMesh.materialData->uvTransform = MyMath::MakeAffineMatrix(subMesh.uvScale, subMesh.uvRotate, subMesh.uvTranslate);
 				subMesh.materialData->environmentCoefficient = 0.0f;
 
@@ -752,13 +721,14 @@ namespace EwanEngine {
 	}
 
 	void Model::Update(WorldTransform& worldTransform, const Camera& camera) {
-		// アニメーション時間の進行
+		// アニメーション時間の進行。再生時刻は体ごとに独立しているので、
+		// 同じクリップを共有していても各機体は別々のポーズになる
 		if (hasAnimation_) {
 			animationTime_ += 1.0f / 60.0f;
-			animationTime_ = std::fmod(animationTime_, animation_.duration);
+			animationTime_ = std::fmod(animationTime_, animation_->duration);
 
 			if (hasSkeleton_) {
-				ApplyAnimation(skeleton_, animation_, animationTime_);
+				ApplyAnimation(skeleton_, *animation_, animationTime_);
 			}
 		}
 
@@ -954,6 +924,11 @@ namespace EwanEngine {
 	void Model::Finalize() {
 		dummyPointLight_.reset();
 		dummySpotLight_.reset();
+
+		// 共有リソースとアニメーションのキャッシュも畳む。
+		// Model の実体は既に全て破棄されている前提なので、参照が残ることはない
+		ModelResource::Finalize();
+		Animatior::Finalize();
 	}
 
 	void Model::UpdateUVTransform() {
@@ -1171,8 +1146,9 @@ namespace EwanEngine {
 	}
 
 	void Model::PlayAnimation(const std::string& directoryPath, const std::string& filename) {
-		Animatior animatior;
-		animation_ = animatior.LoadAnimationFile(directoryPath, filename);
+		// キー列は全個体で同じなので、キャッシュ内の実体を参照するだけにする。
+		// 体数ぶんパースもコピーもしない
+		animation_ = &Animatior::Acquire(directoryPath, filename);
 		animationTime_ = 0.0f;
 		hasAnimation_ = true;
 	}
@@ -1209,38 +1185,10 @@ namespace EwanEngine {
 		}
 	}
 
-	void Model::CreateIndexResource(const ModelData& modelData) {
-		auto* dxCommon = DirectXCommon::GetInstance();
-
-		indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * modelData.indices.size());
-
-		indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
-		indexBufferView_.SizeInBytes = sizeof(uint32_t) * static_cast<UINT>(modelData.indices.size());
-		indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
-
-		uint32_t* mappedIndex = nullptr;
-		indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIndex));
-		std::memcpy(mappedIndex, modelData.indices.data(), sizeof(uint32_t) * modelData.indices.size());
-		indexResource_->Unmap(0, nullptr);
-	}
-
-	uint32_t Model::ResolveTextureHandle(const MaterialData& material) {
-		// .glbに埋め込まれたテクスチャ。textureFilePathはキャッシュキーとしてのみ使う
-		if (!material.embeddedTexture.empty()) {
-			return TextureManager::GetInstance()->LoadFromMemory(
-				material.textureFilePath, material.embeddedTexture.data(), material.embeddedTexture.size());
-		}
-		if (material.textureFilePath.empty()) {
-			return TextureManager::GetInstance()->Load("resources/white1x1.png");
-		}
-		return TextureManager::GetInstance()->Load(material.textureFilePath);
-	}
-
-	ModelData Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
+	const ModelData& Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
 		// 同じファイルを何度もパースしないためのキャッシュ。
-		// 敵を複数体出すと assimp のパースがロード時間を支配するため、一度だけ読んで使い回す。
-		// ※ 頂点バッファ自体はインスタンスごとに作られるため、体数が増えたら
-		//    ModelResource（共有）と ModelInstance（個別）への分離が必要になる。
+		// assimp のパースはロード時間を支配するので、一度だけ読んで使い回す。
+		// GPUバッファ側の共有は ModelResource が担当する。
 		static std::unordered_map<std::string, ModelData> modelDataCache;
 
 		std::string filePath = directoryPath + "/" + filename;
@@ -1398,8 +1346,9 @@ namespace EwanEngine {
 		// ルートノード木の構築
 		modelData.rootNode = ReadNode(scene->mRootNode);
 
-		modelDataCache.emplace(filePath, modelData);
-		return modelData;
+		// ローカルのmodelDataは寿命が尽きるので、キャッシュへ移した先の実体を返す
+		auto inserted = modelDataCache.emplace(std::move(filePath), std::move(modelData));
+		return inserted.first->second;
 	}
 
 	MaterialData Model::LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename) {

@@ -172,7 +172,12 @@ namespace EwanEngine {
 
 		// 静的サンプラーの設定（テクスチャの補間方法）
 		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+
+		// 地面のように「奥へ深く伸びる面」を等方フィルタで引くと、浅い角度のピクセルほど
+		// 参照すべきテクセル範囲が細長くなり、ミップ段が場所ごとに飛んで模様が泳ぐ。
+		// 異方性フィルタは方向ごとに違うミップを引けるので、この揺れが消える
+		staticSamplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
+		staticSamplers[0].MaxAnisotropy = 16;
 		staticSamplers[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 		staticSamplers[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 		staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
@@ -639,8 +644,10 @@ namespace EwanEngine {
 		descriptionRootSignature.pParameters = rootParameters;
 		descriptionRootSignature.NumParameters = _countof(rootParameters);
 
+		// 同じ3D世界を描くのでObject3dとフィルタを揃える
 		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+		staticSamplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
+		staticSamplers[0].MaxAnisotropy = 16;
 		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
 		staticSamplers[0].ShaderRegister = 0;

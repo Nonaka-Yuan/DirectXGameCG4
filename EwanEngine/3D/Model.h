@@ -23,6 +23,7 @@ namespace EwanEngine {
 	class PointLight;
 	class SpotLight;
 	class ObjectColor;
+	struct ModelResource;
 
 	struct MaterialData {
 		std::string textureFilePath;
@@ -69,11 +70,15 @@ namespace EwanEngine {
 		MyMath::Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
 	};
 
+	/// <summary>
+	/// 1体ぶんのスキニング状態。
+	/// </summary>
+	/// <remarks>
+	/// 頂点ウェイト（VertexInfluence）は全個体で同じなので、ここではなく ModelResource が持ちます。
+	/// ここにあるのは「この機体の現在の姿勢」を表すパレットだけです。
+	/// </remarks>
 	struct SkinCluster {
 		std::vector<MyMath::Matrix4x4> inverseBindPoseMatrices;
-		Microsoft::WRL::ComPtr<ID3D12Resource> influenceResource;
-		D3D12_VERTEX_BUFFER_VIEW influenceBufferView;
-		std::span<VertexInfluence> mappedInfluence;
 		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
 		std::span<WellForGPU> mappedPalette;
 		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
@@ -513,19 +518,23 @@ namespace EwanEngine {
 		void DrawSkeleton(const WorldTransform& worldTransform) const;
 
 	private:
-		// リソース関連
+		/// <summary>
+		/// ファイルから読み込んだモデルの共有部（頂点・インデックス・ウェイト・テクスチャ）。
+		/// </summary>
+		/// <remarks>
+		/// 同じファイルから作った Model 同士でこれを共有します。球や布のように
+		/// 自前で頂点を生成するモデルでは nullptr のままで、その場合は下の
+		/// vertexResource / indexResource_ を自分で確保して使います。
+		/// </remarks>
+		std::shared_ptr<ModelResource> resource_;
+
+		// リソース関連。ファイル読み込み時は resource_ 側が実体を持ち、ここにはビューだけが入ります
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 		UINT indexCount_ = 0;
-
-		/// <summary>
-		/// モデルデータに基づいてインデックスバッファリソースを作成・初期化します。
-		/// </summary>
-		/// <param name="modelData">解析済みのモデルデータ構造体</param>
-		void CreateIndexResource(const ModelData& modelData);
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
 		Material* materialData = nullptr;
@@ -538,18 +547,12 @@ namespace EwanEngine {
 		/// </summary>
 		/// <param name="directoryPath">ファイルのあるディレクトリパス</param>
 		/// <param name="filename">ファイル名</param>
-		/// <returns>読み込まれたModelData構造体</returns>
-		ModelData LoadModelFile(const std::string& directoryPath, const std::string& filename);
-
-		/// <summary>
-		/// マテリアル情報からテクスチャハンドルを解決します。
-		/// </summary>
-		/// <param name="material">解決対象のマテリアル</param>
-		/// <returns>テクスチャハンドル</returns>
+		/// <returns>キャッシュ内のModelDataへの参照（アプリ終了まで生存します）</returns>
 		/// <remarks>
-		/// .glb埋め込み・外部ファイル・テクスチャ未設定(白テクスチャ)の全てに対応します。
+		/// 同じファイルは一度しかパースしません。返り値を値で受けると頂点配列を
+		/// まるごとコピーすることになるので、必ず const 参照で受けてください。
 		/// </remarks>
-		static uint32_t ResolveTextureHandle(const MaterialData& material);
+		const ModelData& LoadModelFile(const std::string& directoryPath, const std::string& filename);
 
 		/// <summary>
 		/// Wavefront .mtl テンプレートファイルからテクスチャパスやUVスケールなどの情報を読み込みます。
@@ -622,31 +625,32 @@ namespace EwanEngine {
 		/// <param name="parentMatrix">親ノードの合成ワールド行列</param>
 		void UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix);
 
-		// アニメーション再生用
-		Animation animation_;
+		/// <summary>
+		/// 再生中のアニメーション。キー列は共有キャッシュの実体なので、ここは参照だけ持ちます。
+		/// </summary>
+		const Animation* animation_ = nullptr;
+
 		float animationTime_ = 0.0f;
 		bool hasAnimation_ = false;
 
+		/// <summary>この機体だけの現在ポーズ。共有すると全員が同じ動きになります</summary>
 		Skeleton skeleton_;
 		bool hasSkeleton_ = false;
 
+		/// <summary>
+		/// パレットのみこの機体専用。ウェイト（influence）と逆バインド行列は resource_ から借ります。
+		/// </summary>
 		SkinCluster skinCluster_;
 
+		/// <summary>パレットSRVの枠。デストラクタで返却するため保持します</summary>
+		uint32_t paletteSrvIndex_ = 0;
+
 		/// <summary>
-		/// スケルトン構造とモデルデータから、GPUパレットリソース、インフルエンスリソース、バッファビュー等をセットアップしたSkinClusterを構築します。
+		/// この機体専用のパレットバッファとそのSRVを作り、共有部を resource_ から借りた SkinCluster を返します。
 		/// </summary>
-		/// <param name="skeleton">モデルが持つスケルトン構造体</param>
-		/// <param name="modelData">解析済みのモデルデータ構造体</param>
-		/// <returns>構築されたSkinCluster構造体</returns>
-		SkinCluster CreateSkinCluster(const Skeleton& skeleton, const ModelData& modelData);
+		SkinCluster CreateInstanceSkinCluster();
 
 		uint32_t environmentTextureHandle_ = 0;
-
-		// Compute Skinning用
-		uint32_t inputVertexSrvIndex_ = 0;
-		uint32_t influenceSrvIndex_ = 0;
-		D3D12_GPU_DESCRIPTOR_HANDLE inputVertexSrvHandle_{};
-		D3D12_GPU_DESCRIPTOR_HANDLE influenceSrvHandle_{};
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> outputVerticesResource_;
 		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};

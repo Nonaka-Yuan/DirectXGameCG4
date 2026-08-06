@@ -43,7 +43,7 @@ namespace EwanEngine {
 
 		// 1. 各種テクスチャやバッファを登録するための共通SRV用デスクリプタヒープの生成
 		D3D12_DESCRIPTOR_HEAP_DESC srvHeapDesc = {};
-		srvHeapDesc.NumDescriptors = 128; // 最大管理枠
+		srvHeapDesc.NumDescriptors = kMaxSrvCount; // 最大管理枠。AllocateSrvIndex の上限判定と共有する
 		srvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 		srvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; // パイプラインバインド可能にするフラグ
 
@@ -384,6 +384,9 @@ namespace EwanEngine {
 		assert(SUCCEEDED(hr));
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
 		assert(SUCCEEDED(hr));
+
+		// 6. GPUが止まった今なら、このフレームで破棄されたSRV枠を安全に再利用枠へ戻せる
+		RecycleSrvIndices();
 	}
 
 	// 現在積まれている命令を即時終了・実行し、GPUの完了までCPUスレッドを同期的フリーズさせる関数
@@ -538,11 +541,39 @@ namespace EwanEngine {
 
 	// デスクリプタヒープ内のSRV空きインデックス割り当て (アサート上限チェック付き)
 	uint32_t DirectXCommon::AllocateSrvIndex() {
-		static uint32_t nextSrvIndex = 4; // 0~3はシステム初期予約枠
-		uint32_t index = nextSrvIndex++;
-		// 確保数が初期予約したヒープの上限(128)を超えてクラッシュを招かないように事前トラップ
-		assert(index < 128 && "SRVディスクリプタヒープの上限(128)を超えました！");
+		// 返却済みの枠があれば使い回す。実行中に生成・破棄を繰り返しても枠が尽きないようにするため
+		if (!freeSrvIndices_.empty()) {
+			uint32_t recycled = freeSrvIndices_.back();
+			freeSrvIndices_.pop_back();
+			return recycled;
+		}
+
+		uint32_t index = nextSrvIndex_++;
+		// 確保数が初期予約したヒープの上限を超えてクラッシュを招かないように事前トラップ
+		assert(index < kMaxSrvCount && "SRVディスクリプタヒープの上限(128)を超えました！");
 		return index;
+	}
+
+	void DirectXCommon::FreeSrvIndex(uint32_t index) {
+		// システム予約枠は返却対象外
+		if (index < kReservedSrvCount || index >= kMaxSrvCount) {
+			return;
+		}
+
+		// この場で freeSrvIndices_ に入れると、GPUがまだ読んでいる可能性のある
+		// ディスクリプタを同じフレーム内で上書きしてしまう。1フレーム寝かせる
+		pendingSrvIndices_.push_back(index);
+	}
+
+	void DirectXCommon::RecycleSrvIndices() {
+		if (pendingSrvIndices_.empty()) {
+			return;
+		}
+
+		// PostDraw のフェンス待ちを抜けた時点でGPUはこのフレームを完全に処理し終えているので、
+		// ここまで来た枠はもう誰からも参照されていない
+		freeSrvIndices_.insert(freeSrvIndices_.end(), pendingSrvIndices_.begin(), pendingSrvIndices_.end());
+		pendingSrvIndices_.clear();
 	}
 
 	// GPU構造化バッファ(StructuredBuffer)用SRVの構築

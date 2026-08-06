@@ -88,7 +88,23 @@ namespace EwanEngine {
 		/// 共通のSRVデスクリプタヒープから、新しくテクスチャやバッファを登録するための空きインデックスを自動で1つ確保します。
 		/// </summary>
 		/// <returns>割り当てられた割り当てヒープインデックス</returns>
+		/// <remarks>
+		/// FreeSrvIndex で返却された枠があればそちらを再利用します。
+		/// ヒープは kMaxSrvCount 枠しかないため、実行中に生成・破棄を繰り返すもの
+		/// （敵機・弾など）は必ず破棄時に FreeSrvIndex を呼んでください。
+		/// </remarks>
 		uint32_t AllocateSrvIndex();
+
+		/// <summary>
+		/// AllocateSrvIndex で確保したSRVインデックスを返却します。
+		/// </summary>
+		/// <param name="index">返却するヒープインデックス</param>
+		/// <remarks>
+		/// 返却された枠がすぐ再利用されると、GPUがまだ読んでいるディスクリプタを
+		/// 上書きしてしまいます。そのため実際に空き枠へ戻すのは次のフレーム以降です
+		/// （PostDraw のフェンス待ちでGPUが完全に停止した後に RecycleSrvIndices が回収）。
+		/// </remarks>
+		void FreeSrvIndex(uint32_t index);
 
 		/// <summary>
 		/// 汎用的なStructuredBufferなどのリソースに対して、指定されたヒープインデックス位置にShaderResourceView(SRV)を生成します。
@@ -207,6 +223,24 @@ namespace EwanEngine {
 		// シェーダリソース用ヒープ
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
 		uint32_t descriptorSizeSRV;
+
+		/// <summary>SRVヒープの総枠数。InitializeDescriptorHeap の NumDescriptors と必ず一致させること</summary>
+		static constexpr uint32_t kMaxSrvCount = 128;
+
+		/// <summary>0〜3 はオフスクリーン・ImGui用にシステムが予約済み</summary>
+		static constexpr uint32_t kReservedSrvCount = 4;
+
+		/// <summary>まだ一度も使われていない枠の先頭</summary>
+		uint32_t nextSrvIndex_ = kReservedSrvCount;
+
+		/// <summary>返却済みで、即座に再利用してよい枠</summary>
+		std::vector<uint32_t> freeSrvIndices_;
+
+		/// <summary>このフレーム中に返却された枠。GPUの完了を待ってから freeSrvIndices_ へ移す</summary>
+		std::vector<uint32_t> pendingSrvIndices_;
+
+		/// <summary>pendingSrvIndices_ を freeSrvIndices_ へ移します（PostDraw のフェンス待ちの後に呼ぶ）。</summary>
+		void RecycleSrvIndices();
 
 		// オフスクリーン・レンダリングターゲット資源
 		Microsoft::WRL::ComPtr<ID3D12Resource> offscreenResource_;

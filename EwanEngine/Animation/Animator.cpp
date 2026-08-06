@@ -4,9 +4,40 @@
 #include <assimp/postprocess.h>
 #include <cassert>
 #include <fstream>
+#include <memory>
+#include <unordered_map>
 #include <Windows.h>
 
 namespace EwanEngine {
+	namespace {
+		// パス → 解析済みアニメーション。unique_ptr なのは、要素追加でリハッシュが起きても
+		// Acquire が返した参照が生き残るようにするため
+		std::unordered_map<std::string, std::unique_ptr<Animation>>& AnimationCache() {
+			static std::unordered_map<std::string, std::unique_ptr<Animation>> cache;
+			return cache;
+		}
+	}
+
+	const Animation& Animatior::Acquire(const std::string& directoryPath, const std::string& filename) {
+		std::string key = directoryPath + "/" + filename;
+
+		auto& cache = AnimationCache();
+		auto found = cache.find(key);
+		if (found != cache.end()) {
+			return *found->second;
+		}
+
+		Animatior animatior;
+		auto animation = std::make_unique<Animation>(animatior.LoadAnimationFile(directoryPath, filename));
+		const Animation& result = *animation;
+		cache.emplace(std::move(key), std::move(animation));
+		return result;
+	}
+
+	void Animatior::Finalize() {
+		AnimationCache().clear();
+	}
+
 	// アニメーションファイルのロード処理
 	Animation Animatior::LoadAnimationFile(const std::string& directoryPath, const std::string& filename) {
 		Animation animation; // 今回作るアニメーション
