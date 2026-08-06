@@ -69,15 +69,24 @@ namespace EwanEngine {
 		void InitializeTriangle(uint32_t textureHandle);
 
 		/// <summary>
-		/// スプライトの状態を更新します。
-		/// アンカーポイントを考慮した頂点座標の計算、波エフェクト用のマテリアル更新、2D用WVP行列の作成を行います。
+		/// スクリーン座標モードで更新します（UI向け）。
 		/// </summary>
+		/// <remarks>
+		/// 自身が持つ position_ / rotation_ / scale_ をスクリーン座標系のSRTとして扱い、
+		/// アンカーポイントを考慮した頂点計算・マテリアル更新・2D用WVP行列の作成までを行います。
+		/// SetPosition / SetRotation / SetScale だけで完結するので、
+		/// HUDのように「画面上の座標と角度しか持たないもの」はこちらを使ってください。
+		/// </remarks>
 		void Update();
 
 		/// <summary>
-		/// WorldTransformを使ってSRT（Scale/Rotate/Translate）を反映して更新します。
-		/// sphereTransform_ などと同様に、ImGuiでtranslation_/rotation_/scale_を直接いじれます。
+		/// WorldTransformモードで更新します（親子関係を持たせたい場合向け）。
 		/// </summary>
+		/// <remarks>
+		/// SRTを外部の WorldTransform に委ねます。parent_ を使った階層構造を組みたい場合や、
+		/// 3D側のトランスフォームをそのまま流し込みたい場合に使います。
+		/// 自身の position_ / rotation_ / scale_ は無視されます。
+		/// </remarks>
 		/// <param name="transform">位置・回転・拡縮を持つワールドトランスフォーム</param>
 		void Update(const WorldTransform& transform);
 

@@ -126,13 +126,22 @@ namespace EwanEngine {
 	}
 
 	void Sprite::Update() {
-		// 従来通り：position_を頂点に直接焼き込む（SRTなし）
-		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/false);
+		// 頂点はローカル座標のみにして、位置・回転・拡縮は行列側で表現する。
+		// 以前は position_ を頂点に焼き込んでいたため、rotation_ と scale_ を
+		// メンバとして持っているのに一切反映されていなかった
+		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/true);
 
 		TransformationMatrix* wvpData = nullptr;
 		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
+
+		// スクリーン座標系のSRT。回転はZ軸まわりのみ
+		MyMath::Matrix4x4 screenTransform = MyMath::MakeAffineMatrix(
+			MyMath::Vector3{ scale_.x, scale_.y, 1.0f },
+			MyMath::Vector3{ 0.0f, 0.0f, rotation_ },
+			MyMath::Vector3{ position_.x, position_.y, 0.0f });
+
 		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
-		wvpData->WVP = projectionMatrix2D; // 従来通り
+		wvpData->WVP = MyMath::Multiply(screenTransform, projectionMatrix2D);
 		wvpResource->Unmap(0, nullptr);
 	}
 

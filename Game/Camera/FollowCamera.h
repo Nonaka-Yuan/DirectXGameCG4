@@ -40,8 +40,8 @@ private:
 	/// <summary>注視点。実際の自機座標に遅れて追従させて画面の揺れを抑える</summary>
 	MyMath::Vector3 interpolatedTarget_ = { 0.0f, 0.0f, 0.0f };
 
-	float distance_ = 42.0f;      ///< 注視点からの距離
-	float heightOffset_ = 14.0f;  ///< 注視点を機体のどれだけ上に置くか
+	float distance_ = 30.0f;      ///< 注視点からの距離
+	float heightOffset_ = 2.4f;  ///< 注視点を機体のどれだけ上に置くか
 	float followRate_ = 0.18f;    ///< 注視点の追従率
 	float rotateSpeed_ = 0.045f;  ///< 1フレームあたりの回転量（ラジアン）
 

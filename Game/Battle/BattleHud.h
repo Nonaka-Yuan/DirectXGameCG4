@@ -57,24 +57,22 @@ private:
 		void Draw(uint32_t textureHandle);
 	};
 
-	/// <summary>方向ベクトルから画面端の位置を求めます。</summary>
-	static MyMath::Vector2 ClampToScreenEdge(const MyMath::Vector2& direction);
+	/// <summary>方向ベクトルから画面端の位置と、矢印を向けるための角度を求めます。</summary>
+	static MyMath::Vector2 ClampToScreenEdge(const MyMath::Vector2& direction, float& outAngle);
 
 	uint32_t whiteHandle_ = 0;
+	uint32_t edgeMarkerHandle_ = 0;
 
 	/// <summary>画面内の敵に重ねるロックオン枠</summary>
 	std::array<Bracket, 8> brackets_;
 	int bracketCount_ = 0;
 
 	/// <summary>
-	/// 画面外の敵を指すマーカー。
+	/// 画面外の敵を指すマーカー。四角スプライトを Sprite のスクリーン座標モードで回します。
+	/// 矢印の形はテクスチャ側で用意する前提です。
 	/// </summary>
-	/// <remarks>
-	/// 向きは画面端のどこに出ているかで読み取ります。矢印を回転させる案は、
-	/// Sprite の WorldTransform 経由の回転が期待通りに反映されなかったため見送りました
-	/// （平行移動は効くのに回転だけ効かない。原因未特定・M2以降の課題）。
-	/// </remarks>
 	std::array<std::unique_ptr<EwanEngine::Sprite>, 8> edgeMarkers_;
+	std::array<float, 8> edgeAngles_{};
 	int edgeMarkerCount_ = 0;
 
 	static constexpr int kMaxMarkers = 8;
@@ -84,5 +82,10 @@ private:
 	static constexpr float kSubBracketSize = 64.0f;
 	static constexpr float kTargetBracketThickness = 4.0f;
 	static constexpr float kSubBracketThickness = 2.0f;
-	static constexpr float kEdgeMarkerSize = 34.0f;
+	static constexpr float kEdgeMarkerSize = 46.0f;
+
+	/// <summary>
+	/// 画面外マーカーのテクスチャ。矢印の絵を用意したらここを差し替えるだけで済みます。
+	/// </summary>
+	static constexpr const char* kEdgeMarkerTexturePath = "resources/white1x1.png";
 };

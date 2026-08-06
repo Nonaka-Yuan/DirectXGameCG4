@@ -58,11 +58,13 @@ void BattleHud::Bracket::Draw(uint32_t textureHandle) {
 
 void BattleHud::Initialize() {
 	whiteHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
+	edgeMarkerHandle_ = TextureManager::GetInstance()->Load(kEdgeMarkerTexturePath);
 
 	for (int i = 0; i < kMaxMarkers; ++i) {
 		brackets_[i].Initialize(whiteHandle_);
 
-		edgeMarkers_[i] = Sprite::Create(whiteHandle_, { 0.0f, 0.0f });
+		// 四角スプライト。矢印の見た目はテクスチャ側で用意して、ここは回すだけにする
+		edgeMarkers_[i] = Sprite::Create(edgeMarkerHandle_, { 0.0f, 0.0f });
 		edgeMarkers_[i]->SetAnchorPoint({ 0.5f, 0.5f });
 		edgeMarkers_[i]->SetSize({ kEdgeMarkerSize, kEdgeMarkerSize });
 	}
@@ -101,15 +103,16 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn) {
 		if (edgeMarkerCount_ >= kMaxMarkers) {
 			continue;
 		}
-		Vector2 edgePosition = ClampToScreenEdge(point.direction);
+		float angle = 0.0f;
+		Vector2 edgePosition = ClampToScreenEdge(point.direction, angle);
 
 		Sprite* marker = edgeMarkers_[edgeMarkerCount_].get();
 		marker->SetPosition(edgePosition);
-		marker->SetSize(isTarget
-			? Vector2{ kEdgeMarkerSize, kEdgeMarkerSize }
-			: Vector2{ kEdgeMarkerSize * 0.7f, kEdgeMarkerSize * 0.7f });
+		marker->SetRotation(angle);
+		marker->SetScale(isTarget ? Vector2{ 1.0f, 1.0f } : Vector2{ 0.7f, 0.7f });
 		marker->SetColor(isTarget ? kEdgeTargetColor : kEdgeSubColor);
 		marker->Update();
+		edgeAngles_[edgeMarkerCount_] = angle;
 		++edgeMarkerCount_;
 	}
 }
@@ -119,13 +122,16 @@ void BattleHud::Draw() {
 		brackets_[i].Draw(whiteHandle_);
 	}
 	for (int i = 0; i < edgeMarkerCount_; ++i) {
-		edgeMarkers_[i]->Draw(whiteHandle_);
+		edgeMarkers_[i]->Draw(edgeMarkerHandle_);
 	}
 }
 
 void BattleHud::DrawImGui() {
 #ifdef _DEBUG
 	ImGui::Text("HUD markers: on-screen %d / off-screen %d", bracketCount_, edgeMarkerCount_);
+	for (int i = 0; i < edgeMarkerCount_; ++i) {
+		ImGui::Text("  edge[%d] angle %.0f deg", i, edgeAngles_[i] * 180.0f / 3.14159265f);
+	}
 #endif
 }
 
@@ -194,7 +200,7 @@ BattleHud::ScreenPoint BattleHud::WorldToScreen(const Vector3& world, const Came
 	return result;
 }
 
-Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction) {
+Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction, float& outAngle) {
 	const Vector2 center = { kScreenWidth * 0.5f, kScreenHeight * 0.5f };
 
 	// 中心から伸ばした半直線が、内側に詰めた矩形のどの辺に当たるかを求める
@@ -204,6 +210,9 @@ Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction) {
 	float scaleX = (std::abs(direction.x) > 0.0001f) ? halfWidth / std::abs(direction.x) : FLT_MAX;
 	float scaleY = (std::abs(direction.y) > 0.0001f) ? halfHeight / std::abs(direction.y) : FLT_MAX;
 	float scale = (std::min)(scaleX, scaleY);
+
+	// 三角形は上向き(0,-1)に作られているので、そこからの時計回りの回転量を返す
+	outAngle = std::atan2(direction.x, -direction.y);
 
 	return { center.x + direction.x * scale, center.y + direction.y * scale };
 }
