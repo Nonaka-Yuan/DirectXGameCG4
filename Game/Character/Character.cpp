@@ -4,22 +4,24 @@
 using namespace EwanEngine;
 using namespace MyMath;
 
-void Character::Initialize(Model* model, IController* controller, const Vector3& position) {
-	assert(model);
+void Character::Initialize(const std::string& modelName, IController* controller, const Vector3& position) {
 	assert(controller);
 
-	model_ = model;
 	controller_ = controller;
+
+	// 1体につき1インスタンス。共有するとアニメーション時刻まで共有されてしまう
+	model_ = Model::CreateFromGLTF(modelName);
+	assert(model_);
 
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
 
 	locomotion_.Initialize(position);
 
-	// TODO(M1): Locomotion::State ごとに再生クリップを切り替える対応表をここに置く。
+	// TODO(M2): Locomotion::State ごとに再生クリップを切り替える対応表をここに置く。
 	// アニメーションはあくまで「状態の結果を見せるだけ」で、
 	// 硬直やキャンセル可否の判断には絶対に使わないこと。
-	model_->PlayAnimation("resources/OO_run", "OO_run.glb");
+	model_->PlayAnimation("resources/" + modelName, modelName + ".glb");
 }
 
 void Character::Update(const Camera& camera) {
@@ -49,6 +51,12 @@ Vector3 Character::GetWorldPosition() const {
 		worldTransform_.matWorld_.m[3][1],
 		worldTransform_.matWorld_.m[3][2]
 	};
+}
+
+Vector3 Character::GetCenterPosition() const {
+	Vector3 position = GetWorldPosition();
+	position.y += kCenterHeight;
+	return position;
 }
 
 void Character::DrawImGui(const char* label) {

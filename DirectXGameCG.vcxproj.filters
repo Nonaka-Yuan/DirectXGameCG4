@@ -61,6 +61,9 @@
     <Filter Include="Game\Camera">
       <UniqueIdentifier>{c3f6e432-8d3a-401e-b152-7e9f40ad63c2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Battle">
+      <UniqueIdentifier>{d4a7f543-9e4b-4120-c263-8f0a51be74d3}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -138,8 +141,17 @@
     <ClCompile Include="Game\Character\PlayerController.cpp">
       <Filter>Game\Character</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Character\DummyController.cpp">
+      <Filter>Game\Character</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Camera\FollowCamera.cpp">
       <Filter>Game\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Battle\LockOnSystem.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Battle\BattleHud.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
     <ClCompile Include="GameScene.cpp">
       <Filter>ソース ファイル</Filter>
@@ -296,8 +308,17 @@
     <ClInclude Include="Game\Character\PlayerController.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Character\DummyController.h">
+      <Filter>Game\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Camera\FollowCamera.h">
       <Filter>Game\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\LockOnSystem.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\BattleHud.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="GameScene.h">
       <Filter>ヘッダー ファイル</Filter>

@@ -163,8 +163,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="externals\imgui\imgui_widgets.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="Game\Battle\BattleHud.cpp" />
+    <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
     <ClCompile Include="Game\Camera\FollowCamera.cpp" />
     <ClCompile Include="Game\Character\Character.cpp" />
+    <ClCompile Include="Game\Character\DummyController.cpp" />
     <ClCompile Include="Game\Character\Locomotion.cpp" />
     <ClCompile Include="Game\Character\PlayerController.cpp" />
     <ClCompile Include="GameScene.cpp" />
@@ -216,8 +219,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="externals\imgui\imstb_rectpack.h" />
     <ClInclude Include="externals\imgui\imstb_textedit.h" />
     <ClInclude Include="externals\imgui\imstb_truetype.h" />
+    <ClInclude Include="Game\Battle\BattleHud.h" />
+    <ClInclude Include="Game\Battle\LockOnSystem.h" />
     <ClInclude Include="Game\Camera\FollowCamera.h" />
     <ClInclude Include="Game\Character\Character.h" />
+    <ClInclude Include="Game\Character\DummyController.h" />
     <ClInclude Include="Game\Character\IController.h" />
     <ClInclude Include="Game\Character\InputCommand.h" />
     <ClInclude Include="Game\Character\Locomotion.h" />

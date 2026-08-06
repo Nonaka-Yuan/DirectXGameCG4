@@ -1,6 +1,7 @@
 #include "FollowCamera.h"
 #include "Game/Character/Character.h"
 #include <algorithm>
+#include <cmath>
 
 using namespace EwanEngine;
 using namespace MyMath;
@@ -15,17 +16,41 @@ void FollowCamera::Update(const InputCommand& command) {
 		return;
 	}
 
+	// --- 注視点の決定 ---
+	Vector3 desiredFocus = interpolatedTarget_;
+	if (target_) {
+		desiredFocus = target_->GetWorldPosition();
+
+		if (lockTarget_) {
+			// 自機と対象の間に注視点を寄せて、両方を画面に収める。
+			// 遠距離では寄せすぎると自機が画面外に出るので上限をかける
+			Vector3 toLock = lockTarget_->GetWorldPosition() - desiredFocus;
+			float distance = Length(toLock);
+			if (distance > 0.001f) {
+				float offset = (std::min)(distance * lockFocusRate_, lockFocusMaxOffset_);
+				desiredFocus += Normalize(toLock) * offset;
+			}
+		}
+
+		desiredFocus.y += heightOffset_;
+		interpolatedTarget_ = Lerp(interpolatedTarget_, desiredFocus, followRate_);
+	}
+
 	// --- 回転 ---
-	yaw_ += command.look.x * rotateSpeed_;
+	if (lockTarget_ && target_) {
+		// ロック中は向きを操作させない。常に対象を正面に置く
+		Vector3 toLock = lockTarget_->GetWorldPosition() - target_->GetWorldPosition();
+		if (std::abs(toLock.x) > 0.001f || std::abs(toLock.z) > 0.001f) {
+			float desiredYaw = std::atan2(toLock.x, toLock.z);
+			yaw_ = LerpShortAngle(yaw_, desiredYaw, lockYawRate_);
+		}
+	} else {
+		yaw_ += command.look.x * rotateSpeed_;
+	}
+
+	// 見上げ・見下ろしはロック中でも手動で調整できるままにしておく
 	pitch_ -= command.look.y * rotateSpeed_;
 	pitch_ = std::clamp(pitch_, kPitchMin, kPitchMax);
-
-	// --- 注視点 ---
-	if (target_) {
-		Vector3 desired = target_->GetWorldPosition();
-		desired.y += heightOffset_;
-		interpolatedTarget_ = Lerp(interpolatedTarget_, desired, followRate_);
-	}
 
 	// --- カメラ位置 ---
 	// rotation_ は Rx * Ry の順で適用されるため、同じ順で後方ベクトルを回す
@@ -42,10 +67,15 @@ void FollowCamera::Update(const InputCommand& command) {
 void FollowCamera::DrawImGui() {
 #ifdef _DEBUG
 	if (ImGui::CollapsingHeader("Follow Camera")) {
+		ImGui::Text("Mode : %s", lockTarget_ ? "Lock On" : "Free");
 		ImGui::DragFloat("Distance", &distance_, 0.1f, 1.0f, 100.0f);
 		ImGui::DragFloat("Height Offset", &heightOffset_, 0.1f, -10.0f, 30.0f);
 		ImGui::SliderFloat("Follow Rate", &followRate_, 0.01f, 1.0f);
 		ImGui::SliderFloat("Rotate Speed", &rotateSpeed_, 0.005f, 0.2f);
+		ImGui::SeparatorText("Lock On");
+		ImGui::SliderFloat("Lock Yaw Rate", &lockYawRate_, 0.01f, 1.0f);
+		ImGui::SliderFloat("Lock Focus Rate", &lockFocusRate_, 0.0f, 1.0f);
+		ImGui::DragFloat("Lock Focus Max", &lockFocusMaxOffset_, 0.5f, 0.0f, 200.0f);
 		ImGui::Text("Yaw: %.2f  Pitch: %.2f", yaw_, pitch_);
 	}
 #endif

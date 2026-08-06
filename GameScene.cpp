@@ -57,16 +57,33 @@ void GameScene::Initialize() {
 	spotLight_->data->active = 1;
 	Model::SetDefaultSpotLight(spotLight_.get());
 
-	// プレイヤーモデルの生成
-	playerModel_ = Model::CreateFromGLTF("OO_run");
 	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
-	playerModel_->SetEnvironmentTexture(defaultEnvHandle);
-	playerModel_->SetEnvironmentCoefficient(0.8f);
 
-	// 自機の生成と初期化
+	// 自機の生成と初期化。モデルは Character が1体ずつ所有する
 	playerController_.Initialize(0);
 	player_ = std::make_unique<Character>();
-	player_->Initialize(playerModel_.get(), &playerController_, { 0.0f, 0.0f, 0.0f });
+	player_->Initialize(kMobileSuitModelName, &playerController_, { 0.0f, 0.0f, 0.0f });
+	player_->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
+	player_->GetModel()->SetEnvironmentCoefficient(0.8f);
+
+	// 敵の生成
+	SpawnEnemies();
+	for (auto& enemy : enemies_) {
+		enemy->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
+		enemy->GetModel()->SetEnvironmentCoefficient(0.8f);
+	}
+
+	// ロックオンとHUD
+	lockOn_.Initialize(player_.get());
+	{
+		std::vector<Character*> candidates;
+		candidates.reserve(enemies_.size());
+		for (auto& enemy : enemies_) {
+			candidates.push_back(enemy.get());
+		}
+		lockOn_.SetCandidates(candidates);
+	}
+	battleHud_.Initialize();
 
 	// 追従カメラ
 	followCamera_.Initialize(&camera_);
@@ -94,6 +111,43 @@ void GameScene::Initialize() {
 
 	// GPUへの転送を待つ
 	DirectXCommon::GetInstance()->WaitForGPU();
+}
+
+void GameScene::SpawnEnemies() {
+	// M1はロックオンとカメラの検証が目的なので、囲まれる配置にして
+	// 「画面外の敵をどう把握するか」を確認できるようにする
+	const Vector3 kSpawnPositions[kEnemyCount] = {
+		{  35.0f, 0.0f,  45.0f },
+		{ -50.0f, 0.0f,  20.0f },
+		{  10.0f, 0.0f, -60.0f },
+	};
+
+	enemies_.reserve(kEnemyCount);
+	enemyControllers_.reserve(kEnemyCount);
+
+	for (int i = 0; i < kEnemyCount; ++i) {
+		auto controller = std::make_unique<DummyController>();
+		controller->Initialize(true, i * 40); // 同じ動きにならないよう位相をずらす
+
+		auto enemy = std::make_unique<Character>();
+		enemy->Initialize(kMobileSuitModelName, controller.get(), kSpawnPositions[i]);
+
+		enemyControllers_.push_back(std::move(controller));
+		enemies_.push_back(std::move(enemy));
+	}
+}
+
+void GameScene::ApplyLockOnToPlayer() {
+	if (lockOn_.HasTarget()) {
+		// 前後左右をロック対象基準にし、機体は常に対象を向く（EXVSの相対移動）
+		float yaw = lockOn_.GetTargetYaw();
+		player_->SetMoveBasisYaw(yaw);
+		player_->GetLocomotion().SetFacingOverride(true, yaw);
+	} else {
+		// 非ロック時はカメラ基準に戻し、向きは進行方向任せ
+		player_->SetMoveBasisYaw(followCamera_.GetYaw());
+		player_->GetLocomotion().SetFacingOverride(false);
+	}
 }
 
 void GameScene::Update() {
@@ -163,7 +217,28 @@ void GameScene::Update() {
 
 	// 移動の手触りを実行中に詰めるためのパネル
 	ImGui::Begin("Battle Debug");
+
+	// 折りたたまずに常時見える要約。1v多数では「今どれを見ているか」が
+	// 分からなくなるのが一番デバッグしづらい
+	{
+		Vector3 playerPos = player_->GetWorldPosition();
+		ImGui::Text("Player : (%.1f, %.1f, %.1f)", playerPos.x, playerPos.y, playerPos.z);
+
+		if (lockOn_.HasTarget()) {
+			BattleHud::ScreenPoint point = BattleHud::WorldToScreen(lockOn_.GetTarget()->GetCenterPosition(), camera_);
+			ImGui::Text("Target : dist %.1f  %s  %s",
+				lockOn_.GetTargetDistance(),
+				lockOn_.IsRedLock() ? "RED" : "GREEN",
+				point.isVisible ? "on-screen" : "OFF-SCREEN");
+		} else {
+			ImGui::TextDisabled("Target : none");
+		}
+		battleHud_.DrawImGui();
+		ImGui::Separator();
+	}
+
 	player_->DrawImGui("Player");
+	lockOn_.DrawImGui();
 	followCamera_.DrawImGui();
 	ImGui::End();
 
@@ -181,13 +256,19 @@ void GameScene::Update() {
 
 #endif
 
-	// 移動入力の基準をカメラの向きに合わせる。
-	// M1でロックオンを入れたら、ここを「自機→ロック対象」の向きに差し替えるだけで
-	// EXVSの相対移動になる
-	player_->SetMoveBasisYaw(followCamera_.GetYaw());
+	// ロック対象の選定・切り替え（前フレームのカメラで画面中心からの角度を測る）
+	lockOn_.Update(playerController_.GetCommand(), camera_);
+
+	// 移動基準と機体の向きにロック状況を反映する
+	ApplyLockOnToPlayer();
 
 	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
 	player_->Update(camera_);
+
+	// 敵の更新
+	for (auto& enemy : enemies_) {
+		enemy->Update(camera_);
+	}
 
 	// カメラの更新
 	if (isDebugCameraActive_) {
@@ -196,8 +277,12 @@ void GameScene::Update() {
 		camera_.matProjection = debugCamera_.GetProjectionMatrix();
 		camera_.TransferMatrix();
 	} else {
+		followCamera_.SetLockTarget(lockOn_.GetTarget());
 		followCamera_.Update(playerController_.GetCommand());
 	}
+
+	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）
+	battleHud_.Update(camera_, lockOn_);
 
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
 
@@ -221,6 +306,11 @@ void GameScene::Draw() {
 	// 自機描画
 	player_->Draw(camera_);
 
+	// 敵描画
+	for (auto& enemy : enemies_) {
+		enemy->Draw(camera_);
+	}
+
 	// 地面描画
 	ground_->Draw(camera_);
 
@@ -229,6 +319,7 @@ void GameScene::Draw() {
 	Model::PostDraw();
 
 	Sprite::PreDraw();
+	battleHud_.Draw();
 	Sprite::PostDraw();
 
 #ifdef _DEBUG

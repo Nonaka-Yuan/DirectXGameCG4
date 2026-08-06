@@ -1,11 +1,15 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Ground.h"
+#include "Game/Battle/BattleHud.h"
+#include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
 #include "Game/Character/Character.h"
+#include "Game/Character/DummyController.h"
 #include "Game/Character/PlayerController.h"
 #include <memory>
 #include <sstream>
+#include <vector>
 
 // 前方宣言
 class SkyDome;
@@ -20,6 +24,12 @@ public:
 	void Draw();
 
 private:
+	/// <summary>ダミー敵を生成して配置します。</summary>
+	void SpawnEnemies();
+
+	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
+	void ApplyLockOnToPlayer();
+
 	// --- カメラ ---
 	EwanEngine::Camera camera_;
 	FollowCamera followCamera_;
@@ -35,11 +45,19 @@ private:
 
 	// --- 自機 ---
 	// Character は自機・敵機の共通クラス。人間が動かすかCPUが動かすかは
-	// 差し込む IController だけで決まる（M4でここに AIController の敵が並ぶ）
+	// 差し込む IController だけで決まる
 	std::unique_ptr<Character> player_;
 	PlayerController playerController_;
-	std::unique_ptr<EwanEngine::Model> playerModel_; // プレイヤー用のモデル
 	uint32_t uvCheckerHandle_ = 0;
+
+	// --- 敵機 ---
+	// M4で DummyController を AIController に差し替える。Character 側は変更不要
+	std::vector<std::unique_ptr<Character>> enemies_;
+	std::vector<std::unique_ptr<DummyController>> enemyControllers_;
+
+	// --- 戦闘システム ---
+	LockOnSystem lockOn_;
+	BattleHud battleHud_;
 
 	// スカイドーム
 	std::unique_ptr<SkyDome> skyDome_;
@@ -53,4 +71,9 @@ private:
 
 	// キーボード入力
 	EwanEngine::Input* input_ = nullptr;
+
+	/// <summary>使用する機体モデル名</summary>
+	static constexpr const char* kMobileSuitModelName = "OO_run";
+	/// <summary>M1の検証用に置く敵の数</summary>
+	static constexpr int kEnemyCount = 3;
 };
