@@ -102,6 +102,11 @@ void Locomotion::Update(const InputCommand& command) {
 	{
 		if (TryStartStep(command, inputDirection)) { break; }
 
+		// BD中の2度押しでBDを出し直す（方向転換つき）。
+		// WantsJump は boostDashTrigger も拾ってしまうので、必ずその手前で試すこと。
+		// 順番を逆にすると、BDを出そうとした2度押しが慣性ジャンプに化ける
+		if (TryStartBoostDash(command, inputDirection)) { break; }
+
 		// BD中にジャンプを押し直すと慣性ジャンプ。
 		// BDの水平速度をそのまま持ち上げるので、勢いを保ったまま上昇できる
 		if (WantsJump(command) && boostGauge_ > 0.0f) {
@@ -111,9 +116,13 @@ void Locomotion::Update(const InputCommand& command) {
 			break;
 		}
 
-		// 離した瞬間に落とすと、押し直すより先にFallへ移ってしまい、
-		// 上の慣性ジャンプ分岐に入る余地が無くなる。少しだけBDを維持して操作を間に合わせる
-		if (command.jump) {
+		// 一度BDに入ったら、ジャンプを離しても方向入力が続いているあいだは飛び続ける。
+		// ボタンを押し続けなくても移動できるので、その間ジャンプボタンを
+		// 慣性ジャンプや射撃の操作に回せる。
+		// 猶予が効くのはジャンプも方向入力も無くなってからで、
+		// これが無いと離した瞬間に落ちて慣性ジャンプの押し直しが間に合わない
+		bool keepsBoosting = command.jump || Length(inputDirection) > kDirectionEpsilon;
+		if (keepsBoosting) {
 			boostReleaseFrames_ = 0;
 		} else {
 			++boostReleaseFrames_;

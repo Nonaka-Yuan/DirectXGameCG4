@@ -7,7 +7,7 @@
       "startup": 12,
       "active": 1,
       "recovery": 30,
-      "canMove": false,
+      "canMove": true,
       "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
       "cancelFrom": 14,
       "cancelInto": ["Step", "BoostDash"],

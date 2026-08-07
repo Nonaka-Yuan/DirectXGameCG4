@@ -31,9 +31,7 @@ struct InputCommand {
 	/// <remarks>
 	/// 2度押しならブーストを優先する仕様のため、押した瞬間はまだどちらか決まりません。
 	/// コントローラ側が猶予フレームぶん保留し、2度目が来なかった場合にだけここを立てます。
-	///
-	/// 例外として、2度押ししてもブーストが出ない状況（ブースト中）では
-	/// IController::SetJumpDoubleTapEnabled(false) により保留が外れ、押した瞬間に立ちます。
+	/// ブースト中も同じ扱いです（BD中の2度押しはBDの出し直しに使うため）。
 	/// </remarks>
 	bool jumpTrigger = false;
 	bool shotTrigger = false;

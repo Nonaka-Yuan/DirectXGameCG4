@@ -28,10 +28,6 @@ void Character::Initialize(const std::string& modelName, IController* controller
 }
 
 void Character::Update(const Camera& camera) {
-	// ブースト中は2度押ししてもBDを出し直せないので、単押しか判定する猶予を待つ意味がない。
-	// ここで判定を切って、押した瞬間に慣性ジャンプが出るようにする
-	controller_->SetJumpDoubleTapEnabled(locomotion_.GetState() != Locomotion::State::BoostDash);
-
 	// 入力の生成 → 技の解決 → 移動の解決 → 見た目への反映、の一方通行を守る
 	controller_->Update();
 	const InputCommand& command = controller_->GetCommand();

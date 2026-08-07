@@ -17,8 +17,6 @@ public:
 
 	const InputCommand& GetCommand() const override { return command_; }
 
-	void SetJumpDoubleTapEnabled(bool enabled) override { jumpDoubleTapEnabled_ = enabled; }
-
 private:
 	/// <summary>キーボードから移動・ボタン入力を取り込みます。</summary>
 	void ReadKeyboard();
@@ -55,14 +53,12 @@ private:
 	/// 発火を保留しているジャンプ押下の経過フレーム。-1 なら保留なし。
 	/// </summary>
 	/// <remarks>
-	/// 「2度押しならブースト、単押しならジャンプ」は、猶予が切れるまで
-	/// どちらか確定しません。そのため1度目の押下はここで寝かせておき、
-	/// 猶予内に2度目が来ればブーストに化けさせ、来なければジャンプとして出します。
+	/// 「2度押しならブースト、単押しならジャンプ」は、猶予が切れるまでどちらか確定しません。
+	/// そのため1度目の押下はここで寝かせておき、猶予内に2度目が来ればブーストに化けさせ、
+	/// 来なければジャンプとして出します。ブースト中も同じ扱いです（ここを素通しにすると、
+	/// ブーストからブーストへ繋ごうとした2度押しの1度目が慣性ジャンプになってしまう）。
 	/// </remarks>
 	int pendingJumpFrames_ = -1;
-
-	/// <summary>ジャンプの2度押し判定を行うか。false の間は保留せず即発火する</summary>
-	bool jumpDoubleTapEnabled_ = true;
 
 	/// <summary>方向入力のダブルタップとみなす猶予フレーム</summary>
 	static constexpr int kDoubleTapFrames = 16;

@@ -129,7 +129,7 @@ void PlayerController::UpdateStepDetection() {
 
 void PlayerController::UpdateJumpDetection() {
 	// このフレームに来た生の押下を退避し、jumpTrigger は一度伏せる。
-	// 単押しと確定したときにだけ、ここから改めて立て直す
+	// 出すと決まったときにだけ、ここから改めて立て直す
 	const bool rawJumpTrigger = command_.jumpTrigger;
 	command_.jumpTrigger = false;
 
@@ -137,19 +137,11 @@ void PlayerController::UpdateJumpDetection() {
 		++pendingJumpFrames_;
 	}
 
-	// 2度押しでブーストが出ない状況（ブースト中）では、単押しか判定する必要そのものが無い。
-	// 猶予を待たずに通して、押した瞬間に慣性ジャンプが出るようにする
-	if (!jumpDoubleTapEnabled_) {
-		// 判定ありの状態から切り替わった直後に保留が残っていた場合、ここで取りこぼさず吐き出す
-		command_.jumpTrigger = rawJumpTrigger || (pendingJumpFrames_ >= 0);
-		pendingJumpFrames_ = -1;
-		return;
-	}
-
 	if (rawJumpTrigger) {
 		if (pendingJumpFrames_ >= 0) {
 			// 猶予内の2度目。保留していたジャンプは発火させずに捨て、ブーストだけを出す
 			command_.boostDashTrigger = true;
+			// 3度目が続けて成立しないように記録を切る
 			pendingJumpFrames_ = -1;
 			return;
 		}
