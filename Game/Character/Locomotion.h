@@ -53,6 +53,16 @@ public:
 		int landingFrames = 6;           ///< 通常着地の硬直
 		int overheatLandingFrames = 30;  ///< オーバーヒート着地の硬直
 
+		/// <summary>
+		/// BD中にジャンプを離してからBDを維持する猶予フレーム。
+		/// </summary>
+		/// <remarks>
+		/// 慣性ジャンプの「離す→押し直す」を受け付けるための時間です。
+		/// 長くするほど押し直しが楽になりますが、そのぶん離してもBDが止まらなくなります。
+		/// 0にすると離した瞬間に落下へ移ります（従来の挙動）。
+		/// </remarks>
+		int boostDashReleaseGraceFrames = 10;
+
 		// --- その他 ---
 		float groundY = 0.0f;        ///< 地面の高さ
 		float groundFriction = 0.35f;///< 地上での目標速度への追従率（1で慣性なし）
@@ -152,4 +162,14 @@ private:
 
 	/// <summary>着地時に長い硬直を入れるためのフラグ</summary>
 	bool isOverheatLanding_ = false;
+
+	/// <summary>
+	/// BD中にジャンプを離してからの経過フレーム。押されている間は0。
+	/// </summary>
+	/// <remarks>
+	/// 慣性ジャンプは「離す → 押し直す」で成立しますが、離した瞬間にBDを終わらせると
+	/// 押し直す前に落下へ移ってしまい、BD側の慣性ジャンプ分岐に入れません。
+	/// この猶予のあいだBDを維持することで、その操作が間に合うようにしています。
+	/// </remarks>
+	int boostReleaseFrames_ = 0;
 };

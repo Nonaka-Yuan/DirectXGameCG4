@@ -27,7 +27,7 @@ void PlayerController::Update() {
 	}
 
 	UpdateStepDetection();
-	UpdateBoostDashDetection();
+	UpdateJumpDetection();
 }
 
 void PlayerController::ReadKeyboard() {
@@ -127,23 +127,42 @@ void PlayerController::UpdateStepDetection() {
 	previousDirection_ = direction;
 }
 
-void PlayerController::UpdateBoostDashDetection() {
-	if (framesSinceJumpTap_ < 9999) {
-		++framesSinceJumpTap_;
+void PlayerController::UpdateJumpDetection() {
+	// このフレームに来た生の押下を退避し、jumpTrigger は一度伏せる。
+	// 単押しと確定したときにだけ、ここから改めて立て直す
+	const bool rawJumpTrigger = command_.jumpTrigger;
+	command_.jumpTrigger = false;
+
+	if (pendingJumpFrames_ >= 0) {
+		++pendingJumpFrames_;
 	}
 
-	if (!command_.jumpTrigger) {
+	// 2度押しでブーストが出ない状況（ブースト中）では、単押しか判定する必要そのものが無い。
+	// 猶予を待たずに通して、押した瞬間に慣性ジャンプが出るようにする
+	if (!jumpDoubleTapEnabled_) {
+		// 判定ありの状態から切り替わった直後に保留が残っていた場合、ここで取りこぼさず吐き出す
+		command_.jumpTrigger = rawJumpTrigger || (pendingJumpFrames_ >= 0);
+		pendingJumpFrames_ = -1;
 		return;
 	}
 
-	if (framesSinceJumpTap_ <= kDoubleTapFrames) {
-		// 猶予内の2度目の押下だけをブーストダッシュにする。
-		// 単発の押し直しは慣性ジャンプに使いたいので、ここで明確に分ける
-		command_.boostDashTrigger = true;
-		// 3度目が続けて成立しないように計測をリセットする
-		framesSinceJumpTap_ = 9999;
-	} else {
-		framesSinceJumpTap_ = 0;
+	if (rawJumpTrigger) {
+		if (pendingJumpFrames_ >= 0) {
+			// 猶予内の2度目。保留していたジャンプは発火させずに捨て、ブーストだけを出す
+			command_.boostDashTrigger = true;
+			pendingJumpFrames_ = -1;
+			return;
+		}
+
+		// 1度目。2度目が来るかどうか確定するまで発火を待たせる
+		pendingJumpFrames_ = 0;
+		return;
+	}
+
+	// 猶予を過ぎた = 2度目は来なかった。ここで単押しのジャンプとして出す
+	if (pendingJumpFrames_ >= kJumpDoubleTapFrames) {
+		command_.jumpTrigger = true;
+		pendingJumpFrames_ = -1;
 	}
 }
 

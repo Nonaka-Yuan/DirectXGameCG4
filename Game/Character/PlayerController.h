@@ -17,6 +17,8 @@ public:
 
 	const InputCommand& GetCommand() const override { return command_; }
 
+	void SetJumpDoubleTapEnabled(bool enabled) override { jumpDoubleTapEnabled_ = enabled; }
+
 private:
 	/// <summary>キーボードから移動・ボタン入力を取り込みます。</summary>
 	void ReadKeyboard();
@@ -27,8 +29,8 @@ private:
 	/// <summary>移動入力のダブルタップを検出して stepTrigger を立てます。</summary>
 	void UpdateStepDetection();
 
-	/// <summary>ジャンプの2度押しを検出して boostDashTrigger を立てます。</summary>
-	void UpdateBoostDashDetection();
+	/// <summary>ジャンプ押下を単押し／2度押しに振り分けて jumpTrigger / boostDashTrigger を立てます。</summary>
+	void UpdateJumpDetection();
 
 	/// <summary>スティックの生値をデッドゾーン処理して -1〜1 に正規化します。</summary>
 	static float NormalizeStick(SHORT value, SHORT deadZone);
@@ -48,11 +50,31 @@ private:
 	int lastTapDirection_ = -1;
 	/// <summary>直近のタップからの経過フレーム</summary>
 	int framesSinceTap_ = 9999;
-	/// <summary>直近のジャンプ押下からの経過フレーム</summary>
-	int framesSinceJumpTap_ = 9999;
 
-	/// <summary>ダブルタップとみなす猶予フレーム</summary>
+	/// <summary>
+	/// 発火を保留しているジャンプ押下の経過フレーム。-1 なら保留なし。
+	/// </summary>
+	/// <remarks>
+	/// 「2度押しならブースト、単押しならジャンプ」は、猶予が切れるまで
+	/// どちらか確定しません。そのため1度目の押下はここで寝かせておき、
+	/// 猶予内に2度目が来ればブーストに化けさせ、来なければジャンプとして出します。
+	/// </remarks>
+	int pendingJumpFrames_ = -1;
+
+	/// <summary>ジャンプの2度押し判定を行うか。false の間は保留せず即発火する</summary>
+	bool jumpDoubleTapEnabled_ = true;
+
+	/// <summary>方向入力のダブルタップとみなす猶予フレーム</summary>
 	static constexpr int kDoubleTapFrames = 16;
+
+	/// <summary>
+	/// ジャンプの2度押しとみなす猶予フレーム。
+	/// </summary>
+	/// <remarks>
+	/// この値がそのまま単押しジャンプの入力遅延になります（12F = 約0.2秒）。
+	/// 反応を優先したいなら下げてください。ブースト側の受付猶予も同時に狭まります。
+	/// </remarks>
+	static constexpr int kJumpDoubleTapFrames = 12;
 	/// <summary>スティックの遊び（正規化後）</summary>
 	static constexpr float kMoveDeadZone = 0.25f;
 	/// <summary>トリガーを押下とみなすしきい値</summary>

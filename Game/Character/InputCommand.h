@@ -24,6 +24,17 @@ struct InputCommand {
 	bool special = false;
 
 	// --- 押した瞬間の判定 ---
+
+	/// <summary>
+	/// ジャンプ発動要求。単押しと確定してから立つので、押下フレームとは一致しません。
+	/// </summary>
+	/// <remarks>
+	/// 2度押しならブーストを優先する仕様のため、押した瞬間はまだどちらか決まりません。
+	/// コントローラ側が猶予フレームぶん保留し、2度目が来なかった場合にだけここを立てます。
+	///
+	/// 例外として、2度押ししてもブーストが出ない状況（ブースト中）では
+	/// IController::SetJumpDoubleTapEnabled(false) により保留が外れ、押した瞬間に立ちます。
+	/// </remarks>
 	bool jumpTrigger = false;
 	bool shotTrigger = false;
 	bool meleeTrigger = false;
@@ -35,8 +46,11 @@ struct InputCommand {
 
 	/// <summary>
 	/// ブーストダッシュ要求（ジャンプボタンの2度押しから生成済み）。
-	/// 単発のジャンプと区別することで、押し直しを慣性ジャンプに割り当てられる。
 	/// </summary>
+	/// <remarks>
+	/// これが立ったフレームでは jumpTrigger は立ちません（2度押しはジャンプを出さない）。
+	/// 方向入力なしなどでBDが成立しなかった場合は、受け手側がジャンプとして拾ってください。
+	/// </remarks>
 	bool boostDashTrigger = false;
 
 	/// <summary>ロックオン切り替え要求（M1で使用）</summary>

@@ -11,6 +11,17 @@ using namespace MyMath;
 namespace {
 	/// <summary>方向ベクトルが「入力あり」とみなせるかの下限</summary>
 	constexpr float kDirectionEpsilon = 0.01f;
+
+	/// <summary>ジャンプを発動すべき入力かどうか。</summary>
+	/// <remarks>
+	/// boostDashTrigger を含めているのは、直前の TryStartBoostDash が
+	/// 「方向入力なし」「ゲージ不足」で弾かれた場合の受け皿です。
+	/// コントローラ側は2度押しを検出した時点で保留中のジャンプを捨てているため、
+	/// ここで拾わないと、その場で2度押ししたときにBDもジャンプも出ずに入力が消えます。
+	/// </remarks>
+	bool WantsJump(const InputCommand& command) {
+		return command.jumpTrigger || command.boostDashTrigger;
+	}
 }
 
 void Locomotion::Initialize(const Vector3& position) {
@@ -21,6 +32,7 @@ void Locomotion::Initialize(const Vector3& position) {
 	stateFrame_ = 0;
 	isOverheatLanding_ = false;
 	keepInertiaOnRise_ = false;
+	boostReleaseFrames_ = 0;
 }
 
 void Locomotion::Update(const InputCommand& command) {
@@ -39,7 +51,7 @@ void Locomotion::Update(const InputCommand& command) {
 		if (TryStartStep(command, inputDirection)) { break; }
 		// 着地硬直明けに2度目の押下が来た場合でもBDを取りこぼさない
 		if (TryStartBoostDash(command, inputDirection)) { break; }
-		if (command.jumpTrigger) {
+		if (WantsJump(command)) {
 			ChangeState(State::Rise);
 			// 地上からの通常ジャンプなので慣性は引き継がない
 			keepInertiaOnRise_ = false;
@@ -92,17 +104,25 @@ void Locomotion::Update(const InputCommand& command) {
 
 		// BD中にジャンプを押し直すと慣性ジャンプ。
 		// BDの水平速度をそのまま持ち上げるので、勢いを保ったまま上昇できる
-		if (command.jumpTrigger && boostGauge_ > 0.0f) {
+		if (WantsJump(command) && boostGauge_ > 0.0f) {
 			ChangeState(State::Rise);
 			keepInertiaOnRise_ = true;
 			velocity_.y = parameters_.riseSpeed;
 			break;
 		}
 
-		if (!command.jump) {
-			ChangeState(State::Fall);
-			break;
+		// 離した瞬間に落とすと、押し直すより先にFallへ移ってしまい、
+		// 上の慣性ジャンプ分岐に入る余地が無くなる。少しだけBDを維持して操作を間に合わせる
+		if (command.jump) {
+			boostReleaseFrames_ = 0;
+		} else {
+			++boostReleaseFrames_;
+			if (boostReleaseFrames_ > parameters_.boostDashReleaseGraceFrames) {
+				ChangeState(State::Fall);
+				break;
+			}
 		}
+
 		if (ConsumeBoost(parameters_.boostDashCost)) {
 			ChangeState(State::Overheat);
 			break;
@@ -150,7 +170,7 @@ void Locomotion::Update(const InputCommand& command) {
 	{
 		if (TryStartStep(command, inputDirection)) { break; }
 		if (TryStartBoostDash(command, inputDirection)) { break; }
-		if (command.jumpTrigger && boostGauge_ > 0.0f) {
+		if (WantsJump(command) && boostGauge_ > 0.0f) {
 			ChangeState(State::Rise);
 			// 落下中に残っている水平の勢いをそのまま持ち上げる（BD解除後の慣性ジャンプ）
 			keepInertiaOnRise_ = true;
@@ -229,6 +249,8 @@ void Locomotion::Update(const InputCommand& command) {
 void Locomotion::ChangeState(State next) {
 	state_ = next;
 	stateFrame_ = 0;
+	// 前のBDで溜まった離し猶予を次のBDへ持ち越さない
+	boostReleaseFrames_ = 0;
 }
 
 Vector3 Locomotion::MakeInputDirection(const InputCommand& command) const {
@@ -318,6 +340,10 @@ void Locomotion::DrawImGui() {
 #ifdef _DEBUG
 	ImGui::Text("State : %s (%d F)%s", GetStateName(state_), stateFrame_,
 		(state_ == State::Rise && keepInertiaOnRise_) ? "  [Inertia]" : "");
+	if (state_ == State::BoostDash && boostReleaseFrames_ > 0) {
+		// 慣性ジャンプの受付が今どれだけ残っているか
+		ImGui::Text("        release grace %d / %d F", boostReleaseFrames_, parameters_.boostDashReleaseGraceFrames);
+	}
 	ImGui::Text("Pos   : %.2f, %.2f, %.2f", position_.x, position_.y, position_.z);
 	ImGui::Text("Vel   : %.2f, %.2f, %.2f", velocity_.x, velocity_.y, velocity_.z);
 
@@ -349,6 +375,8 @@ void Locomotion::DrawImGui() {
 		ImGui::DragFloat("Gravity", &parameters_.gravity, 0.001f, 0.0f, 0.5f, "%.4f");
 		ImGui::DragFloat("Max Fall Speed", &parameters_.maxFallSpeed, 0.01f, 0.0f, 3.0f);
 		ImGui::DragInt("Step Frames", &parameters_.stepFrames, 1, 1, 60);
+		ImGui::DragInt("BD Release Grace", &parameters_.boostDashReleaseGraceFrames, 1, 0, 60);
+		ImGui::SetItemTooltip("ジャンプを離してからBDを維持するフレーム数。慣性ジャンプの押し直し受付");
 		ImGui::DragInt("Landing Frames", &parameters_.landingFrames, 1, 0, 120);
 		ImGui::DragInt("Overheat Landing Frames", &parameters_.overheatLandingFrames, 1, 0, 240);
 
