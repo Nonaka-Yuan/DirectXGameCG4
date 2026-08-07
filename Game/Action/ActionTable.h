@@ -1,0 +1,48 @@
+#pragma once
+#include "ActionData.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+/// <summary>
+/// 1機体分の技表。JSONから読み込み、全個体で共有します。
+/// </summary>
+/// <remarks>
+/// フレームデータは体数によらず同一なので、Model の共有リソースと同じく
+/// パスをキーにキャッシュします。敵が10体いてもJSONは1度しか読みません。
+///
+/// ImGuiから実行中に数値を弄って手触りを詰めたくなったら、共有をやめて
+/// 機体ごとにコピーを持たせるか、ここに編集用のAPIを足す形になります。
+/// </remarks>
+class ActionTable {
+public:
+	/// <summary>
+	/// 技表を取得します。同じ機体名なら2回目以降はキャッシュを返します。
+	/// </summary>
+	/// <param name="modelName">機体名。resources/actions/&lt;modelName&gt;.json を読みます</param>
+	/// <returns>技表。ファイルが無い場合は組み込みの既定値が入ったものを返します</returns>
+	static const ActionTable* Acquire(const std::string& modelName);
+
+	/// <summary>キャッシュを破棄します（アプリ終了時に1度）。</summary>
+	static void Finalize();
+
+	/// <summary>入力に対応する技を探します。無ければ nullptr。</summary>
+	const ActionData* Find(ActionInput input) const;
+
+	/// <summary>技の総数。弾数カウンタの確保に使います。</summary>
+	size_t GetCount() const { return actions_.size(); }
+
+	const ActionData& Get(size_t index) const { return actions_[index]; }
+
+	/// <summary>技のインデックスを引きます。無ければ -1。</summary>
+	int IndexOf(ActionInput input) const;
+
+private:
+	/// <summary>JSONを読んで中身を構築します。失敗したら既定値を1つ入れます。</summary>
+	void Load(const std::string& filePath);
+
+	/// <summary>ファイルが無い・壊れている場合に使う最低限のメイン射撃</summary>
+	void FillDefault();
+
+	std::vector<ActionData> actions_;
+};

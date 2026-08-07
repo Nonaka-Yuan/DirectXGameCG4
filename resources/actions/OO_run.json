@@ -1,0 +1,25 @@
+{
+  "name": "OO_run",
+  "actions": [
+    {
+      "name": "MainShot",
+      "input": "shot",
+      "startup": 12,
+      "active": 1,
+      "recovery": 30,
+      "canMove": false,
+      "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
+      "cancelFrom": 14,
+      "cancelInto": ["Step", "BoostDash"],
+      "bullet": {
+        "speed": 4.0,
+        "lifeFrames": 120,
+        "radius": 0.6,
+        "muzzleOffset": [1.2, 4.2, 1.5],
+        "homing": 0.035
+      },
+      "damage": 75,
+      "downValue": 2.0
+    }
+  ]
+}

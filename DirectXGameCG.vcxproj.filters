@@ -64,6 +64,9 @@
     <Filter Include="Game\Battle">
       <UniqueIdentifier>{d4a7f543-9e4b-4120-c263-8f0a51be74d3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Action">
+      <UniqueIdentifier>{e5b80654-af5c-4231-d374-9a1b62cf85e4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -155,6 +158,15 @@
     </ClCompile>
     <ClCompile Include="Game\Battle\BattleHud.cpp">
       <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Battle\BulletManager.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Action\ActionTable.cpp">
+      <Filter>Game\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Action\ActionSystem.cpp">
+      <Filter>Game\Action</Filter>
     </ClCompile>
     <ClCompile Include="GameScene.cpp">
       <Filter>ソース ファイル</Filter>
@@ -325,6 +337,21 @@
     </ClInclude>
     <ClInclude Include="Game\Battle\BattleHud.h">
       <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\Bullet.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\BulletManager.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Action\ActionData.h">
+      <Filter>Game\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Action\ActionTable.h">
+      <Filter>Game\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Action\ActionSystem.h">
+      <Filter>Game\Action</Filter>
     </ClInclude>
     <ClInclude Include="GameScene.h">
       <Filter>ヘッダー ファイル</Filter>

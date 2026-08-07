@@ -66,6 +66,10 @@ void GameScene::Initialize() {
 	player_->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
 	player_->GetModel()->SetEnvironmentCoefficient(0.8f);
 
+	// 弾のプール。撃てる機体にはこれを差しておく
+	bullets_.Initialize();
+	player_->SetBulletManager(&bullets_);
+
 	// 敵の生成
 	SpawnEnemies();
 	for (auto& enemy : enemies_) {
@@ -148,6 +152,9 @@ void GameScene::ApplyLockOnToPlayer() {
 		player_->SetMoveBasisYaw(followCamera_.GetYaw());
 		player_->GetLocomotion().SetFacingOverride(false);
 	}
+
+	// 射撃の狙い先。赤ロック距離の外では誘導が切れる
+	player_->SetAimTarget(lockOn_.GetTarget(), lockOn_.IsRedLock());
 }
 
 void GameScene::Update() {
@@ -234,6 +241,7 @@ void GameScene::Update() {
 			ImGui::TextDisabled("Target : none");
 		}
 		battleHud_.DrawImGui();
+		bullets_.DrawImGui();
 		ImGui::Separator();
 	}
 
@@ -269,6 +277,9 @@ void GameScene::Update() {
 	for (auto& enemy : enemies_) {
 		enemy->Update(camera_);
 	}
+
+	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
+	bullets_.Update();
 
 	// カメラの更新
 	if (isDebugCameraActive_) {
@@ -310,6 +321,9 @@ void GameScene::Draw() {
 	for (auto& enemy : enemies_) {
 		enemy->Draw(camera_);
 	}
+
+	// 弾
+	bullets_.Draw(camera_);
 
 	// 地面描画
 	ground_->Draw(camera_);

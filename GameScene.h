@@ -2,6 +2,7 @@
 #include "EwanEngine.h"
 #include "Ground.h"
 #include "Game/Battle/BattleHud.h"
+#include "Game/Battle/BulletManager.h"
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
 #include "Game/Character/Character.h"
@@ -58,6 +59,9 @@ private:
 	// --- 戦闘システム ---
 	LockOnSystem lockOn_;
 	BattleHud battleHud_;
+
+	// 弾は全機体で1つのプールを共有する。M4で敵が撃ち始めても同じものを差すだけ
+	BulletManager bullets_;
 
 	// スカイドーム
 	std::unique_ptr<SkyDome> skyDome_;

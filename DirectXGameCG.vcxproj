@@ -164,7 +164,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="externals\imgui\imgui_widgets.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="Game\Action\ActionSystem.cpp" />
+    <ClCompile Include="Game\Action\ActionTable.cpp" />
     <ClCompile Include="Game\Battle\BattleHud.cpp" />
+    <ClCompile Include="Game\Battle\BulletManager.cpp" />
     <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
     <ClCompile Include="Game\Camera\FollowCamera.cpp" />
     <ClCompile Include="Game\Character\Character.cpp" />
@@ -221,7 +224,12 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="externals\imgui\imstb_rectpack.h" />
     <ClInclude Include="externals\imgui\imstb_textedit.h" />
     <ClInclude Include="externals\imgui\imstb_truetype.h" />
+    <ClInclude Include="Game\Action\ActionData.h" />
+    <ClInclude Include="Game\Action\ActionSystem.h" />
+    <ClInclude Include="Game\Action\ActionTable.h" />
     <ClInclude Include="Game\Battle\BattleHud.h" />
+    <ClInclude Include="Game\Battle\Bullet.h" />
+    <ClInclude Include="Game\Battle\BulletManager.h" />
     <ClInclude Include="Game\Battle\LockOnSystem.h" />
     <ClInclude Include="Game\Camera\FollowCamera.h" />
     <ClInclude Include="Game\Character\Character.h" />

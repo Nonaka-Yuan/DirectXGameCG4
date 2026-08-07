@@ -1,5 +1,6 @@
 #pragma once
 #include "EwanEngine.h"
+#include "Game/Action/ActionSystem.h"
 #include "IController.h"
 #include "Locomotion.h"
 #include <memory>
@@ -15,7 +16,7 @@
 /// M2以降ここに ActionSystem（技の発生・硬直・キャンセル）と
 /// Status（HP・ダウン値・覚醒ゲージ）が乗ります。
 /// </remarks>
-class Character {
+class Character : public ITargetProvider {
 public:
 	/// <summary>
 	/// 機体を生成します。モデルは1体につき1インスタンスを所有します。
@@ -36,8 +37,8 @@ public:
 
 	MyMath::Vector3 GetWorldPosition() const;
 
-	/// <summary>ロックオンマーカーなどが狙う、機体の中心あたりの座標。</summary>
-	MyMath::Vector3 GetCenterPosition() const;
+	/// <summary>ロックオンマーカーや弾の誘導が狙う、機体の中心あたりの座標。</summary>
+	MyMath::Vector3 GetCenterPosition() const override;
 
 	Locomotion& GetLocomotion() { return locomotion_; }
 	const Locomotion& GetLocomotion() const { return locomotion_; }
@@ -48,9 +49,32 @@ public:
 	/// <summary>移動入力の基準となる向きを設定します（ロック時は対象への向き）。</summary>
 	void SetMoveBasisYaw(float yaw) { locomotion_.SetMoveBasisYaw(yaw); }
 
+	ActionSystem& GetActionSystem() { return action_; }
+
+	/// <summary>
+	/// 撃った弾の行き先を設定します。設定しない機体は撃てません。
+	/// </summary>
+	void SetBulletManager(IBulletSpawner* bullets) { bullets_ = bullets; }
+
+	/// <summary>
+	/// 射撃の狙い先と、誘導してよい距離内かを設定します。
+	/// </summary>
+	/// <remarks>
+	/// ロックオンの結果は GameScene が握っているので、毎フレームここへ流し込みます。
+	/// </remarks>
+	void SetAimTarget(const Character* target, bool isRedLock) {
+		aimTarget_ = target;
+		isRedLock_ = isRedLock;
+	}
+
 private:
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
+	ActionSystem action_;
+
+	IBulletSpawner* bullets_ = nullptr;
+	const Character* aimTarget_ = nullptr;
+	bool isRedLock_ = false;
 
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;
