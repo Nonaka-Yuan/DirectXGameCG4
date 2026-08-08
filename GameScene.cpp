@@ -159,6 +159,10 @@ void GameScene::ApplyLockOnToPlayer() {
 
 void GameScene::Update() {
 
+	// 積み荷を空にするのはフレームの先頭。こうしておくと Update / Draw の
+	// どちらから DrawGauge を呼んでも同じフレームでまとめて描かれる
+	ShapeDrawer::GetInstance()->Reset();
+
 	Audio::GetInstance()->Update();
 
 #ifdef _DEBUG
@@ -295,6 +299,21 @@ void GameScene::Update() {
 	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）
 	battleHud_.Update(camera_, lockOn_);
 
+	// 動作確認を兼ねた仮のブーストゲージ。M3以降でHP等と一緒にHUDへ移す想定
+	{
+		const Locomotion& locomotion = player_->GetLocomotion();
+		float rate = locomotion.GetBoostRate();
+
+		// EXVS流に、残量が減るほど色を寄せる
+		Vector4 fillColor = (rate <= 0.0f) ? Vector4{ 1.0f, 0.2f, 0.2f, 0.9f }
+			: (rate < 0.3f) ? Vector4{ 1.0f, 0.6f, 0.1f, 0.9f }
+			: Vector4{ 0.3f, 0.8f, 1.0f, 0.9f };
+
+		// 傾けて置くと Sprite では表現できないことがひと目で分かる
+		Quad gauge = Quad::FromSkewedRect({ 40.0f, 620.0f }, { 320.0f, 22.0f }, 12.0f);
+		ShapeDrawer::GetInstance()->DrawGauge(gauge, rate, fillColor);
+	}
+
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
 
 	// スカイドームの更新
@@ -333,6 +352,7 @@ void GameScene::Draw() {
 	Model::PostDraw();
 
 	Sprite::PreDraw();
+	ShapeDrawer::GetInstance()->ExecuteDraw();
 	battleHud_.Draw();
 	Sprite::PostDraw();
 

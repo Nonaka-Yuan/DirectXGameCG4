@@ -28,6 +28,7 @@ namespace EwanEngine {
         Input::GetInstance()->Initialize(win->GetHinstance(), win->GetHwnd());
         Audio::GetInstance()->Initialize();
         AxisIndicator::GetInstance()->Initialize();
+        ShapeDrawer::GetInstance()->Initialize();
        
 #ifdef USE_IMGUI
         ImGuiManager::GetInstance()->Initialize();
@@ -49,6 +50,7 @@ namespace EwanEngine {
         ComputePipeline::GetInstance()->Finalize();
         AxisIndicator::GetInstance()->Finalize();
         PrimitiveDrawer::GetInstance()->Finalize();
+        ShapeDrawer::GetInstance()->Finalize();
         Model::Finalize();
 
         DirectXCommon* dxCommon = DirectXCommon::GetInstance();

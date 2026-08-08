@@ -108,6 +108,9 @@
     <ClCompile Include="EwanEngine\2D\Sprite.cpp">
       <Filter>EwanEngine\2D</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\2D\ShapeDrawer.cpp">
+      <Filter>EwanEngine\2D</Filter>
+    </ClCompile>
     <ClCompile Include="EwanEngine\3D\DirectionalLight.cpp">
       <Filter>EwanEngine\3D</Filter>
     </ClCompile>
@@ -279,6 +282,9 @@
       <Filter>EwanEngine</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\2D\Sprite.h">
+      <Filter>EwanEngine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\2D\ShapeDrawer.h">
       <Filter>EwanEngine\2D</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\3D\DirectionalLight.h">
