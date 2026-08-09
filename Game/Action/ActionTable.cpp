@@ -123,6 +123,7 @@ void ActionTable::Load(const std::string& filePath) {
 		ReadTo(node, "cancelFrom", action.cancelFrom);
 		ReadTo(node, "damage", action.damage);
 		ReadTo(node, "downValue", action.downValue);
+		ReadTo(node, "causesDown", action.causesDown);
 
 		auto ammoNode = node.find("ammo");
 		if (ammoNode != node.end() && ammoNode->is_object()) {

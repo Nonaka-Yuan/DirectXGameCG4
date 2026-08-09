@@ -24,19 +24,16 @@ public:
 	/// <summary>全弾を消します（ラウンド開始時など）。</summary>
 	void Clear();
 
+	/// <summary>弾を1発撃ちます。空きが無かった場合は false。</summary>
+	bool Fire(const FireRequest& request) override;
+
 	/// <summary>
-	/// 弾を1発撃ちます。
+	/// 弾が当たる対象を差し替えます。撃破や増援のたびに呼び直す想定です。
 	/// </summary>
-	/// <param name="position">発射位置（ワールド）</param>
-	/// <param name="direction">進行方向。正規化されていなくても構いません</param>
-	/// <param name="spec">弾のパラメータ</param>
-	/// <param name="target">誘導先。nullptr なら直進</param>
-	/// <param name="damage">M3で使用</param>
-	/// <param name="downValue">M3で使用</param>
-	/// <returns>空きが無かった場合は false</returns>
-	bool Fire(const MyMath::Vector3& position, const MyMath::Vector3& direction,
-		const BulletSpec& spec, const ITargetProvider* target,
-		float damage, float downValue) override;
+	/// <remarks>
+	/// 生ポインタを持つので、対象が破棄される前に必ず登録し直してください。
+	/// </remarks>
+	void SetTargets(const std::vector<IHittable*>& targets);
 
 	void Update();
 	void Draw(const EwanEngine::Camera& camera);
@@ -44,8 +41,22 @@ public:
 	void DrawImGui();
 
 	int GetActiveCount() const { return activeCount_; }
+	int GetHitCountThisFrame() const { return hitCountThisFrame_; }
 
 private:
+	/// <summary>
+	/// 弾1発ぶんの当たり判定。当たったら true を返して弾を消します。
+	/// </summary>
+	/// <remarks>
+	/// 点ではなく前フレーム位置からの線分で判定します。弾速が半径を超えると、
+	/// 点判定では相手を飛び越した位置でしか評価されずすり抜けます。
+	/// </remarks>
+	bool ResolveHit(const Bullet& bullet);
+
+	/// <summary>線分と点の最短距離の2乗を返します。</summary>
+	static float DistanceSquaredToSegment(const MyMath::Vector3& point,
+		const MyMath::Vector3& start, const MyMath::Vector3& end);
+
 	/// <summary>
 	/// 同時に存在できる弾数。M4で敵も撃ち始めることを見込んだ枠です。
 	/// </summary>
@@ -62,6 +73,10 @@ private:
 	std::array<EwanEngine::WorldTransform, kMaxBullets> transforms_;
 
 	int activeCount_ = 0;
+	int hitCountThisFrame_ = 0;
+
+	/// <summary>当たり判定の対象。所有はしません</summary>
+	std::vector<IHittable*> targets_;
 
 	/// <summary>全弾で共有する見た目</summary>
 	std::unique_ptr<EwanEngine::Model> model_;

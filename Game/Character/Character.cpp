@@ -17,6 +17,7 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	worldTransform_.translation_ = position;
 
 	locomotion_.Initialize(position);
+	status_.Initialize();
 
 	// 技表は機体ごとに1つをキャッシュから借りる。フレームデータは体数によらず同一
 	action_.Initialize(ActionTable::Acquire(modelName));
@@ -28,6 +29,9 @@ void Character::Initialize(const std::string& modelName, IController* controller
 }
 
 void Character::Update(const Camera& camera) {
+	// 無敵の消化とダウン値の回復。被弾判定より先に進めておく
+	status_.Update();
+
 	// 入力の生成 → 技の解決 → 移動の解決 → 見た目への反映、の一方通行を守る
 	controller_->Update();
 	const InputCommand& command = controller_->GetCommand();
@@ -39,11 +43,18 @@ void Character::Update(const Camera& camera) {
 	context.target = aimTarget_;
 	context.isRedLock = isRedLock_;
 	context.isActionLocked = locomotion_.IsActionLocked();
+	context.owner = this;
 
 	// Action層を先に回す。硬直中の移動禁止もキャンセル成立も、
 	// この後 Locomotion に渡す入力の形だけで表現される
 	action_.Update(command, context);
 	locomotion_.Update(action_.FilterCommand(command));
+
+	// 起き上がった瞬間だけ無敵を張る。
+	// 1v多数では、ここが起き攻めから抜ける唯一の逃げ道になる
+	if (locomotion_.HasJustStoodUp()) {
+		status_.OnStandUp();
+	}
 
 	worldTransform_.translation_ = locomotion_.GetPosition();
 	worldTransform_.rotation_.y = locomotion_.GetFacingYaw() + kModelYawOffset;
@@ -69,6 +80,21 @@ Vector3 Character::GetWorldPosition() const {
 	};
 }
 
+void Character::ApplyHit(const HitInfo& hit) {
+	// ダメージ・ダウン値・補正の計算は Status、のけぞりの動きは Locomotion。
+	// どちらになるか（よろけか強制ダウンか）を決めるのは受け側なので、
+	// Status の判定結果をそのまま Locomotion へ流す
+	Status::HitResult result = status_.ApplyHit(hit);
+	if (!result.accepted) {
+		return;
+	}
+
+	locomotion_.ApplyHitReaction(
+		result.causedDown ? HitReaction::Down : HitReaction::Stagger,
+		hit.direction,
+		result.causedDefeat);
+}
+
 Vector3 Character::GetCenterPosition() const {
 	Vector3 position = GetWorldPosition();
 	position.y += kCenterHeight;
@@ -79,6 +105,8 @@ void Character::DrawImGui(const char* label) {
 #ifdef _DEBUG
 	if (ImGui::CollapsingHeader(label)) {
 		ImGui::PushID(label);
+		status_.DrawImGui();
+		ImGui::Separator();
 		locomotion_.DrawImGui();
 		ImGui::Separator();
 		action_.DrawImGui();

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/Battle/HitInfo.h"
 #include "InputCommand.h"
 #include "Math/MyMath.h"
 
@@ -24,6 +25,10 @@ public:
 		Fall,      ///< 自由落下（ブースト非使用）
 		Landing,   ///< 着地硬直
 		Overheat,  ///< オーバーヒート落下（行動不能）
+		Stagger,   ///< よろけ（被弾。短い硬直だけで転ばない）
+		Down,      ///< ダウン（吹き飛ばされて転がる。着地しても寝たまま）
+		StandUp,   ///< 起き上がり（無敵はここを抜けたときに張る）
+		Defeated,  ///< 撃破。倒れたまま動かない
 	};
 
 	/// <summary>
@@ -63,6 +68,20 @@ public:
 		/// </remarks>
 		int boostDashReleaseGraceFrames = 10;
 
+		// --- 被弾 ---
+		/// <summary>よろけの硬直フレーム</summary>
+		int staggerFrames = 24;
+		/// <summary>よろけたときに押し戻される速度</summary>
+		float staggerKnockback = 0.18f;
+		/// <summary>ダウン時に吹き飛ばされる水平速度</summary>
+		float downKnockback = 0.45f;
+		/// <summary>ダウン時に浮き上がる初速</summary>
+		float downLaunchSpeed = 0.30f;
+		/// <summary>ダウンして着地してから起き上がりに移るまでのフレーム</summary>
+		int downLyingFrames = 40;
+		/// <summary>起き上がりモーションのフレーム</summary>
+		int standUpFrames = 20;
+
 		// --- その他 ---
 		float groundY = 0.0f;        ///< 地面の高さ
 		float groundFriction = 0.35f;///< 地上での目標速度への追従率（1で慣性なし）
@@ -94,8 +113,37 @@ public:
 	bool IsGrounded() const { return state_ == State::Ground || state_ == State::Landing; }
 	bool IsOverheat() const { return state_ == State::Overheat; }
 
-	/// <summary>行動を受け付けない状態か（着地硬直・オーバーヒート）</summary>
-	bool IsActionLocked() const { return state_ == State::Landing || state_ == State::Overheat; }
+	/// <summary>被弾でのけぞっている最中か（よろけ・ダウン・起き上がり）</summary>
+	bool IsHitReacting() const {
+		return state_ == State::Stagger || state_ == State::Down || state_ == State::StandUp;
+	}
+
+	bool IsDefeated() const { return state_ == State::Defeated; }
+
+	/// <summary>
+	/// 行動を受け付けない状態か（着地硬直・オーバーヒート・被弾・撃破）。
+	/// </summary>
+	/// <remarks>
+	/// ActionSystem はこれを見て技を中断します。被弾状態をここに含めているので、
+	/// 「撃たれたら技が止まる」の配線を別途書く必要がありません。
+	/// </remarks>
+	bool IsActionLocked() const {
+		return state_ == State::Landing || state_ == State::Overheat
+			|| IsHitReacting() || IsDefeated();
+	}
+
+	/// <summary>
+	/// 被弾の反応を強制します。Status の判定結果を受けて Character が呼びます。
+	/// </summary>
+	/// <param name="reaction">よろけかダウンか</param>
+	/// <param name="direction">被弾方向（弾の進行方向）。この向きへ押し出されます</param>
+	/// <param name="isDefeated">撃破されたか。true なら起き上がらずに倒れたまま残ります</param>
+	void ApplyHitReaction(HitReaction reaction, const MyMath::Vector3& direction, bool isDefeated);
+
+	/// <summary>
+	/// 起き上がりが完了したフレームか。true のフレームに無敵を張ってください。
+	/// </summary>
+	bool HasJustStoodUp() const { return hasJustStoodUp_; }
 
 	/// <summary>
 	/// 移動入力の基準となる向き（ラジアン）を設定します。
@@ -172,4 +220,13 @@ private:
 	/// この猶予のあいだBDを維持することで、その操作が間に合うようにしています。
 	/// </remarks>
 	int boostReleaseFrames_ = 0;
+
+	/// <summary>ダウン中に一度でも接地したか（寝ている時間の計測開始の合図）</summary>
+	bool hasLandedWhileDown_ = false;
+
+	/// <summary>撃破されているか。ダウンから起き上がらせないために持つ</summary>
+	bool isDefeated_ = false;
+
+	/// <summary>起き上がりが完了したフレームだけ true</summary>
+	bool hasJustStoodUp_ = false;
 };

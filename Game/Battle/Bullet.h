@@ -1,5 +1,6 @@
 #pragma once
 #include "BulletSpawner.h"
+#include "HitInfo.h"
 #include "Math/MyMath.h"
 
 /// <summary>
@@ -34,7 +35,19 @@ struct Bullet {
 	/// </remarks>
 	const ITargetProvider* target = nullptr;
 
-	/// <summary>M3で使用。今は保持するだけです</summary>
 	float damage = 0.0f;
 	float downValue = 0.0f;
+	HitReaction reaction = HitReaction::Stagger;
+
+	/// <summary>撃った本人。自分の弾に当たらないようにするためだけに持ちます</summary>
+	const IHittable* owner = nullptr;
+
+	/// <summary>
+	/// 前フレームの位置。
+	/// </summary>
+	/// <remarks>
+	/// 弾速が半径より大きいと、点で判定した瞬間には既に相手を通り過ぎています。
+	/// 前フレームからの線分で判定するために保持しています。
+	/// </remarks>
+	MyMath::Vector3 previousPosition = { 0.0f, 0.0f, 0.0f };
 };

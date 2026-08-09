@@ -1,8 +1,10 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Game/Action/ActionSystem.h"
+#include "Game/Battle/HitInfo.h"
 #include "IController.h"
 #include "Locomotion.h"
+#include "Status.h"
 #include <memory>
 #include <string>
 
@@ -16,7 +18,7 @@
 /// M2以降ここに ActionSystem（技の発生・硬直・キャンセル）と
 /// Status（HP・ダウン値・覚醒ゲージ）が乗ります。
 /// </remarks>
-class Character : public ITargetProvider {
+class Character : public IHittable {
 public:
 	/// <summary>
 	/// 機体を生成します。モデルは1体につき1インスタンスを所有します。
@@ -40,8 +42,18 @@ public:
 	/// <summary>ロックオンマーカーや弾の誘導が狙う、機体の中心あたりの座標。</summary>
 	MyMath::Vector3 GetCenterPosition() const override;
 
+	// --- IHittable ---
+	float GetHitRadius() const override { return kHitRadius; }
+	bool IsHittable() const override { return status_.IsHittable(); }
+	void ApplyHit(const HitInfo& hit) override;
+
 	Locomotion& GetLocomotion() { return locomotion_; }
 	const Locomotion& GetLocomotion() const { return locomotion_; }
+
+	Status& GetStatus() { return status_; }
+	const Status& GetStatus() const { return status_; }
+
+	bool IsDefeated() const { return status_.IsDefeated(); }
 
 	/// <summary>マテリアル設定などのためにモデルを取り出します。</summary>
 	EwanEngine::Model* GetModel() { return model_.get(); }
@@ -71,6 +83,7 @@ private:
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
+	Status status_;
 
 	IBulletSpawner* bullets_ = nullptr;
 	const Character* aimTarget_ = nullptr;
@@ -87,4 +100,7 @@ private:
 
 	/// <summary>機体中心の高さ（ロックオンマーカーの表示位置）</summary>
 	static constexpr float kCenterHeight = 5.0f;
+
+	/// <summary>当たり判定の半径。見た目より少し大きめに取って当たり感を出す</summary>
+	static constexpr float kHitRadius = 3.0f;
 };

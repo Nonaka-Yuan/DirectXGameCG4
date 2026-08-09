@@ -33,10 +33,16 @@ void Locomotion::Initialize(const Vector3& position) {
 	isOverheatLanding_ = false;
 	keepInertiaOnRise_ = false;
 	boostReleaseFrames_ = 0;
+	hasLandedWhileDown_ = false;
+	isDefeated_ = false;
+	hasJustStoodUp_ = false;
 }
 
 void Locomotion::Update(const InputCommand& command) {
 	++stateFrame_;
+
+	// 1フレームだけ立てる合図なので、毎フレーム先頭で倒しておく
+	hasJustStoodUp_ = false;
 
 	const Vector3 inputDirection = MakeInputDirection(command);
 	Vector3 facingDirection = inputDirection;
@@ -216,6 +222,55 @@ void Locomotion::Update(const InputCommand& command) {
 		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
 		break;
 	}
+
+	case State::Stagger:
+	{
+		// よろけ。押し戻されながら短い硬直。入力は一切受け付けない
+		velocity_.y = (std::max)(velocity_.y - parameters_.gravity, -parameters_.maxFallSpeed);
+		velocity_.x = Lerp(velocity_.x, 0.0f, parameters_.airFriction);
+		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
+
+		if (stateFrame_ >= parameters_.staggerFrames) {
+			ChangeState(position_.y <= parameters_.groundY ? State::Ground : State::Fall);
+		}
+		break;
+	}
+
+	case State::Down:
+	{
+		velocity_.y = (std::max)(velocity_.y - parameters_.gravity, -parameters_.maxFallSpeed);
+		velocity_.x = Lerp(velocity_.x, 0.0f, parameters_.airFriction);
+		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
+
+		// 転がっている間は接地しても着地硬直に入れない（下の接地処理で除外している）。
+		// 地面に着いてから一定時間寝てから起き上がる
+		if (hasLandedWhileDown_) {
+			if (isDefeated_) {
+				ChangeState(State::Defeated);
+			} else if (stateFrame_ >= parameters_.downLyingFrames) {
+				ChangeState(State::StandUp);
+			}
+		}
+		break;
+	}
+
+	case State::StandUp:
+	{
+		velocity_ = { 0.0f, 0.0f, 0.0f };
+		if (stateFrame_ >= parameters_.standUpFrames) {
+			// このフレームだけ立つ。Character がこれを見て無敵を張る
+			hasJustStoodUp_ = true;
+			ChangeState(State::Ground);
+		}
+		break;
+	}
+
+	case State::Defeated:
+	{
+		// 倒れたまま。撃破演出と再出撃はM6で入れる
+		velocity_ = { 0.0f, 0.0f, 0.0f };
+		break;
+	}
 	}
 
 	// --- 位置の更新 ---
@@ -243,6 +298,17 @@ void Locomotion::Update(const InputCommand& command) {
 				velocity_ = { 0.0f, 0.0f, 0.0f };
 				ChangeState(State::Landing);
 				break;
+
+			case State::Down:
+				// ダウン中は着地硬直に入れず、転がったまま寝る。
+				// ここから寝ている時間を数え始めたいので経過フレームを巻き戻す
+				if (!hasLandedWhileDown_) {
+					hasLandedWhileDown_ = true;
+					stateFrame_ = 0;
+				}
+				velocity_ = { 0.0f, 0.0f, 0.0f };
+				break;
+
 			default:
 				break;
 			}
@@ -305,6 +371,31 @@ bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& i
 	return true;
 }
 
+void Locomotion::ApplyHitReaction(HitReaction reaction, const Vector3& direction, bool isDefeated) {
+	if (state_ == State::Defeated) {
+		return; // 倒れた後は何をされても動かない
+	}
+
+	isDefeated_ = isDefeated_ || isDefeated;
+
+	// 押し出しは水平方向だけ使う。弾が上下に飛んでいても、
+	// のけぞりで真上に打ち上がったり地面へめり込んだりしないようにする
+	Vector3 push = { direction.x, 0.0f, direction.z };
+	float length = Length(push);
+	push = (length > kDirectionEpsilon) ? push * (1.0f / length) : Vector3{ 0.0f, 0.0f, 0.0f };
+
+	if (reaction == HitReaction::Down || isDefeated) {
+		hasLandedWhileDown_ = false;
+		velocity_ = push * parameters_.downKnockback;
+		velocity_.y = parameters_.downLaunchSpeed;
+		ChangeState(State::Down);
+	} else {
+		velocity_ = push * parameters_.staggerKnockback;
+		velocity_.y = 0.0f;
+		ChangeState(State::Stagger);
+	}
+}
+
 bool Locomotion::ConsumeBoost(float amount) {
 	boostGauge_ -= amount;
 	if (boostGauge_ <= 0.0f) {
@@ -341,6 +432,10 @@ const char* Locomotion::GetStateName(State state) {
 	case State::Fall:      return "Fall";
 	case State::Landing:   return "Landing";
 	case State::Overheat:  return "Overheat";
+	case State::Stagger:   return "Stagger";
+	case State::Down:      return "Down";
+	case State::StandUp:   return "StandUp";
+	case State::Defeated:  return "Defeated";
 	}
 	return "Unknown";
 }

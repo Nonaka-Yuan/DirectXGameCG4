@@ -79,14 +79,7 @@ void GameScene::Initialize() {
 
 	// ロックオンとHUD
 	lockOn_.Initialize(player_.get());
-	{
-		std::vector<Character*> candidates;
-		candidates.reserve(enemies_.size());
-		for (auto& enemy : enemies_) {
-			candidates.push_back(enemy.get());
-		}
-		lockOn_.SetCandidates(candidates);
-	}
+	RefreshTargets();
 	battleHud_.Initialize();
 
 	// 追従カメラ
@@ -139,6 +132,28 @@ void GameScene::SpawnEnemies() {
 		enemyControllers_.push_back(std::move(controller));
 		enemies_.push_back(std::move(enemy));
 	}
+}
+
+void GameScene::RefreshTargets() {
+	// ロックオンは「生きている敵」だけを候補にする
+	std::vector<Character*> candidates;
+	candidates.reserve(enemies_.size());
+	for (auto& enemy : enemies_) {
+		if (!enemy->IsDefeated()) {
+			candidates.push_back(enemy.get());
+		}
+	}
+	lockOn_.SetCandidates(candidates);
+
+	// 当たり判定は自機も含める。撃破済みは IsHittable が false を返すので、
+	// ここから外さなくても弾は素通りする
+	std::vector<IHittable*> hittables;
+	hittables.reserve(enemies_.size() + 1);
+	hittables.push_back(player_.get());
+	for (auto& enemy : enemies_) {
+		hittables.push_back(enemy.get());
+	}
+	bullets_.SetTargets(hittables);
 }
 
 void GameScene::ApplyLockOnToPlayer() {
@@ -246,6 +261,31 @@ void GameScene::Update() {
 		}
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
+
+		// 敵はM4まで撃ってこないので、被弾側の挙動はここから叩いて確かめる
+		ImGui::SeparatorText("Damage Test (self)");
+		if (ImGui::Button("Stagger")) {
+			HitInfo hit;
+			hit.damage = 75.0f;
+			hit.downValue = 2.0f;
+			hit.reaction = HitReaction::Stagger;
+			hit.direction = { std::sin(followCamera_.GetYaw()), 0.0f, std::cos(followCamera_.GetYaw()) };
+			player_->ApplyHit(hit);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Force Down")) {
+			HitInfo hit;
+			hit.damage = 75.0f;
+			hit.downValue = 5.0f;
+			hit.reaction = HitReaction::Down;
+			hit.direction = { std::sin(followCamera_.GetYaw()), 0.0f, std::cos(followCamera_.GetYaw()) };
+			player_->ApplyHit(hit);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Heal")) {
+			player_->GetStatus().Initialize();
+		}
+
 		ImGui::Separator();
 	}
 
@@ -285,6 +325,12 @@ void GameScene::Update() {
 	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
 	bullets_.Update();
 
+	// 撃破された敵をロック候補から外す。
+	// ヒットが起きたフレームだけ見ればよいので、毎フレーム作り直さない
+	if (bullets_.GetHitCountThisFrame() > 0) {
+		RefreshTargets();
+	}
+
 	// カメラの更新
 	if (isDebugCameraActive_) {
 		debugCamera_.Update();
@@ -299,19 +345,27 @@ void GameScene::Update() {
 	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）
 	battleHud_.Update(camera_, lockOn_);
 
-	// 動作確認を兼ねた仮のブーストゲージ。M3以降でHP等と一緒にHUDへ移す想定
+	// 仮のHUD。ちゃんとしたレイアウトはM6で詰める
 	{
-		const Locomotion& locomotion = player_->GetLocomotion();
-		float rate = locomotion.GetBoostRate();
+		auto* shapes = ShapeDrawer::GetInstance();
 
-		// EXVS流に、残量が減るほど色を寄せる
-		Vector4 fillColor = (rate <= 0.0f) ? Vector4{ 1.0f, 0.2f, 0.2f, 0.9f }
-			: (rate < 0.3f) ? Vector4{ 1.0f, 0.6f, 0.1f, 0.9f }
+		// HP
+		float hpRate = player_->GetStatus().GetHpRate();
+		Quad hpBar = Quad::FromSkewedRect({ 40.0f, 588.0f }, { 320.0f, 22.0f }, 12.0f);
+		shapes->DrawGauge(hpBar, hpRate, { 0.3f, 0.9f, 0.4f, 0.9f });
+
+		// ブースト。EXVS流に、残量が減るほど色を寄せる
+		float boostRate = player_->GetLocomotion().GetBoostRate();
+		Vector4 boostColor = (boostRate <= 0.0f) ? Vector4{ 1.0f, 0.2f, 0.2f, 0.9f }
+			: (boostRate < 0.3f) ? Vector4{ 1.0f, 0.6f, 0.1f, 0.9f }
 			: Vector4{ 0.3f, 0.8f, 1.0f, 0.9f };
+		Quad boostBar = Quad::FromSkewedRect({ 40.0f, 620.0f }, { 320.0f, 22.0f }, 12.0f);
+		shapes->DrawGauge(boostBar, boostRate, boostColor);
 
-		// 傾けて置くと Sprite では表現できないことがひと目で分かる
-		Quad gauge = Quad::FromSkewedRect({ 40.0f, 620.0f }, { 320.0f, 22.0f }, 12.0f);
-		ShapeDrawer::GetInstance()->DrawGauge(gauge, rate, fillColor);
+		// ダウン値。溜まるほど強制ダウンが近い
+		float downRate = player_->GetStatus().GetDownValueRate();
+		Quad downBar = Quad::FromSkewedRect({ 40.0f, 652.0f }, { 320.0f, 10.0f }, 6.0f);
+		shapes->DrawGauge(downBar, downRate, { 1.0f, 0.7f, 0.2f, 0.9f });
 	}
 
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);

@@ -1,6 +1,7 @@
 #pragma once
 #include "ActionTable.h"
 #include "Game/Battle/BulletSpawner.h"
+#include "Game/Battle/HitInfo.h"
 #include "Game/Character/InputCommand.h"
 #include "Math/MyMath.h"
 #include <vector>
@@ -49,8 +50,11 @@ public:
 		/// <summary>誘導させてよい距離内か（赤ロック）。false なら誘導を切ります</summary>
 		bool isRedLock = false;
 
-		/// <summary>技を出せない状態か（着地硬直・オーバーヒート）</summary>
+		/// <summary>技を出せない状態か（着地硬直・オーバーヒート・被弾・撃破）</summary>
 		bool isActionLocked = false;
+
+		/// <summary>撃った本人。自分の弾に当たらないようにするために弾へ渡します</summary>
+		const IHittable* owner = nullptr;
 	};
 
 	void Initialize(const ActionTable* table);

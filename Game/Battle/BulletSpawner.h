@@ -24,16 +24,29 @@ public:
 /// ActionSystem はこのインターフェースしか知りません。おかげでアクション層は
 /// Locomotion と同じく描画に依存せず、フレームデータの検証をゲームを起動せずに回せます。
 /// </remarks>
+class IHittable;
+
+/// <summary>弾を撃つときに渡す、1発ぶんの発射条件。</summary>
+struct FireRequest {
+	MyMath::Vector3 position{};
+	MyMath::Vector3 direction{};
+	BulletSpec spec{};
+
+	/// <summary>誘導先。nullptr なら直進</summary>
+	const ITargetProvider* target = nullptr;
+
+	/// <summary>撃った本人。自分の弾に当たらないようにするために使います</summary>
+	const IHittable* owner = nullptr;
+
+	float damage = 0.0f;
+	float downValue = 0.0f;
+	bool causesDown = false; ///< true でダウン、false でよろけ
+};
+
 class IBulletSpawner {
 public:
 	virtual ~IBulletSpawner() = default;
 
-	/// <summary>
-	/// 弾を1発撃ちます。
-	/// </summary>
-	/// <param name="target">誘導先。nullptr なら直進</param>
-	/// <returns>空きが無かった場合は false</returns>
-	virtual bool Fire(const MyMath::Vector3& position, const MyMath::Vector3& direction,
-		const BulletSpec& spec, const ITargetProvider* target,
-		float damage, float downValue) = 0;
+	/// <summary>弾を1発撃ちます。空きが無かった場合は false。</summary>
+	virtual bool Fire(const FireRequest& request) = 0;
 };

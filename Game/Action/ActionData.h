@@ -87,9 +87,18 @@ struct ActionData {
 
 	BulletSpec bullet;
 
-	// --- M3で使う。今は読み込むだけで参照しません ---
+	// --- 被弾側に与えるもの ---
 	float damage = 75.0f;
 	float downValue = 2.0f;
+
+	/// <summary>
+	/// 当てたときに強制する反応。
+	/// </summary>
+	/// <remarks>
+	/// よろけ指定でも、相手のダウン値が上限に達していれば強制ダウンに昇格します。
+	/// 判断するのは受け側（Status）なので、ここはあくまで技側の希望です。
+	/// </remarks>
+	bool causesDown = false;
 
 	/// <summary>キャンセルしなかった場合の総フレーム数</summary>
 	int TotalFrames() const { return startup + active + recovery; }

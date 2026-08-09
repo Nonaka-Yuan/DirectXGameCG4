@@ -174,16 +174,26 @@ void ActionSystem::FireBullet(const Context& context) {
 		}
 	}
 
+	FireRequest request;
+	request.position = muzzle;
+	request.direction = direction;
+	request.spec = spec;
+
 	// 緑ロック（赤ロック距離の外）では誘導しない。
 	// ここが「近づかないと当たらない」というEXVSの間合いの根拠になる
-	BulletSpec fired = spec;
 	if (!context.isRedLock) {
-		fired.homing = 0.0f;
+		request.spec.homing = 0.0f;
+		request.target = nullptr;
+	} else {
+		request.target = context.target;
 	}
 
-	context.bullets->Fire(muzzle, direction, fired,
-		context.isRedLock ? context.target : nullptr,
-		action.damage, action.downValue);
+	request.owner = context.owner;
+	request.damage = action.damage;
+	request.downValue = action.downValue;
+	request.causesDown = action.causesDown;
+
+	context.bullets->Fire(request);
 }
 
 void ActionSystem::UpdateReload() {

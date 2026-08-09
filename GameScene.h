@@ -31,6 +31,15 @@ private:
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
 
+	/// <summary>
+	/// ロック候補と弾の当たり判定対象を作り直します。
+	/// </summary>
+	/// <remarks>
+	/// 撃破された機体を候補から外すため、倒れたタイミングで呼び直します。
+	/// 生ポインタを配るので、機体を破棄する前にも必ず呼んでください。
+	/// </remarks>
+	void RefreshTargets();
+
 	// --- カメラ ---
 	EwanEngine::Camera camera_;
 	FollowCamera followCamera_;
