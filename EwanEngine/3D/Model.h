@@ -504,12 +504,42 @@ namespace EwanEngine {
 		/// <param name="drawBending">曲げバネ（水色）を描画するかどうか</param>
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
+		/// <summary>アニメーションの再生方法</summary>
+		enum class AnimationPlayback {
+			/// <summary>末尾まで来たら頭へ戻る（歩行・待機など）</summary>
+			Loop,
+			/// <summary>末尾で止まり、最後の姿勢を保持する（着地硬直・起き上がり・射撃など）</summary>
+			Once,
+		};
+
 		/// <summary>
-		/// 指定したアニメーションファイルをロードし、モデルに紐付けて再生を開始します。
+		/// アニメーションを再生します。
 		/// </summary>
 		/// <param name="directoryPath">アニメーションファイルのあるディレクトリパス</param>
 		/// <param name="filename">アニメーションファイル名</param>
-		void PlayAnimation(const std::string& directoryPath, const std::string& filename);
+		/// <param name="clipName">ファイル内のクリップ名。空ならファイル内の最初のクリップ</param>
+		/// <param name="playback">ループさせるか、1回で止めるか</param>
+		/// <remarks>
+		/// 既に同じクリップを同じ再生方法で流している場合は何もしません。
+		/// そのため「状態を見て毎フレーム呼ぶ」使い方をしても、先頭で止まり続けたりしません。
+		/// 状態→クリップの対応表はこの前提で書いてください。
+		/// </remarks>
+		void PlayAnimation(const std::string& directoryPath, const std::string& filename,
+			const std::string& clipName = "",
+			AnimationPlayback playback = AnimationPlayback::Loop);
+
+		/// <summary>
+		/// 同じクリップを頭から再生し直します。
+		/// </summary>
+		/// <remarks>
+		/// 同じ技を続けて出したときなど、明示的に巻き戻したい場合に使います。
+		/// </remarks>
+		void RestartAnimation();
+
+		/// <summary>
+		/// Once 再生が末尾に到達したか。Loop 再生では常に false を返します。
+		/// </summary>
+		bool IsAnimationFinished() const { return isAnimationFinished_; }
 
 		/// <summary>
 		/// デバッグ用にスケルトンの骨組み（ジョイント球、ボーン接続線）を3D空間に描画します。
@@ -632,6 +662,14 @@ namespace EwanEngine {
 
 		float animationTime_ = 0.0f;
 		bool hasAnimation_ = false;
+
+		/// <summary>今流しているクリップの識別子（パス+クリップ名）。二重再生の抑止に使う</summary>
+		std::string currentClipKey_;
+
+		AnimationPlayback playback_ = AnimationPlayback::Loop;
+
+		/// <summary>Once 再生が末尾に達したか</summary>
+		bool isAnimationFinished_ = false;
 
 		/// <summary>この機体だけの現在ポーズ。共有すると全員が同じ動きになります</summary>
 		Skeleton skeleton_;

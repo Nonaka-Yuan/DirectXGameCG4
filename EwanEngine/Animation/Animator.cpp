@@ -10,15 +10,15 @@
 
 namespace EwanEngine {
 	namespace {
-		// パス → 解析済みアニメーション。unique_ptr なのは、要素追加でリハッシュが起きても
-		// Acquire が返した参照が生き残るようにするため
-		std::unordered_map<std::string, std::unique_ptr<Animation>>& AnimationCache() {
-			static std::unordered_map<std::string, std::unique_ptr<Animation>> cache;
+		// パス → 解析済みクリップ集合。unique_ptr なのは、要素追加でリハッシュが起きても
+		// AcquireSet が返した参照が生き残るようにするため
+		std::unordered_map<std::string, std::unique_ptr<AnimationSet>>& AnimationCache() {
+			static std::unordered_map<std::string, std::unique_ptr<AnimationSet>> cache;
 			return cache;
 		}
 	}
 
-	const Animation& Animatior::Acquire(const std::string& directoryPath, const std::string& filename) {
+	const AnimationSet& Animatior::AcquireSet(const std::string& directoryPath, const std::string& filename) {
 		std::string key = directoryPath + "/" + filename;
 
 		auto& cache = AnimationCache();
@@ -28,19 +28,48 @@ namespace EwanEngine {
 		}
 
 		Animatior animatior;
-		auto animation = std::make_unique<Animation>(animatior.LoadAnimationFile(directoryPath, filename));
-		const Animation& result = *animation;
-		cache.emplace(std::move(key), std::move(animation));
+		auto set = std::make_unique<AnimationSet>(animatior.LoadAnimationSet(directoryPath, filename));
+		const AnimationSet& result = *set;
+		cache.emplace(std::move(key), std::move(set));
 		return result;
+	}
+
+	const Animation* Animatior::Acquire(const std::string& directoryPath, const std::string& filename,
+		const std::string& clipName) {
+
+		const AnimationSet& set = AcquireSet(directoryPath, filename);
+		if (set.empty()) {
+			return nullptr;
+		}
+
+		// 名前を省略された場合はファイル内の最初のクリップ。
+		// 1ファイル1クリップの運用ならこれで足ります
+		if (clipName.empty()) {
+			return &set.begin()->second;
+		}
+
+		auto found = set.find(clipName);
+		if (found == set.end()) {
+			OutputDebugStringA(("Animation clip not found: " + clipName + " in "
+				+ directoryPath + "/" + filename + "\n").c_str());
+			return nullptr;
+		}
+		return &found->second;
 	}
 
 	void Animatior::Finalize() {
 		AnimationCache().clear();
 	}
 
-	// アニメーションファイルのロード処理
 	Animation Animatior::LoadAnimationFile(const std::string& directoryPath, const std::string& filename) {
-		Animation animation; // 今回作るアニメーション
+		AnimationSet set = LoadAnimationSet(directoryPath, filename);
+		assert(!set.empty());
+		return set.begin()->second;
+	}
+
+	// アニメーションファイルのロード処理
+	AnimationSet Animatior::LoadAnimationSet(const std::string& directoryPath, const std::string& filename) {
+		AnimationSet result;
 		Assimp::Importer importer;
 		std::string filePath = directoryPath + "/" + filename;
 
@@ -54,18 +83,34 @@ namespace EwanEngine {
 
 		const aiScene* scene = importer.ReadFile(filePath.c_str(), 0);
 
-		// ファイルが開けなかった場合、nullptrのまま参照すると原因の分からないクラッシュになるため先に検出する
+		// 読めない・アニメーションが入っていないファイルでも落とさず空で返す。
+		// モーションを追加していく段階では、書き出し設定のミスでクリップが
+		// 入っていない.glbが混ざるのが普通で、そのたびにクラッシュしていると原因を追えない。
+		// 呼び出し側（Model::PlayAnimation）は空なら今の再生を続けるようにしてある
 		if (!scene) {
-			OutputDebugStringA(("Failed to load animation file: " + filePath + "\n").c_str());
+			OutputDebugStringA(("[Animator] failed to load: " + filePath + "\n").c_str());
 			OutputDebugStringA(importer.GetErrorString());
 			OutputDebugStringA("\n");
+			return result;
 		}
-		assert(scene);
 
-		// アニメーションデータが1つも含まれていない場合はアサートで検出
-		assert(scene->mNumAnimations != 0);
+		if (scene->mNumAnimations == 0) {
+			OutputDebugStringA(("[Animator] no animation clips in: " + filePath + "\n").c_str());
+			return result;
+		}
 
-		aiAnimation* animationAssimp = scene->mAnimations[0];	// 最初のアニメーションを取得
+		// ファイル内の全クリップを読む。1つしか無ければそれだけが入る
+		for (uint32_t animationIndex = 0; animationIndex < scene->mNumAnimations; ++animationIndex) {
+		aiAnimation* animationAssimp = scene->mAnimations[animationIndex];
+
+		// 名前が空のクリップもあるので、その場合は連番で代用する
+		std::string clipName = animationAssimp->mName.C_Str();
+		if (clipName.empty()) {
+			clipName = "clip" + std::to_string(animationIndex);
+		}
+
+		Animation& animation = result[clipName];
+
 		// 単位を「Ticks」から「秒」に変換して尺を取得
 		animation.duration = float(animationAssimp->mDuration / animationAssimp->mTicksPerSecond);
 
@@ -124,8 +169,9 @@ namespace EwanEngine {
 				nodeAnimation.scale.keyframes.push_back(keyframe);
 			}
 		}
+		} // クリップのループ
 
-		return animation;
+		return result;
 	}
 
 	// Vector3（位置・スケール）の補間計算

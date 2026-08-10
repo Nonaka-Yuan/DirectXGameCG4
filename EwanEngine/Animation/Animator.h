@@ -49,6 +49,16 @@ namespace EwanEngine {
 	};
 
 	/// <summary>
+	/// 1ファイルに含まれる全クリップ。キーはDCC側でつけたクリップ名。
+	/// </summary>
+	/// <remarks>
+	/// Blenderなどは複数のアクションを1つの.glbにまとめて書き出すのが普通なので、
+	/// ファイル単位ではなくクリップ単位で扱えるようにしています。
+	/// 1ファイル1クリップの運用でもそのまま動きます（名前を省略すれば先頭が選ばれます）。
+	/// </remarks>
+	using AnimationSet = std::map<std::string, Animation>;
+
+	/// <summary>
 	/// 外部のアニメーションファイルをロードし、指定時間に対応するキーフレーム間の補間値を算出するアニメーション管理クラス。
 	/// </summary>
 	class Animatior {
@@ -63,17 +73,31 @@ namespace EwanEngine {
 		Animation LoadAnimationFile(const std::string& directoryPath, const std::string& filename);
 
 		/// <summary>
-		/// アニメーションを読み込み、キャッシュ済みの実体への参照を返します。
+		/// ファイルに含まれる全クリップを読み込みます。
 		/// </summary>
 		/// <param name="directoryPath">アニメーションファイルが格納されているディレクトリへのパス</param>
 		/// <param name="filename">拡張子を含むアニメーションファイル名</param>
-		/// <returns>キャッシュ内のAnimationへの参照（アプリ終了まで生存します）</returns>
+		AnimationSet LoadAnimationSet(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>
+		/// ファイル内の全クリップを読み込み、キャッシュ済みの実体への参照を返します。
+		/// </summary>
 		/// <remarks>
 		/// 同じファイルは一度しかパースしません。キーフレーム列は体数によらず同一なので、
-		/// 複数の機体が同じモーションを再生する場合はこちらを使って参照だけ持ってください。
+		/// 複数の機体が同じモーションを再生する場合はこれを使って参照だけ持ってください。
 		/// 返り値の参照は Finalize を呼ぶまで無効化されません。
 		/// </remarks>
-		static const Animation& Acquire(const std::string& directoryPath, const std::string& filename);
+		static const AnimationSet& AcquireSet(const std::string& directoryPath, const std::string& filename);
+
+		/// <summary>
+		/// クリップを1つ取得します。
+		/// </summary>
+		/// <param name="directoryPath">アニメーションファイルが格納されているディレクトリへのパス</param>
+		/// <param name="filename">拡張子を含むアニメーションファイル名</param>
+		/// <param name="clipName">クリップ名。空文字ならファイル内の最初のクリップ</param>
+		/// <returns>見つからなければ nullptr</returns>
+		static const Animation* Acquire(const std::string& directoryPath, const std::string& filename,
+			const std::string& clipName = "");
 
 		/// <summary>アニメーションキャッシュを破棄します（アプリ終了時に1度だけ）。</summary>
 		static void Finalize();

@@ -725,7 +725,20 @@ namespace EwanEngine {
 		// 同じクリップを共有していても各機体は別々のポーズになる
 		if (hasAnimation_) {
 			animationTime_ += 1.0f / 60.0f;
-			animationTime_ = std::fmod(animationTime_, animation_->duration);
+
+			if (playback_ == AnimationPlayback::Loop) {
+				// duration が0のクリップで0除算にならないよう保険をかける
+				if (animation_->duration > 0.0f) {
+					animationTime_ = std::fmod(animationTime_, animation_->duration);
+				} else {
+					animationTime_ = 0.0f;
+				}
+			} else if (animationTime_ >= animation_->duration) {
+				// 末尾で止めて最後の姿勢を保持する。
+				// 硬直や起き上がりのモーションが勝手に頭へ戻らないようにするため
+				animationTime_ = animation_->duration;
+				isAnimationFinished_ = true;
+			}
 
 			if (hasSkeleton_) {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
@@ -1145,12 +1158,34 @@ namespace EwanEngine {
 		}
 	}
 
-	void Model::PlayAnimation(const std::string& directoryPath, const std::string& filename) {
+	void Model::PlayAnimation(const std::string& directoryPath, const std::string& filename,
+		const std::string& clipName, AnimationPlayback playback) {
+
+		// 状態を見て毎フレーム呼ばれる前提なので、同じものが要求されたら何もしない。
+		// ここで弾かないと animationTime_ が毎フレーム0に戻り、先頭の姿勢で固まる
+		std::string key = directoryPath + "/" + filename + "#" + clipName;
+		if (hasAnimation_ && key == currentClipKey_ && playback == playback_) {
+			return;
+		}
+
 		// キー列は全個体で同じなので、キャッシュ内の実体を参照するだけにする。
 		// 体数ぶんパースもコピーもしない
-		animation_ = &Animatior::Acquire(directoryPath, filename);
+		const Animation* animation = Animatior::Acquire(directoryPath, filename, clipName);
+		if (!animation) {
+			return; // クリップが無い。今流しているものをそのまま続ける
+		}
+
+		animation_ = animation;
+		currentClipKey_ = std::move(key);
+		playback_ = playback;
 		animationTime_ = 0.0f;
+		isAnimationFinished_ = false;
 		hasAnimation_ = true;
+	}
+
+	void Model::RestartAnimation() {
+		animationTime_ = 0.0f;
+		isAnimationFinished_ = false;
 	}
 
 	void Model::DrawSkeleton(const WorldTransform& worldTransform) const {
