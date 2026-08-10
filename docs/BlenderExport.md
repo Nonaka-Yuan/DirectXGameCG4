@@ -164,9 +164,82 @@ resources/OO_run/float.png    ← 外部テクスチャを使う場合のみ
 ただし **SRV ディスクリプタが 128 枠しかありません**（`DirectXCommon::kMaxSrvCount`）。
 テクスチャ 1 枚で 1 枠なので、機体の種類 × マテリアル数が増えすぎないよう注意してください。
 
+### メッシュ名にマテリアル番号が付きます
+
+> 武器の出し分けで名前を使うので、ここを把握しておいてください。
+
+glTF は「1オブジェクト × Nマテリアル」を N 個のメッシュに分割し、
+**名前の末尾に `-0` `-1` を付けます**。
+
+現在の `OO_run.glb` は、`body` というオブジェクトがマテリアル2つを持っているため、
+エンジンからは次のように見えています。
+
+```
+[0] "body-0"  verts 6034  tris 4014  material 0
+[1] "body-1"  verts 284   tris 180   material 1
+```
+
+`Model::SetSubMeshVisible(name, visible)` は `"Rifle"` を渡すと
+`Rifle-0` `Rifle-1` … を**まとめて**切り替えるので、呼ぶ側はこの事情を意識しなくて構いません。
+ただし**1オブジェクトのマテリアルは1つに抑えたほうが名前が素直になります**。
+
 ---
 
-## 7. 読まれないもの
+## 7. 武器の出し分け（ライフル / サーベル）
+
+射撃でライフル、格闘でサーベル、のような持ち替えは
+**武器を機体モデルに含めて、表示を切り替える**方式で実現します。
+
+### なぜこの方式か
+
+- エンジンは `aiMesh` 1つをサブメッシュ1つとして読むので、
+  Blender でオブジェクトを分ければそれがそのまま切り替え単位になります
+- 武器を手のボーンにスキニングしておけば、**表示を切り替えるだけで追従まで済みます**。
+  追加の描画処理もボーン追従のコードも要りません
+
+武器を別モデルとして持ちボーンに追従させる方式は、
+**`Model` にボーンのワールド行列を取り出す API が無い**ため現時点では作れません。
+武器を落とす・拾う・機体間で使い回す、といった要求が出てきたら追加を検討します。
+
+### Blender 側でやること
+
+1. **ライフルとサーベルを別オブジェクトにする。** 名前は `Rifle` / `Saber`（英語推奨）
+2. それぞれ**アーマチュアにペアレント**し、`R_hand` / `L_hand` に
+   **ウェイト 1.0 で全頂点を割り当てる**
+   （Weight Paint ではなく、頂点グループを1つ作って全選択 → Assign が確実）
+3. サーベルは**しまった位置ではなく、握っている位置**に置く。
+   表示を消すだけなので、隠れている間はどこにあっても構いません
+4. 武器のマテリアルは**1つずつ**にしておくと、名前が `Rifle-0` だけになって分かりやすくなります
+
+現在のモデルには `R_hand` / `L_hand` ボーンが既にあるので、スキニング先としてそのまま使えます。
+
+### エンジン側の API
+
+```cpp
+model_->SetSubMeshVisible("Rifle", false);   // ライフルをしまう
+model_->SetSubMeshVisible("Saber", true);    // サーベルを出す
+model_->ShowAllSubMeshes();                  // 全部戻す
+```
+
+`Battle Debug → Player → Sub Meshes` にサブメッシュ名の一覧とチェックボックスが出ます。
+**実機で名前を確認しながら表示を試せる**ので、書き出した直後の確認はここが早いです。
+
+### 技データとの接続（M5で実装）
+
+技ごとに使う武器を JSON で宣言し、`Character` が
+「実行中の技の武器だけ表示、他は非表示、技が無ければ既定の武器」を適用する形にします。
+
+```json
+{ "name": "MainShot", "input": "shot",  "weapon": "Rifle", ... }
+{ "name": "MeleeN1",  "input": "melee", "weapon": "Saber", ... }
+```
+
+格闘そのものが M5 なので、この配線は M5 で入れます。
+**素材側は先に作っておいて構いません。**
+
+---
+
+## 8. 読まれないもの
 
 作っても反映されません。時間をかけないでください。
 
@@ -179,7 +252,7 @@ resources/OO_run/float.png    ← 外部テクスチャを使う場合のみ
 
 ---
 
-## 8. 書き出し前チェックリスト
+## 9. 書き出し前チェックリスト
 
 - [ ] Apply All Transforms 済み（スケール 1、回転 0）
 - [ ] 原点が足元
@@ -190,10 +263,11 @@ resources/OO_run/float.png    ← 外部テクスチャを使う場合のみ
 - [ ] `Include All Bone Influences` が OFF
 - [ ] `Animation Mode` が `Actions`
 - [ ] フォルダ名とファイル名が一致
+- [ ] 武器オブジェクトに英語名を付け、手のボーンにウェイト 1.0 で割り当て済み
 
 ---
 
-## 9. 書き出した後の確認
+## 10. 書き出した後の確認
 
 読み込みに失敗しても**クラッシュはしません**。
 問題があると Visual Studio の出力ウィンドウに警告が出ます。
@@ -212,6 +286,15 @@ Animation clip not found: Idle in resources/XXX/XXX.glb
 今流しているアニメーションをそのまま続けます。差し替えたのに見た目が変わらない場合は、
 出力ウィンドウの警告を確認してください。
 
+サブメッシュ名の付け間違いも同様に警告が出ます。
+
+```
+[Model] sub-mesh not found: Rifle
+```
+
+**名前の確認は `Battle Debug → Player → Sub Meshes` が最も早い**です。
+実際に読み込まれた名前がそのまま並ぶので、`-0` の有無や綴りをその場で確認できます。
+
 ---
 
 ## 参照しているコード
@@ -225,3 +308,5 @@ Animation clip not found: Idle in resources/XXX/XXX.glb
 | クリップの読み込み | `EwanEngine/Animation/Animator.cpp` `LoadAnimationSet` |
 | 再生方法の切り替え | `EwanEngine/3D/Model.cpp` `PlayAnimation` / `Update` |
 | テクスチャの読み込み | `EwanEngine/Graphics/TextureManager.cpp` `LoadTextureFile` |
+| サブメッシュの分割と命名 | `EwanEngine/3D/Model.cpp` `LoadModelFile`（`aiMesh` ごとに1つ） |
+| 武器の表示切り替え | `EwanEngine/3D/Model.cpp` `SetSubMeshVisible` / `FindSubMeshIndex` |
