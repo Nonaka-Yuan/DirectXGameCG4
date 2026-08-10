@@ -155,6 +155,7 @@ namespace EwanEngine {
 		resource->subMeshes.reserve(modelData.subMeshes.size());
 		for (const auto& subMeshData : modelData.subMeshes) {
 			SubMeshInfo info;
+			info.name = subMeshData.name;
 			info.indexOffset = subMeshData.indexOffset;
 			info.indexCount = subMeshData.indexCount;
 			info.textureHandle = ResolveTexture(subMeshData.material);

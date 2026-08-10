@@ -39,6 +39,11 @@ namespace EwanEngine {
 		uint32_t indexOffset = 0; // 連結後indices配列内での開始位置
 		uint32_t indexCount = 0;  // このサブメッシュのインデックス数
 		MaterialData material;    // このサブメッシュ専用のマテリアル（テクスチャ等）
+
+		/// <summary>
+		/// DCC側でのメッシュ名。武器の出し分けなど、名前で引きたい場合に使います。
+		/// </summary>
+		std::string name;
 	};
 
 	struct Node {
@@ -190,6 +195,20 @@ namespace EwanEngine {
 			uint32_t indexOffset = 0;
 			uint32_t indexCount = 0;
 			uint32_t textureHandle = 0;
+
+			/// <summary>DCC側でのメッシュ名</summary>
+			std::string name;
+
+			/// <summary>
+			/// 描画するか。false のサブメッシュは飛ばされます。
+			/// </summary>
+			/// <remarks>
+			/// 射撃時だけライフル、格闘時だけサーベルを出す、といった持ち替えに使います。
+			/// 武器をモデルに含めて手のボーンにスキニングしておけば、
+			/// 表示を切り替えるだけで追従まで済みます。
+			/// </remarks>
+			bool visible = true;
+
 			Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
 			Material* materialData = nullptr;
 
@@ -440,6 +459,33 @@ namespace EwanEngine {
 		size_t GetSubMeshCount() const { return subMeshes_.size(); }
 
 		// サブメッシュ単位でのプロパティ変更
+		/// <summary>サブメッシュ名を取得します。範囲外なら空文字。</summary>
+		const std::string& GetSubMeshName(size_t index) const;
+
+		/// <summary>
+		/// 名前からサブメッシュの添字を引きます。見つからなければ -1。
+		/// </summary>
+		/// <remarks>
+		/// 添字は書き出し順に依存して壊れやすいので、武器の出し分けなど
+		/// 意味のある切り替えは名前で引いてください。
+		/// </remarks>
+		int FindSubMeshIndex(const std::string& name) const;
+
+		/// <summary>サブメッシュの表示を切り替えます。</summary>
+		void SetSubMeshVisible(size_t index, bool visible);
+
+		/// <summary>サブメッシュが表示されているか。範囲外なら false。</summary>
+		bool IsSubMeshVisible(size_t index) const;
+
+		/// <summary>
+		/// 名前でサブメッシュの表示を切り替えます。
+		/// </summary>
+		/// <returns>そのサブメッシュが見つかったか</returns>
+		bool SetSubMeshVisible(const std::string& name, bool visible);
+
+		/// <summary>全サブメッシュの表示を戻します。</summary>
+		void ShowAllSubMeshes();
+
 		void SetSubMeshTexture(size_t index, uint32_t textureHandle);
 		void SetSubMeshShininess(size_t index, float shininess);
 		void SetSubMeshLightingMode(size_t index, LightingMode mode);

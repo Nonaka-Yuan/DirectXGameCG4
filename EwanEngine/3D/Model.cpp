@@ -281,6 +281,7 @@ namespace EwanEngine {
 			subMeshes_.reserve(resource_->subMeshes.size());
 			for (const auto& info : resource_->subMeshes) {
 				SubMesh subMesh;
+				subMesh.name = info.name;
 				subMesh.indexOffset = info.indexOffset;
 				subMesh.indexCount = info.indexCount;
 				subMesh.textureHandle = info.textureHandle;
@@ -838,6 +839,10 @@ namespace EwanEngine {
 			// 呼び出し側が明示的に別テクスチャを渡した場合（textureHandle != textureHandle_）は全サブメッシュに強制適用
 			bool overrideTexture = (textureHandle != textureHandle_);
 			for (const auto& subMesh : subMeshes_) {
+				// 非表示のサブメッシュは飛ばす（武器の持ち替えなど）
+				if (!subMesh.visible) {
+					continue;
+				}
 				commandList->SetGraphicsRootConstantBufferView(0, subMesh.materialResource->GetGPUVirtualAddress());
 				uint32_t texToUse = overrideTexture ? textureHandle : subMesh.textureHandle;
 				commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(texToUse));
@@ -882,7 +887,66 @@ namespace EwanEngine {
 		}
 	}
 
-	void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
+	const std::string& Model::GetSubMeshName(size_t index) const {
+	static const std::string kEmpty;
+	return (index < subMeshes_.size()) ? subMeshes_[index].name : kEmpty;
+}
+
+int Model::FindSubMeshIndex(const std::string& name) const {
+	for (size_t i = 0; i < subMeshes_.size(); ++i) {
+		if (subMeshes_[i].name == name) {
+			return static_cast<int>(i);
+		}
+	}
+
+	// glTFは1つのオブジェクトがマテリアルの数だけ分割され、名前に "-0" "-1" が付く。
+	// 呼ぶ側にその事情を押し付けたくないので、"Rifle" で "Rifle-0" も拾えるようにする
+	const std::string prefix = name + "-";
+	for (size_t i = 0; i < subMeshes_.size(); ++i) {
+		if (subMeshes_[i].name.compare(0, prefix.size(), prefix) == 0) {
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
+}
+
+void Model::SetSubMeshVisible(size_t index, bool visible) {
+	if (index < subMeshes_.size()) {
+		subMeshes_[index].visible = visible;
+	}
+}
+
+bool Model::IsSubMeshVisible(size_t index) const {
+	return (index < subMeshes_.size()) && subMeshes_[index].visible;
+}
+
+bool Model::SetSubMeshVisible(const std::string& name, bool visible) {
+	// 1つのオブジェクトがマテリアルの数だけ分割されるので、該当する全部に効かせる。
+	// 1つ目だけ消すと、武器の一部が宙に浮いたまま残る
+	const std::string prefix = name + "-";
+	bool found = false;
+
+	for (SubMesh& subMesh : subMeshes_) {
+		if (subMesh.name == name || subMesh.name.compare(0, prefix.size(), prefix) == 0) {
+			subMesh.visible = visible;
+			found = true;
+		}
+	}
+
+	if (!found) {
+		// 名前の付け間違いは黙って無視されると原因が分からないので残しておく
+		OutputDebugStringA(("[Model] sub-mesh not found: " + name + "\n").c_str());
+	}
+	return found;
+}
+
+void Model::ShowAllSubMeshes() {
+	for (SubMesh& subMesh : subMeshes_) {
+		subMesh.visible = true;
+	}
+}
+
+void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		if (index < subMeshes_.size()) {
 			subMeshes_[index].textureHandle = textureHandle;
 		}
@@ -1305,6 +1369,7 @@ namespace EwanEngine {
 
 			// このメッシュのサブメッシュ情報（描画範囲）を登録
 			SubMeshData subMeshData;
+			subMeshData.name = mesh->mName.C_Str();
 			subMeshData.indexOffset = indexOffset;
 			subMeshData.indexCount = static_cast<uint32_t>(modelData.indices.size()) - indexOffset;
 

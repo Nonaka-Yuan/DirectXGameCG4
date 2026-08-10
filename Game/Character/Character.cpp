@@ -110,6 +110,25 @@ void Character::DrawImGui(const char* label) {
 		locomotion_.DrawImGui();
 		ImGui::Separator();
 		action_.DrawImGui();
+
+		// 武器の出し分けに使う名前を確認・試行するための一覧。
+		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける
+		if (model_ && model_->GetSubMeshCount() > 0) {
+			if (ImGui::TreeNode("Sub Meshes")) {
+				for (size_t i = 0; i < model_->GetSubMeshCount(); ++i) {
+					bool visible = model_->IsSubMeshVisible(i);
+					std::string label = model_->GetSubMeshName(i);
+					if (label.empty()) {
+						label = "(no name) " + std::to_string(i);
+					}
+					if (ImGui::Checkbox(label.c_str(), &visible)) {
+						model_->SetSubMeshVisible(i, visible);
+					}
+				}
+				ImGui::TreePop();
+			}
+		}
+
 		ImGui::PopID();
 	}
 #endif

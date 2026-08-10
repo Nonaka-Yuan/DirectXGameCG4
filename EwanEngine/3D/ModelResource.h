@@ -26,6 +26,7 @@ namespace EwanEngine {
 	struct ModelResource {
 		/// <summary>サブメッシュの「形状とテクスチャ」。マテリアル定数バッファはインスタンス側が持ちます。</summary>
 		struct SubMeshInfo {
+			std::string name;
 			uint32_t indexOffset = 0;
 			uint32_t indexCount = 0;
 			uint32_t textureHandle = 0;
