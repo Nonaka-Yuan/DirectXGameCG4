@@ -365,3 +365,5 @@ MigrationBackup/
 FodyWeavers.xsd
 
 imgui.ini
+# ロジック検証テストのビルド成果物
+tests/bin/
