@@ -70,6 +70,12 @@ void GameScene::Initialize() {
 	bullets_.Initialize();
 	player_->SetBulletManager(&bullets_);
 
+	aiDirector_.Initialize();
+
+	// 起動直後は敵を止めておく。自機の挙動を落ち着いて確認できるようにするため。
+	// 戦闘を確かめたくなったら Battle Debug の "Resume Enemy AI" を押す
+	aiDirector_.SetPaused(true);
+
 	// 敵の生成
 	SpawnEnemies();
 	for (auto& enemy : enemies_) {
@@ -122,15 +128,51 @@ void GameScene::SpawnEnemies() {
 	enemies_.reserve(kEnemyCount);
 	enemyControllers_.reserve(kEnemyCount);
 
+	const AIBehaviorTable* behaviorTable = AIBehaviorTable::Acquire(kMobileSuitModelName);
+
 	for (int i = 0; i < kEnemyCount; ++i) {
-		auto controller = std::make_unique<DummyController>();
-		controller->Initialize(true, i * 40); // 同じ動きにならないよう位相をずらす
+		auto controller = std::make_unique<AIController>();
+		// 種を変えて、同じ抽選結果で全員が揃って動かないようにする
+		controller->Initialize(&aiDirector_, behaviorTable, 1234u + static_cast<uint32_t>(i) * 977u);
 
 		auto enemy = std::make_unique<Character>();
 		enemy->Initialize(kMobileSuitModelName, controller.get(), kSpawnPositions[i]);
+		enemy->SetBulletManager(&bullets_);
 
 		enemyControllers_.push_back(std::move(controller));
 		enemies_.push_back(std::move(enemy));
+	}
+}
+
+void GameScene::UpdateEnemyAI() {
+	const Vector3 playerCenter = player_->GetCenterPosition();
+	const bool playerAlive = !player_->IsDefeated();
+
+	for (size_t i = 0; i < enemies_.size(); ++i) {
+		Character* enemy = enemies_[i].get();
+		AIController* controller = enemyControllers_[i].get();
+
+		// 移動基準を自機の方向に合わせる。これで AIController の move.y が
+		// 「自機へ寄る」、move.x が「自機を中心に回り込む」になる。
+		// 自機のロックオン相対移動と同じ仕組みで、Locomotion 側は何も変わらない
+		Vector3 toPlayer = playerCenter - enemy->GetWorldPosition();
+		float yaw = std::atan2(toPlayer.x, toPlayer.z);
+		enemy->SetMoveBasisYaw(yaw);
+		enemy->GetLocomotion().SetFacingOverride(true, yaw);
+
+		// 射撃の狙い先。赤ロック距離の外では誘導が切れるのは自機と同じ条件
+		toPlayer.y = 0.0f;
+		bool isRedLock = Length(toPlayer) <= lockOn_.GetParameters().redLockDistance;
+		enemy->SetAimTarget(playerAlive ? player_.get() : nullptr, isRedLock);
+
+		AISituation situation;
+		situation.selfPosition = enemy->GetWorldPosition();
+		situation.targetPosition = playerCenter;
+		situation.hasTarget = playerAlive;
+		situation.boostRate = enemy->GetLocomotion().GetBoostRate();
+		situation.isActionLocked = enemy->GetLocomotion().IsActionLocked();
+		situation.isDefeated = enemy->IsDefeated();
+		controller->SetSituation(situation);
 	}
 }
 
@@ -262,7 +304,11 @@ void GameScene::Update() {
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
 
-		// 敵はM4まで撃ってこないので、被弾側の挙動はここから叩いて確かめる
+		// 数値を詰めるときに一番使うので、折りたたみの外に出しておく
+		ImGui::SeparatorText("Debug");
+		aiDirector_.DrawPauseButton();
+
+		// 自分から被弾側の挙動を叩いて確かめる用
 		ImGui::SeparatorText("Damage Test (self)");
 		if (ImGui::Button("Stagger")) {
 			HitInfo hit;
@@ -282,14 +328,25 @@ void GameScene::Update() {
 			player_->ApplyHit(hit);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Heal")) {
-			player_->GetStatus().Initialize();
+		if (ImGui::Button("Revive")) {
+			// HPだけ戻しても Locomotion が Defeated のままで動けないので、
+			// 復帰は必ず Character::Revive を通す
+			player_->Revive();
 		}
 
 		ImGui::Separator();
 	}
 
+	aiDirector_.DrawImGui();
+
 	player_->DrawImGui("Player");
+
+	// 敵のAIは「今どの帯にいて何を選んだか」が見えないと調整できない
+	for (size_t i = 0; i < enemies_.size(); ++i) {
+		std::string label = "Enemy " + std::to_string(i);
+		enemyControllers_[i]->DrawImGui((label + " AI").c_str());
+		enemies_[i]->DrawImGui(label.c_str());
+	}
 	lockOn_.DrawImGui();
 	followCamera_.DrawImGui();
 	ImGui::End();
@@ -316,6 +373,10 @@ void GameScene::Update() {
 
 	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
 	player_->Update(camera_);
+
+	// 期限切れの攻撃権を回収してから、敵に状況を配る
+	aiDirector_.Update();
+	UpdateEnemyAI();
 
 	// 敵の更新
 	for (auto& enemy : enemies_) {

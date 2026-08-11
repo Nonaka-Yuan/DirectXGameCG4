@@ -55,6 +55,15 @@ public:
 
 	bool IsDefeated() const { return status_.IsDefeated(); }
 
+	/// <summary>
+	/// 撃破状態から復帰させます。
+	/// </summary>
+	/// <remarks>
+	/// HPとダウン値を戻すだけでは Locomotion が Defeated のままで動けません。
+	/// 復帰は必ずこちらを通してください。M6の再出撃でも使う想定です。
+	/// </remarks>
+	void Revive();
+
 	/// <summary>マテリアル設定などのためにモデルを取り出します。</summary>
 	EwanEngine::Model* GetModel() { return model_.get(); }
 

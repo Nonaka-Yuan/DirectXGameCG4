@@ -5,8 +5,9 @@
 #include "Game/Battle/BulletManager.h"
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
+#include "Game/AI/AIController.h"
+#include "Game/AI/AIDirector.h"
 #include "Game/Character/Character.h"
-#include "Game/Character/DummyController.h"
 #include "Game/Character/PlayerController.h"
 #include <memory>
 #include <sstream>
@@ -25,8 +26,11 @@ public:
 	void Draw();
 
 private:
-	/// <summary>ダミー敵を生成して配置します。</summary>
+	/// <summary>敵を生成して配置します。</summary>
 	void SpawnEnemies();
+
+	/// <summary>敵に周囲の状況を渡し、移動基準と向きを自機へ合わせます。</summary>
+	void UpdateEnemyAI();
 
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
@@ -61,9 +65,12 @@ private:
 	uint32_t uvCheckerHandle_ = 0;
 
 	// --- 敵機 ---
-	// M4で DummyController を AIController に差し替える。Character 側は変更不要
+	// Character は自機と共通。人間かCPUかは差し込む IController だけで決まる
 	std::vector<std::unique_ptr<Character>> enemies_;
-	std::vector<std::unique_ptr<DummyController>> enemyControllers_;
+	std::vector<std::unique_ptr<AIController>> enemyControllers_;
+
+	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
+	AIDirector aiDirector_;
 
 	// --- 戦闘システム ---
 	LockOnSystem lockOn_;

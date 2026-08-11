@@ -31,7 +31,7 @@ void Locomotion::Initialize(const Vector3& position) {
 	state_ = State::Ground;
 	stateFrame_ = 0;
 	isOverheatLanding_ = false;
-	keepInertiaOnRise_ = false;
+	keepInertia_ = false;
 	boostReleaseFrames_ = 0;
 	hasLandedWhileDown_ = false;
 	isDefeated_ = false;
@@ -60,7 +60,7 @@ void Locomotion::Update(const InputCommand& command) {
 		if (WantsJump(command)) {
 			ChangeState(State::Rise);
 			// 地上からの通常ジャンプなので慣性は引き継がない
-			keepInertiaOnRise_ = false;
+			keepInertia_ = false;
 			// この場で上昇速度を与えて地面から離す。
 			// ここを次フレームに任せると、y速度0のまま接地判定に引っかかって
 			// 離陸できずに着地硬直へ落ちる
@@ -94,7 +94,7 @@ void Locomotion::Update(const InputCommand& command) {
 
 		// 慣性ジャンプ中は水平の勢いをほとんど殺さずに上昇する。
 		// 方向入力は軌道をわずかに曲げる程度にしか効かない
-		float responseRate = keepInertiaOnRise_
+		float responseRate = keepInertia_
 			? parameters_.inertiaRiseFriction
 			: parameters_.airFriction * 4.0f;
 
@@ -117,7 +117,7 @@ void Locomotion::Update(const InputCommand& command) {
 		// BDの水平速度をそのまま持ち上げるので、勢いを保ったまま上昇できる
 		if (WantsJump(command) && boostGauge_ > 0.0f) {
 			ChangeState(State::Rise);
-			keepInertiaOnRise_ = true;
+			keepInertia_ = true;
 			velocity_.y = parameters_.riseSpeed;
 			break;
 		}
@@ -188,15 +188,23 @@ void Locomotion::Update(const InputCommand& command) {
 		if (WantsJump(command) && boostGauge_ > 0.0f) {
 			ChangeState(State::Rise);
 			// 落下中に残っている水平の勢いをそのまま持ち上げる（BD解除後の慣性ジャンプ）
-			keepInertiaOnRise_ = true;
+			keepInertia_ = true;
 			velocity_.y = parameters_.riseSpeed;
 			break;
 		}
 
 		velocity_.y = (std::max)(velocity_.y - parameters_.gravity, -parameters_.maxFallSpeed);
-		// 自由落下中は水平の慣性が残る（方向転換はほぼ効かない）
-		velocity_.x = Lerp(velocity_.x, 0.0f, parameters_.airFriction);
-		velocity_.z = Lerp(velocity_.z, 0.0f, parameters_.airFriction);
+
+		// 自由落下中は水平の慣性が残る（方向転換はほぼ効かない）。
+		// 慣性ジャンプから落ちてきた場合はさらに勢いを残す。ここを通常と同じにすると、
+		// ジャンプを離した瞬間に失速して慣性ジャンプの意味が無くなる
+		{
+			float fallResponse = keepInertia_
+				? parameters_.inertiaFallFriction
+				: parameters_.airFriction;
+			velocity_.x = Lerp(velocity_.x, 0.0f, fallResponse);
+			velocity_.z = Lerp(velocity_.z, 0.0f, fallResponse);
+		}
 		break;
 	}
 
@@ -205,6 +213,10 @@ void Locomotion::Update(const InputCommand& command) {
 		// 着地でブースト全回復。硬直が明けるまでは一切動けない
 		boostGauge_ = parameters_.boostMax;
 		velocity_ = { 0.0f, 0.0f, 0.0f };
+
+		// 地面に着いた時点で慣性は終わり。ここで落としておかないと、
+		// 次に地上から普通にジャンプしたときまで慣性が効いてしまう
+		keepInertia_ = false;
 
 		int requiredFrames = isOverheatLanding_ ? parameters_.overheatLandingFrames : parameters_.landingFrames;
 		if (stateFrame_ >= requiredFrames) {
@@ -352,6 +364,9 @@ bool Locomotion::TryStartStep(const InputCommand& command, const Vector3& inputD
 		lockedDirection_ = { std::sin(facingYaw_), 0.0f, std::cos(facingYaw_) };
 	}
 
+	// ステップは終了時に慣性を完全に殺すので、慣性ジャンプの継続もここで打ち切る
+	keepInertia_ = false;
+
 	// ゲージが尽きてもステップ自体は完走させ、終了時にオーバーヒートさせる
 	ConsumeBoost(parameters_.stepCost);
 	ChangeState(State::Step);
@@ -369,6 +384,21 @@ bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& i
 	ConsumeBoost(parameters_.boostDashInitialCost);
 	ChangeState(State::BoostDash);
 	return true;
+}
+
+void Locomotion::Revive() {
+	isDefeated_ = false;
+	hasLandedWhileDown_ = false;
+	hasJustStoodUp_ = false;
+	isOverheatLanding_ = false;
+	keepInertia_ = false;
+
+	velocity_ = { 0.0f, 0.0f, 0.0f };
+	boostGauge_ = parameters_.boostMax;
+
+	// 空中で復帰させると Ground のまま浮いたままになるので、足を地面に着ける
+	position_.y = parameters_.groundY;
+	ChangeState(State::Ground);
 }
 
 void Locomotion::ApplyHitReaction(HitReaction reaction, const Vector3& direction, bool isDefeated) {
@@ -443,7 +473,8 @@ const char* Locomotion::GetStateName(State state) {
 void Locomotion::DrawImGui() {
 #ifdef _DEBUG
 	ImGui::Text("State : %s (%d F)%s", GetStateName(state_), stateFrame_,
-		(state_ == State::Rise && keepInertiaOnRise_) ? "  [Inertia]" : "");
+		// 落下中も慣性が効き続けるので、そちらでも出す
+		((state_ == State::Rise || state_ == State::Fall) && keepInertia_) ? "  [Inertia]" : "");
 	if (state_ == State::BoostDash && boostReleaseFrames_ > 0) {
 		// 慣性ジャンプの受付が今どれだけ残っているか
 		ImGui::Text("        release grace %d / %d F", boostReleaseFrames_, parameters_.boostDashReleaseGraceFrames);
@@ -480,7 +511,8 @@ void Locomotion::DrawImGui() {
 		ImGui::DragFloat("Max Fall Speed", &parameters_.maxFallSpeed, 0.01f, 0.0f, 3.0f);
 		ImGui::DragInt("Step Frames", &parameters_.stepFrames, 1, 1, 60);
 		ImGui::DragInt("BD Release Grace", &parameters_.boostDashReleaseGraceFrames, 1, 0, 60);
-		ImGui::SetItemTooltip("ジャンプを離してからBDを維持するフレーム数。慣性ジャンプの押し直し受付");
+		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+		ImGui::SetItemTooltip("Frames to keep BD after releasing jump (window for inertia jump re-press)");
 		ImGui::DragInt("Landing Frames", &parameters_.landingFrames, 1, 0, 120);
 		ImGui::DragInt("Overheat Landing Frames", &parameters_.overheatLandingFrames, 1, 0, 240);
 
@@ -490,6 +522,8 @@ void Locomotion::DrawImGui() {
 		ImGui::SliderFloat("Turn Rate", &parameters_.turnRate, 0.01f, 1.0f);
 		ImGui::SliderFloat("BD Turn Rate", &parameters_.boostDashTurnRate, 0.0f, 0.5f);
 		ImGui::SliderFloat("Inertia Rise Friction", &parameters_.inertiaRiseFriction, 0.0f, 0.2f, "%.4f");
+		ImGui::SliderFloat("Inertia Fall Friction", &parameters_.inertiaFallFriction, 0.0f, 0.2f, "%.4f");
+		ImGui::SetItemTooltip("Lower = inertia jump glides further after releasing jump");
 
 		ImGui::TreePop();
 	}

@@ -90,8 +90,17 @@ public:
 
 		/// <summary>BD中に進行方向を入力方向へ寄せる率（0で完全固定、大きいほどよく曲がる）</summary>
 		float boostDashTurnRate = 0.03f;
-		/// <summary>慣性ジャンプ中の水平速度の減衰率（小さいほど勢いが残る）</summary>
+		/// <summary>慣性ジャンプの上昇中の水平速度の減衰率（小さいほど勢いが残る）</summary>
 		float inertiaRiseFriction = 0.010f;
+
+		/// <summary>
+		/// 慣性ジャンプから落下に移った後の水平速度の減衰率。
+		/// </summary>
+		/// <remarks>
+		/// 通常の airFriction より小さくしておかないと、ジャンプを離した瞬間に失速して
+		/// 「慣性で飛んでいる」感じが出ません。慣性ジャンプの飛距離はここで決まります。
+		/// </remarks>
+		float inertiaFallFriction = 0.008f;
 	};
 
 	void Initialize(const MyMath::Vector3& position);
@@ -144,6 +153,16 @@ public:
 	/// 起き上がりが完了したフレームか。true のフレームに無敵を張ってください。
 	/// </summary>
 	bool HasJustStoodUp() const { return hasJustStoodUp_; }
+
+	/// <summary>
+	/// 撃破状態を解除して、その場の地上から動ける状態に戻します。
+	/// </summary>
+	/// <remarks>
+	/// Defeated には自力で抜ける経路がありません。HPだけ戻しても
+	/// 行動不能のままなので、復帰させるときは必ずこちらも呼んでください。
+	/// M6で再出撃を入れるときは、位置を指定できる形に広げる想定です。
+	/// </remarks>
+	void Revive();
 
 	/// <summary>
 	/// 移動入力の基準となる向き（ラジアン）を設定します。
@@ -203,10 +222,15 @@ private:
 	MyMath::Vector3 lockedDirection_ = { 0.0f, 0.0f, 1.0f };
 
 	/// <summary>
-	/// 慣性ジャンプ中か。BD・落下からジャンプで上昇に移った場合に立ち、
-	/// 水平の勢いを保ったまま上昇する。
+	/// 慣性ジャンプ中か。BD・落下からジャンプで上昇に移った場合に立つ。
 	/// </summary>
-	bool keepInertiaOnRise_ = false;
+	/// <remarks>
+	/// 上昇中だけでなく、その後の落下にも効き続けます。
+	/// 上昇の間だけ勢いが残っても、ジャンプを離した瞬間に通常の空気抵抗で
+	/// 失速しては「慣性で飛んでいる」感じになりません。
+	/// 着地とステップで落とします（どちらも勢いを意図的に殺す行動なので）。
+	/// </remarks>
+	bool keepInertia_ = false;
 
 	/// <summary>着地時に長い硬直を入れるためのフラグ</summary>
 	bool isOverheatLanding_ = false;

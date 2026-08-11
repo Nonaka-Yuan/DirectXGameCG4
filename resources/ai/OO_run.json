@@ -1,0 +1,33 @@
+{
+  "name": "OO_run",
+  "zones": [
+    {
+      "name": "Close",
+      "maxDistance": 40,
+      "actions": [
+        { "action": "Retreat", "weight": 40, "durationFrames": 40 },
+        { "action": "Step",    "weight": 30, "durationFrames": 20 },
+        { "action": "Shot",    "weight": 30, "durationFrames": 45, "requireToken": "ranged" }
+      ]
+    },
+    {
+      "name": "Mid",
+      "maxDistance": 120,
+      "actions": [
+        { "action": "Shot",     "weight": 40, "durationFrames": 45, "requireToken": "ranged" },
+        { "action": "Strafe",   "weight": 30, "durationFrames": 50 },
+        { "action": "Step",     "weight": 15, "durationFrames": 20 },
+        { "action": "Approach", "weight": 15, "durationFrames": 40 }
+      ]
+    },
+    {
+      "name": "Far",
+      "maxDistance": 100000,
+      "actions": [
+        { "action": "Approach",  "weight": 60, "durationFrames": 50 },
+        { "action": "BoostDash", "weight": 30, "durationFrames": 60 },
+        { "action": "Wait",      "weight": 10, "durationFrames": 30 }
+      ]
+    }
+  ]
+}

@@ -80,6 +80,11 @@ Vector3 Character::GetWorldPosition() const {
 	};
 }
 
+void Character::Revive() {
+	status_.Initialize();
+	locomotion_.Revive();
+}
+
 void Character::ApplyHit(const HitInfo& hit) {
 	// ダメージ・ダウン値・補正の計算は Status、のけぞりの動きは Locomotion。
 	// どちらになるか（よろけか強制ダウンか）を決めるのは受け側なので、

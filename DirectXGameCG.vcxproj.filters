@@ -67,6 +67,9 @@
     <Filter Include="Game\Action">
       <UniqueIdentifier>{e5b80654-af5c-4231-d374-9a1b62cf85e4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\AI">
+      <UniqueIdentifier>{f6c91765-b06d-4342-e485-ab2c73da96f5}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -150,8 +153,14 @@
     <ClCompile Include="Game\Character\PlayerController.cpp">
       <Filter>Game\Character</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Character\DummyController.cpp">
-      <Filter>Game\Character</Filter>
+    <ClCompile Include="Game\AI\AIDirector.cpp">
+      <Filter>Game\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\AI\AIBehaviorTable.cpp">
+      <Filter>Game\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\AI\AIController.cpp">
+      <Filter>Game\AI</Filter>
     </ClCompile>
     <ClCompile Include="Game\Camera\FollowCamera.cpp">
       <Filter>Game\Camera</Filter>
@@ -335,8 +344,14 @@
     <ClInclude Include="Game\Character\PlayerController.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Character\DummyController.h">
-      <Filter>Game\Character</Filter>
+    <ClInclude Include="Game\AI\AIDirector.h">
+      <Filter>Game\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\AI\AIBehaviorTable.h">
+      <Filter>Game\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\AI\AIController.h">
+      <Filter>Game\AI</Filter>
     </ClInclude>
     <ClInclude Include="Game\Camera\FollowCamera.h">
       <Filter>Game\Camera</Filter>
