@@ -100,6 +100,8 @@ void ActionTable::Load(const std::string& filePath) {
 		return;
 	}
 
+	ReadTo(root, "defaultWeapon", defaultWeapon_);
+
 	auto actionsNode = root.find("actions");
 	if (actionsNode == root.end() || !actionsNode->is_array()) {
 		Warn("no \"actions\" array: " + filePath);
@@ -116,6 +118,9 @@ void ActionTable::Load(const std::string& filePath) {
 		ReadTo(node, "input", inputText);
 		action.input = ParseInput(inputText);
 
+		ReadTo(node, "derivedOnly", action.derivedOnly);
+		ReadTo(node, "weapon", action.weapon);
+
 		ReadTo(node, "startup", action.startup);
 		ReadTo(node, "active", action.active);
 		ReadTo(node, "recovery", action.recovery);
@@ -124,6 +129,10 @@ void ActionTable::Load(const std::string& filePath) {
 		ReadTo(node, "damage", action.damage);
 		ReadTo(node, "downValue", action.downValue);
 		ReadTo(node, "causesDown", action.causesDown);
+
+		ReadTo(node, "next", action.next);
+		ReadTo(node, "deriveFrom", action.deriveFrom);
+		ReadTo(node, "deriveUntil", action.deriveUntil);
 
 		auto ammoNode = node.find("ammo");
 		if (ammoNode != node.end() && ammoNode->is_object()) {
@@ -147,6 +156,18 @@ void ActionTable::Load(const std::string& filePath) {
 			}
 		}
 
+		// 技名でのキャンセル先。存在しない名前かどうかは、技表を読み終わってから確かめる
+		auto cancelActionsNode = node.find("cancelActions");
+		if (cancelActionsNode != node.end() && cancelActionsNode->is_array()) {
+			for (const json& entry : *cancelActionsNode) {
+				if (entry.is_string()) {
+					action.cancelActions.push_back(entry.get<std::string>());
+				} else {
+					Warn("non-string cancelActions entry in " + action.name);
+				}
+			}
+		}
+
 		auto bulletNode = node.find("bullet");
 		if (bulletNode != node.end() && bulletNode->is_object()) {
 			ReadTo(*bulletNode, "speed", action.bullet.speed);
@@ -156,12 +177,43 @@ void ActionTable::Load(const std::string& filePath) {
 			ReadVector3To(*bulletNode, "muzzleOffset", action.bullet.muzzleOffset);
 		}
 
+		// "melee" を書いた時点で近接技として扱う。弾は撃たなくなる
+		auto meleeNode = node.find("melee");
+		if (meleeNode != node.end() && meleeNode->is_object()) {
+			action.melee.enabled = true;
+			ReadTo(*meleeNode, "enabled", action.melee.enabled);
+			ReadTo(*meleeNode, "radius", action.melee.radius);
+			ReadVector3To(*meleeNode, "offset", action.melee.offset);
+		}
+
+		auto advanceNode = node.find("advance");
+		if (advanceNode != node.end() && advanceNode->is_object()) {
+			ReadTo(*advanceNode, "speed", action.advance.speed);
+			ReadTo(*advanceNode, "frames", action.advance.frames);
+			ReadTo(*advanceNode, "maxRange", action.advance.maxRange);
+			ReadTo(*advanceNode, "stopDistance", action.advance.stopDistance);
+		}
+
 		actions_.push_back(std::move(action));
 	}
 
 	if (actions_.empty()) {
 		Warn("\"actions\" was empty: " + filePath);
 		FillDefault();
+		return;
+	}
+
+	// 技名の綴り間違いは、実行してみても「派生しない」としか見えず原因を追いにくい。
+	// 全部読み終わった今なら前方参照も解けるので、ここでまとめて指摘しておく
+	for (const ActionData& action : actions_) {
+		if (!action.next.empty() && IndexOfName(action.next) < 0) {
+			Warn("\"next\" points to an unknown action: " + action.name + " -> " + action.next);
+		}
+		for (const std::string& name : action.cancelActions) {
+			if (IndexOfName(name) < 0) {
+				Warn("\"cancelActions\" points to an unknown action: " + action.name + " -> " + name);
+			}
+		}
 	}
 }
 
@@ -180,7 +232,17 @@ const ActionData* ActionTable::Find(ActionInput input) const {
 
 int ActionTable::IndexOf(ActionInput input) const {
 	for (size_t i = 0; i < actions_.size(); ++i) {
-		if (actions_[i].input == input) {
+		// 格闘の2段目以降は同じ input を持つが、ボタンからは出せない
+		if (actions_[i].input == input && !actions_[i].derivedOnly) {
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
+}
+
+int ActionTable::IndexOfName(const std::string& name) const {
+	for (size_t i = 0; i < actions_.size(); ++i) {
+		if (actions_[i].name == name) {
 			return static_cast<int>(i);
 		}
 	}

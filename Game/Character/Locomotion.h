@@ -178,6 +178,19 @@ public:
 	/// </summary>
 	void SetFacingOverride(bool enable, float yaw = 0.0f);
 
+	/// <summary>
+	/// 次の1フレームの速度を外部から上書きします（格闘の突進に使います）。
+	/// </summary>
+	/// <remarks>
+	/// 効くのは次の Update 1回だけです。続けたいなら毎フレーム呼び直してください。
+	/// 上書きされたフレームは重力も摩擦も効かないので、渡した値がそのまま移動量になります。
+	///
+	/// このクラスは「誰が何のために指示したのか」を知りません。技の存在を移動層に
+	/// 持ち込まないための約束なので、ここに「格闘中か」のような状態を足さないでください。
+	/// 足したくなったら、それは呼ぶ側（ActionSystem）に持たせる合図です。
+	/// </remarks>
+	void SetExternalVelocity(const MyMath::Vector3& velocity);
+
 	Parameters& GetParameters() { return parameters_; }
 
 	/// <summary>ImGuiに調整UIとデバッグ表示を出します。</summary>
@@ -217,6 +230,10 @@ private:
 
 	bool hasFacingOverride_ = false;
 	float overrideYaw_ = 0.0f;
+
+	/// <summary>この Update で速度を上書きするか。使ったら倒す（1フレーム限りの契約）</summary>
+	bool hasExternalVelocity_ = false;
+	MyMath::Vector3 externalVelocity_ = { 0.0f, 0.0f, 0.0f };
 
 	/// <summary>BD・ステップの進行方向（ステップは固定、BDは入力で緩やかに曲がる）</summary>
 	MyMath::Vector3 lockedDirection_ = { 0.0f, 0.0f, 1.0f };

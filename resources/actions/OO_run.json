@@ -1,9 +1,11 @@
 {
   "name": "OO_run",
+  "defaultWeapon": "Rifle",
   "actions": [
     {
       "name": "MainShot",
       "input": "shot",
+      "weapon": "Rifle",
       "startup": 12,
       "active": 1,
       "recovery": 30,
@@ -11,6 +13,7 @@
       "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
       "cancelFrom": 14,
       "cancelInto": ["Step", "BoostDash"],
+      "cancelActions": ["MeleeN1"],
       "bullet": {
         "speed": 4.0,
         "lifeFrames": 120,
@@ -20,6 +23,64 @@
       },
       "damage": 75,
       "downValue": 2.0
+    },
+
+    {
+      "name": "MeleeN1",
+      "input": "melee",
+      "weapon": "Saber",
+      "startup": 16,
+      "active": 6,
+      "recovery": 28,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 17,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
+      "advance": { "speed": 0.85, "frames": 16, "maxRange": 55.0, "stopDistance": 5.0 },
+      "next": "MeleeN2",
+      "deriveFrom": 17,
+      "deriveUntil": 44,
+      "damage": 55,
+      "downValue": 0.5
+    },
+    {
+      "name": "MeleeN2",
+      "input": "melee",
+      "derivedOnly": true,
+      "weapon": "Saber",
+      "startup": 12,
+      "active": 6,
+      "recovery": 30,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 13,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
+      "advance": { "speed": 0.60, "frames": 12, "maxRange": 40.0, "stopDistance": 5.0 },
+      "next": "MeleeN3",
+      "deriveFrom": 13,
+      "deriveUntil": 42,
+      "damage": 60,
+      "downValue": 0.5
+    },
+    {
+      "name": "MeleeN3",
+      "input": "melee",
+      "derivedOnly": true,
+      "weapon": "Saber",
+      "startup": 16,
+      "active": 8,
+      "recovery": 45,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 17,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 4.0, "offset": [0.0, 4.0, 5.0] },
+      "advance": { "speed": 0.70, "frames": 16, "maxRange": 40.0, "stopDistance": 5.0 },
+      "damage": 95,
+      "downValue": 3.0,
+      "causesDown": true
     }
   ]
 }

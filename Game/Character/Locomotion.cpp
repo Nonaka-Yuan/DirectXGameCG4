@@ -36,6 +36,7 @@ void Locomotion::Initialize(const Vector3& position) {
 	hasLandedWhileDown_ = false;
 	isDefeated_ = false;
 	hasJustStoodUp_ = false;
+	hasExternalVelocity_ = false;
 }
 
 void Locomotion::Update(const InputCommand& command) {
@@ -285,6 +286,14 @@ void Locomotion::Update(const InputCommand& command) {
 	}
 	}
 
+	// --- 外部からの速度上書き（格闘の突進）---
+	// 状態機械が出した速度を捨てて、指示された値をそのまま使う。
+	// 落下が止まるのは意図したとおりで、これが「格闘中は空中で止まる」の実体
+	if (hasExternalVelocity_) {
+		velocity_ = externalVelocity_;
+		hasExternalVelocity_ = false;
+	}
+
 	// --- 位置の更新 ---
 	const float previousY = position_.y;
 	const float previousVelocityY = velocity_.y;
@@ -438,6 +447,17 @@ bool Locomotion::ConsumeBoost(float amount) {
 void Locomotion::SetFacingOverride(bool enable, float yaw) {
 	hasFacingOverride_ = enable;
 	overrideYaw_ = yaw;
+}
+
+void Locomotion::SetExternalVelocity(const Vector3& velocity) {
+	// 被弾中や撃破後まで押し切られると、のけぞりが無かったことになる。
+	// 技側も被弾で止まるが、こちらでも受け付けないようにしておく
+	if (IsActionLocked()) {
+		return;
+	}
+
+	hasExternalVelocity_ = true;
+	externalVelocity_ = velocity;
 }
 
 void Locomotion::UpdateFacing(const Vector3& direction) {

@@ -1,4 +1,5 @@
 #include "ActionSystem.h"
+#include <algorithm>
 #include <cmath>
 
 #ifdef _DEBUG
@@ -6,6 +7,11 @@
 #endif
 
 using namespace MyMath;
+
+namespace {
+	/// <summary>正規化してよいか判断するための、これ未満は0とみなす長さ</summary>
+	constexpr float kDirectionEpsilon = 0.0001f;
+}
 
 void ActionSystem::Initialize(const ActionTable* table) {
 	table_ = table;
@@ -22,9 +28,18 @@ void ActionSystem::Initialize(const ActionTable* table) {
 	for (size_t i = 0; i < count; ++i) {
 		ammo_[i] = table_->Get(i).ammoMax;
 	}
+
+	pendingDerive_ = false;
+	hasHitThisAction_ = false;
+	hasAdvance_ = false;
+	meleeHitCount_ = 0;
 }
 
 void ActionSystem::Update(const InputCommand& command, const Context& context) {
+	// 突進は「技が要求したフレームだけ」立てる。前のフレームの分を持ち越すと、
+	// 技が終わった後も飛び続ける
+	hasAdvance_ = false;
+
 	if (!table_) {
 		return;
 	}
@@ -37,13 +52,17 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 			ChangePhase(Phase::None);
 			currentIndex_ = -1;
 		}
+		// 被弾で技が途切れた後に、溜まっていた先行入力で勝手に殴り始めないようにする
+		pendingDerive_ = false;
 		return;
 	}
 
+	bool startedThisFrame = false;
 	if (phase_ == Phase::None) {
 		if (!TryStartAction(command)) {
 			return;
 		}
+		startedThisFrame = true;
 	}
 
 	// 入力を受けたフレームも技の1フレーム目として数える。
@@ -52,10 +71,27 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 	++phaseFrame_;
 	++actionFrame_;
 
+	// 受付が開く前に押した格闘ボタンを溜めておく。
+	// 技を始めたフレームは見送る。そうしないと1段目を出した押下がそのまま
+	// 2段目の先行入力になり、1回押しただけで連撃が最後まで出てしまう
+	if (!startedThisFrame) {
+		BufferDerive(command);
+	}
+
 	// キャンセルはフレームを進めた後の値で判定する（cancelFrom=14 なら14フレーム目から通る）。
 	// 成立したら移動入力を伏せるのもやめるので、同じフレームのうちに Locomotion がステップへ入れる
 	if (TryCancel(command)) {
 		return;
+	}
+
+	// 技の差し替え。派生よりキャンセルを先に見るのは、格闘中に射撃を入れたときに
+	// 「派生してから撃つ」ではなく「派生せずに撃つ」を選ばせるため
+	if (TryCancelIntoAction(command) || TryDerive()) {
+		// 差し替えたフレームを新しい技の1フレーム目として数える。
+		// 出だしの扱いを TryStartAction の経路と揃えておかないと、
+		// 派生した技だけ発生が1フレームずれる
+		phaseFrame_ = 1;
+		actionFrame_ = 1;
 	}
 
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
@@ -64,13 +100,22 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 	case Phase::Startup:
 		if (phaseFrame_ >= action.startup) {
 			ChangePhase(Phase::Active);
-			// 持続の初日に1発出す。発生フレームの意味をここで確定させる
-			FireBullet(context);
+			// 持続の初日に1発出す。発生フレームの意味をここで確定させる。
+			// 格闘は弾を撃たず、持続の間ずっと近接判定を出す
+			if (action.melee.enabled) {
+				ResolveMeleeHit(context);
+			} else {
+				FireBullet(context);
+			}
 		}
 		break;
 
 	case Phase::Active:
-		if (phaseFrame_ >= action.active) {
+		// 持続の初日は Startup からの遷移で解決済みなので、ここは2フレーム目以降。
+		// この形にしておくと判定の出ているフレームがちょうど active 個になる
+		if (phaseFrame_ < action.active) {
+			ResolveMeleeHit(context);
+		} else {
 			ChangePhase(Phase::Recovery);
 		}
 		break;
@@ -79,12 +124,15 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 		if (phaseFrame_ >= action.recovery) {
 			ChangePhase(Phase::None);
 			currentIndex_ = -1;
+			pendingDerive_ = false;
 		}
 		break;
 
 	case Phase::None:
 		break;
 	}
+
+	UpdateAdvance(context);
 }
 
 bool ActionSystem::TryStartAction(const InputCommand& command) {
@@ -108,6 +156,36 @@ bool ActionSystem::TryStartOne(ActionInput input, bool triggered) {
 	}
 
 	// 弾切れ。リロードを待つ
+	if (!ConsumeAmmo(index)) {
+		return false;
+	}
+
+	StartAction(index);
+
+	// 発生0フレームの技は、この後の switch が同じフレームで Active へ送って発射します
+	return true;
+}
+
+void ActionSystem::StartAction(int index) {
+	currentIndex_ = index;
+	actionFrame_ = 0;
+
+	// 段が変わったら当たり直せる。ここを消すと連撃の2段目以降が当たらなくなる
+	hasHitThisAction_ = false;
+	// 使い切った先行入力を次の段へ持ち越さない
+	pendingDerive_ = false;
+
+	ChangePhase(Phase::Startup);
+}
+
+bool ActionSystem::ConsumeAmmo(int index) {
+	const ActionData& action = table_->Get(static_cast<size_t>(index));
+
+	// 弾数を持たない技（格闘）。撃ち放題
+	if (action.ammoMax <= 0) {
+		return true;
+	}
+
 	if (ammo_[static_cast<size_t>(index)] <= 0) {
 		return false;
 	}
@@ -115,13 +193,17 @@ bool ActionSystem::TryStartOne(ActionInput input, bool triggered) {
 	// 撃つと決まった時点で1発減らす。発生中に撃ち直せないようにするため、
 	// 発射の瞬間ではなく入力を受けた瞬間に消費する
 	--ammo_[static_cast<size_t>(index)];
-
-	currentIndex_ = index;
-	actionFrame_ = 0;
-	ChangePhase(Phase::Startup);
-
-	// 発生0フレームの技は、この後の switch が同じフレームで Active へ送って発射します
 	return true;
+}
+
+bool ActionSystem::IsTriggered(ActionInput input, const InputCommand& command) {
+	switch (input) {
+	case ActionInput::Shot:    return command.shotTrigger;
+	case ActionInput::Sub:     return command.subTrigger;
+	case ActionInput::Special: return command.specialTrigger;
+	case ActionInput::Melee:   return command.meleeTrigger;
+	}
+	return false;
 }
 
 bool ActionSystem::TryCancel(const InputCommand& command) {
@@ -145,6 +227,84 @@ bool ActionSystem::TryCancel(const InputCommand& command) {
 
 	ChangePhase(Phase::None);
 	currentIndex_ = -1;
+	pendingDerive_ = false;
+	return true;
+}
+
+bool ActionSystem::TryCancelIntoAction(const InputCommand& command) {
+	if (currentIndex_ < 0) {
+		return false;
+	}
+
+	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
+	if (action.cancelActions.empty() || actionFrame_ < action.cancelFrom) {
+		return false;
+	}
+
+	// 書いてある順に見る。同じフレームに複数のボタンが来たら先に書いたほうが勝つ
+	for (const std::string& name : action.cancelActions) {
+		int index = table_->IndexOfName(name);
+		if (index < 0) {
+			continue; // 綴り間違い。ActionTable の読み込み時に警告済み
+		}
+
+		const ActionData& next = table_->Get(static_cast<size_t>(index));
+		if (!IsTriggered(next.input, command)) {
+			continue;
+		}
+		if (!ConsumeAmmo(index)) {
+			continue; // 弾切れの技へはキャンセルできない
+		}
+
+		StartAction(index);
+		return true;
+	}
+
+	return false;
+}
+
+void ActionSystem::BufferDerive(const InputCommand& command) {
+	if (currentIndex_ < 0 || !command.meleeTrigger) {
+		return;
+	}
+
+	// 派生を持たない技で覚えても捨てるだけなので、ここで弾いておく
+	if (table_->Get(static_cast<size_t>(currentIndex_)).next.empty()) {
+		return;
+	}
+
+	pendingDerive_ = true;
+}
+
+bool ActionSystem::TryDerive() {
+	if (!pendingDerive_ || currentIndex_ < 0) {
+		return false;
+	}
+
+	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
+	if (action.next.empty()) {
+		pendingDerive_ = false;
+		return false;
+	}
+
+	// 受付を過ぎた。溜めていた入力はここで捨てる
+	if (actionFrame_ > action.deriveUntil) {
+		pendingDerive_ = false;
+		return false;
+	}
+
+	// まだ早い。押した事実は覚えたまま窓が開くのを待つ
+	if (actionFrame_ < action.deriveFrom) {
+		return false;
+	}
+
+	int index = table_->IndexOfName(action.next);
+	if (index < 0) {
+		pendingDerive_ = false;
+		return false;
+	}
+
+	StartAction(index);
 	return true;
 }
 
@@ -196,9 +356,113 @@ void ActionSystem::FireBullet(const Context& context) {
 	context.bullets->Fire(request);
 }
 
+void ActionSystem::ResolveMeleeHit(const Context& context) {
+	if (currentIndex_ < 0 || !context.hittables) {
+		return;
+	}
+
+	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
+	if (!action.melee.enabled) {
+		return;
+	}
+
+	// 1段につき1回だけ。持続の間ずっと判定が出ているので、これが無いと
+	// 相手が判定の中に居続けるあいだ毎フレーム当たってしまう
+	if (hasHitThisAction_) {
+		return;
+	}
+
+	// 判定の中心。機体ローカルのオフセットを機体の向きで回してから足す
+	float sinYaw = std::sin(context.facingYaw);
+	float cosYaw = std::cos(context.facingYaw);
+	const Vector3& offset = action.melee.offset;
+	Vector3 center = context.position;
+	center.x += offset.x * cosYaw + offset.z * sinYaw;
+	center.y += offset.y;
+	center.z += -offset.x * sinYaw + offset.z * cosYaw;
+
+	for (IHittable* target : *context.hittables) {
+		if (!target || target == context.owner || !target->IsHittable()) {
+			continue;
+		}
+
+		Vector3 diff = target->GetCenterPosition() - center;
+		if (Length(diff) > action.melee.radius + target->GetHitRadius()) {
+			continue;
+		}
+
+		HitInfo hit;
+		hit.damage = action.damage;
+		hit.downValue = action.downValue;
+		hit.reaction = action.causesDown ? HitReaction::Down : HitReaction::Stagger;
+
+		// 吹き飛ぶ向きは水平にならす。真上や真下へ飛ばすと拾いようがなくなる
+		Vector3 direction = { diff.x, 0.0f, diff.z };
+		hit.direction = (Length(direction) > kDirectionEpsilon)
+			? Normalize(direction)
+			: Vector3{ sinYaw, 0.0f, cosYaw };
+
+		target->ApplyHit(hit);
+
+		hasHitThisAction_ = true;
+		++meleeHitCount_;
+
+		// 1フレームに複数人を巻き込まない。多数を相手にする前提なので、
+		// ここを開けると1振りで全員に入って壊れる
+		break;
+	}
+}
+
+void ActionSystem::UpdateAdvance(const Context& context) {
+	if (currentIndex_ < 0) {
+		return;
+	}
+
+	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
+	const AdvanceSpec& advance = action.advance;
+	if (advance.speed <= 0.0f || actionFrame_ > advance.frames) {
+		return;
+	}
+
+	// 突進中は落下も摩擦も止まる。相手がいなくても、その場に浮いたまま空振りする
+	hasAdvance_ = true;
+	advanceVelocity_ = { 0.0f, 0.0f, 0.0f };
+
+	// 追う相手がいなければ正面へ。ロックを外して振ったときの空振りがこれ
+	Vector3 direction = { std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
+
+	if (context.target) {
+		Vector3 toTarget = context.target->GetCenterPosition() - context.position;
+		toTarget.y = 0.0f;
+		float distance = Length(toTarget);
+
+		if (distance > advance.maxRange) {
+			// 遠すぎる相手は追わない。「近づかないと当たらない」を成立させるための線引きで、
+			// ここを外すと画面端からでも吸い付いてしまう
+		} else if (distance <= advance.stopDistance) {
+			// もう届いている。踏み込みを止めて相手に重ならないようにする
+			return;
+		} else {
+			direction = Normalize(toTarget);
+
+			// 行き過ぎて相手の裏に出ないよう、残りの距離で頭打ちにする
+			float step = (std::min)(advance.speed, distance - advance.stopDistance);
+			advanceVelocity_ = direction * step;
+			return;
+		}
+	}
+
+	advanceVelocity_ = direction * advance.speed;
+}
+
 void ActionSystem::UpdateReload() {
 	for (size_t i = 0; i < ammo_.size(); ++i) {
 		const ActionData& action = table_->Get(i);
+
+		// 弾数を持たない技（格闘）はリロードするものが無い
+		if (action.ammoMax <= 0) {
+			continue;
+		}
 
 		if (ammo_[i] >= action.ammoMax) {
 			reloadTimers_[i] = 0;
@@ -237,9 +501,38 @@ InputCommand ActionSystem::FilterCommand(const InputCommand& command) const {
 		// 技中は移動入力を殺す。Locomotion 側は「入力が無い」としか見えないので、
 		// あちらに技の存在を知らせる必要がない
 		filtered.move = { 0.0f, 0.0f };
+
+		// 移動を殺すなら、移動を始めるトリガーも殺す。
+		// これが無いと、キャンセルが通っていないフレームでもステップやBDで技を
+		// 抜けられてしまい、cancelFrom を書いた意味が無くなる。
+		// キャンセルが成立した場合は先に技が終わっているので、ここには来ません
+		filtered.stepTrigger = false;
+		filtered.boostDashTrigger = false;
+		filtered.jumpTrigger = false;
 	}
 
 	return filtered;
+}
+
+bool ActionSystem::GetAdvanceVelocity(Vector3& out) const {
+	if (!hasAdvance_) {
+		return false;
+	}
+	out = advanceVelocity_;
+	return true;
+}
+
+const ActionData* ActionSystem::GetCurrentAction() const {
+	if (!table_ || currentIndex_ < 0) {
+		return nullptr;
+	}
+	return &table_->Get(static_cast<size_t>(currentIndex_));
+}
+
+const std::string& ActionSystem::GetCurrentWeapon() const {
+	static const std::string kNone;
+	const ActionData* action = GetCurrentAction();
+	return action ? action->weapon : kNone;
 }
 
 int ActionSystem::GetAmmo(ActionInput input) const {
@@ -278,17 +571,43 @@ void ActionSystem::DrawImGui() {
 
 	if (currentIndex_ >= 0) {
 		const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
+		bool canCancel = !action.cancelInto.empty() || !action.cancelActions.empty();
 		ImGui::Text("Action: %s  %s (%d F)  total %d / %d",
 			action.name.c_str(), GetPhaseName(phase_), phaseFrame_, actionFrame_, action.TotalFrames());
 		ImGui::Text("        cancel %s (from %d F)",
-			(actionFrame_ >= action.cancelFrom && !action.cancelInto.empty()) ? "OPEN" : "closed",
+			(actionFrame_ >= action.cancelFrom && canCancel) ? "OPEN" : "closed",
 			action.cancelFrom);
+
+		// 派生が見えないと「入力が早すぎたのか窓が閉じたのか」が切り分けられない
+		if (!action.next.empty()) {
+			bool inWindow = actionFrame_ >= action.deriveFrom && actionFrame_ <= action.deriveUntil;
+			ImGui::Text("        derive -> %s  %s (%d - %d F)%s",
+				action.next.c_str(), inWindow ? "OPEN" : "closed",
+				action.deriveFrom, action.deriveUntil,
+				pendingDerive_ ? "  [buffered]" : "");
+		}
+
+		if (action.melee.enabled) {
+			ImGui::Text("        melee %s", hasHitThisAction_ ? "HIT" : "no hit yet");
+		}
 	} else {
 		ImGui::Text("Action: None");
 	}
 
+	if (hasAdvance_) {
+		ImGui::Text("        advance %.2f / F", Length(advanceVelocity_));
+	}
+	ImGui::Text("Melee hits: %d", meleeHitCount_);
+
 	for (size_t i = 0; i < ammo_.size(); ++i) {
 		const ActionData& action = table_->Get(i);
+
+		// 弾数を持たない技は「無限」とだけ出す。0/0 と並ぶと弾切れに見える
+		if (action.ammoMax <= 0) {
+			ImGui::Text("  %-10s inf", action.name.c_str());
+			continue;
+		}
+
 		ImGui::Text("  %-10s %d / %d", action.name.c_str(), ammo_[i], action.ammoMax);
 		if (ammo_[i] < action.ammoMax) {
 			ImGui::SameLine();

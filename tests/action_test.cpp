@@ -31,6 +31,19 @@ public:
 	void ApplyHit(const HitInfo&) override {}
 };
 
+/// 殴られたことを記録するだけのダミー
+class HitRecorder : public IHittable {
+public:
+	MyMath::Vector3 position{ 0.0f, 5.0f, 7.0f };
+	bool hittable = true;
+	std::vector<HitInfo> hits;
+
+	MyMath::Vector3 GetCenterPosition() const override { return position; }
+	float GetHitRadius() const override { return 3.0f; }
+	bool IsHittable() const override { return hittable; }
+	void ApplyHit(const HitInfo& hit) override { hits.push_back(hit); }
+};
+
 int main() {
 	const ActionTable* table = ActionTable::Acquire("OO_run");
 	const ActionData* shot = table->Find(ActionInput::Shot);
@@ -55,6 +68,13 @@ int main() {
 	InputCommand idle;
 	InputCommand pressShot;
 	pressShot.shotTrigger = true;
+	InputCommand pressMelee;
+	pressMelee.meleeTrigger = true;
+
+	auto byName = [table](const char* name) -> const ActionData* {
+		int index = table->IndexOfName(name);
+		return (index >= 0) ? &table->Get(static_cast<size_t>(index)) : nullptr;
+	};
 
 	// --- 1. 発生フレームぶん待ってから撃たれる ---
 	{
@@ -269,6 +289,310 @@ int main() {
 		Check(spawner.shots.back().damage == shot->damage, "技のダメージが弾へ渡る");
 		Check(spawner.shots.back().downValue == shot->downValue, "技のダウン値が弾へ渡る");
 		Check(spawner.shots.back().causesDown == shot->causesDown, "技のダウン指定が弾へ渡る");
+	}
+
+	// ============================================================
+	// ここから M5（格闘）
+	// ============================================================
+
+	const ActionData* n1 = byName("MeleeN1");
+	const ActionData* n2 = byName("MeleeN2");
+	const ActionData* n3 = byName("MeleeN3");
+	if (!n1 || !n2 || !n3) {
+		std::printf("[FAIL]  MeleeN1/N2/N3 not found in table\n");
+		return g_failed + 1;
+	}
+	std::printf("\nloaded: %s startup=%d active=%d recovery=%d derive=%d-%d -> %s\n\n",
+		n1->name.c_str(), n1->startup, n1->active, n1->recovery,
+		n1->deriveFrom, n1->deriveUntil, n1->next.c_str());
+
+	// 殴られ役を1体置いた文脈。刀身の届く距離に立たせてある
+	HitRecorder enemy;
+	std::vector<IHittable*> targets = { &enemy };
+	FixedTarget self;
+
+	ActionSystem::Context melee = context;
+	melee.hittables = &targets;
+	melee.target = &enemy;
+	melee.owner = &self;
+
+	// --- 10. 格闘は弾ではなく近接判定で当たる ---
+	{
+		Check(n1->melee.enabled, "MeleeN1 は近接判定を持つ");
+
+		enemy.hits.clear();
+		spawner.shots.clear();
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee);
+		Check(action.IsBusy(), "格闘ボタンで技が始まる");
+		Check(enemy.hits.empty(), "発生の前は当たらない");
+
+		while (action.GetActionFrame() < n1->startup) {
+			action.Update(idle, melee);
+		}
+		Check(enemy.hits.size() == 1, "startup フレームちょうどで当たる");
+		Check(spawner.shots.empty(), "格闘は弾を撃たない");
+		Check(enemy.hits.back().damage == n1->damage, "技のダメージが渡る");
+		Check(enemy.hits.back().downValue == n1->downValue, "技のダウン値が渡る");
+	}
+
+	// --- 11. 1段では1回しか当たらない ---
+	{
+		enemy.hits.clear();
+		ActionSystem action;
+		action.Initialize(table);
+
+		// 相手は判定の中に立ち続けているが、持続の間ずっと当たってはいけない
+		action.Update(pressMelee, melee);
+		for (int i = 1; i < n1->TotalFrames(); ++i) {
+			action.Update(idle, melee);
+		}
+		Check(enemy.hits.size() == 1, "持続の間ずっと重なっていても1回だけ当たる");
+		Check(!action.IsBusy(), "派生しなければ1段で終わる");
+	}
+
+	// --- 12. 射程の外には当たらない ---
+	{
+		enemy.hits.clear();
+		HitRecorder distant;
+		distant.position = { 0.0f, 5.0f, 40.0f };
+		std::vector<IHittable*> farTargets = { &distant };
+
+		ActionSystem::Context missing = melee;
+		missing.hittables = &farTargets;
+		// 誘導先を外しておく。突進で寄られると「届かない」の検証にならない
+		missing.target = nullptr;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, missing);
+		for (int i = 1; i < n1->TotalFrames(); ++i) {
+			action.Update(idle, missing);
+		}
+		Check(distant.hits.empty(), "判定の外にいる相手には当たらない");
+	}
+
+	// --- 13. 受付の中で押せば次の段へ派生する ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee);
+		Check(action.GetCurrentAction() == n1, "1段目から始まる");
+
+		// 受付が開くフレームちょうどに押す
+		while (action.GetActionFrame() < n1->deriveFrom - 1) {
+			action.Update(idle, melee);
+		}
+		action.Update(pressMelee, melee);
+		Check(action.GetCurrentAction() == n2, "受付内の入力で2段目へ派生する");
+		Check(action.GetActionFrame() == 1, "派生した技はそのフレームが1フレーム目になる");
+		Check(action.GetPhase() == ActionSystem::Phase::Startup, "派生直後は発生から始まる");
+
+		// 3段目まで繋がること
+		while (action.GetActionFrame() < n2->deriveFrom - 1) {
+			action.Update(idle, melee);
+		}
+		action.Update(pressMelee, melee);
+		Check(action.GetCurrentAction() == n3, "2段目から3段目へ繋がる");
+		Check(n3->next.empty(), "3段目に派生先は無い");
+	}
+
+	// --- 14. 1回の押下で連撃が最後まで出てしまわない ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		// 技を始めた押下そのものを先行入力に数えてしまうと、ここで2段目が出る
+		action.Update(pressMelee, melee);
+		for (int i = 1; i < n1->TotalFrames(); ++i) {
+			action.Update(idle, melee);
+		}
+		Check(!action.IsBusy(), "1回押しただけでは1段で終わる");
+	}
+
+	// --- 15. 受付より前の入力は溜めておいて、開いた瞬間に出す（先行入力） ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee); // 1F: 1段目の開始
+		action.Update(pressMelee, melee); // 2F: 受付のはるか手前で押す
+		Check(action.GetCurrentAction() == n1, "受付の手前ではまだ派生しない");
+
+		int frame = 2;
+		while (action.GetCurrentAction() == n1 && frame < 200) {
+			action.Update(idle, melee);
+			++frame;
+		}
+		Check(action.GetCurrentAction() == n2, "溜めた入力で派生する");
+		Check(frame == n1->deriveFrom, "受付が開いたフレームちょうどで出る");
+	}
+
+	// --- 16. 受付を過ぎた入力は捨てる ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee);
+		while (action.GetActionFrame() < n1->deriveUntil) {
+			action.Update(idle, melee);
+		}
+		action.Update(pressMelee, melee);
+		Check(action.GetActionFrame() == n1->deriveUntil + 1, "受付の1フレーム後にいる");
+		Check(action.GetCurrentAction() == n1, "受付を過ぎたら派生しない");
+
+		// 捨てた入力が次の技として蘇らないこと
+		while (action.IsBusy()) {
+			action.Update(idle, melee);
+		}
+		Check(!action.IsBusy(), "技は終わっている");
+		action.Update(idle, melee);
+		Check(!action.IsBusy(), "捨てた入力で勝手に次が出ない");
+	}
+
+	// --- 17. 2段目以降はボタンから直接は出せない ---
+	{
+		Check(n2->derivedOnly, "MeleeN2 は派生専用");
+		Check(n3->derivedOnly, "MeleeN3 は派生専用");
+		Check(table->IndexOf(ActionInput::Melee) == table->IndexOfName("MeleeN1"),
+			"格闘ボタンで出るのは1段目だけ");
+	}
+
+	// --- 18. 突進 ---
+	{
+		MyMath::Vector3 velocity{};
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee);
+		Check(action.GetAdvanceVelocity(velocity), "格闘の出だしは突進する");
+		Check(velocity.z > 0.0f, "対象のいる方向へ進む");
+		Check(MyMath::Length(velocity) <= n1->advance.speed + 0.0001f,
+			"1フレームの移動量は advance.speed を超えない");
+
+		while (action.GetActionFrame() < n1->advance.frames) {
+			action.Update(idle, melee);
+		}
+		Check(action.GetAdvanceVelocity(velocity), "advance.frames までは突進が続く");
+
+		action.Update(idle, melee);
+		Check(!action.GetAdvanceVelocity(velocity), "advance.frames を過ぎたら突進しない");
+	}
+
+	// --- 19. 近すぎる相手には踏み込まない ---
+	{
+		MyMath::Vector3 velocity{};
+		HitRecorder close;
+		close.position = { 0.0f, 5.0f, 3.0f }; // stopDistance より内側
+		std::vector<IHittable*> closeTargets = { &close };
+
+		ActionSystem::Context contact = melee;
+		contact.hittables = &closeTargets;
+		contact.target = &close;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, contact);
+
+		Check(action.GetAdvanceVelocity(velocity), "密着でも突進の枠は続く（落下が止まる）");
+		Check(MyMath::Length(velocity) == 0.0f, "stopDistance より内側へは踏み込まない");
+	}
+
+	// --- 20. 遠すぎる相手は追いかけない ---
+	{
+		MyMath::Vector3 velocity{};
+		HitRecorder distant;
+		distant.position = { 0.0f, 5.0f, 200.0f }; // maxRange の外
+		std::vector<IHittable*> distantTargets = { &distant };
+
+		ActionSystem::Context outOfRange = melee;
+		outOfRange.hittables = &distantTargets;
+		outOfRange.target = &distant;
+		// 正面へ出たことが分かるように、機体を +X へ向けておく
+		outOfRange.facingYaw = 1.57079633f;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, outOfRange);
+
+		Check(action.GetAdvanceVelocity(velocity), "空振りでも突進はする");
+		Check(velocity.x > 0.5f, "maxRange の外なら相手を追わず正面へ出る");
+		Check(velocity.z < 0.5f, "遠い相手の方向へは曲がらない");
+	}
+
+	// --- 21. 射撃から格闘へキャンセルできる ---
+	{
+		// cancelFrom の手前では通らない
+		ActionSystem early;
+		early.Initialize(table);
+		early.Update(pressShot, context);
+		while (early.GetActionFrame() < shot->cancelFrom - 2) {
+			early.Update(idle, context);
+		}
+		early.Update(pressMelee, context);
+		Check(early.GetCurrentAction() == shot, "cancelFrom より前は格闘へキャンセルできない");
+
+		ActionSystem late;
+		late.Initialize(table);
+		late.Update(pressShot, context);
+		while (late.GetActionFrame() < shot->cancelFrom - 1) {
+			late.Update(idle, context);
+		}
+		late.Update(pressMelee, context);
+		Check(late.GetCurrentAction() == n1, "cancelFrom 以降は射撃から格闘へキャンセルできる");
+		Check(late.GetActionFrame() == 1, "キャンセル先も1フレーム目から始まる");
+	}
+
+	// --- 22. 動けない技はステップのトリガーも伏せる ---
+	{
+		InputCommand stepInput;
+		stepInput.stepTrigger = true;
+		stepInput.boostDashTrigger = true;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, melee);
+
+		// これが通ってしまうと、キャンセルが成立していないフレームでも
+		// Locomotion 側だけステップに入れてしまい cancelFrom を書いた意味が無くなる
+		Check(!action.FilterCommand(stepInput).stepTrigger, "発生中はステップ入力が Locomotion へ届かない");
+		Check(!action.FilterCommand(stepInput).boostDashTrigger, "BD入力も届かない");
+
+		while (action.GetActionFrame() < n1->cancelFrom - 1) {
+			action.Update(idle, melee);
+		}
+		action.Update(stepInput, melee);
+		Check(!action.IsBusy(), "cancelFrom 以降はステップキャンセルできる");
+		Check(action.FilterCommand(stepInput).stepTrigger, "キャンセル成立後はステップ入力が通る");
+
+		// 動ける技（メイン射撃）の側は今までどおり素通しであること
+		ActionSystem shooting;
+		shooting.Initialize(table);
+		shooting.Update(pressShot, context);
+		Check(shooting.FilterCommand(stepInput).stepTrigger, "canMove の技はトリガーを伏せない");
+	}
+
+	// --- 23. 被弾で技が途切れたら、溜めた先行入力も消える ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressMelee, melee);
+		action.Update(pressMelee, melee); // 派生の先行入力を溜める
+
+		ActionSystem::Context hit = melee;
+		hit.isActionLocked = true;
+		action.Update(idle, hit);
+		Check(!action.IsBusy(), "被弾で技が中断される");
+
+		// 硬直が明けた後、押していないのに殴り始めないこと
+		for (int i = 0; i < 10; ++i) {
+			action.Update(idle, melee);
+		}
+		Check(!action.IsBusy(), "中断後に溜めていた入力で技が出ない");
 	}
 
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");

@@ -331,18 +331,28 @@ model_->ShowAllSubMeshes();                  // 全部戻す
 `Battle Debug → Player → Sub Meshes` にサブメッシュ名の一覧とチェックボックスが出ます。
 **実機で名前を確認しながら表示を試せる**ので、書き出した直後の確認はここが早いです。
 
-### 技データとの接続（M5で実装）
+### 技データとの接続（実装済み）
 
-技ごとに使う武器を JSON で宣言し、`Character` が
-「実行中の技の武器だけ表示、他は非表示、技が無ければ既定の武器」を適用する形にします。
+技ごとに使う武器を JSON で宣言すると、`Character` が
+「実行中の技の武器だけ表示、他は非表示、技が無ければ `defaultWeapon`」を適用します。
 
 ```json
-{ "name": "MainShot", "input": "shot",  "weapon": "Rifle", ... }
-{ "name": "MeleeN1",  "input": "melee", "weapon": "Saber", ... }
+{
+  "defaultWeapon": "Rifle",
+  "actions": [
+    { "name": "MainShot", "input": "shot",  "weapon": "Rifle", ... },
+    { "name": "MeleeN1",  "input": "melee", "weapon": "Saber", ... }
+  ]
+}
 ```
 
-格闘そのものが M5 なので、この配線は M5 で入れます。
-**素材側は先に作っておいて構いません。**
+**配線は済んでいるので、あとはモデルを差し替えるだけです。**
+`Character` は起動時に「技表に出てくる武器のうち、そのモデルが実際に持っているもの」だけを
+覚えます。`Saber` を書き出していない今のモデルでは一覧が空になり、持ち替えは何も起こりません
+（警告も出ません）。サーベルを含む `.glb` に差し替えた瞬間から効き始めます。
+
+差し替えたのに切り替わらないときは、`Battle Debug → Player → Sub Meshes` に
+`Saber` が並んでいるかを見てください。名前が違えば覚えられていません。
 
 ---
 

@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 |---|---|
 | `locomotion_test.cpp` | 移動状態、ブースト、慣性ジャンプ、被弾のけぞり、撃破と復帰 |
 | `status_test.cpp` | ダメージ補正、ダウン値、無敵、同フレーム多段ヒット制限 |
-| `action_test.cpp` | 発生・持続・硬直フレーム、弾数とリロード、キャンセル受付 |
+| `action_test.cpp` | 発生・持続・硬直フレーム、弾数とリロード、キャンセル受付、格闘の派生・近接判定・突進 |
 | `ai_test.cpp` | 攻撃トークンの配分、距離帯抽選、反応遅延、AI停止 |
 | `sweep_test.cpp` | 弾のすり抜け対策（線分判定）の妥当性 |
 | `anim_test.cpp` | クリップ読み込み、ループ／1回再生、壊れたファイルへの耐性 |

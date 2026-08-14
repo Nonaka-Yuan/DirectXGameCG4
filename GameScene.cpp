@@ -70,6 +70,10 @@ void GameScene::Initialize() {
 	bullets_.Initialize();
 	player_->SetBulletManager(&bullets_);
 
+	// 格闘の判定対象。中身は毎フレーム詰め直すが、入れ物は動かないので一度渡せば足りる。
+	// 敵にはまだ渡していない（M5では格闘は自機だけ）
+	player_->SetMeleeTargets(&hittables_);
+
 	aiDirector_.Initialize();
 
 	// 起動直後は敵を止めておく。自機の挙動を落ち着いて確認できるようにするため。
@@ -189,13 +193,13 @@ void GameScene::RefreshTargets() {
 
 	// 当たり判定は自機も含める。撃破済みは IsHittable が false を返すので、
 	// ここから外さなくても弾は素通りする
-	std::vector<IHittable*> hittables;
-	hittables.reserve(enemies_.size() + 1);
-	hittables.push_back(player_.get());
+	hittables_.clear();
+	hittables_.reserve(enemies_.size() + 1);
+	hittables_.push_back(player_.get());
 	for (auto& enemy : enemies_) {
-		hittables.push_back(enemy.get());
+		hittables_.push_back(enemy.get());
 	}
-	bullets_.SetTargets(hittables);
+	bullets_.SetTargets(hittables_);
 }
 
 void GameScene::ApplyLockOnToPlayer() {

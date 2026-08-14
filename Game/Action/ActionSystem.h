@@ -55,6 +55,15 @@ public:
 
 		/// <summary>撃った本人。自分の弾に当たらないようにするために弾へ渡します</summary>
 		const IHittable* owner = nullptr;
+
+		/// <summary>
+		/// 格闘の判定対象。nullptr なら格闘は誰にも当たりません。
+		/// </summary>
+		/// <remarks>
+		/// 弾と違って近接判定は撃った側が自分で解決するので、対象の一覧がここに要ります。
+		/// 撃破済みや無敵の相手は IsHittable が false を返すので、外しておく必要はありません。
+		/// </remarks>
+		const std::vector<IHittable*>* hittables = nullptr;
 	};
 
 	void Initialize(const ActionTable* table);
@@ -69,11 +78,32 @@ public:
 	/// </summary>
 	InputCommand FilterCommand(const InputCommand& command) const;
 
+	/// <summary>
+	/// このフレームに Locomotion へ渡す移動速度を取り出します。
+	/// </summary>
+	/// <remarks>
+	/// 格闘の突進です。false のフレームは何もせず、Locomotion の通常の移動に任せてください。
+	/// Update を呼んだ直後の値なので、毎フレーム引き直す必要があります。
+	/// </remarks>
+	/// <returns>突進中なら true。out に1フレーム分の移動量が入ります</returns>
+	bool GetAdvanceVelocity(MyMath::Vector3& out) const;
+
+	/// <summary>
+	/// 今持っているべき武器のサブメッシュ名。技中でない、または指定が無ければ空。
+	/// </summary>
+	const std::string& GetCurrentWeapon() const;
+
+	/// <summary>実行中の技。技中でなければ nullptr</summary>
+	const ActionData* GetCurrentAction() const;
+
 	Phase GetPhase() const { return phase_; }
 	bool IsBusy() const { return phase_ != Phase::None; }
 
 	/// <summary>技開始からの通算フレーム。入力を受けたフレームが1です。</summary>
 	int GetActionFrame() const { return actionFrame_; }
+
+	/// <summary>近接判定が当たった回数。検証とデバッグ表示用</summary>
+	int GetMeleeHitCount() const { return meleeHitCount_; }
 
 	/// <summary>指定の入力に対応する技の残弾。持っていない技は0を返します。</summary>
 	int GetAmmo(ActionInput input) const;
@@ -91,14 +121,40 @@ private:
 	/// <summary>技を1つ試します。</summary>
 	bool TryStartOne(ActionInput input, bool triggered);
 
-	/// <summary>現在の技をキャンセルできる入力が来ていれば技を終わらせ、true を返します。</summary>
+	/// <summary>
+	/// 技を差し替えます。呼んだフレームがその技の1フレーム目になります。
+	/// </summary>
+	void StartAction(int index);
+
+	/// <summary>ステップ・BDへのキャンセルが成立していれば技を終わらせ、true を返します。</summary>
 	bool TryCancel(const InputCommand& command);
+
+	/// <summary>別の技へのキャンセルが成立していれば差し替えて true を返します。</summary>
+	bool TryCancelIntoAction(const InputCommand& command);
+
+	/// <summary>格闘ボタンの先行入力を覚えます。</summary>
+	void BufferDerive(const InputCommand& command);
+
+	/// <summary>派生の受付が開いていれば次の段へ差し替えて true を返します。</summary>
+	bool TryDerive();
 
 	/// <summary>弾を発射します。</summary>
 	void FireBullet(const Context& context);
 
+	/// <summary>近接判定を1フレーム分解決します。1段につき1回しか当たりません。</summary>
+	void ResolveMeleeHit(const Context& context);
+
+	/// <summary>この技がこのフレームに要求する突進速度を求めます。</summary>
+	void UpdateAdvance(const Context& context);
+
 	/// <summary>弾数の自然回復を進めます。</summary>
 	void UpdateReload();
+
+	/// <summary>弾を1発消費します。撃てないなら false。ammoMax が0以下の技は無限。</summary>
+	bool ConsumeAmmo(int index);
+
+	/// <summary>その入力のボタンがこのフレームに押されたか。</summary>
+	static bool IsTriggered(ActionInput input, const InputCommand& command);
 
 	void ChangePhase(Phase next);
 
@@ -118,4 +174,24 @@ private:
 	std::vector<int> ammo_;
 	/// <summary>技ごとのリロード経過フレーム</summary>
 	std::vector<int> reloadTimers_;
+
+	/// <summary>
+	/// 派生の先行入力。受付が開く前に押した格闘ボタンをここに溜めます。
+	/// </summary>
+	/// <remarks>
+	/// 受付フレームちょうどに押すことを要求すると、連撃が目押しゲームになります。
+	/// 受付を過ぎたら捨てるので、次の技へ持ち越すことはありません。
+	/// </remarks>
+	bool pendingDerive_ = false;
+
+	/// <summary>今の段が既に当たったか。1段で何度も当たらないようにするため</summary>
+	bool hasHitThisAction_ = false;
+
+	/// <summary>このフレームに突進しているか</summary>
+	bool hasAdvance_ = false;
+	/// <summary>突進の1フレーム分の移動量</summary>
+	MyMath::Vector3 advanceVelocity_ = { 0.0f, 0.0f, 0.0f };
+
+	/// <summary>近接判定が当たった通算回数</summary>
+	int meleeHitCount_ = 0;
 };

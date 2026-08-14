@@ -34,8 +34,22 @@ public:
 
 	const ActionData& Get(size_t index) const { return actions_[index]; }
 
-	/// <summary>技のインデックスを引きます。無ければ -1。</summary>
+	/// <summary>
+	/// ボタンで出せる技のインデックスを引きます。無ければ -1。
+	/// </summary>
+	/// <remarks>
+	/// derivedOnly の技（格闘の2段目以降）は飛ばします。同じ input の技が
+	/// いくつ並んでいても、ボタンから出るのは1つだけです。
+	/// </remarks>
 	int IndexOf(ActionInput input) const;
+
+	/// <summary>技名でインデックスを引きます。無ければ -1。</summary>
+	int IndexOfName(const std::string& name) const;
+
+	/// <summary>
+	/// 技を出していないときに持っている武器のサブメッシュ名。空なら持ち替えない。
+	/// </summary>
+	const std::string& GetDefaultWeapon() const { return defaultWeapon_; }
 
 private:
 	/// <summary>JSONを読んで中身を構築します。失敗したら既定値を1つ入れます。</summary>
@@ -45,4 +59,7 @@ private:
 	void FillDefault();
 
 	std::vector<ActionData> actions_;
+
+	/// <summary>技中でないときの武器。JSONの "defaultWeapon"</summary>
+	std::string defaultWeapon_;
 };

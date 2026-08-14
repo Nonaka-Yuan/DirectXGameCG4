@@ -24,10 +24,12 @@ enum class ReloadType {
 };
 
 /// <summary>
-/// 技をキャンセルして出せる行動。
+/// 技をキャンセルして出せる移動行動。
 /// </summary>
 /// <remarks>
-/// M2時点で存在するのは移動系だけです。射撃→射撃や格闘派生はM4・M5で足します。
+/// ここに並ぶのは移動系だけです。「技→技」のキャンセル（射撃から格闘へ、など）は
+/// 機体ごとに増える一方なので enum では持てません。ActionData::cancelActions に
+/// 技名で書いてください。
 /// </remarks>
 enum class CancelTarget {
 	Step,
@@ -51,6 +53,46 @@ struct BulletSpec {
 };
 
 /// <summary>
+/// 格闘の当たり判定。
+/// </summary>
+/// <remarks>
+/// 弾を出さずに ActionSystem が直接判定します。持続フレームの間だけ機体の前に
+/// 球を置き、1段につき1回だけ当たります。
+///
+/// 弾（BulletManager）を流用しないのは、弾が自分で動いてしまうからです。
+/// 刀身の位置に判定を置きたいので、機体に貼り付いた球のほうが素直に合います。
+/// </remarks>
+struct MeleeSpec {
+	/// <summary>この技が近接判定を持つか。false なら代わりに弾を撃ちます</summary>
+	bool enabled = false;
+	/// <summary>判定の半径</summary>
+	float radius = 3.5f;
+	/// <summary>機体ローカルでの判定の中心。x:右 y:上 z:前</summary>
+	MyMath::Vector3 offset = { 0.0f, 4.0f, 4.5f };
+};
+
+/// <summary>
+/// 格闘の突進（誘導移動）。
+/// </summary>
+/// <remarks>
+/// ActionSystem がここから1フレーム分の速度を作り、Locomotion へ
+/// 「外部速度」として渡します。Locomotion 側は誰が何のために指示したのかを
+/// 知らないままなので、移動層と技層の分離は保たれます。
+///
+/// 速度は他の移動と同じく「1フレームあたりの距離」です（秒速で書かない）。
+/// </remarks>
+struct AdvanceSpec {
+	/// <summary>1フレームあたりの前進距離。0なら突進しない</summary>
+	float speed = 0.0f;
+	/// <summary>技開始から何フレーム目まで突進するか</summary>
+	int frames = 0;
+	/// <summary>この距離より遠い相手は追いかけない（正面へ空振りする）</summary>
+	float maxRange = 55.0f;
+	/// <summary>対象のこの距離より内側へは踏み込まない。0だと相手に重なります</summary>
+	float stopDistance = 5.0f;
+};
+
+/// <summary>
 /// 技1つ分のフレームデータ。
 /// </summary>
 /// <remarks>
@@ -61,6 +103,24 @@ struct BulletSpec {
 struct ActionData {
 	std::string name;
 	ActionInput input = ActionInput::Shot;
+
+	/// <summary>
+	/// 入力から直接は出せない技か。格闘の2段目以降がこれです。
+	/// </summary>
+	/// <remarks>
+	/// 同じ input を持つ技が複数あっても、ボタンで出るのは derivedOnly でない
+	/// 最初の1つだけになります（ActionTable::IndexOf がここを見ます）。
+	/// </remarks>
+	bool derivedOnly = false;
+
+	/// <summary>
+	/// この技を出している間に持たせる武器のサブメッシュ名。空なら持ち替えない。
+	/// </summary>
+	/// <remarks>
+	/// 名前は Blender のオブジェクト名です（`Rifle` / `Saber`）。
+	/// モデルにそのサブメッシュが無ければ何も起きません。
+	/// </remarks>
+	std::string weapon;
 
 	// --- フレーム ---
 	/// <summary>発生。入力から弾が出るまで</summary>
@@ -74,6 +134,7 @@ struct ActionData {
 	bool canMove = false;
 
 	// --- 弾数 ---
+	/// <summary>最大弾数。0以下なら弾数無限（格闘はこちら）</summary>
 	int ammoMax = 8;
 	/// <summary>1発戻るまで（Constant）／全弾戻るまで（Magazine）のフレーム数</summary>
 	int reloadFrames = 180;
@@ -82,10 +143,44 @@ struct ActionData {
 	// --- キャンセル ---
 	/// <summary>技開始から数えて、このフレーム以降キャンセル可能になる</summary>
 	int cancelFrom = 14;
-	/// <summary>キャンセルして出せる行動。空ならキャンセル不可</summary>
+	/// <summary>キャンセルして出せる移動行動。空ならキャンセル不可</summary>
 	std::vector<CancelTarget> cancelInto;
 
+	/// <summary>
+	/// キャンセルして出せる技の名前。射撃→格闘などはこちらに書きます。
+	/// </summary>
+	/// <remarks>
+	/// 受け付けるボタンは、書いた技自身の input から決まります。
+	/// cancelFrom は cancelInto と共通です。
+	/// </remarks>
+	std::vector<std::string> cancelActions;
+
+	// --- 派生（格闘の多段） ---
+
+	/// <summary>
+	/// 派生先の技名。空なら派生しない。
+	/// </summary>
+	/// <remarks>
+	/// 派生とキャンセルは別物です。キャンセルが「今の技を捨てて別の技を出す」のに対し、
+	/// 派生は同じ連撃の続きなので、受付フレームを技ごとに持ちます。
+	/// </remarks>
+	std::string next;
+
+	/// <summary>派生が成立し始めるフレーム（技開始から数える）</summary>
+	int deriveFrom = 0;
+
+	/// <summary>
+	/// 派生を受け付ける最後のフレーム。これを過ぎたら先行入力も捨てます。
+	/// </summary>
+	/// <remarks>
+	/// 受付より前に押した入力は溜めておいて、窓が開いた瞬間に出します
+	/// （先行入力）。押しっぱなしを要求すると連撃がボタン連打ゲームになるためです。
+	/// </remarks>
+	int deriveUntil = 0;
+
 	BulletSpec bullet;
+	MeleeSpec melee;
+	AdvanceSpec advance;
 
 	// --- 被弾側に与えるもの ---
 	float damage = 75.0f;

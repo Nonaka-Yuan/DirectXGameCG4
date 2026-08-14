@@ -7,6 +7,7 @@
 #include "Status.h"
 #include <memory>
 #include <string>
+#include <vector>
 
 /// <summary>
 /// 戦闘に参加する機体（自機・敵機の共通クラス）。
@@ -78,6 +79,15 @@ public:
 	void SetBulletManager(IBulletSpawner* bullets) { bullets_ = bullets; }
 
 	/// <summary>
+	/// 格闘の判定対象の一覧を設定します。設定しない機体の格闘は当たりません。
+	/// </summary>
+	/// <remarks>
+	/// 弾と違って近接判定は撃った側が自分で解決するので、対象を知る必要があります。
+	/// 参照だけを持つので、指す実体が生きているあいだ有効にしておいてください。
+	/// </remarks>
+	void SetMeleeTargets(const std::vector<IHittable*>* targets) { meleeTargets_ = targets; }
+
+	/// <summary>
 	/// 射撃の狙い先と、誘導してよい距離内かを設定します。
 	/// </summary>
 	/// <remarks>
@@ -89,14 +99,32 @@ public:
 	}
 
 private:
+	/// <summary>
+	/// 技表に出てくる武器のうち、このモデルが持っているものを weaponNames_ に集めます。
+	/// </summary>
+	void CollectWeaponNames(const ActionTable& table);
+
+	/// <summary>
+	/// 武器のサブメッシュを出し分けます。変わったフレームだけ実際に触ります。
+	/// </summary>
+	void ApplyWeapon(const std::string& weapon);
+
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
 	Status status_;
 
 	IBulletSpawner* bullets_ = nullptr;
+	const std::vector<IHittable*>* meleeTargets_ = nullptr;
 	const Character* aimTarget_ = nullptr;
 	bool isRedLock_ = false;
+
+	/// <summary>技表が使う武器のうち、このモデルが実際に持っているサブメッシュ名</summary>
+	std::vector<std::string> weaponNames_;
+	/// <summary>技を出していないときに持つ武器</summary>
+	std::string defaultWeapon_;
+	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>
+	std::string currentWeapon_;
 
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;

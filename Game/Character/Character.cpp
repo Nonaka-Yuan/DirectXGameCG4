@@ -20,7 +20,16 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	status_.Initialize();
 
 	// 技表は機体ごとに1つをキャッシュから借りる。フレームデータは体数によらず同一
-	action_.Initialize(ActionTable::Acquire(modelName));
+	const ActionTable* table = ActionTable::Acquire(modelName);
+	action_.Initialize(table);
+
+	// 技表に出てくる武器のうち、このモデルが実際に持っているものだけ覚える。
+	// サーベルを書き出していないモデルでは一覧が空になり、持ち替えは何も起きない
+	defaultWeapon_ = table->GetDefaultWeapon();
+	CollectWeaponNames(*table);
+
+	// 開幕の見た目を既定の武器に合わせる。currentWeapon_ は空なので必ず一度は通る
+	ApplyWeapon(defaultWeapon_);
 
 	// TODO(M4): Locomotion::State と ActionSystem::Phase ごとに再生クリップを
 	// 切り替える対応表をここに置く。アニメーションはあくまで「状態の結果を見せるだけ」で、
@@ -40,6 +49,7 @@ void Character::Update(const Camera& camera) {
 	context.position = locomotion_.GetPosition();
 	context.facingYaw = locomotion_.GetFacingYaw();
 	context.bullets = bullets_;
+	context.hittables = meleeTargets_;
 	context.target = aimTarget_;
 	context.isRedLock = isRedLock_;
 	context.isActionLocked = locomotion_.IsActionLocked();
@@ -48,7 +58,19 @@ void Character::Update(const Camera& camera) {
 	// Action層を先に回す。硬直中の移動禁止もキャンセル成立も、
 	// この後 Locomotion に渡す入力の形だけで表現される
 	action_.Update(command, context);
+
+	// 格闘の突進。技が要求したフレームだけ、この1フレームの速度を差し替える。
+	// Locomotion は指示の出どころを知らないので、移動層と技層の分離は保たれる
+	Vector3 advance;
+	if (action_.GetAdvanceVelocity(advance)) {
+		locomotion_.SetExternalVelocity(advance);
+	}
+
 	locomotion_.Update(action_.FilterCommand(command));
+
+	// 技が要求する武器へ持ち替える。技中でなければ既定の武器に戻る
+	const std::string& weapon = action_.GetCurrentWeapon();
+	ApplyWeapon(weapon.empty() ? defaultWeapon_ : weapon);
 
 	// 起き上がった瞬間だけ無敵を張る。
 	// 1v多数では、ここが起き攻めから抜ける唯一の逃げ道になる
@@ -98,6 +120,48 @@ void Character::ApplyHit(const HitInfo& hit) {
 		result.causedDown ? HitReaction::Down : HitReaction::Stagger,
 		hit.direction,
 		result.causedDefeat);
+}
+
+void Character::CollectWeaponNames(const ActionTable& table) {
+	weaponNames_.clear();
+	if (!model_) {
+		return;
+	}
+
+	auto add = [this](const std::string& name) {
+		if (name.empty()) {
+			return;
+		}
+		// モデルが持っていない武器は覚えない。書き出していないサーベルを毎回
+		// 探しに行って警告を積み上げても意味がないため
+		if (model_->FindSubMeshIndex(name) < 0) {
+			return;
+		}
+		for (const std::string& known : weaponNames_) {
+			if (known == name) {
+				return;
+			}
+		}
+		weaponNames_.push_back(name);
+	};
+
+	add(table.GetDefaultWeapon());
+	for (size_t i = 0; i < table.GetCount(); ++i) {
+		add(table.Get(i).weapon);
+	}
+}
+
+void Character::ApplyWeapon(const std::string& weapon) {
+	if (weapon == currentWeapon_) {
+		return;
+	}
+	currentWeapon_ = weapon;
+
+	// 技表に出てくる武器を全部隠してから、要求されたものだけ出す。
+	// 該当のサブメッシュが無いモデルでは一覧が空なので、ここは素通りになる
+	for (const std::string& name : weaponNames_) {
+		model_->SetSubMeshVisible(name, name == weapon);
+	}
 }
 
 Vector3 Character::GetCenterPosition() const {

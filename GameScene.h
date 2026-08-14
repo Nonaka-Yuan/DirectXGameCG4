@@ -79,6 +79,16 @@ private:
 	// 弾は全機体で1つのプールを共有する。M4で敵が撃ち始めても同じものを差すだけ
 	BulletManager bullets_;
 
+	/// <summary>
+	/// 当たり判定の対象。弾にも格闘にも同じものを使います。
+	/// </summary>
+	/// <remarks>
+	/// 格闘は判定を撃った側が自分で解決するので、Character がここを参照します。
+	/// 中身は毎フレーム詰め直しますが、入れ物自体を作り直さないでください
+	/// （参照を渡してあるので、別の vector に差し替えると宙に浮きます）。
+	/// </remarks>
+	std::vector<IHittable*> hittables_;
+
 	// スカイドーム
 	std::unique_ptr<SkyDome> skyDome_;
 	std::unique_ptr<EwanEngine::Model> skyDomeModel_; // スカイドーム用のモデル
