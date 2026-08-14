@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "OO_run",
   "defaultWeapon": "Rifle",
   "actions": [
@@ -37,7 +37,7 @@
       "cancelFrom": 17,
       "cancelInto": ["Step", "BoostDash"],
       "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
-      "advance": { "speed": 0.85, "frames": 16, "maxRange": 55.0, "stopDistance": 5.0 },
+      "advance": { "speed": 0.85, "frames": 16, "maxRange": 55.0, "stopDistance": 3.0 },
       "next": "MeleeN2",
       "deriveFrom": 17,
       "deriveUntil": 44,
@@ -57,7 +57,7 @@
       "cancelFrom": 13,
       "cancelInto": ["Step", "BoostDash"],
       "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
-      "advance": { "speed": 0.60, "frames": 12, "maxRange": 40.0, "stopDistance": 5.0 },
+      "advance": { "speed": 0.60, "frames": 12, "maxRange": 40.0, "stopDistance": 3.0 },
       "next": "MeleeN3",
       "deriveFrom": 13,
       "deriveUntil": 42,
@@ -77,7 +77,7 @@
       "cancelFrom": 17,
       "cancelInto": ["Step", "BoostDash"],
       "melee": { "radius": 4.0, "offset": [0.0, 4.0, 5.0] },
-      "advance": { "speed": 0.70, "frames": 16, "maxRange": 40.0, "stopDistance": 5.0 },
+      "advance": { "speed": 0.70, "frames": 16, "maxRange": 40.0, "stopDistance": 3.0 },
       "damage": 95,
       "downValue": 3.0,
       "causesDown": true

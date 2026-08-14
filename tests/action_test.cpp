@@ -464,25 +464,82 @@ int main() {
 	// --- 18. 突進 ---
 	{
 		MyMath::Vector3 velocity{};
+		HitRecorder distant;
+		distant.position = { 0.0f, 5.0f, 25.0f }; // 突進が要る距離
+		std::vector<IHittable*> distantTargets = { &distant };
+
+		ActionSystem::Context approach = melee;
+		approach.hittables = &distantTargets;
+		approach.target = &distant;
+
 		ActionSystem action;
 		action.Initialize(table);
 
-		action.Update(pressMelee, melee);
+		action.Update(pressMelee, approach);
 		Check(action.GetAdvanceVelocity(velocity), "格闘の出だしは突進する");
 		Check(velocity.z > 0.0f, "対象のいる方向へ進む");
 		Check(MyMath::Length(velocity) <= n1->advance.speed + 0.0001f,
 			"1フレームの移動量は advance.speed を超えない");
 
 		while (action.GetActionFrame() < n1->advance.frames) {
-			action.Update(idle, melee);
+			action.Update(idle, approach);
 		}
 		Check(action.GetAdvanceVelocity(velocity), "advance.frames までは突進が続く");
 
-		action.Update(idle, melee);
+		action.Update(idle, approach);
 		Check(!action.GetAdvanceVelocity(velocity), "advance.frames を過ぎたら突進しない");
 	}
 
-	// --- 19. 近すぎる相手には踏み込まない ---
+	// --- 19. 高さの違う相手には上下にも進む ---
+	{
+		MyMath::Vector3 velocity{};
+		HitRecorder grounded;
+		grounded.position = { 0.0f, 5.0f, 25.0f }; // 地上に立っている相手の中心
+		std::vector<IHittable*> groundTargets = { &grounded };
+
+		// 浮いたまま格闘を振ったとき、水平にしか進まないと相手の頭上を素通りする
+		ActionSystem::Context airborne = melee;
+		airborne.hittables = &groundTargets;
+		airborne.target = &grounded;
+		airborne.position = { 0.0f, 30.0f, 0.0f };
+
+		ActionSystem falling;
+		falling.Initialize(table);
+		falling.Update(pressMelee, airborne);
+		Check(falling.GetAdvanceVelocity(velocity), "浮いていても突進する");
+		Check(velocity.y < 0.0f, "地上の相手へ向かって降りていく");
+		Check(velocity.z > 0.0f, "同時に前へも詰める");
+
+		// 逆に相手が上にいるなら上がっていくこと
+		HitRecorder above;
+		above.position = { 0.0f, 40.0f, 25.0f };
+		std::vector<IHittable*> aboveTargets = { &above };
+
+		ActionSystem::Context lookingUp = melee;
+		lookingUp.hittables = &aboveTargets;
+		lookingUp.target = &above;
+
+		ActionSystem rising;
+		rising.Initialize(table);
+		rising.Update(pressMelee, lookingUp);
+		Check(rising.GetAdvanceVelocity(velocity), "上にいる相手へも突進する");
+		Check(velocity.y > 0.0f, "浮いている相手へ向かって上がっていく");
+	}
+
+	// --- 20. 突進が止まる位置まで詰めれば判定が届く ---
+	{
+		// stopDistance が melee.radius + 相手の半径 より大きいと、突進が止まった位置に
+		// 判定が届かず永久に当たらなくなる。JSONの値がその関係を守っているか見る
+		const float targetRadius = 3.0f; // HitRecorder の当たり判定半径
+		Check(n1->advance.stopDistance < n1->melee.radius + targetRadius,
+			"MeleeN1 は突進が止まる位置で判定が届く");
+		Check(n2->advance.stopDistance < n2->melee.radius + targetRadius,
+			"MeleeN2 は突進が止まる位置で判定が届く");
+		Check(n3->advance.stopDistance < n3->melee.radius + targetRadius,
+			"MeleeN3 は突進が止まる位置で判定が届く");
+	}
+
+	// --- 21. 近すぎる相手には踏み込まない ---
 	{
 		MyMath::Vector3 velocity{};
 		HitRecorder close;
@@ -501,7 +558,7 @@ int main() {
 		Check(MyMath::Length(velocity) == 0.0f, "stopDistance より内側へは踏み込まない");
 	}
 
-	// --- 20. 遠すぎる相手は追いかけない ---
+	// --- 22. 遠すぎる相手は追いかけない ---
 	{
 		MyMath::Vector3 velocity{};
 		HitRecorder distant;
@@ -523,7 +580,7 @@ int main() {
 		Check(velocity.z < 0.5f, "遠い相手の方向へは曲がらない");
 	}
 
-	// --- 21. 射撃から格闘へキャンセルできる ---
+	// --- 23. 射撃から格闘へキャンセルできる ---
 	{
 		// cancelFrom の手前では通らない
 		ActionSystem early;
@@ -546,7 +603,7 @@ int main() {
 		Check(late.GetActionFrame() == 1, "キャンセル先も1フレーム目から始まる");
 	}
 
-	// --- 22. 動けない技はステップのトリガーも伏せる ---
+	// --- 24. 動けない技はステップのトリガーも伏せる ---
 	{
 		InputCommand stepInput;
 		stepInput.stepTrigger = true;
@@ -575,7 +632,7 @@ int main() {
 		Check(shooting.FilterCommand(stepInput).stepTrigger, "canMove の技はトリガーを伏せない");
 	}
 
-	// --- 23. 被弾で技が途切れたら、溜めた先行入力も消える ---
+	// --- 25. 被弾で技が途切れたら、溜めた先行入力も消える ---
 	{
 		ActionSystem action;
 		action.Initialize(table);

@@ -11,6 +11,17 @@ using namespace MyMath;
 namespace {
 	/// <summary>正規化してよいか判断するための、これ未満は0とみなす長さ</summary>
 	constexpr float kDirectionEpsilon = 0.0001f;
+
+	/// <summary>機体ローカルのオフセットを機体の向きで回して、ワールド座標にします。</summary>
+	Vector3 ToWorld(const Vector3& position, float facingYaw, const Vector3& offset) {
+		float sinYaw = std::sin(facingYaw);
+		float cosYaw = std::cos(facingYaw);
+		return {
+			position.x + offset.x * cosYaw + offset.z * sinYaw,
+			position.y + offset.y,
+			position.z - offset.x * sinYaw + offset.z * cosYaw,
+		};
+	}
 }
 
 void ActionSystem::Initialize(const ActionTable* table) {
@@ -372,14 +383,8 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 		return;
 	}
 
-	// 判定の中心。機体ローカルのオフセットを機体の向きで回してから足す
-	float sinYaw = std::sin(context.facingYaw);
-	float cosYaw = std::cos(context.facingYaw);
-	const Vector3& offset = action.melee.offset;
-	Vector3 center = context.position;
-	center.x += offset.x * cosYaw + offset.z * sinYaw;
-	center.y += offset.y;
-	center.z += -offset.x * sinYaw + offset.z * cosYaw;
+	// 判定の中心。突進が目指す点でもある（UpdateAdvance と同じ点を使う）
+	Vector3 center = ToWorld(context.position, context.facingYaw, action.melee.offset);
 
 	for (IHittable* target : *context.hittables) {
 		if (!target || target == context.owner || !target->IsHittable()) {
@@ -400,7 +405,7 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 		Vector3 direction = { diff.x, 0.0f, diff.z };
 		hit.direction = (Length(direction) > kDirectionEpsilon)
 			? Normalize(direction)
-			: Vector3{ sinYaw, 0.0f, cosYaw };
+			: Vector3{ std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
 
 		target->ApplyHit(hit);
 
@@ -429,30 +434,34 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 	advanceVelocity_ = { 0.0f, 0.0f, 0.0f };
 
 	// 追う相手がいなければ正面へ。ロックを外して振ったときの空振りがこれ
-	Vector3 direction = { std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
-
-	if (context.target) {
-		Vector3 toTarget = context.target->GetCenterPosition() - context.position;
-		toTarget.y = 0.0f;
-		float distance = Length(toTarget);
-
-		if (distance > advance.maxRange) {
-			// 遠すぎる相手は追わない。「近づかないと当たらない」を成立させるための線引きで、
-			// ここを外すと画面端からでも吸い付いてしまう
-		} else if (distance <= advance.stopDistance) {
-			// もう届いている。踏み込みを止めて相手に重ならないようにする
-			return;
-		} else {
-			direction = Normalize(toTarget);
-
-			// 行き過ぎて相手の裏に出ないよう、残りの距離で頭打ちにする
-			float step = (std::min)(advance.speed, distance - advance.stopDistance);
-			advanceVelocity_ = direction * step;
-			return;
-		}
+	Vector3 forward = { std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
+	if (!context.target) {
+		advanceVelocity_ = forward * advance.speed;
+		return;
 	}
 
-	advanceVelocity_ = direction * advance.speed;
+	// 目指すのは「刃が届く位置」で、機体の足元ではありません。近接判定と同じ点から
+	// 測ることで、高さの違いがそのまま突進の向きに乗ります。
+	// ここを水平に潰すと、浮いたまま相手の頭上を素通りして空振りします
+	Vector3 blade = ToWorld(context.position, context.facingYaw, action.melee.offset);
+	Vector3 toTarget = context.target->GetCenterPosition() - blade;
+	float distance = Length(toTarget);
+
+	// 遠すぎる相手は追わない。「近づかないと当たらない」を成立させるための線引きで、
+	// ここを外すと画面端からでも吸い付いてしまう
+	if (distance > advance.maxRange) {
+		advanceVelocity_ = forward * advance.speed;
+		return;
+	}
+
+	// もう届いている。踏み込みを止めて相手に重ならないようにする
+	if (distance <= advance.stopDistance || distance <= kDirectionEpsilon) {
+		return;
+	}
+
+	// 行き過ぎて相手の裏に出ないよう、残りの距離で頭打ちにする
+	float step = (std::min)(advance.speed, distance - advance.stopDistance);
+	advanceVelocity_ = Normalize(toTarget) * step;
 }
 
 void ActionSystem::UpdateReload() {
