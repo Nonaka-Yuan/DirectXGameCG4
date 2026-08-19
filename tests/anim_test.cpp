@@ -8,6 +8,10 @@ using namespace EwanEngine;
 
 static int g_failed = 0;
 
+// 検証に使う機体。差し替えたら GameScene.h の kMobileSuitModelName と合わせること
+static const char* kModelDir = "resources/OO_Frame";
+static const char* kModelFile = "OO_Frame.glb";
+
 static void Check(bool ok, const char* what) {
 	std::printf("%s  %s\n", ok ? "[ ok ]" : "[FAIL]", what);
 	if (!ok) { ++g_failed; }
@@ -30,9 +34,16 @@ static float Advance(float time, float duration, bool loop, bool& finished) {
 }
 
 int main() {
+	// 素材が置かれていないと以降の検証が全部意味を失う。
+	// nullptr のまま先へ進むと落ちるので、失敗として報告して抜ける
+	if (Animatior::Acquire(kModelDir, kModelFile) == nullptr) {
+		Check(false, "model file not found (see kModelDir/kModelFile)");
+		return 1;
+	}
+
 	// --- 手持ちの素材に何が入っているかを出す ---
 	const char* files[][2] = {
-		{ "resources/OO_run", "OO_run.glb" },
+		{ kModelDir, kModelFile },
 		{ "resources/OO",     "OO.glb" },
 	};
 
@@ -48,7 +59,7 @@ int main() {
 
 	// --- 1. 名前を省略すると先頭のクリップが返る ---
 	{
-		const Animation* first = Animatior::Acquire("resources/OO_run", "OO_run.glb");
+		const Animation* first = Animatior::Acquire(kModelDir, kModelFile);
 		Check(first != nullptr, "名前を省略しても取得できる");
 		Check(first && first->duration > 0.0f, "尺が読めている");
 		Check(first && !first->nodeAnimations.empty(), "ボーンのキー列が入っている");
@@ -56,16 +67,16 @@ int main() {
 
 	// --- 2. 名前を指定して取れる ---
 	{
-		const AnimationSet& set = Animatior::AcquireSet("resources/OO_run", "OO_run.glb");
+		const AnimationSet& set = Animatior::AcquireSet(kModelDir, kModelFile);
 		const std::string& name = set.begin()->first;
 
-		const Animation* byName = Animatior::Acquire("resources/OO_run", "OO_run.glb", name);
+		const Animation* byName = Animatior::Acquire(kModelDir, kModelFile, name);
 		Check(byName == &set.begin()->second, "クリップ名で同じ実体が引ける");
 	}
 
 	// --- 3. 無い名前を指定したら nullptr（呼び出し側が今の再生を続けられる） ---
 	{
-		const Animation* missing = Animatior::Acquire("resources/OO_run", "OO_run.glb", "__no_such_clip__");
+		const Animation* missing = Animatior::Acquire(kModelDir, kModelFile, "__no_such_clip__");
 		Check(missing == nullptr, "存在しないクリップ名は nullptr が返る");
 	}
 
@@ -83,14 +94,14 @@ int main() {
 
 	// --- 4. 同じファイルは一度しかパースされない ---
 	{
-		const AnimationSet& a = Animatior::AcquireSet("resources/OO_run", "OO_run.glb");
-		const AnimationSet& b = Animatior::AcquireSet("resources/OO_run", "OO_run.glb");
+		const AnimationSet& a = Animatior::AcquireSet(kModelDir, kModelFile);
+		const AnimationSet& b = Animatior::AcquireSet(kModelDir, kModelFile);
 		Check(&a == &b, "2回目以降はキャッシュから同じ実体が返る");
 	}
 
 	// --- 5. ループ再生は尺を超えたら頭へ戻る ---
 	{
-		const Animation* clip = Animatior::Acquire("resources/OO_run", "OO_run.glb");
+		const Animation* clip = Animatior::Acquire(kModelDir, kModelFile);
 		float time = 0.0f;
 		bool finished = false;
 
@@ -104,7 +115,7 @@ int main() {
 
 	// --- 6. Once 再生は末尾で止まる ---
 	{
-		const Animation* clip = Animatior::Acquire("resources/OO_run", "OO_run.glb");
+		const Animation* clip = Animatior::Acquire(kModelDir, kModelFile);
 		float time = 0.0f;
 		bool finished = false;
 
@@ -124,7 +135,7 @@ int main() {
 
 	// --- 7. 姿勢が時間で実際に変化すること（末尾で止める処理に意味があるかの確認） ---
 	{
-		const Animation* clip = Animatior::Acquire("resources/OO_run", "OO_run.glb");
+		const Animation* clip = Animatior::Acquire(kModelDir, kModelFile);
 
 		// ボーンの多くは回転しか持たないので、全ノードを走査してどれかが動いていれば良しとする
 		int movingNodes = 0;

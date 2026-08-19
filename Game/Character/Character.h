@@ -109,6 +109,33 @@ private:
 	/// </summary>
 	void ApplyWeapon(const std::string& weapon);
 
+	/// <summary>
+	/// このモデルが持っているクリップ名を集めます（Initialize で1回だけ）。
+	/// </summary>
+	/// <remarks>
+	/// 書き出していないクリップを PlayAnimation に渡すと、見つからない警告が
+	/// 毎フレーム出力ウィンドウに積まれます。手前で弾くために覚えておきます。
+	/// </remarks>
+	void CollectClipNames();
+
+	/// <summary>このモデルがそのクリップを持っているか。</summary>
+	bool HasClip(const std::string& clipName) const;
+
+	/// <summary>
+	/// 移動状態と技から再生クリップを決めて反映します。
+	/// </summary>
+	/// <remarks>
+	/// アニメーションは「状態の結果を見せるだけ」です。
+	/// 硬直やキャンセル可否の判断にクリップの再生位置を使わないでください。
+	/// 逆流させるとゲームを起動せずにロジックを検証できなくなります。
+	/// </remarks>
+	void UpdateAnimation();
+
+	/// <summary>
+	/// 踏み出した瞬間のステップの向きを、前後左右の4クリップに振り分けます。
+	/// </summary>
+	void UpdateStepClip();
+
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
@@ -125,6 +152,18 @@ private:
 	std::string defaultWeapon_;
 	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>
 	std::string currentWeapon_;
+
+	/// <summary>アニメーションを読むファイル。PlayAnimation へ毎フレーム渡す</summary>
+	std::string animationDirectory_;
+	std::string animationFile_;
+	/// <summary>このモデルが実際に持っているクリップ名</summary>
+	std::vector<std::string> clipNames_;
+	/// <summary>今流しているクリップ名。入り直しの検出に使う</summary>
+	std::string currentClip_;
+	/// <summary>ステップ中に流すクリップ。踏み出した瞬間に決めて、そのステップ中は変えない</summary>
+	std::string stepClip_ = "Step_F";
+	/// <summary>前フレームの向き。ステップの方向分けは踏み出す前の向きを基準にする</summary>
+	float previousFacingYaw_ = 0.0f;
 
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;

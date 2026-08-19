@@ -80,7 +80,7 @@ int main() {
 	}
 
 	// ================= AIBehaviorTable =================
-	const AIBehaviorTable* table = AIBehaviorTable::Acquire("OO_run");
+	const AIBehaviorTable* table = AIBehaviorTable::Acquire("OO_Frame");
 	std::printf("\nzones: %zu\n", table->GetZoneCount());
 	for (size_t i = 0; i < table->GetZoneCount(); ++i) {
 		const AIZone& zone = table->GetZone(i);

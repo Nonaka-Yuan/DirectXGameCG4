@@ -114,6 +114,14 @@ public:
 	// --- 状態の取得 ---
 	const MyMath::Vector3& GetPosition() const { return position_; }
 	const MyMath::Vector3& GetVelocity() const { return velocity_; }
+
+	/// <summary>ステップ・BDで固定した進行方向（正規化済み）。</summary>
+	/// <remarks>
+	/// ステップ中は機体がこの向きへ向き直るので、モーションの方向分け（前後左右）は
+	/// 「踏み出す前の facingYaw」とこの向きの差で判定してください。
+	/// 踏み出した後の向きで測ると、向き直りが進んだぶんだけ分類がぶれます。
+	/// </remarks>
+	const MyMath::Vector3& GetLockedDirection() const { return lockedDirection_; }
 	float GetFacingYaw() const { return facingYaw_; }
 	State GetState() const { return state_; }
 	int GetStateFrame() const { return stateFrame_; }

@@ -1,8 +1,22 @@
 #include "Character.h"
 #include <cassert>
+#include <cmath>
 
 using namespace EwanEngine;
 using namespace MyMath;
+
+namespace {
+	constexpr float kPi = 3.14159265358979323846f;
+
+	/// <summary>
+	/// 地上でこの速度を超えていたら走りのクリップに切り替えます。
+	/// </summary>
+	/// <remarks>
+	/// 入力ではなく実際の速度で見ています。歩き出しと止まり際が
+	/// 慣性（groundFriction）のぶんだけ自然に前後します。
+	/// </remarks>
+	constexpr float kGroundMoveSpeed = 0.05f;
+}
 
 void Character::Initialize(const std::string& modelName, IController* controller, const Vector3& position) {
 	assert(controller);
@@ -31,10 +45,14 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	// 開幕の見た目を既定の武器に合わせる。currentWeapon_ は空なので必ず一度は通る
 	ApplyWeapon(defaultWeapon_);
 
-	// TODO(M4): Locomotion::State と ActionSystem::Phase ごとに再生クリップを
-	// 切り替える対応表をここに置く。アニメーションはあくまで「状態の結果を見せるだけ」で、
-	// 硬直やキャンセル可否の判断には絶対に使わないこと。
-	model_->PlayAnimation("resources/" + modelName, modelName + ".glb");
+	// アニメーションは「状態の結果を見せるだけ」。
+	// 硬直やキャンセル可否の判断に、再生位置やクリップ名を使わないこと
+	animationDirectory_ = "resources/" + modelName;
+	animationFile_ = modelName + ".glb";
+	CollectClipNames();
+
+	previousFacingYaw_ = locomotion_.GetFacingYaw();
+	UpdateAnimation();
 }
 
 void Character::Update(const Camera& camera) {
@@ -66,7 +84,11 @@ void Character::Update(const Camera& camera) {
 		locomotion_.SetExternalVelocity(advance);
 	}
 
+	// ステップの方向分けは踏み出す前の向きを基準にするので、
+	// Locomotion を回して向き直りが始まる前に控えておく
+	previousFacingYaw_ = locomotion_.GetFacingYaw();
 	locomotion_.Update(action_.FilterCommand(command));
+	UpdateStepClip();
 
 	// 技が要求する武器へ持ち替える。技中でなければ既定の武器に戻る
 	const std::string& weapon = action_.GetCurrentWeapon();
@@ -84,6 +106,7 @@ void Character::Update(const Camera& camera) {
 	worldTransform_.TransferMatrix();
 
 	if (model_) {
+		UpdateAnimation();
 		model_->Update(worldTransform_, camera);
 	}
 }
@@ -170,6 +193,110 @@ Vector3 Character::GetCenterPosition() const {
 	return position;
 }
 
+void Character::CollectClipNames() {
+	clipNames_.clear();
+
+	// パース結果はファイル単位でキャッシュされるので、ここで読んでも余分なコストは無い
+	const EwanEngine::AnimationSet& clips =
+		EwanEngine::Animatior::AcquireSet(animationDirectory_, animationFile_);
+	for (const auto& clip : clips) {
+		clipNames_.push_back(clip.first);
+	}
+}
+
+bool Character::HasClip(const std::string& clipName) const {
+	for (const std::string& known : clipNames_) {
+		if (known == clipName) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void Character::UpdateStepClip() {
+	// 踏み出した瞬間にだけ決める。ステップ中に測り直すと、進行方向へ向き直っていくぶん
+	// 角度が変わって、1回のステップの途中でクリップが入れ替わってしまう
+	if (locomotion_.GetState() != Locomotion::State::Step || locomotion_.GetStateFrame() != 0) {
+		return;
+	}
+
+	const Vector3& direction = locomotion_.GetLockedDirection();
+	float relative = std::atan2(direction.x, direction.z) - previousFacingYaw_;
+	while (relative > kPi) { relative -= kPi * 2.0f; }
+	while (relative < -kPi) { relative += kPi * 2.0f; }
+
+	float absolute = std::abs(relative);
+	if (absolute <= kPi * 0.25f) {
+		stepClip_ = "Step_F";
+	} else if (absolute >= kPi * 0.75f) {
+		stepClip_ = "Step_B";
+	} else {
+		// yaw は +X 側へ増えるので、正なら機体から見て右
+		stepClip_ = (relative > 0.0f) ? "Step_R" : "Step_L";
+	}
+}
+
+void Character::UpdateAnimation() {
+	if (!model_) {
+		return;
+	}
+
+	std::string clip = "Idle";
+	Model::AnimationPlayback playback = Model::AnimationPlayback::Loop;
+
+	// 待機からの遷移を含むクリップは Once にする。
+	// 末尾で止まって最後の姿勢を保持するので、その状態が続くあいだ姿勢が維持される
+	switch (locomotion_.GetState()) {
+	case Locomotion::State::Ground:
+	{
+		const Vector3& velocity = locomotion_.GetVelocity();
+		bool moving = std::abs(velocity.x) > kGroundMoveSpeed || std::abs(velocity.z) > kGroundMoveSpeed;
+		clip = moving ? "Run" : "Idle";
+		break;
+	}
+	case Locomotion::State::Rise:      clip = "Boost";     playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::BoostDash: clip = "BoostDash"; playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Step:      clip = stepClip_;   playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Fall:      clip = "Fall";      playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Landing:   clip = "Landing";   playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Overheat:  clip = "Overheat";  playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Stagger:   clip = "Stagger";   playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::Down:      clip = "Down";      playback = Model::AnimationPlayback::Once; break;
+	case Locomotion::State::StandUp:   clip = "StandUp";   playback = Model::AnimationPlayback::Once; break;
+	// 撃破専用のモーションはまだ無いので、倒れた姿勢で止まるダウンを流用する
+	case Locomotion::State::Defeated:  clip = "Down";      playback = Model::AnimationPlayback::Once; break;
+	}
+
+	// 技中はその技名のクリップを出す。JSONの技名がそのままクリップ名になる。
+	// 被弾でのけぞっているあいだは技が中断されているので、よろけ・ダウン側を優先する
+	bool actionJustStarted = false;
+	if (!locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
+		if (const ActionData* current = action_.GetCurrentAction()) {
+			if (HasClip(current->name)) {
+				clip = current->name;
+				playback = Model::AnimationPlayback::Once;
+				actionJustStarted = (action_.GetActionFrame() == 1);
+			}
+		}
+	}
+
+	// 書き出していないクリップは要求しない。要求すると警告が毎フレーム積まれるうえ、
+	// どのみち今の姿勢が続くだけなので、ここで黙って据え置く
+	if (!HasClip(clip)) {
+		return;
+	}
+
+	// PlayAnimation はクリップも再生方法も同じなら何もしない。
+	// 同じ状態へ入り直したとき（よろけ中の再被弾など）はここで明示的に巻き戻す
+	bool sameClip = (clip == currentClip_);
+	model_->PlayAnimation(animationDirectory_, animationFile_, clip, playback);
+	if (sameClip && (locomotion_.GetStateFrame() == 0 || actionJustStarted)) {
+		model_->RestartAnimation();
+	}
+
+	currentClip_ = clip;
+}
+
 void Character::DrawImGui(const char* label) {
 #ifdef _DEBUG
 	if (ImGui::CollapsingHeader(label)) {
@@ -179,6 +306,9 @@ void Character::DrawImGui(const char* label) {
 		locomotion_.DrawImGui();
 		ImGui::Separator();
 		action_.DrawImGui();
+		ImGui::Separator();
+		// 状態→クリップの対応が意図通りか、その場で確かめるための表示
+		ImGui::Text("Clip  : %s", currentClip_.c_str());
 
 		// 武器の出し分けに使う名前を確認・試行するための一覧。
 		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける

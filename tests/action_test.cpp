@@ -45,7 +45,7 @@ public:
 };
 
 int main() {
-	const ActionTable* table = ActionTable::Acquire("OO_run");
+	const ActionTable* table = ActionTable::Acquire("OO_Frame");
 	const ActionData* shot = table->Find(ActionInput::Shot);
 	if (!shot) {
 		std::printf("[FAIL]  MainShot not found in table\n");

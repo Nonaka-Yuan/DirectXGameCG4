@@ -103,7 +103,7 @@ private:
 	EwanEngine::Input* input_ = nullptr;
 
 	/// <summary>使用する機体モデル名</summary>
-	static constexpr const char* kMobileSuitModelName = "OO_run";
+	static constexpr const char* kMobileSuitModelName = "OO_Frame";
 	/// <summary>M1の検証用に置く敵の数</summary>
 	static constexpr int kEnemyCount = 3;
 };

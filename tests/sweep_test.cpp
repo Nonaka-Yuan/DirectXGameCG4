@@ -30,7 +30,7 @@ static float DistanceSquaredToSegment(const Vector3& point, const Vector3& start
 }
 
 int main() {
-	// OO_run.json の実値
+	// OO_Frame.json の実値
 	const float bulletSpeed = 4.0f;
 	const float bulletRadius = 0.6f;
 	const float targetRadius = 3.0f;   // Character::kHitRadius
