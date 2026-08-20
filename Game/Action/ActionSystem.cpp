@@ -43,6 +43,8 @@ void ActionSystem::Initialize(const ActionTable* table) {
 	pendingDerive_ = false;
 	hasHitThisAction_ = false;
 	hasAdvance_ = false;
+	advanceReached_ = false;
+	advanceHasTarget_ = false;
 	meleeHitCount_ = 0;
 }
 
@@ -80,7 +82,12 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 	// ここで数え始めないと startup=12 の技が入力から13フレーム目に出てしまい、
 	// JSONに書いた発生フレームと実際が1ずれる
 	++phaseFrame_;
-	++actionFrame_;
+	// 突進中は斬りかかりのフレームを数えない。
+	// 距離ぶん伸びる突進をここに含めると、遠くから出した格闘ほど
+	// キャンセル・派生の受付が早く閉じてしまう
+	if (phase_ != Phase::Advance) {
+		++actionFrame_;
+	}
 
 	// 受付が開く前に押した格闘ボタンを溜めておく。
 	// 技を始めたフレームは見送る。そうしないと1段目を出した押下がそのまま
@@ -102,12 +109,24 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 		// 出だしの扱いを TryStartAction の経路と揃えておかないと、
 		// 派生した技だけ発生が1フレームずれる
 		phaseFrame_ = 1;
-		actionFrame_ = 1;
+		// 突進から始まる技は、斬りかかりに入ってから数え始める（0のまま据え置く）
+		actionFrame_ = (phase_ == Phase::Advance) ? 0 : 1;
 	}
 
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
 
 	switch (phase_) {
+	case Phase::Advance:
+		// 相手に届いたか、上限まで伸びきったら斬りかかりへ移る。
+		// 斬りかかりの1フレーム目はここから数え直す
+		// 追える相手がいないときは伸ばさずにその場で振る。
+		// ここを伸ばすと、当たらないと分かっている方向へ1秒以上飛び続けることになる
+		if (advanceReached_ || !advanceHasTarget_ || phaseFrame_ >= action.advance.frames) {
+			ChangePhase(Phase::Startup);
+			actionFrame_ = 0;
+		}
+		break;
+
 	case Phase::Startup:
 		if (phaseFrame_ >= action.startup) {
 			ChangePhase(Phase::Active);
@@ -186,7 +205,12 @@ void ActionSystem::StartAction(int index) {
 	// 使い切った先行入力を次の段へ持ち越さない
 	pendingDerive_ = false;
 
-	ChangePhase(Phase::Startup);
+	// 突進する技は、相手に届くまで伸びてから斬りかかる。
+	// 突進の長さは距離で変わるので、発生も受付も突進が終わってから数え始める
+	advanceReached_ = false;
+	advanceHasTarget_ = true;
+	const ActionData& action = table_->Get(static_cast<size_t>(index));
+	ChangePhase(action.advance.speed > 0.0f ? Phase::Advance : Phase::Startup);
 }
 
 bool ActionSystem::ConsumeAmmo(int index) {
@@ -419,13 +443,18 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 }
 
 void ActionSystem::UpdateAdvance(const Context& context) {
-	if (currentIndex_ < 0) {
+	// 「届いたか」「追える相手がいるか」は毎フレーム立て直す。
+	// 前のフレームの結果を持ち越すと、相手が離れても突進が終わったままになる
+	advanceReached_ = false;
+	advanceHasTarget_ = false;
+
+	if (currentIndex_ < 0 || phase_ != Phase::Advance) {
 		return;
 	}
 
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
 	const AdvanceSpec& advance = action.advance;
-	if (advance.speed <= 0.0f || actionFrame_ > advance.frames) {
+	if (advance.speed <= 0.0f) {
 		return;
 	}
 
@@ -433,7 +462,8 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 	hasAdvance_ = true;
 	advanceVelocity_ = { 0.0f, 0.0f, 0.0f };
 
-	// 追う相手がいなければ正面へ。ロックを外して振ったときの空振りがこれ
+	// 追う相手がいなければ前へ出るだけで、伸ばさずにすぐ斬りかかる。
+	// ロックを外して振ったときの空振りがこれ
 	Vector3 forward = { std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
 	if (!context.target) {
 		advanceVelocity_ = forward * advance.speed;
@@ -448,14 +478,19 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 	float distance = Length(toTarget);
 
 	// 遠すぎる相手は追わない。「近づかないと当たらない」を成立させるための線引きで、
-	// ここを外すと画面端からでも吸い付いてしまう
+	// ここを外すと画面端からでも吸い付いてしまう。
+	// この距離でも突進は伸びず、前へ出ながらその場で振って空振りする
 	if (distance > advance.maxRange) {
 		advanceVelocity_ = forward * advance.speed;
 		return;
 	}
 
+	// ここまで来た相手は「追いかける対象」。届くまで突進を伸ばしてよい
+	advanceHasTarget_ = true;
+
 	// もう届いている。踏み込みを止めて相手に重ならないようにする
 	if (distance <= advance.stopDistance || distance <= kDirectionEpsilon) {
+		advanceReached_ = true;
 		return;
 	}
 
@@ -564,6 +599,7 @@ void ActionSystem::ChangePhase(Phase next) {
 const char* ActionSystem::GetPhaseName(Phase phase) {
 	switch (phase) {
 	case Phase::None:     return "None";
+	case Phase::Advance:  return "Advance";
 	case Phase::Startup:  return "Startup";
 	case Phase::Active:   return "Active";
 	case Phase::Recovery: return "Recovery";

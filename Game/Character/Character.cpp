@@ -272,7 +272,12 @@ void Character::UpdateAnimation() {
 	bool actionJustStarted = false;
 	if (!locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
 		if (const ActionData* current = action_.GetCurrentAction()) {
-			if (HasClip(current->name)) {
+			// 突進は距離で長さが変わるので、専用クリップをループさせる。
+			// 指定が無ければ技のクリップをそのまま流す（斬りかかりの絵で突っ込む形になる）
+			if (action_.GetPhase() == ActionSystem::Phase::Advance && HasClip(current->advance.clip)) {
+				clip = current->advance.clip;
+				playback = Model::AnimationPlayback::Loop;
+			} else if (HasClip(current->name)) {
 				clip = current->name;
 				playback = Model::AnimationPlayback::Once;
 				actionJustStarted = (action_.GetActionFrame() == 1);

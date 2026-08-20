@@ -192,6 +192,7 @@ void ActionTable::Load(const std::string& filePath) {
 			ReadTo(*advanceNode, "frames", action.advance.frames);
 			ReadTo(*advanceNode, "maxRange", action.advance.maxRange);
 			ReadTo(*advanceNode, "stopDistance", action.advance.stopDistance);
+			ReadTo(*advanceNode, "clip", action.advance.clip);
 		}
 
 		actions_.push_back(std::move(action));

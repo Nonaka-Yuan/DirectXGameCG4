@@ -24,6 +24,15 @@ public:
 	/// <summary>技の進行段階</summary>
 	enum class Phase {
 		None,     ///< 技を出していない
+		/// <summary>
+		/// 突進中。相手に届くまで伸びるので、長さは距離によって変わります。
+		/// </summary>
+		/// <remarks>
+		/// この段階のあいだ actionFrame_ は進みません。発生・キャンセル受付・派生受付は
+		/// すべて「斬りかかりが始まってから」で数えます。そうしないと遠距離から
+		/// 出した格闘だけ受付が閉じた状態で始まってしまいます。
+		/// </remarks>
+		Advance,
 		Startup,  ///< 発生中。まだ弾は出ていない
 		Active,   ///< 持続中。この最初のフレームで発射する
 		Recovery, ///< 硬直中
@@ -165,7 +174,7 @@ private:
 	Phase phase_ = Phase::None;
 	/// <summary>現在の段階に入ってからの経過フレーム</summary>
 	int phaseFrame_ = 0;
-	/// <summary>技開始からの通算フレーム。キャンセル可否の判定に使う</summary>
+	/// <summary>斬りかかりが始まってからの通算フレーム。キャンセル・派生の受付に使う</summary>
 	int actionFrame_ = 0;
 	/// <summary>実行中の技の添字。-1 なら技中でない</summary>
 	int currentIndex_ = -1;
@@ -186,6 +195,26 @@ private:
 
 	/// <summary>今の段が既に当たったか。1段で何度も当たらないようにするため</summary>
 	bool hasHitThisAction_ = false;
+
+	/// <summary>
+	/// 突進が相手に届いたか（stopDistance まで詰めたか）。
+	/// </summary>
+	/// <remarks>
+	/// UpdateAdvance が毎フレーム立て直します。これが立った次のフレームに
+	/// 斬りかかりへ移ります。判定に使う距離の計算を1箇所に集めるための持ち回りです。
+	/// </remarks>
+	bool advanceReached_ = false;
+
+	/// <summary>
+	/// 突進で追える相手がいるか（ロックがあり、maxRange の内側にいるか）。
+	/// </summary>
+	/// <remarks>
+	/// 追える相手がいないときに突進を伸ばすと、当たらないと分かっている方向へ
+	/// 1秒以上飛び続けることになるので、その場合は伸ばさずに振ります。
+	/// StartAction では true から始めます。UpdateAdvance が最初の評価を返すまで
+	/// false のままだと、相手がいても1フレーム目に打ち切られてしまうためです。
+	/// </remarks>
+	bool advanceHasTarget_ = true;
 
 	/// <summary>このフレームに突進しているか</summary>
 	bool hasAdvance_ = false;

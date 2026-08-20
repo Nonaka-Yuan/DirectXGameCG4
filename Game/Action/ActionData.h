@@ -89,7 +89,15 @@ struct MeleeSpec {
 struct AdvanceSpec {
 	/// <summary>1フレームあたりの前進距離。0なら突進しない</summary>
 	float speed = 0.0f;
-	/// <summary>技開始から何フレーム目まで突進するか</summary>
+	/// <summary>
+	/// 突進を続ける上限フレーム数。ここに達したら、届いていなくても斬りかかります。
+	/// </summary>
+	/// <remarks>
+	/// 相手に届いた時点（stopDistance）で突進は打ち切られるので、
+	/// 実際の突進の長さは相手との距離で変わります。ここで決まるのは
+	/// 「空振りするときにどこまで伸びるか」の上限だけです。
+	/// speed × frames が maxRange に届かないと、追える距離の相手にも届きません。
+	/// </remarks>
 	int frames = 0;
 	/// <summary>刃からこの距離より遠い相手は追いかけない（正面へ空振りする）</summary>
 	float maxRange = 55.0f;
@@ -102,6 +110,15 @@ struct AdvanceSpec {
 	/// 0にすると相手に重なります。
 	/// </remarks>
 	float stopDistance = 3.0f;
+
+	/// <summary>
+	/// 突進中に流すアニメーションクリップ名。空ならその技のクリップをそのまま流します。
+	/// </summary>
+	/// <remarks>
+	/// 突進の長さは距離によって変わるので、ここに指定するクリップは
+	/// ループ再生される前提で作ってください（先頭と末尾のポーズを合わせる）。
+	/// </remarks>
+	std::string clip;
 };
 
 /// <summary>

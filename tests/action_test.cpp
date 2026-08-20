@@ -346,7 +346,9 @@ int main() {
 
 		// 相手は判定の中に立ち続けているが、持続の間ずっと当たってはいけない
 		action.Update(pressMelee, melee);
-		for (int i = 1; i < n1->TotalFrames(); ++i) {
+		// 突進のぶんだけ技の全長が距離で変わるので、終わるまで回す（上限は保険）
+		int guard = 0;
+		while (action.IsBusy() && guard++ < 400) {
 			action.Update(idle, melee);
 		}
 		Check(enemy.hits.size() == 1, "持続の間ずっと重なっていても1回だけ当たる");
@@ -368,7 +370,9 @@ int main() {
 		ActionSystem action;
 		action.Initialize(table);
 		action.Update(pressMelee, missing);
-		for (int i = 1; i < n1->TotalFrames(); ++i) {
+		// 突進のぶんだけ技の全長が距離で変わるので、終わるまで回す（上限は保険）
+		int guard = 0;
+		while (action.IsBusy() && guard++ < 400) {
 			action.Update(idle, missing);
 		}
 		Check(distant.hits.empty(), "判定の外にいる相手には当たらない");
@@ -388,8 +392,8 @@ int main() {
 		}
 		action.Update(pressMelee, melee);
 		Check(action.GetCurrentAction() == n2, "受付内の入力で2段目へ派生する");
-		Check(action.GetActionFrame() == 1, "派生した技はそのフレームが1フレーム目になる");
-		Check(action.GetPhase() == ActionSystem::Phase::Startup, "派生直後は発生から始まる");
+		Check(action.GetActionFrame() == 0, "派生した技も突進から始まるので斬りかかりのフレームはまだ0");
+		Check(action.GetPhase() == ActionSystem::Phase::Advance, "派生した段も相手を追いかける");
 
 		// 3段目まで繋がること
 		while (action.GetActionFrame() < n2->deriveFrom - 1) {
@@ -407,7 +411,9 @@ int main() {
 
 		// 技を始めた押下そのものを先行入力に数えてしまうと、ここで2段目が出る
 		action.Update(pressMelee, melee);
-		for (int i = 1; i < n1->TotalFrames(); ++i) {
+		// 突進のぶんだけ技の全長が距離で変わるので、終わるまで回す（上限は保険）
+		int guard = 0;
+		while (action.IsBusy() && guard++ < 400) {
 			action.Update(idle, melee);
 		}
 		Check(!action.IsBusy(), "1回押しただけでは1段で終わる");
@@ -422,13 +428,15 @@ int main() {
 		action.Update(pressMelee, melee); // 2F: 受付のはるか手前で押す
 		Check(action.GetCurrentAction() == n1, "受付の手前ではまだ派生しない");
 
-		int frame = 2;
-		while (action.GetCurrentAction() == n1 && frame < 200) {
+		// 突進を挟むので Update の回数ではなく、斬りかかりからのフレームで見る
+		int firedAt = 0;
+		int guard = 0;
+		while (action.GetCurrentAction() == n1 && guard++ < 200) {
+			firedAt = action.GetActionFrame() + 1; // この Update で進むフレーム
 			action.Update(idle, melee);
-			++frame;
 		}
 		Check(action.GetCurrentAction() == n2, "溜めた入力で派生する");
-		Check(frame == n1->deriveFrom, "受付が開いたフレームちょうどで出る");
+		Check(firedAt == n1->deriveFrom, "受付が開いたフレームちょうどで出る");
 	}
 
 	// --- 16. 受付を過ぎた入力は捨てる ---
@@ -461,7 +469,7 @@ int main() {
 			"格闘ボタンで出るのは1段目だけ");
 	}
 
-	// --- 18. 突進 ---
+	// --- 18. 突進は相手に届くまで伸びる ---
 	{
 		MyMath::Vector3 velocity{};
 		HitRecorder distant;
@@ -476,18 +484,58 @@ int main() {
 		action.Initialize(table);
 
 		action.Update(pressMelee, approach);
-		Check(action.GetAdvanceVelocity(velocity), "格闘の出だしは突進する");
+		Check(action.GetPhase() == ActionSystem::Phase::Advance, "格闘は突進から始まる");
+		Check(action.GetAdvanceVelocity(velocity), "出だしから突進する");
 		Check(velocity.z > 0.0f, "対象のいる方向へ進む");
 		Check(MyMath::Length(velocity) <= n1->advance.speed + 0.0001f,
 			"1フレームの移動量は advance.speed を超えない");
+		Check(action.GetActionFrame() == 0, "突進中は斬りかかりのフレームが進まない");
 
-		while (action.GetActionFrame() < n1->advance.frames) {
+		// 実際に動かすのは Locomotion なので、ここでは突進の速度を手で積む
+		int frames = 0;
+		while (action.GetPhase() == ActionSystem::Phase::Advance && frames < 300) {
+			if (action.GetAdvanceVelocity(velocity)) {
+				approach.position = approach.position + velocity;
+			}
 			action.Update(idle, approach);
+			++frames;
 		}
-		Check(action.GetAdvanceVelocity(velocity), "advance.frames までは突進が続く");
+		Check(action.GetPhase() == ActionSystem::Phase::Startup, "届いたら斬りかかりへ移る");
+		Check(frames < n1->advance.frames, "上限を待たずに、届いた時点で打ち切られる");
+		Check(action.GetActionFrame() <= 1, "斬りかかりは1フレーム目から数え直す");
 
-		action.Update(idle, approach);
-		Check(!action.GetAdvanceVelocity(velocity), "advance.frames を過ぎたら突進しない");
+		float reached = MyMath::Length(distant.GetCenterPosition() - approach.position);
+		Check(reached < 25.0f, "相手のところまで実際に詰めている");
+	}
+
+	// --- 18b. 追えない相手には伸びない ---
+	{
+		// ロックが無い（正面へ空振りする）
+		ActionSystem::Context noTarget = melee;
+		noTarget.target = nullptr;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, noTarget);
+		action.Update(idle, noTarget);
+		Check(action.GetPhase() != ActionSystem::Phase::Advance,
+			"ロックが無ければ突進を伸ばさない");
+
+		// maxRange の外にいる相手も追わない
+		HitRecorder tooFar;
+		tooFar.position = { 0.0f, 5.0f, 500.0f };
+		std::vector<IHittable*> farTargets = { &tooFar };
+
+		ActionSystem::Context outOfRange = melee;
+		outOfRange.hittables = &farTargets;
+		outOfRange.target = &tooFar;
+
+		ActionSystem far;
+		far.Initialize(table);
+		far.Update(pressMelee, outOfRange);
+		far.Update(idle, outOfRange);
+		Check(far.GetPhase() != ActionSystem::Phase::Advance,
+			"maxRange の外の相手には伸びない");
 	}
 
 	// --- 19. 高さの違う相手には上下にも進む ---
@@ -600,7 +648,8 @@ int main() {
 		}
 		late.Update(pressMelee, context);
 		Check(late.GetCurrentAction() == n1, "cancelFrom 以降は射撃から格闘へキャンセルできる");
-		Check(late.GetActionFrame() == 1, "キャンセル先も1フレーム目から始まる");
+		Check(late.GetPhase() == ActionSystem::Phase::Advance, "キャンセル先の格闘も突進から始まる");
+		Check(late.GetActionFrame() == 0, "斬りかかりのフレームは突進が終わってから数える");
 	}
 
 	// --- 24. 動けない技はステップのトリガーも伏せる ---

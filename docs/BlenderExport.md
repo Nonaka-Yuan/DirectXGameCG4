@@ -13,8 +13,8 @@ EwanEngine が読み込める形で機体を書き出すための条件をまと
 **フォルダ名とファイル名（拡張子を除く）を一致させてください。**
 
 ```
-resources/OO_run/OO_run.glb   ← メッシュもアニメーションも全部ここ
-resources/OO_run/float.png    ← 外部テクスチャを使う場合のみ
+resources/OO_Frame/OO_Frame.glb   ← メッシュもアニメーションも全部ここ
+resources/OO_Frame/float.png    ← 外部テクスチャを使う場合のみ
 ```
 
 `Character::Initialize` はメッシュと同じファイルからアニメーションを読みます。
@@ -48,7 +48,7 @@ resources/OO_run/float.png    ← 外部テクスチャを使う場合のみ
 
 `Character::kModelYawOffset = 0` なので、エンジンは **+Z が正面**の前提です。
 理屈上は Blender で **-Y を正面**にすれば合いますが、
-**確実なのは既存の `OO_run.glb` を Blender にインポートして、その向きに合わせること**です。
+**確実なのは既存の `OO_Frame.glb` を Blender にインポートして、その向きに合わせること**です。
 
 ### 寸法
 
@@ -267,30 +267,46 @@ NLA エディター（アーマチュアを選択）でこの形になってい�
 | **Always Sample Animations** | **ON**（既定）。補間方式の差異で崩れる事故を防げます |
 | その他 | 既定のまま |
 
-### 想定しているクリップ名
+### クリップ名（実装済みの対応表）
 
-`Locomotion::State` と `ActionSystem::Phase` に対応させる想定です。
+`Character::UpdateAnimation` がこの名前で引きます。**名前が違うと黙って据え置かれます**。
 
-| クリップ名 | 対応する状態 | 再生方法 |
-|---|---|---|
-| `Idle` | `Ground`（入力なし） | Loop |
-| `Run` | `Ground`（移動中） | Loop |
-| `Boost` | `Rise` | Loop |
-| `BoostDash` | `BoostDash` | Loop |
-| `Step` | `Step` | Once |
-| `Fall` | `Fall` | Loop |
-| `Landing` | `Landing` | Once |
-| `Overheat` | `Overheat` | Loop |
-| `Shot` | `ActionSystem` の射撃中 | Once |
-| `Stagger` | `Stagger`（よろけ） | Once |
-| `Down` | `Down`（ダウン） | Once |
-| `StandUp` | `StandUp`（起き上がり） | Once |
+| クリップ名 | 流れる場面 | 再生 | 尺の根拠 |
+|---|---|---|---|
+| `Idle` | `Ground` で止まっている | Loop | 任意 |
+| `Run` | `Ground` で動いている（速度 > 0.05） | Loop | 任意。1周期で進む距離を `walkSpeed 0.30/F` に合わせる |
+| `Boost` | `Rise`（上昇） | **Once** | 任意。末尾＝上昇中の姿勢 |
+| `BoostDash` | `BoostDash` | **Once** | 任意。末尾＝BD中の姿勢 |
+| `Fall` | `Fall`（落下） | **Once** | 任意。末尾＝落下中の姿勢 |
+| `Step_F` `Step_B` `Step_L` `Step_R` | `Step`。踏み出す前の向きから見た4方向 | Once | `stepFrames = 13` |
+| `Landing` | `Landing` | Once | `landingFrames = 6` |
+| `Overheat` | `Overheat` | Once | `overheatLandingFrames = 30` |
+| `Stagger` | `Stagger`（よろけ） | Once | `staggerFrames = 24` |
+| `Down` | `Down`（ダウン）。`Defeated` でも流用 | Once | `downLyingFrames = 40` |
+| `StandUp` | `StandUp`（起き上がり） | Once | `standUpFrames = 20` |
+| `MainShot` `MeleeN1` `MeleeN2` `MeleeN3` | その技の実行中。**技名がそのままクリップ名** | Once | `startup + active + recovery` |
+| `MeleeRush` | 格闘の突進中（`advance.clip` で指定） | **Loop** | 距離で長さが変わるのでループ必須 |
 
-### ループするクリップ / 1回で止まるクリップ
+**遷移を含むクリップは `Once` にしてあります。** 待機からブースト姿勢へ移る動きをクリップの
+先頭に描き込んでおけば、末尾の姿勢が保持されるので、その状態が続くあいだ姿勢が維持されます。
+ループにすると遷移が繰り返されて見えます。
 
-- **Loop**（待機・走り・BD・落下）— 先頭と末尾のポーズを一致させてください
-- **Once**（着地硬直・起き上がり・射撃・よろけ・ダウン）— 末尾の姿勢を保持したまま止まります。
+技の尺は `resources/actions/OO_Frame.json` から出ます。現在の値では
+`MainShot` = 12+1+30 = **43F**、`MeleeN1` = 6+6+28 = **40F**、
+`MeleeN2` = 5+6+30 = **41F**、`MeleeN3` = 7+8+45 = **60F** です。
+
+> **格闘の突進は「相手に届くまで」伸びます。** 長さが距離で変わるので、突進の絵は
+> `MeleeRush`（ループ）に分けてあります。`MeleeN1` などの技クリップは
+> **突進が終わって斬りかかる瞬間から**始めてください。突っ込む絵を技クリップの頭に入れると、
+> 密着で出したときにその部分が再生されません。
+
+### ループの作り方
+
+- **Loop** — 先頭と末尾のポーズを一致させてください。
+  ポーズモードで1フレーム目を「ポーズをコピー」→ 最終フレームで「ポーズを貼り付け」が確実です
+- **Once** — 末尾の姿勢を保持したまま止まります。
   末尾が次の状態へ自然に繋がる姿勢になっているのが望ましいです
+
 
 ### 尺
 
@@ -333,7 +349,7 @@ NLA エディター（アーマチュアを選択）でこの形になってい�
 glTF は「1オブジェクト × Nマテリアル」を N 個のメッシュに分割し、
 **名前の末尾に `-0` `-1` を付けます**。
 
-現在の `OO_run.glb` は、`body` というオブジェクトがマテリアル2つを持っているため、
+現在の `OO_Frame.glb` は、`body` というオブジェクトがマテリアル2つを持っているため、
 エンジンからは次のように見えています。
 
 ```
