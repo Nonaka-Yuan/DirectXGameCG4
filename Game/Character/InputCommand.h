@@ -23,6 +23,16 @@ struct InputCommand {
 	bool sub = false;
 	bool special = false;
 
+	/// <summary>
+	/// ステップボタンを押し続けているか。
+	/// </summary>
+	/// <remarks>
+	/// 押している間だけステップが伸びます（stepMaxFrames が上限）。
+	/// ステップの開始は stepTrigger 側の担当で、こちらは伸ばすかどうかにしか効きません。
+	/// ダブルタップで出したステップも、ステップボタンを押していれば伸びます。
+	/// </remarks>
+	bool step = false;
+
 	// --- 押した瞬間の判定 ---
 
 	/// <summary>

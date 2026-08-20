@@ -1,6 +1,7 @@
 #include "Character.h"
 #include <cassert>
 #include <cmath>
+#include <algorithm>
 
 using namespace EwanEngine;
 using namespace MyMath;
@@ -16,6 +17,23 @@ namespace {
 	/// 慣性（groundFriction）のぶんだけ自然に前後します。
 	/// </remarks>
 	constexpr float kGroundMoveSpeed = 0.05f;
+
+	/// <summary>上半身の追従で許す角度。これを超える角度は捨てる</summary>
+	constexpr float kMaxAimYaw = 60.0f * kPi / 180.0f;
+	constexpr float kMaxAimPitch = 35.0f * kPi / 180.0f;
+
+	/// <summary>上半身が狙い先へ追いつく速さ（0〜1）</summary>
+	constexpr float kAimFollowRate = 0.25f;
+
+	/// <summary>真上・真下の相手で atan2 が暴れないための下限</summary>
+	constexpr float kAimEpsilon = 0.001f;
+
+	/// <summary>角度を -π〜π に畳む</summary>
+	float WrapPi(float radian) {
+		while (radian > kPi) { radian -= kPi * 2.0f; }
+		while (radian < -kPi) { radian += kPi * 2.0f; }
+		return radian;
+	}
 }
 
 void Character::Initialize(const std::string& modelName, IController* controller, const Vector3& position) {
@@ -106,6 +124,7 @@ void Character::Update(const Camera& camera) {
 	worldTransform_.TransferMatrix();
 
 	if (model_) {
+		UpdateUpperBodyAim();
 		UpdateAnimation();
 		model_->Update(worldTransform_, camera);
 	}
@@ -236,6 +255,44 @@ void Character::UpdateStepClip() {
 	}
 }
 
+void Character::UpdateUpperBodyAim() {
+	if (!model_) {
+		return;
+	}
+
+	// 狙う相手がいない、またはのけぞっているあいだは正面へ戻す
+	float targetYaw = 0.0f;
+	float targetPitch = 0.0f;
+	if (aimTarget_ && !locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
+		Vector3 toTarget = aimTarget_->GetCenterPosition() - GetCenterPosition();
+		float horizontal = std::sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+		if (horizontal > kAimEpsilon) {
+			// 機体の向きから見た相対角。BD中は機体が進行方向を向くので、ここが大きく開く
+			targetYaw = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
+			targetPitch = std::atan2(toTarget.y, horizontal);
+		}
+
+		// 背骨3本で吸収できる範囲に収める。超えた角度は捨てる（機体ごと回るのは移動層の仕事）
+		targetYaw = std::clamp(targetYaw, -kMaxAimYaw, kMaxAimYaw);
+		targetPitch = std::clamp(targetPitch, -kMaxAimPitch, kMaxAimPitch);
+	}
+
+	// 急に捻れないように補間する。ロックを切り替えた瞬間に首が飛ばないための保険でもある
+	aimYaw_ = Lerp(aimYaw_, targetYaw, kAimFollowRate);
+	aimPitch_ = Lerp(aimPitch_, targetPitch, kAimFollowRate);
+
+	auto aim = [](float yaw, float pitch) {
+		// ヨーを先に、ピッチを後に掛ける（砲塔と同じ順番）
+		return MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, yaw)
+			* MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, pitch);
+	};
+
+	// 配分がこの手法の肝。腰は控えめ、胸で大きく、頭で仕上げる
+	model_->SetJointAdditiveRotation("waist", aim(aimYaw_ * 0.25f, aimPitch_ * 0.20f));
+	model_->SetJointAdditiveRotation("body", aim(aimYaw_ * 0.45f, aimPitch_ * 0.45f));
+	model_->SetJointAdditiveRotation("head", aim(aimYaw_ * 0.30f, aimPitch_ * 0.35f));
+}
+
 void Character::UpdateAnimation() {
 	if (!model_) {
 		return;
@@ -272,11 +329,12 @@ void Character::UpdateAnimation() {
 	bool actionJustStarted = false;
 	if (!locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
 		if (const ActionData* current = action_.GetCurrentAction()) {
-			// 突進は距離で長さが変わるので、専用クリップをループさせる。
+			// 突進は距離で長さが変わるので、専用クリップを Once で流して末尾の姿勢を保持する。
+			// ループにすると、伸びている間ずっと繋ぎ目のポーズ飛びが繰り返される。
 			// 指定が無ければ技のクリップをそのまま流す（斬りかかりの絵で突っ込む形になる）
 			if (action_.GetPhase() == ActionSystem::Phase::Advance && HasClip(current->advance.clip)) {
 				clip = current->advance.clip;
-				playback = Model::AnimationPlayback::Loop;
+				playback = Model::AnimationPlayback::Once;
 			} else if (HasClip(current->name)) {
 				clip = current->name;
 				playback = Model::AnimationPlayback::Once;
@@ -314,6 +372,7 @@ void Character::DrawImGui(const char* label) {
 		ImGui::Separator();
 		// 状態→クリップの対応が意図通りか、その場で確かめるための表示
 		ImGui::Text("Clip  : %s", currentClip_.c_str());
+		ImGui::Text("Aim   : yaw %5.1f  pitch %5.1f (deg)", aimYaw_ * 180.0f / kPi, aimPitch_ * 180.0f / kPi);
 
 		// 武器の出し分けに使う名前を確認・試行するための一覧。
 		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける

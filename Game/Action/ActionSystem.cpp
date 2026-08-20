@@ -115,6 +115,11 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
 
+	// 突進の速度と到達判定を先に出す。ここを switch の後ろに置くと、
+	// 届いている相手にも1フレームぶん余分に突進の段階が残り、
+	// 連撃のたびに突進クリップが一瞬だけ挟まって見える
+	UpdateAdvance(context);
+
 	switch (phase_) {
 	case Phase::Advance:
 		// 相手に届いたか、上限まで伸びきったら斬りかかりへ移る。
@@ -161,8 +166,6 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 	case Phase::None:
 		break;
 	}
-
-	UpdateAdvance(context);
 }
 
 bool ActionSystem::TryStartAction(const InputCommand& command) {
@@ -494,8 +497,17 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 		return;
 	}
 
+	// 残りが1フレームぶんの移動量以下なら、このフレームで詰め切る＝到達とみなす。
+	// 「距離が stopDistance を割ってから」にすると、よろけて下がっていく相手には永久に届かない。
+	// 相手が離れたぶん残り距離が戻り、こちらの踏み込みも同じだけ小さくなるので、
+	// 差が縮まらないまま突進だけが上限まで続いてしまう
+	float remaining = distance - advance.stopDistance;
+	if (remaining <= advance.speed) {
+		advanceReached_ = true;
+	}
+
 	// 行き過ぎて相手の裏に出ないよう、残りの距離で頭打ちにする
-	float step = (std::min)(advance.speed, distance - advance.stopDistance);
+	float step = (std::min)(advance.speed, remaining);
 	advanceVelocity_ = Normalize(toTarget) * step;
 }
 

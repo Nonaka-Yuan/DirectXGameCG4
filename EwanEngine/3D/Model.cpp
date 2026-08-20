@@ -743,6 +743,9 @@ namespace EwanEngine {
 
 			if (hasSkeleton_) {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
+				// クリップを流し込んだ直後に、上半身の追従などの追加回転を掛ける。
+				// ApplyAnimation が毎フレーム上書きするので、ここで掛ける限り回転は累積しない
+				ApplyJointAdditiveRotations();
 			}
 		}
 
@@ -1245,6 +1248,29 @@ void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		animationTime_ = 0.0f;
 		isAnimationFinished_ = false;
 		hasAnimation_ = true;
+	}
+
+
+	void Model::SetJointAdditiveRotation(const std::string& jointName, const Quaternion& rotation) {
+		jointAdditiveRotations_[jointName] = rotation;
+	}
+
+	void Model::ClearJointAdditiveRotations() {
+		jointAdditiveRotations_.clear();
+	}
+
+	void Model::ApplyJointAdditiveRotations() {
+		for (const auto& entry : jointAdditiveRotations_) {
+			auto found = skeleton_.jointMap.find(entry.first);
+			if (found == skeleton_.jointMap.end()) {
+				continue; // そのボーンを持たないモデル。黙って無視する
+			}
+
+			// 親空間で掛ける。順番を逆にするとボーン自身のローカル軸まわりの回転になり、
+			// 背骨のように向きの揃っていないボーンでは腕や頭が予想外の方向へ流れる
+			Joint& joint = skeleton_.joints[found->second];
+			joint.transform.rotate = entry.second * joint.transform.rotate;
+		}
 	}
 
 	void Model::RestartAnimation() {

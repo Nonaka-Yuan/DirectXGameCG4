@@ -55,7 +55,9 @@ void PlayerController::ReadKeyboard() {
 	command_.subTrigger |= input_->TriggerKey(DIK_L);
 	command_.specialTrigger |= input_->TriggerKey(DIK_I);
 
-	// 左シフトは専用のステップボタン（ダブルタップが苦手な人向け）
+	// 左シフトは専用のステップボタン（ダブルタップが苦手な人向け）。
+	// 押しっぱなしはステップを伸ばすのに使う
+	command_.step |= input_->PushKey(DIK_LSHIFT);
 	command_.stepTrigger |= input_->TriggerKey(DIK_LSHIFT);
 	command_.targetSwitchTrigger |= input_->TriggerKey(DIK_TAB);
 }
@@ -98,7 +100,8 @@ void PlayerController::ReadGamePad() {
 			(previous.Gamepad.bRightTrigger < kTriggerThreshold);
 	}
 
-	// L1 = ステップ、R1 = サーチ切り替え
+	// L1 = ステップ、R1 = サーチ切り替え。L1の押しっぱなしはステップを伸ばす
+	command_.step |= (current.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
 	command_.stepTrigger |= isTriggered(XINPUT_GAMEPAD_LEFT_SHOULDER);
 	command_.targetSwitchTrigger |= isTriggered(XINPUT_GAMEPAD_RIGHT_SHOULDER);
 }
@@ -115,12 +118,24 @@ void PlayerController::UpdateStepDetection() {
 	if (isNewTap) {
 		if (direction == lastTapDirection_ && framesSinceTap_ <= kDoubleTapFrames) {
 			command_.stepTrigger = true;
+			// 入れっぱなしのあいだはステップを伸ばす。ボタンで出したステップと同じ扱い
+			stepHoldDirection_ = direction;
 			// 3回目が即ステップにならないようリセットする
 			lastTapDirection_ = -1;
 			framesSinceTap_ = 9999;
 		} else {
 			lastTapDirection_ = direction;
 			framesSinceTap_ = 0;
+		}
+	}
+
+	// ダブルタップで出したステップは、その方向を入れ続けているあいだ伸びる。
+	// 方向を変えたり離したりした時点で打ち切る
+	if (stepHoldDirection_ != -1) {
+		if (direction == stepHoldDirection_) {
+			command_.step = true;
+		} else {
+			stepHoldDirection_ = -1;
 		}
 	}
 

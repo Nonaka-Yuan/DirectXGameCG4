@@ -366,6 +366,462 @@ int main() {
 		Check(MyMath::Length(delta) < 1.0f, "着地後の通常ジャンプに慣性が持ち越されない");
 	}
 
+
+	// --- 15. ロックオン中でもBDだけは進行方向を向く ---
+	{
+		// 初期の向きは +Z。真横（+X）へBDする
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand command;
+		command.jump = true;
+		command.jumpTrigger = true;
+		command.boostDashTrigger = true;
+		command.move = { 1.0f, 0.0f }; // 右へ
+		locomotion.Update(command);
+		Check(locomotion.GetState() == Locomotion::State::BoostDash, "横入力でBDに入る");
+
+		command.jumpTrigger = false;
+		command.boostDashTrigger = false;
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(command);
+		}
+
+		// +X 方向のyawは +90度
+		float yaw = locomotion.GetFacingYaw();
+		Check(std::abs(yaw - 1.5708f) < 0.2f, "BD中は進行方向を向く");
+	}
+
+	// --- 16. ステップは相手のほうへ向き直る ---
+	{
+		// EXVSのステップと同じ。横ステップでも相手を向くので、
+		// Step_L / Step_R の横向きモーションが意味を持つ
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		// まず右を向かせてから、対象は +Z にいると教える
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "歩いて右を向いた");
+
+		locomotion.SetLockYaw(true, 0.0f); // 対象は +Z 方向
+
+		InputCommand command;
+		command.stepTrigger = true;
+		command.move = { 1.0f, 0.0f }; // 右へステップ
+		locomotion.Update(command);
+		Check(locomotion.GetState() == Locomotion::State::Step, "横入力でステップに入る");
+
+		command.stepTrigger = false;
+		for (int i = 0; i < 12; ++i) {
+			locomotion.Update(command);
+		}
+		Check(std::abs(locomotion.GetFacingYaw()) < 0.1f, "ステップ中に相手のほうへ向き直る");
+		Check(locomotion.GetPosition().x > 1.0f, "向きとは別に、踏み出した方向へ飛んでいる");
+	}
+
+	// --- 17. 上昇中も水平に流れていれば進行方向を向く ---
+	{
+		// 初期の向きは +Z。右へ入力しながら上昇する
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand command;
+		command.jump = true;
+		command.jumpTrigger = true;
+		command.move = { 1.0f, 0.0f }; // 右へ
+		locomotion.Update(command);
+		Check(locomotion.GetState() == Locomotion::State::Rise, "ジャンプで上昇に入る");
+
+		command.jumpTrigger = false;
+		for (int i = 0; i < 40; ++i) {
+			locomotion.Update(command);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f,
+			"横へ流れながらの上昇は進行方向を向く");
+	}
+
+	// --- 18. その場で上昇するだけなら向きを保つ ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand command;
+		command.jump = true;
+		command.jumpTrigger = true;
+		locomotion.Update(command); // 方向入力なし
+
+		command.jumpTrigger = false;
+		for (int i = 0; i < 40; ++i) {
+			locomotion.Update(command);
+		}
+		Check(locomotion.GetState() == Locomotion::State::Rise, "上昇が続いている");
+		Check(std::abs(locomotion.GetFacingYaw()) < 0.05f, "その場上昇は向きを保つ");
+	}
+
+	// --- 19. 慣性ジャンプは入力を切っても勢いの向きを向く ---
+	{
+		// BDで右へ飛んでからジャンプを押し直す。入力を切っても慣性で流れ続ける
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand bd;
+		bd.jump = true;
+		bd.jumpTrigger = true;
+		bd.boostDashTrigger = true;
+		bd.move = { 1.0f, 0.0f };
+		locomotion.Update(bd);
+
+		bd.jumpTrigger = false;
+		bd.boostDashTrigger = false;
+		for (int i = 0; i < 20; ++i) {
+			locomotion.Update(bd);
+		}
+
+		InputCommand jump;
+		jump.jump = true;
+		jump.jumpTrigger = true;
+		locomotion.Update(jump); // 方向入力なしで押し直す＝慣性ジャンプ
+		Check(locomotion.GetState() == Locomotion::State::Rise, "押し直しで慣性ジャンプに移る");
+
+		jump.jumpTrigger = false;
+		for (int i = 0; i < 20; ++i) {
+			locomotion.Update(jump);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.4f,
+			"慣性ジャンプは入力を切っても勢いの向きを向く");
+	}
+
+
+	// --- 20. 地上も一定速度以上なら進行方向を向く ---
+	{
+		// 初期の向きは +Z。右へ歩く
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand command;
+		command.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(command);
+		}
+		Check(locomotion.GetState() == Locomotion::State::Ground, "地上のまま");
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "歩いている間は進行方向を向く");
+
+		// 入力を切っても向きは戻らない。振り向いた向きがそのまま残る
+		for (int i = 0; i < 40; ++i) {
+			locomotion.Update(InputCommand{});
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "止まっても向きを保つ（対象へ向き直さない）");
+	}
+
+
+	// --- 21. ステップはボタンを押している間だけ伸びる ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		InputCommand hold;
+		hold.stepTrigger = true;
+		hold.step = true;
+		hold.move = { 1.0f, 0.0f };
+		locomotion.Update(hold);
+		Check(locomotion.GetState() == Locomotion::State::Step, "ステップに入る");
+
+		hold.stepTrigger = false;
+		int frames = 1;
+		while (locomotion.GetState() == Locomotion::State::Step && frames < 200) {
+			locomotion.Update(hold);
+			++frames;
+		}
+		Check(frames == p.stepMaxFrames + 1, "押し続けたら stepMaxFrames まで伸びる");
+
+		// 離したら最短で終わる
+		Locomotion quick;
+		quick.Initialize({ 0.0f, 0.0f, 0.0f });
+		InputCommand tap;
+		tap.stepTrigger = true;
+		tap.move = { 1.0f, 0.0f };
+		quick.Update(tap);
+
+		tap.stepTrigger = false;
+		int quickFrames = 1;
+		while (quick.GetState() == Locomotion::State::Step && quickFrames < 200) {
+			quick.Update(tap);
+			++quickFrames;
+		}
+		Check(quickFrames == p.stepFrames + 1, "押していなければ stepFrames で終わる");
+		Check(quickFrames < frames, "押し続けたほうが長い");
+
+		// 途中で離したらそこで終わる（最低 stepFrames は保証）
+		Locomotion release;
+		release.Initialize({ 0.0f, 0.0f, 0.0f });
+		InputCommand command;
+		command.stepTrigger = true;
+		command.step = true;
+		command.move = { 1.0f, 0.0f };
+		release.Update(command);
+
+		command.stepTrigger = false;
+		for (int i = 0; i < p.stepFrames + 3; ++i) {
+			release.Update(command);
+		}
+		Check(release.GetState() == Locomotion::State::Step, "押している間は続いている");
+		command.step = false;
+		release.Update(command);
+		Check(release.GetState() != Locomotion::State::Step, "離した次のフレームで終わる");
+	}
+
+
+	// --- 22. ステップを伸ばすとブーストを食う ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		InputCommand hold;
+		hold.stepTrigger = true;
+		hold.step = true;
+		hold.move = { 1.0f, 0.0f };
+		locomotion.Update(hold);
+		hold.stepTrigger = false;
+
+		// 最短ぶんまではステップ1回分の消費だけ
+		while (locomotion.GetState() == Locomotion::State::Step
+			&& locomotion.GetStateFrame() < p.stepFrames - 1) {
+			locomotion.Update(hold);
+		}
+		float atMinimum = locomotion.GetBoostGauge();
+		Check(std::abs(atMinimum - (p.boostMax - p.stepCost)) < 0.5f,
+			"最短ぶんの間は stepCost しか減らない");
+
+		// そこから伸ばしたぶんだけ追加で減る
+		while (locomotion.GetState() == Locomotion::State::Step) {
+			locomotion.Update(hold);
+		}
+		float afterExtend = locomotion.GetBoostGauge();
+		Check(afterExtend < atMinimum, "伸ばしたぶんゲージが減る");
+
+		int extended = p.stepMaxFrames - p.stepFrames;
+		Check(std::abs((atMinimum - afterExtend) - extended * p.stepExtendCost) < 1.5f,
+			"減った量は伸ばしたフレーム数ぶん");
+	}
+
+	// --- 23. ゲージが尽きたら伸ばせずオーバーヒートする ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		Locomotion::Parameters& p = locomotion.GetParameters();
+		// ステップ1回でほぼ空になる設定にして、伸ばそうとしても伸びないことを見る
+		p.stepCost = p.boostMax - 1.0f;
+
+		InputCommand hold;
+		hold.stepTrigger = true;
+		hold.step = true;
+		hold.move = { 1.0f, 0.0f };
+		locomotion.Update(hold);
+		hold.stepTrigger = false;
+
+		int frames = 1;
+		while (locomotion.GetState() == Locomotion::State::Step && frames < 200) {
+			locomotion.Update(hold);
+			++frames;
+		}
+		Check(frames <= p.stepMaxFrames, "ゲージが尽きたら上限まで伸びない");
+		Check(locomotion.GetState() == Locomotion::State::Overheat,
+			"ゲージを使い切ったステップはオーバーヒートに落ちる");
+	}
+
+
+	// --- 24. 着地硬直はブースト残量が少ないほど長い ---
+	{
+		// 満タンに近い状態で着地する（1フレームだけ上昇してすぐ落ちる）
+		Locomotion full;
+		full.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = full.GetParameters();
+
+		InputCommand jump;
+		jump.jump = true;
+		jump.jumpTrigger = true;
+		full.Update(jump);
+
+		int guard = 0;
+		while (full.GetState() != Locomotion::State::Landing && guard++ < 1000) {
+			full.Update(InputCommand{});
+		}
+		int fullStun = 0;
+		while (full.GetState() == Locomotion::State::Landing && fullStun < 200) {
+			full.Update(InputCommand{});
+			++fullStun;
+		}
+		Check(fullStun == p.landingFrames, "満タンで着地すれば最短の硬直");
+
+		// ブーストを吐いてから着地する
+		Locomotion drained;
+		drained.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand rise;
+		rise.jump = true;
+		rise.jumpTrigger = true;
+		drained.Update(rise);
+		rise.jumpTrigger = false;
+
+		guard = 0;
+		while (drained.GetBoostGauge() > p.boostMax * 0.15f && guard++ < 1000) {
+			drained.Update(rise);
+		}
+		float gaugeAtRelease = drained.GetBoostGauge();
+		Check(drained.GetState() == Locomotion::State::Rise, "まだ上昇中（オーバーヒートしていない）");
+
+		guard = 0;
+		while (drained.GetState() != Locomotion::State::Landing && guard++ < 2000) {
+			drained.Update(InputCommand{});
+		}
+		Check(drained.GetBoostGauge() < p.boostMax, "硬直中はまだ回復していない");
+
+		int drainedStun = 0;
+		while (drained.GetState() == Locomotion::State::Landing && drainedStun < 200) {
+			drained.Update(InputCommand{});
+			++drainedStun;
+		}
+		Check(drainedStun > fullStun, "残量が少ないほど硬直が長い");
+		Check(drainedStun <= p.landingFramesLow, "空に近くても landingFramesLow は超えない");
+
+		// 硬直が明けたら全快する
+		Check(drained.GetState() == Locomotion::State::Ground, "硬直が明けて地上に戻った");
+		Check(drained.GetBoostGauge() == p.boostMax, "硬直が明けたらブーストが全快する");
+		Check(gaugeAtRelease < p.boostMax, "（前提）着地前は減っていた");
+	}
+
+
+	// --- 25. ステップ直後はブーストが戻らない（ステップ→BDがタダにならない） ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		InputCommand step;
+		step.stepTrigger = true;
+		step.move = { 1.0f, 0.0f };
+		locomotion.Update(step);
+		step.stepTrigger = false;
+
+		int guard = 0;
+		while (locomotion.GetState() == Locomotion::State::Step && guard++ < 100) {
+			locomotion.Update(step);
+		}
+		Check(locomotion.GetState() == Locomotion::State::Ground, "ステップが終わって地上に戻る");
+
+		float afterStep = locomotion.GetBoostGauge();
+		Check(afterStep < p.boostMax, "ステップ直後はまだ全快していない");
+
+		// 待ちの間は戻らない
+		for (int i = 0; i < p.groundRecoveryDelay - 2; ++i) {
+			locomotion.Update(InputCommand{});
+		}
+		Check(locomotion.GetBoostGauge() == afterStep, "待っている間は回復しない");
+
+		// 待ちを過ぎたら戻る
+		for (int i = 0; i < 4; ++i) {
+			locomotion.Update(InputCommand{});
+		}
+		Check(locomotion.GetBoostGauge() == p.boostMax, "待ちを過ぎたら全快する");
+	}
+
+	// --- 26. ステップからBDへ繋ぐとゲージを食う ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		InputCommand step;
+		step.stepTrigger = true;
+		step.move = { 1.0f, 0.0f };
+		locomotion.Update(step);
+		step.stepTrigger = false;
+
+		int guard = 0;
+		while (locomotion.GetState() == Locomotion::State::Step && guard++ < 100) {
+			locomotion.Update(step);
+		}
+		float afterStep = locomotion.GetBoostGauge();
+
+		// 地上に戻った直後にBD
+		InputCommand bd;
+		bd.jump = true;
+		bd.jumpTrigger = true;
+		bd.boostDashTrigger = true;
+		bd.move = { 1.0f, 0.0f };
+		locomotion.Update(bd);
+		Check(locomotion.GetState() == Locomotion::State::BoostDash, "ステップからBDへ繋がる");
+		Check(locomotion.GetBoostGauge() < afterStep, "ステップ後のBDはゲージを食う");
+		Check(locomotion.GetBoostGauge() < p.boostMax - p.stepCost, "ステップ分の消費も残っている");
+	}
+
+
+	// --- 27. ステップはBDでキャンセルできる ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		InputCommand step;
+		step.stepTrigger = true;
+		step.move = { 1.0f, 0.0f };
+		locomotion.Update(step);
+		Check(locomotion.GetState() == Locomotion::State::Step, "ステップに入る");
+
+		// 数フレーム進めてから、ステップの途中でBDを入れる
+		step.stepTrigger = false;
+		for (int i = 0; i < 4; ++i) {
+			locomotion.Update(step);
+		}
+		float beforeCancel = locomotion.GetBoostGauge();
+
+		InputCommand bd;
+		bd.jump = true;
+		bd.jumpTrigger = true;
+		bd.boostDashTrigger = true;
+		bd.move = { 0.0f, 1.0f }; // 別方向へBD
+		locomotion.Update(bd);
+
+		Check(locomotion.GetState() == Locomotion::State::BoostDash,
+			"ステップの途中でBDへキャンセルできる");
+		Check(std::abs((beforeCancel - locomotion.GetBoostGauge()) - p.boostDashInitialCost) < 0.5f,
+			"キャンセルしてもBD初動ぶんはちゃんと引かれる");
+		// 速度がBDのものに切り替わるのは次のフレーム（通常のBD開始と同じ）
+		bd.jumpTrigger = false;
+		bd.boostDashTrigger = false;
+		locomotion.Update(bd);
+		Check(locomotion.GetVelocity().z > 0.0f, "入力した方向へ飛び直している");
+	}
+
+	// --- 28. 方向入力が無ければステップはBDにならない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand step;
+		step.stepTrigger = true;
+		step.move = { 1.0f, 0.0f };
+		locomotion.Update(step);
+
+		step.stepTrigger = false;
+		for (int i = 0; i < 4; ++i) {
+			locomotion.Update(step);
+		}
+
+		InputCommand bd;
+		bd.jump = true;
+		bd.jumpTrigger = true;
+		bd.boostDashTrigger = true; // 方向入力なし
+		locomotion.Update(bd);
+		Check(locomotion.GetState() == Locomotion::State::Step, "方向が無ければステップのまま");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

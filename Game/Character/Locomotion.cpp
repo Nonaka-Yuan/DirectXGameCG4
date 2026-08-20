@@ -31,6 +31,7 @@ void Locomotion::Initialize(const Vector3& position) {
 	state_ = State::Ground;
 	stateFrame_ = 0;
 	isOverheatLanding_ = false;
+	landingStunFrames_ = parameters_.landingFrames;
 	keepInertia_ = false;
 	boostReleaseFrames_ = 0;
 	hasLandedWhileDown_ = false;
@@ -47,12 +48,18 @@ void Locomotion::Update(const InputCommand& command) {
 
 	const Vector3 inputDirection = MakeInputDirection(command);
 	Vector3 facingDirection = inputDirection;
+	// 既定は「向きを変えない」。動いている状態だけが Movement を立てる
+	FacingMode facingMode = FacingMode::Hold;
 
 	switch (state_) {
 	case State::Ground:
 	{
-		// 接地中はブースト全快（EXVSの「着地でゲージ回復」をこの形で表現している）
-		boostGauge_ = parameters_.boostMax;
+		// 接地してしばらく置いてからブーストが戻る。ステップ直後に全快すると
+		// ステップ→BD が消費なしで繋がってしまうため。
+		// 空中から降りてきた場合は Landing の硬直明けに全快済みなので、ここは素通りになる
+		if (stateFrame_ >= parameters_.groundRecoveryDelay) {
+			boostGauge_ = parameters_.boostMax;
+		}
 		velocity_.y = 0.0f;
 
 		if (TryStartStep(command, inputDirection)) { break; }
@@ -157,12 +164,24 @@ void Locomotion::Update(const InputCommand& command) {
 		velocity_ = lockedDirection_ * parameters_.boostDashSpeed;
 		velocity_.y = 0.0f;
 		facingDirection = lockedDirection_;
+		facingMode = FacingMode::Movement;
 		break;
 	}
 
 	case State::Step:
 	{
-		if (stateFrame_ >= parameters_.stepFrames) {
+		// ステップはBDでキャンセルできる。伸ばしている途中でも切り上げて飛べる。
+		// 再ステップは受け付けない（TryStartStep 側で弾いている）
+		if (TryStartBoostDash(command, inputDirection)) { break; }
+
+		// ボタンを押し続けているあいだは伸びる。離した時点で終わるが、
+		// 最低でも stepFrames は出るので、軽く押しただけでも1回ぶんのステップになる。
+		// ゲージが尽きたら伸ばすのをやめる（ステップ自体は完走して、終了時にオーバーヒート）
+		bool canExtend = command.step && boostGauge_ > 0.0f;
+		int limit = canExtend
+			? (std::max)(parameters_.stepFrames, parameters_.stepMaxFrames)
+			: parameters_.stepFrames;
+		if (stateFrame_ >= limit) {
 			// ステップ終了時に慣性を完全に殺すのがEXVSのステップの肝
 			velocity_ = { 0.0f, 0.0f, 0.0f };
 
@@ -176,9 +195,19 @@ void Locomotion::Update(const InputCommand& command) {
 			break;
 		}
 
+		// 最短ぶんを過ぎてから伸ばしているフレームだけゲージを食う
+		if (stateFrame_ >= parameters_.stepFrames) {
+			ConsumeBoost(parameters_.stepExtendCost);
+		}
+
 		velocity_ = lockedDirection_ * parameters_.stepSpeed;
 		velocity_.y = 0.0f;
-		facingDirection = lockedDirection_;
+		// ステップは相手のほうへ向き直る（EXVSのステップと同じ）。
+		// ロックが無ければ踏み出した方向を向く
+		facingDirection = hasLockYaw_
+			? Vector3{ std::sin(lockYaw_), 0.0f, std::cos(lockYaw_) }
+			: lockedDirection_;
+		facingMode = FacingMode::Movement;
 		break;
 	}
 
@@ -211,16 +240,19 @@ void Locomotion::Update(const InputCommand& command) {
 
 	case State::Landing:
 	{
-		// 着地でブースト全回復。硬直が明けるまでは一切動けない
-		boostGauge_ = parameters_.boostMax;
+		// 硬直が明けるまでは一切動けない。ブーストの回復は硬直が明けてから
+		// （Ground に入った時点）なので、ここでは戻さない
 		velocity_ = { 0.0f, 0.0f, 0.0f };
 
 		// 地面に着いた時点で慣性は終わり。ここで落としておかないと、
 		// 次に地上から普通にジャンプしたときまで慣性が効いてしまう
 		keepInertia_ = false;
 
-		int requiredFrames = isOverheatLanding_ ? parameters_.overheatLandingFrames : parameters_.landingFrames;
-		if (stateFrame_ >= requiredFrames) {
+		// 長さは着地した瞬間の残量で決まっている（CalculateLandingFrames）
+		if (stateFrame_ >= landingStunFrames_) {
+			// 硬直が明けたここで回復する。Ground 側でも毎フレーム満タンにしているが、
+			// 「硬直が終わったら回復」を1フレームずらさないために、この場で戻す
+			boostGauge_ = parameters_.boostMax;
 			isOverheatLanding_ = false;
 			ChangeState(State::Ground);
 		}
@@ -316,6 +348,9 @@ void Locomotion::Update(const InputCommand& command) {
 			case State::Fall:
 			case State::Overheat:
 				isOverheatLanding_ = (state_ == State::Overheat);
+				// 硬直の長さは着地したこの瞬間の残量で決まる。
+				// 硬直明けに全快するので、後から計算し直すと必ず最短になってしまう
+				landingStunFrames_ = CalculateLandingFrames();
 				velocity_ = { 0.0f, 0.0f, 0.0f };
 				ChangeState(State::Landing);
 				break;
@@ -336,8 +371,21 @@ void Locomotion::Update(const InputCommand& command) {
 		}
 	}
 
+	// 一定以上の速度で動いているあいだは進行方向を向く。
+	// 入力ではなく速度で見ているので、慣性ジャンプのように入力を切って飛んでいる間も
+	// 勢いの向きを向き続ける。減速して止まれば、その向きのまま固まる。
+	// 移動入力の基準は対象のままなので、操作感は変わらず見た目の向きだけが変わる
+	if (state_ == State::Ground || state_ == State::Rise || state_ == State::Fall) {
+		Vector3 horizontal = { velocity_.x, 0.0f, velocity_.z };
+		if (Length(horizontal) > parameters_.movementFacingSpeed) {
+			facingDirection = horizontal;
+			facingMode = FacingMode::Movement;
+		}
+	}
+
 	// --- 向きの更新 ---
-	if (state_ != State::Landing && state_ != State::Overheat) {
+	// 動いていないフレームは何もしない。止まった向きがそのまま残る
+	if (facingMode == FacingMode::Movement && state_ != State::Landing && state_ != State::Overheat) {
 		UpdateFacing(facingDirection);
 	}
 }
@@ -435,6 +483,22 @@ void Locomotion::ApplyHitReaction(HitReaction reaction, const Vector3& direction
 	}
 }
 
+
+int Locomotion::CalculateLandingFrames() const {
+	// オーバーヒート落下からの着地だけは別枠。残量は必ず0なので混ぜても意味がない
+	if (isOverheatLanding_) {
+		return parameters_.overheatLandingFrames;
+	}
+
+	// 残量が少ないほど長い。ブーストを吐き切って降りると着地が重くなる
+	float rate = std::clamp(boostGauge_ / parameters_.boostMax, 0.0f, 1.0f);
+	float frames = Lerp(
+		static_cast<float>(parameters_.landingFramesLow),
+		static_cast<float>(parameters_.landingFrames),
+		rate);
+	return static_cast<int>(frames + 0.5f);
+}
+
 bool Locomotion::ConsumeBoost(float amount) {
 	boostGauge_ -= amount;
 	if (boostGauge_ <= 0.0f) {
@@ -444,9 +508,10 @@ bool Locomotion::ConsumeBoost(float amount) {
 	return false;
 }
 
-void Locomotion::SetFacingOverride(bool enable, float yaw) {
-	hasFacingOverride_ = enable;
-	overrideYaw_ = yaw;
+
+void Locomotion::SetLockYaw(bool hasLock, float yaw) {
+	hasLockYaw_ = hasLock;
+	lockYaw_ = yaw;
 }
 
 void Locomotion::SetExternalVelocity(const Vector3& velocity) {
@@ -461,14 +526,12 @@ void Locomotion::SetExternalVelocity(const Vector3& velocity) {
 }
 
 void Locomotion::UpdateFacing(const Vector3& direction) {
-	// ロックオン中は常に対象を向く（M1で有効化）
-	if (hasFacingOverride_) {
-		facingYaw_ = LerpShortAngle(facingYaw_, overrideYaw_, parameters_.turnRate);
-		return;
-	}
+	// 向きは進行方向だけで決まる。動いていないフレームは何もしない＝今の向きを保つ。
+	// ロック対象のほうへ勝手に回らないので、振り向いた向きがそのまま残る
 	if (Length(direction) <= kDirectionEpsilon) {
 		return;
 	}
+
 	float targetYaw = std::atan2(direction.x, direction.z);
 	facingYaw_ = LerpShortAngle(facingYaw_, targetYaw, parameters_.turnRate);
 }
@@ -514,10 +577,12 @@ void Locomotion::DrawImGui() {
 	if (ImGui::TreeNode("Parameters")) {
 		ImGui::SeparatorText("Boost");
 		ImGui::DragFloat("Boost Max", &parameters_.boostMax, 1.0f, 1.0f, 500.0f);
+		ImGui::DragInt("Ground Recovery Delay", &parameters_.groundRecoveryDelay, 1, 0, 120);
 		ImGui::DragFloat("Rise Cost / F", &parameters_.riseCost, 0.01f, 0.0f, 5.0f);
 		ImGui::DragFloat("BD Initial Cost", &parameters_.boostDashInitialCost, 0.1f, 0.0f, 50.0f);
 		ImGui::DragFloat("BD Cost / F", &parameters_.boostDashCost, 0.01f, 0.0f, 5.0f);
 		ImGui::DragFloat("Step Cost", &parameters_.stepCost, 0.1f, 0.0f, 50.0f);
+		ImGui::DragFloat("Step Extend Cost", &parameters_.stepExtendCost, 0.01f, 0.0f, 5.0f);
 
 		ImGui::SeparatorText("Speed");
 		ImGui::DragFloat("Walk Speed", &parameters_.walkSpeed, 0.01f, 0.0f, 3.0f);
@@ -530,10 +595,12 @@ void Locomotion::DrawImGui() {
 		ImGui::DragFloat("Gravity", &parameters_.gravity, 0.001f, 0.0f, 0.5f, "%.4f");
 		ImGui::DragFloat("Max Fall Speed", &parameters_.maxFallSpeed, 0.01f, 0.0f, 3.0f);
 		ImGui::DragInt("Step Frames", &parameters_.stepFrames, 1, 1, 60);
+		ImGui::DragInt("Step Max Frames", &parameters_.stepMaxFrames, 1, 1, 90);
 		ImGui::DragInt("BD Release Grace", &parameters_.boostDashReleaseGraceFrames, 1, 0, 60);
 		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
 		ImGui::SetItemTooltip("Frames to keep BD after releasing jump (window for inertia jump re-press)");
 		ImGui::DragInt("Landing Frames", &parameters_.landingFrames, 1, 0, 120);
+		ImGui::DragInt("Landing Frames Low", &parameters_.landingFramesLow, 1, 1, 90);
 		ImGui::DragInt("Overheat Landing Frames", &parameters_.overheatLandingFrames, 1, 0, 240);
 
 		ImGui::SeparatorText("Feel");

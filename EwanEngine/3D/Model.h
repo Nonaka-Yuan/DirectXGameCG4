@@ -583,6 +583,28 @@ namespace EwanEngine {
 		void RestartAnimation();
 
 		/// <summary>
+		/// ボーンにアニメーションの上から追加の回転を掛けます（上半身の追従など）。
+		/// </summary>
+		/// <param name="jointName">ボーン名。モデルが持っていない名前は無視されます</param>
+		/// <param name="rotation">親空間で掛ける回転</param>
+		/// <remarks>
+		/// クリップを流し込んだ直後に適用されるので、毎フレーム呼んでも回転は累積しません。
+		/// 逆に「一度呼んだら解除するまで効き続ける」ので、不要になったら
+		/// 単位クォータニオンを渡すか ClearJointAdditiveRotations を呼んでください。
+		///
+		/// これは見た目だけの機能です。当たり判定や弾の発射方向は機体の向き
+		/// （Locomotion の facingYaw）のままなので、ここで回した角度を
+		/// ロジック側の判断に混ぜないでください。
+		///
+		/// アニメーションを再生していないモデルでは適用されません
+		/// （毎フレーム上書きされる前提の実装のため）。
+		/// </remarks>
+		void SetJointAdditiveRotation(const std::string& jointName, const MyMath::Quaternion& rotation);
+
+		/// <summary>追加回転を全て解除します。</summary>
+		void ClearJointAdditiveRotations();
+
+		/// <summary>
 		/// Once 再生が末尾に到達したか。Loop 再生では常に false を返します。
 		/// </summary>
 		bool IsAnimationFinished() const { return isAnimationFinished_; }
@@ -719,6 +741,9 @@ namespace EwanEngine {
 
 		/// <summary>この機体だけの現在ポーズ。共有すると全員が同じ動きになります</summary>
 		Skeleton skeleton_;
+
+		/// <summary>アニメーションの上から掛ける、ボーンごとの追加回転</summary>
+		std::map<std::string, MyMath::Quaternion> jointAdditiveRotations_;
 		bool hasSkeleton_ = false;
 
 		/// <summary>
@@ -752,6 +777,9 @@ namespace EwanEngine {
 		/// <summary>
 		/// Compute Pipelineにリソースをバインドし、GPU上でスキニング計算を行うCompute Shader（Dispatch）を実行します。
 		/// </summary>
+		/// <summary>jointAdditiveRotations_ をスケルトンへ反映します（ApplyAnimation の直後）。</summary>
+		void ApplyJointAdditiveRotations();
+
 		void DispatchSkinning();
 	};
 }

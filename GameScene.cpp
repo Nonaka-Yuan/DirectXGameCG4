@@ -162,7 +162,8 @@ void GameScene::UpdateEnemyAI() {
 		Vector3 toPlayer = playerCenter - enemy->GetWorldPosition();
 		float yaw = std::atan2(toPlayer.x, toPlayer.z);
 		enemy->SetMoveBasisYaw(yaw);
-		enemy->GetLocomotion().SetFacingOverride(true, yaw);
+		// ステップの向き直り用。自機の方向を教えておく
+		enemy->GetLocomotion().SetLockYaw(true, yaw);
 
 		// 射撃の狙い先。赤ロック距離の外では誘導が切れるのは自機と同じ条件
 		toPlayer.y = 0.0f;
@@ -204,14 +205,15 @@ void GameScene::RefreshTargets() {
 
 void GameScene::ApplyLockOnToPlayer() {
 	if (lockOn_.HasTarget()) {
-		// 前後左右をロック対象基準にし、機体は常に対象を向く（EXVSの相対移動）
+		// 前後左右をロック対象基準にする（EXVSの相対移動）。
+		// 機体の向きは進行方向で決まる。対象の方向はステップの向き直りにだけ使う
 		float yaw = lockOn_.GetTargetYaw();
 		player_->SetMoveBasisYaw(yaw);
-		player_->GetLocomotion().SetFacingOverride(true, yaw);
+		player_->GetLocomotion().SetLockYaw(true, yaw);
 	} else {
-		// 非ロック時はカメラ基準に戻し、向きは進行方向任せ
+		// 非ロック時はカメラ基準に戻す
 		player_->SetMoveBasisYaw(followCamera_.GetYaw());
-		player_->GetLocomotion().SetFacingOverride(false);
+		player_->GetLocomotion().SetLockYaw(false);
 	}
 
 	// 射撃の狙い先。赤ロック距離の外では誘導が切れる

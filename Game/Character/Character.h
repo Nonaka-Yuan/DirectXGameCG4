@@ -136,6 +136,17 @@ private:
 	/// </summary>
 	void UpdateStepClip();
 
+	/// <summary>
+	/// 上半身だけを狙い先へ向けます（EXVS風の追従）。
+	/// </summary>
+	/// <remarks>
+	/// 見た目だけの処理です。弾の発射方向も格闘の判定も機体の向き（facingYaw）のままなので、
+	/// ここで作った角度をロジック側へ流さないでください。
+	/// 背骨が waist / body / head の3本しかないので、角度は3本に配分します。
+	/// 1本に全部かけると首がねじ切れて見えます。
+	/// </remarks>
+	void UpdateUpperBodyAim();
+
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
@@ -164,6 +175,10 @@ private:
 	std::string stepClip_ = "Step_F";
 	/// <summary>前フレームの向き。ステップの方向分けは踏み出す前の向きを基準にする</summary>
 	float previousFacingYaw_ = 0.0f;
+
+	/// <summary>上半身の追従角（機体の向きから見た相対角、ラジアン）。見た目専用</summary>
+	float aimYaw_ = 0.0f;
+	float aimPitch_ = 0.0f;
 
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;

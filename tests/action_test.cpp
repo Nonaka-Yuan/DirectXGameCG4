@@ -392,8 +392,10 @@ int main() {
 		}
 		action.Update(pressMelee, melee);
 		Check(action.GetCurrentAction() == n2, "受付内の入力で2段目へ派生する");
-		Check(action.GetActionFrame() == 0, "派生した技も突進から始まるので斬りかかりのフレームはまだ0");
-		Check(action.GetPhase() == ActionSystem::Phase::Advance, "派生した段も相手を追いかける");
+		Check(action.GetActionFrame() == 0, "派生した技は斬りかかりのフレームを数え直す");
+		// 既に刃の届く距離にいるので、突進は同じフレームのうちに終わって斬りかかりへ入る。
+		// 遠い相手に派生したときは突進が伸びる（18の検証）
+		Check(action.GetPhase() == ActionSystem::Phase::Startup, "届いている相手には突進を挟まない");
 
 		// 3段目まで繋がること
 		while (action.GetActionFrame() < n2->deriveFrom - 1) {
@@ -537,19 +539,23 @@ int main() {
 		Check(far.GetPhase() != ActionSystem::Phase::Advance,
 			"maxRange の外の相手には伸びない");
 	}
-
 	// --- 19. 高さの違う相手には上下にも進む ---
 	{
 		MyMath::Vector3 velocity{};
+
+		// 距離は maxRange から作る。固定値で書くと、JSONで射程を詰めた瞬間に
+		// 「射程外なので伸びない」の検証にすり替わって、上下の追尾を見なくなる
+		const float reach = n1->advance.maxRange * 0.5f;
+
 		HitRecorder grounded;
-		grounded.position = { 0.0f, 5.0f, 25.0f }; // 地上に立っている相手の中心
+		grounded.position = { 0.0f, 5.0f, reach * 0.5f }; // 地上に立っている相手の中心
 		std::vector<IHittable*> groundTargets = { &grounded };
 
 		// 浮いたまま格闘を振ったとき、水平にしか進まないと相手の頭上を素通りする
 		ActionSystem::Context airborne = melee;
 		airborne.hittables = &groundTargets;
 		airborne.target = &grounded;
-		airborne.position = { 0.0f, 30.0f, 0.0f };
+		airborne.position = { 0.0f, reach, 0.0f };
 
 		ActionSystem falling;
 		falling.Initialize(table);
@@ -560,7 +566,7 @@ int main() {
 
 		// 逆に相手が上にいるなら上がっていくこと
 		HitRecorder above;
-		above.position = { 0.0f, 40.0f, 25.0f };
+		above.position = { 0.0f, 5.0f + reach, reach * 0.5f };
 		std::vector<IHittable*> aboveTargets = { &above };
 
 		ActionSystem::Context lookingUp = melee;
@@ -585,6 +591,37 @@ int main() {
 			"MeleeN2 は突進が止まる位置で判定が届く");
 		Check(n3->advance.stopDistance < n3->melee.radius + targetRadius,
 			"MeleeN3 は突進が止まる位置で判定が届く");
+	}
+
+	// --- 22. 下がっていく相手でも突進は終わる（無限追尾にならない） ---
+	{
+		// よろけた相手は押し戻される。踏み込みは「残り距離」で頭打ちにしているので、
+		// 「stopDistance を割ってから到達」にすると、相手が下がるぶんだけ残り距離が戻り、
+		// 差が縮まらないまま突進が上限まで続いてしまう
+		HitRecorder retreating;
+		retreating.position = { 0.0f, 5.0f, 20.0f };
+		std::vector<IHittable*> retreatTargets = { &retreating };
+
+		ActionSystem::Context chase = melee;
+		chase.hittables = &retreatTargets;
+		chase.target = &retreating;
+
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, chase);
+
+		MyMath::Vector3 velocity{};
+		int frames = 0;
+		while (action.GetPhase() == ActionSystem::Phase::Advance && frames < 300) {
+			if (action.GetAdvanceVelocity(velocity)) {
+				chase.position = chase.position + velocity;
+			}
+			retreating.position.z += 0.16f; // よろけて下がっていく
+			action.Update(idle, chase);
+			++frames;
+		}
+		Check(action.GetPhase() != ActionSystem::Phase::Advance, "下がっていく相手でも突進は終わる");
+		Check(frames < n1->advance.frames, "上限まで伸び続けない（追いつけずに止まらない、が起きない）");
 	}
 
 	// --- 21. 近すぎる相手には踏み込まない ---
@@ -648,7 +685,8 @@ int main() {
 		}
 		late.Update(pressMelee, context);
 		Check(late.GetCurrentAction() == n1, "cancelFrom 以降は射撃から格闘へキャンセルできる");
-		Check(late.GetPhase() == ActionSystem::Phase::Advance, "キャンセル先の格闘も突進から始まる");
+		// 相手が maxRange の外なので伸びない。突進の段階はその場で終わる
+		Check(late.GetPhase() == ActionSystem::Phase::Startup, "射程外の相手には突進を挟まない");
 		Check(late.GetActionFrame() == 0, "斬りかかりのフレームは突進が終わってから数える");
 	}
 

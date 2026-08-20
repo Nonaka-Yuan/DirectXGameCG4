@@ -37,10 +37,29 @@ public:
 	struct Parameters {
 		// --- ブーストゲージ ---
 		float boostMax = 100.0f;            ///< ゲージ最大値
+		/// <summary>
+		/// 地上に降りてからブーストの回復が始まるまでの待ちフレーム。
+		/// </summary>
+		/// <remarks>
+		/// ステップが終わった直後に全快すると、ステップ→BD が消費なしで繋がってしまいます。
+		/// ここに待ちを入れることで、ステップ後すぐのBDはちゃんとゲージを食います。
+		/// 着地硬直（Landing）から戻る経路は硬直明けに全快済みなので、この待ちの影響を受けません。
+		/// </remarks>
+		int groundRecoveryDelay = 20;
 		float riseCost = 0.55f;             ///< 上昇1フレームあたりの消費
 		float boostDashInitialCost = 12.0f; ///< BD初動の消費（1回分）
 		float boostDashCost = 0.42f;        ///< BD継続1フレームあたりの消費
 		float stepCost = 14.0f;             ///< ステップ1回の消費
+		/// <summary>
+		/// ステップを伸ばしている1フレームあたりの消費。
+		/// </summary>
+		/// <remarks>
+		/// 最短の stepFrames を過ぎてから、ボタンを押している間だけ減ります。
+		/// 尽きたらそこで伸ばすのをやめ、ステップを終えた時点でオーバーヒートします。
+		/// BDの継続（boostDashCost）より高くしておかないと、伸ばしステップのほうが
+		/// 安くて速い移動手段になってしまいます。
+		/// </remarks>
+		float stepExtendCost = 1.00f;
 
 		// --- 速度（1フレームあたりの移動量）---
 		float walkSpeed = 0.30f;      ///< 地上移動
@@ -54,8 +73,27 @@ public:
 		float maxFallSpeed = 0.75f;  ///< 落下速度の上限
 
 		// --- 硬直 ---
-		int stepFrames = 13;             ///< ステップの持続フレーム
-		int landingFrames = 6;           ///< 通常着地の硬直
+		int stepFrames = 13;             ///< ステップの最短持続フレーム（ボタンを離したときの長さ）
+		/// <summary>
+		/// ステップボタンを押し続けたときに伸びる上限フレーム。
+		/// </summary>
+		/// <remarks>
+		/// 離した時点で終わるので、実際の長さは stepFrames 〜 ここの間で変わります。
+		/// 伸ばしているあいだは stepExtendCost を毎フレーム消費します。
+		/// stepFrames より小さい値を入れても、最低 stepFrames は出ます。
+		/// </remarks>
+		int stepMaxFrames = 24;
+		/// <summary>ブースト満タンで着地したときの硬直</summary>
+		int landingFrames = 6;
+		/// <summary>
+		/// ブーストが空に近い状態で着地したときの硬直。
+		/// </summary>
+		/// <remarks>
+		/// landingFrames との間を残量で線形に補間します。無駄にブーストを吐くと
+		/// 着地が重くなる、という圧を作るための値です。
+		/// オーバーヒート落下からの着地だけは別枠で overheatLandingFrames を使います。
+		/// </remarks>
+		int landingFramesLow = 16;
 		int overheatLandingFrames = 30;  ///< オーバーヒート着地の硬直
 
 		/// <summary>
@@ -86,10 +124,23 @@ public:
 		float groundY = 0.0f;        ///< 地面の高さ
 		float groundFriction = 0.35f;///< 地上での目標速度への追従率（1で慣性なし）
 		float airFriction = 0.03f;   ///< 空中での目標速度への追従率（小さいほど慣性が残る）
-		float turnRate = 0.30f;      ///< 向きの追従速度（0〜1）
+		float turnRate = 0.50f;      ///< 進行方向へ向き直る速さ（0〜1）。BDの180度反転もこれで回る
 
 		/// <summary>BD中に進行方向を入力方向へ寄せる率（0で完全固定、大きいほどよく曲がる）</summary>
 		float boostDashTurnRate = 0.03f;
+		/// <summary>
+		/// この速度以上で移動していたら、進行方向を向きます。
+		/// </summary>
+		/// <remarks>
+		/// 地上・上昇・落下で共通です。これを下回っているあいだは**向きを変えません**。
+		/// 止まっても勝手にロック対象へ向き直らないので、振り向いた向きがそのまま残ります。
+		/// 入力ではなく速度で見ているので、慣性ジャンプのように入力を切って飛んでいる間も
+		/// 勢いの向きを向き続けます。
+		///
+		/// 移動入力の前後左右はロック対象基準のままなので、操作感は変わりません。
+		/// 変わるのは見た目の向きだけです。
+		/// </remarks>
+		float movementFacingSpeed = 0.10f;
 		/// <summary>慣性ジャンプの上昇中の水平速度の減衰率（小さいほど勢いが残る）</summary>
 		float inertiaRiseFriction = 0.010f;
 
@@ -182,9 +233,17 @@ public:
 	void SetMoveBasisYaw(float yaw) { moveBasisYaw_ = yaw; }
 
 	/// <summary>
-	/// 機体の向きを外部から固定します（ロックオン時に敵を向かせるため）。
+	/// ロック対象がどちらにいるかを教えます。
 	/// </summary>
-	void SetFacingOverride(bool enable, float yaw = 0.0f);
+	/// <remarks>
+	/// 使うのは**ステップのときだけ**です。ステップは相手のほうへ向き直るので、
+	/// そこだけ対象の方向が必要になります。それ以外の状態の向きは進行方向だけで決まるので、
+	/// ここで渡した値は影響しません。
+	///
+	/// 毎フレーム呼んでください。ロックが外れたら hasLock を false にすると、
+	/// ステップも踏み出した方向を向くようになります。
+	/// </remarks>
+	void SetLockYaw(bool hasLock, float yaw = 0.0f);
 
 	/// <summary>
 	/// 次の1フレームの速度を外部から上書きします（格闘の突進に使います）。
@@ -215,10 +274,33 @@ private:
 	bool TryStartStep(const InputCommand& command, const MyMath::Vector3& inputDirection);
 	bool TryStartBoostDash(const InputCommand& command, const MyMath::Vector3& inputDirection);
 
+
+	/// <summary>
+	/// 着地硬直の長さを、そのときのブースト残量から決めます。
+	/// </summary>
+	/// <remarks>
+	/// 着地した瞬間に1回だけ計算して覚えます。硬直が明けた時点でゲージが全快するので、
+	/// 毎フレーム計算すると残量が戻ったぶんだけ硬直が縮んでしまいます。
+	/// </remarks>
+	int CalculateLandingFrames() const;
+
 	/// <summary>ブーストを消費します。0を割ったら true（オーバーヒート）を返します。</summary>
 	bool ConsumeBoost(float amount);
+	/// <summary>
+	/// このフレームに機体の向きを変えるか。
+	/// </summary>
+	/// <remarks>
+	/// 向きは「動いている方向」だけで決まります。止まっているあいだは今の向きを保ち、
+	/// ロック対象のほうへ勝手に回ることはありません。
+	/// ステップも Hold です。向きを変えてしまうと Step_L / Step_R の横向きモーションが
+	/// 全部前ステップに見えてしまうためです。
+	/// </remarks>
+	enum class FacingMode {
+		Hold,     ///< 今の向きを保つ
+		Movement, ///< 進行方向へ向き直る
+	};
 
-	/// <summary>目標の向きへ滑らかに機体を回します。</summary>
+	/// <summary>進行方向へ滑らかに機体を回します。</summary>
 	void UpdateFacing(const MyMath::Vector3& direction);
 
 	/// <summary>状態名を返します（ImGui表示用）。</summary>
@@ -236,8 +318,10 @@ private:
 	float facingYaw_ = 0.0f;
 	float moveBasisYaw_ = 0.0f;
 
-	bool hasFacingOverride_ = false;
-	float overrideYaw_ = 0.0f;
+	/// <summary>ロック対象の方向。ステップの向き直りにだけ使う</summary>
+	bool hasLockYaw_ = false;
+	float lockYaw_ = 0.0f;
+
 
 	/// <summary>この Update で速度を上書きするか。使ったら倒す（1フレーム限りの契約）</summary>
 	bool hasExternalVelocity_ = false;
@@ -259,6 +343,9 @@ private:
 
 	/// <summary>着地時に長い硬直を入れるためのフラグ</summary>
 	bool isOverheatLanding_ = false;
+
+	/// <summary>今の着地硬直の長さ。着地した瞬間に残量から決めて固定する</summary>
+	int landingStunFrames_ = 0;
 
 	/// <summary>
 	/// BD中にジャンプを離してからの経過フレーム。押されている間は0。
