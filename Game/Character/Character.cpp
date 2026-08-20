@@ -7,7 +7,7 @@ using namespace EwanEngine;
 using namespace MyMath;
 
 namespace {
-	constexpr float kPi = 3.14159265358979323846f;
+	constexpr float kPi = std::numbers::pi_v<float>;
 
 	/// <summary>
 	/// 地上でこの速度を超えていたら走りのクリップに切り替えます。
@@ -18,15 +18,42 @@ namespace {
 	/// </remarks>
 	constexpr float kGroundMoveSpeed = 0.05f;
 
-	/// <summary>上半身の追従で許す角度。これを超える角度は捨てる</summary>
-	constexpr float kMaxAimYaw = 60.0f * kPi / 180.0f;
+	/// <summary>背骨で吸収する上限。ここを超えたぶんは腕が補う</summary>
+	constexpr float kMaxAimYaw = 80.0f * kPi / 180.0f;
 	constexpr float kMaxAimPitch = 35.0f * kPi / 180.0f;
+
+	/// <summary>腕まで含めて狙える上限。振り向き撃ちの閾値より少し広い</summary>
+	constexpr float kMaxArmYaw = 100.0f * kPi / 180.0f;
+	constexpr float kMaxArmPitch = 55.0f * kPi / 180.0f;
+
+	/// <summary>背骨3本への配分。親から子へ積み上がるので合計が頭に届く角度になる</summary>
+	constexpr float kAimWaist = 0.20f;
+	constexpr float kAimBody = 0.35f;
+	constexpr float kAimHead = 0.25f;
 
 	/// <summary>上半身が狙い先へ追いつく速さ（0〜1）</summary>
 	constexpr float kAimFollowRate = 0.25f;
 
+	/// <summary>腕で補い始める・やめるときの速さ。急に構えると腕が飛んで見える</summary>
+	constexpr float kAimArmFollowRate = 0.15f;
+
 	/// <summary>真上・真下の相手で atan2 が暴れないための下限</summary>
 	constexpr float kAimEpsilon = 0.001f;
+
+	/// <summary>
+	/// 上半身レイヤーの起点になるボーン。
+	/// </summary>
+	/// <remarks>
+	/// このリグは waist の下に body（胸）と両脚が並んでいるので、body から下の部分木が
+	/// ちょうど「胸・頭・両腕」になります。waist で切ると脚まで巻き込みます。
+	/// </remarks>
+	constexpr const char* kUpperBodyJoint = "body";
+
+	/// <summary>射撃を撃つ腕の付け根。上半身の捻りだけでは足りないぶんをここで補う</summary>
+	constexpr const char* kAimArmJoint = "R_shoulder";
+
+	/// <summary>この角度より外を向いて撃つと振り向き撃ちになる</summary>
+	constexpr float kTurnaroundYaw = 150.0f * kPi / 180.0f;
 
 	/// <summary>角度を -π〜π に畳む</summary>
 	float WrapPi(float radian) {
@@ -103,7 +130,10 @@ void Character::Update(const Camera& camera) {
 	}
 
 	// ステップの方向分けは踏み出す前の向きを基準にするので、
-	// Locomotion を回して向き直りが始まる前に控えておく
+	// Locomotion を回して向き直りが始まる前に控えておく。
+	// 振り向き撃ちの要求もここで出す（向きと速度を触るため）
+	UpdateTurnaroundShot();
+
 	previousFacingYaw_ = locomotion_.GetFacingYaw();
 	locomotion_.Update(action_.FilterCommand(command));
 	UpdateStepClip();
@@ -232,6 +262,27 @@ bool Character::HasClip(const std::string& clipName) const {
 	return false;
 }
 
+void Character::UpdateTurnaroundShot() {
+	const ActionData* current = action_.GetCurrentAction();
+	if (!current || !current->faceTarget || !aimTarget_) {
+		isTurnaroundShot_ = false;
+		return;
+	}
+
+	// 出した瞬間の向きで決まる。相手に背を向けていたら振り向き撃ち。
+	// 毎フレーム測り直すと、振り向いている途中で条件が外れて中途半端に止まる
+	if (action_.GetActionFrame() <= 1) {
+		Vector3 toTarget = aimTarget_->GetCenterPosition() - GetCenterPosition();
+		float delta = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
+		isTurnaroundShot_ = std::abs(delta) > kTurnaroundYaw;
+	}
+
+	if (isTurnaroundShot_) {
+		// 技のあいだ、ロック方向へ向き直りつつ水平の勢いを殺す
+		locomotion_.RequestTurnToLock();
+	}
+}
+
 void Character::UpdateStepClip() {
 	// 踏み出した瞬間にだけ決める。ステップ中に測り直すと、進行方向へ向き直っていくぶん
 	// 角度が変わって、1回のステップの途中でクリップが入れ替わってしまう
@@ -261,25 +312,34 @@ void Character::UpdateUpperBodyAim() {
 	}
 
 	// 狙う相手がいない、またはのけぞっているあいだは正面へ戻す
-	float targetYaw = 0.0f;
-	float targetPitch = 0.0f;
+	float rawYaw = 0.0f;
+	float rawPitch = 0.0f;
 	if (aimTarget_ && !locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
 		Vector3 toTarget = aimTarget_->GetCenterPosition() - GetCenterPosition();
 		float horizontal = std::sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
 		if (horizontal > kAimEpsilon) {
 			// 機体の向きから見た相対角。BD中は機体が進行方向を向くので、ここが大きく開く
-			targetYaw = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
-			targetPitch = std::atan2(toTarget.y, horizontal);
+			rawYaw = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
+			rawPitch = std::atan2(toTarget.y, horizontal);
 		}
-
-		// 背骨3本で吸収できる範囲に収める。超えた角度は捨てる（機体ごと回るのは移動層の仕事）
-		targetYaw = std::clamp(targetYaw, -kMaxAimYaw, kMaxAimYaw);
-		targetPitch = std::clamp(targetPitch, -kMaxAimPitch, kMaxAimPitch);
+		rawYaw = std::clamp(rawYaw, -kMaxArmYaw, kMaxArmYaw);
+		rawPitch = std::clamp(rawPitch, -kMaxArmPitch, kMaxArmPitch);
 	}
 
-	// 急に捻れないように補間する。ロックを切り替えた瞬間に首が飛ばないための保険でもある
-	aimYaw_ = Lerp(aimYaw_, targetYaw, kAimFollowRate);
-	aimPitch_ = Lerp(aimPitch_, targetPitch, kAimFollowRate);
+	// 背骨で吸収する角度。無理に捻らせないよう、腕より手前で頭打ちにする
+	float torsoYaw = std::clamp(rawYaw, -kMaxAimYaw, kMaxAimYaw);
+	float torsoPitch = std::clamp(rawPitch, -kMaxAimPitch, kMaxAimPitch);
+
+	// 銃を構えているあいだだけ腕で残りを補う。撃っていないのに腕が張り付くと不気味になる
+	const ActionData* current = action_.GetCurrentAction();
+	float armTarget = (current && current->upperBody) ? 1.0f : 0.0f;
+
+	// 急に捻れないように補間する。ロックを切り替えた瞬間に首や腕が飛ばないための保険
+	aimYaw_ = Lerp(aimYaw_, torsoYaw, kAimFollowRate);
+	aimPitch_ = Lerp(aimPitch_, torsoPitch, kAimFollowRate);
+	aimArmYaw_ = Lerp(aimArmYaw_, rawYaw, kAimFollowRate);
+	aimArmPitch_ = Lerp(aimArmPitch_, rawPitch, kAimFollowRate);
+	aimArmWeight_ = Lerp(aimArmWeight_, armTarget, kAimArmFollowRate);
 
 	auto aim = [](float yaw, float pitch) {
 		// ヨーを先に、ピッチを後に掛ける（砲塔と同じ順番）
@@ -287,10 +347,18 @@ void Character::UpdateUpperBodyAim() {
 			* MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, pitch);
 	};
 
-	// 配分がこの手法の肝。腰は控えめ、胸で大きく、頭で仕上げる
-	model_->SetJointAdditiveRotation("waist", aim(aimYaw_ * 0.25f, aimPitch_ * 0.20f));
-	model_->SetJointAdditiveRotation("body", aim(aimYaw_ * 0.45f, aimPitch_ * 0.45f));
-	model_->SetJointAdditiveRotation("head", aim(aimYaw_ * 0.30f, aimPitch_ * 0.35f));
+	// 配分がこの手法の肝。腰は控えめ、胸で大きく、頭で仕上げる。
+	// 親から子へ積み上がるので、頭に届く角度は3つの合計になる
+	model_->SetJointAdditiveRotation("waist", aim(aimYaw_ * kAimWaist, aimPitch_ * kAimWaist));
+	model_->SetJointAdditiveRotation("body", aim(aimYaw_ * kAimBody, aimPitch_ * kAimBody));
+	model_->SetJointAdditiveRotation("head", aim(aimYaw_ * kAimHead, aimPitch_ * kAimHead));
+
+	// 腕は「本当の角度 − 背骨がすでに稼いだぶん」を足して、狙い先へ正確に向ける。
+	// 背骨が頭打ちでも、腕だけは相手を指し続けられる
+	float spine = kAimWaist + kAimBody;
+	float armYaw = (aimArmYaw_ - aimYaw_ * spine) * aimArmWeight_;
+	float armPitch = (aimArmPitch_ - aimPitch_ * spine) * aimArmWeight_;
+	model_->SetJointAdditiveRotation(kAimArmJoint, aim(armYaw, armPitch));
 }
 
 void Character::UpdateAnimation() {
@@ -324,15 +392,20 @@ void Character::UpdateAnimation() {
 	case Locomotion::State::Defeated:  clip = "Down";      playback = Model::AnimationPlayback::Once; break;
 	}
 
-	// 技中はその技名のクリップを出す。JSONの技名がそのままクリップ名になる。
 	// 被弾でのけぞっているあいだは技が中断されているので、よろけ・ダウン側を優先する
+	// 技のクリップ。上半身だけの技は下半身を移動クリップのままにして、レイヤーに重ねる
+	bool usesUpperLayer = false;
 	bool actionJustStarted = false;
 	if (!locomotion_.IsHitReacting() && !locomotion_.IsDefeated()) {
 		if (const ActionData* current = action_.GetCurrentAction()) {
-			// 突進は距離で長さが変わるので、専用クリップを Once で流して末尾の姿勢を保持する。
-			// ループにすると、伸びている間ずっと繋ぎ目のポーズ飛びが繰り返される。
-			// 指定が無ければ技のクリップをそのまま流す（斬りかかりの絵で突っ込む形になる）
-			if (action_.GetPhase() == ActionSystem::Phase::Advance && HasClip(current->advance.clip)) {
+			if (current->upperBody && HasClip(current->name)) {
+				// 走りながら撃つ。胸から上だけが技のクリップになる
+				model_->PlayAnimationOnLayer(animationDirectory_, animationFile_, current->name,
+					kUpperBodyJoint, Model::AnimationPlayback::Once);
+				usesUpperLayer = true;
+			} else if (action_.GetPhase() == ActionSystem::Phase::Advance && HasClip(current->advance.clip)) {
+				// 突進は距離で長さが変わるので、専用クリップを Once で流して末尾の姿勢を保持する。
+				// ループにすると、伸びている間ずっと繋ぎ目のポーズ飛びが繰り返される
 				clip = current->advance.clip;
 				playback = Model::AnimationPlayback::Once;
 			} else if (HasClip(current->name)) {
@@ -341,6 +414,12 @@ void Character::UpdateAnimation() {
 				actionJustStarted = (action_.GetActionFrame() == 1);
 			}
 		}
+	}
+
+	// 重ねるのをやめるのは「技が終わったら」。クリップの終わりで止めると、
+	// 硬直が残っているのに腕だけ先に戻ってしまう（真実はJSONのフレーム数）
+	if (!usesUpperLayer) {
+		model_->StopAnimationLayer();
 	}
 
 	// 書き出していないクリップは要求しない。要求すると警告が毎フレーム積まれるうえ、
@@ -372,7 +451,9 @@ void Character::DrawImGui(const char* label) {
 		ImGui::Separator();
 		// 状態→クリップの対応が意図通りか、その場で確かめるための表示
 		ImGui::Text("Clip  : %s", currentClip_.c_str());
-		ImGui::Text("Aim   : yaw %5.1f  pitch %5.1f (deg)", aimYaw_ * 180.0f / kPi, aimPitch_ * 180.0f / kPi);
+		ImGui::Text("Aim   : torso %5.1f  arm %5.1f (deg)  armWeight %.2f",
+			aimYaw_ * 180.0f / kPi, aimArmYaw_ * 180.0f / kPi, aimArmWeight_);
+		ImGui::Text("Shot  : %s", isTurnaroundShot_ ? "turnaround" : "-");
 
 		// 武器の出し分けに使う名前を確認・試行するための一覧。
 		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける

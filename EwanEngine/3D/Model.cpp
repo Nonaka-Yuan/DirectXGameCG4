@@ -743,8 +743,12 @@ namespace EwanEngine {
 
 			if (hasSkeleton_) {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
-				// クリップを流し込んだ直後に、上半身の追従などの追加回転を掛ける。
-				// ApplyAnimation が毎フレーム上書きするので、ここで掛ける限り回転は累積しない
+
+				// 上半身レイヤー: 指定した部分木だけを別クリップで上書きする
+				UpdateAnimationLayer();
+
+				// 最後に上半身の追従などの追加回転を掛ける。
+				// 毎フレーム上書きされる前提なので、ここで掛ける限り回転は累積しない
 				ApplyJointAdditiveRotations();
 			}
 		}
@@ -1250,6 +1254,54 @@ void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		hasAnimation_ = true;
 	}
 
+
+
+	void Model::PlayAnimationOnLayer(const std::string& directoryPath, const std::string& filename,
+		const std::string& clipName, const std::string& rootJointName, AnimationPlayback playback) {
+
+		// 状態を見て毎フレーム呼ばれる前提。同じ要求なら何もしない
+		std::string key = directoryPath + "/" + filename + "#" + clipName + "@" + rootJointName;
+		if (upperLayer_.animation && key == upperLayer_.clipKey && playback == upperLayer_.playback) {
+			return;
+		}
+
+		const Animation* animation = Animatior::Acquire(directoryPath, filename, clipName);
+		if (!animation) {
+			return; // クリップが無い。今重ねているものをそのまま続ける
+		}
+
+		upperLayer_.animation = animation;
+		upperLayer_.clipKey = std::move(key);
+		upperLayer_.rootJoint = rootJointName;
+		upperLayer_.playback = playback;
+		upperLayer_.time = 0.0f;
+		upperLayer_.finished = false;
+	}
+
+	void Model::StopAnimationLayer() {
+		upperLayer_ = AnimationLayer{};
+	}
+
+	void Model::UpdateAnimationLayer() {
+		if (!upperLayer_.animation) {
+			return;
+		}
+
+		// 進め方は下のクリップと同じ規則。時刻だけ別に持っている
+		upperLayer_.time += 1.0f / 60.0f;
+		if (upperLayer_.playback == AnimationPlayback::Loop) {
+			if (upperLayer_.animation->duration > 0.0f) {
+				upperLayer_.time = std::fmod(upperLayer_.time, upperLayer_.animation->duration);
+			} else {
+				upperLayer_.time = 0.0f;
+			}
+		} else if (upperLayer_.time >= upperLayer_.animation->duration) {
+			upperLayer_.time = upperLayer_.animation->duration;
+			upperLayer_.finished = true;
+		}
+
+		ApplyAnimationSubtree(skeleton_, *upperLayer_.animation, upperLayer_.time, upperLayer_.rootJoint);
+	}
 
 	void Model::SetJointAdditiveRotation(const std::string& jointName, const Quaternion& rotation) {
 		jointAdditiveRotations_[jointName] = rotation;

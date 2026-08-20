@@ -10,6 +10,8 @@
       "active": 1,
       "recovery": 30,
       "canMove": true,
+      "upperBody": true,
+      "faceTarget": true,
       "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
       "cancelFrom": 14,
       "cancelInto": ["Step", "BoostDash"],
@@ -45,7 +47,7 @@
         "clip": "MeleeRush"
       },
       "next": "MeleeN2",
-      "deriveFrom": 7,
+      "deriveFrom": 13,
       "deriveUntil": 34,
       "damage": 55,
       "downValue": 0.5
@@ -71,7 +73,7 @@
         "clip": "MeleeRush"
       },
       "next": "MeleeN3",
-      "deriveFrom": 6,
+      "deriveFrom": 12,
       "deriveUntil": 35,
       "damage": 60,
       "downValue": 0.5

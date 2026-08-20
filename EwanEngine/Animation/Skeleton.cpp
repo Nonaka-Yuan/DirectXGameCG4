@@ -98,4 +98,34 @@ namespace EwanEngine {
         }
     }
 
+    void ApplyAnimationSubtree(Skeleton& skeleton, const Animation& animation,
+        float animationTime, const std::string& rootJointName) {
+
+        auto found = skeleton.jointMap.find(rootJointName);
+        if (found == skeleton.jointMap.end()) {
+            return; // そのボーンを持たないモデル。上書きせずに素通りする
+        }
+
+        // 深さに依存しないよう再帰ではなくスタックで回す
+        std::vector<int32_t> pending{ found->second };
+        while (!pending.empty()) {
+            int32_t index = pending.back();
+            pending.pop_back();
+
+            Joint& joint = skeleton.joints[index];
+            auto it = animation.nodeAnimations.find(joint.name);
+            if (it != animation.nodeAnimations.end()) {
+                const NodeAnimation& nodeAnimation = it->second;
+                joint.transform.translate = Animatior::CalculateValue(nodeAnimation.translate.keyframes, animationTime);
+                joint.transform.rotate = Animatior::CalculateValue(nodeAnimation.rotate.keyframes, animationTime);
+                joint.transform.scale = Animatior::CalculateValue(nodeAnimation.scale.keyframes, animationTime);
+            }
+
+            for (int32_t child : joint.children) {
+                pending.push_back(child);
+            }
+        }
+    }
+
+
 }

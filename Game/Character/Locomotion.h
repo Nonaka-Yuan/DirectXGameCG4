@@ -60,6 +60,16 @@ public:
 		/// 安くて速い移動手段になってしまいます。
 		/// </remarks>
 		float stepExtendCost = 1.00f;
+		/// <summary>
+		/// 技に浮かされている1フレームあたりの消費（格闘中の滞空）。
+		/// </summary>
+		/// <remarks>
+		/// 外部から速度を指示されて空中に留まっているあいだ減ります。地上では取りません。
+		/// 尽きたらオーバーヒートし、技も畳まれて落ちます。
+		/// このクラスは指示の出どころ（格闘）を知らないので、
+		/// 「浮かされているなら食う」という形にしています。
+		/// </remarks>
+		float actionHoverCost = 0.10f;
 
 		// --- 速度（1フレームあたりの移動量）---
 		float walkSpeed = 0.30f;      ///< 地上移動
@@ -246,6 +256,18 @@ public:
 	void SetLockYaw(bool hasLock, float yaw = 0.0f);
 
 	/// <summary>
+	/// この1フレーム、ロック対象を向いて水平の勢いを殺します（振り向き撃ち）。
+	/// </summary>
+	/// <remarks>
+	/// 効くのは次の Update 1回だけです。続けたいなら毎フレーム呼び直してください。
+	/// SetLockYaw でロック方向を渡していない場合は何も起きません。
+	///
+	/// このクラスは「なぜ向かされたのか」を知りません。射撃の都合は呼ぶ側
+	/// （Character）に持たせてください。SetExternalVelocity と同じ約束です。
+	/// </remarks>
+	void RequestTurnToLock();
+
+	/// <summary>
 	/// 次の1フレームの速度を外部から上書きします（格闘の突進に使います）。
 	/// </summary>
 	/// <remarks>
@@ -321,6 +343,9 @@ private:
 	/// <summary>ロック対象の方向。ステップの向き直りにだけ使う</summary>
 	bool hasLockYaw_ = false;
 	float lockYaw_ = 0.0f;
+
+	/// <summary>このフレームに振り向き撃ちの要求が来ているか</summary>
+	bool turnToLockRequested_ = false;
 
 
 	/// <summary>この Update で速度を上書きするか。使ったら倒す（1フレーム限りの契約）</summary>

@@ -62,4 +62,19 @@ namespace EwanEngine {
     /// <param name="animationTime">現在のアニメーション経過時間（秒）</param>
     void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animationTime);
 
+    /// <summary>
+    /// 指定したジョイント以下の部分木にだけアニメーションを適用します。
+    /// </summary>
+    /// <param name="skeleton">適用対象のスケルトン構造体参照</param>
+    /// <param name="animation">参照先のアニメーションデータ</param>
+    /// <param name="animationTime">現在のアニメーション経過時間（秒）</param>
+    /// <param name="rootJointName">部分木の起点になるジョイント名。持っていなければ何もしません</param>
+    /// <remarks>
+    /// 「下半身は走り、上半身は射撃」のような上書きに使います。
+    /// 全身に ApplyAnimation を掛けた後にこれを呼ぶと、指定した部分木だけが差し替わります。
+    /// 重みは持たないので、境目のジョイントは1フレームで切り替わります。
+    /// </remarks>
+    void ApplyAnimationSubtree(Skeleton& skeleton, const Animation& animation,
+        float animationTime, const std::string& rootJointName);
+
 }

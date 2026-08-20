@@ -324,7 +324,28 @@ void Locomotion::Update(const InputCommand& command) {
 	if (hasExternalVelocity_) {
 		velocity_ = externalVelocity_;
 		hasExternalVelocity_ = false;
+
+		// 浮かされているあいだはブーストを食う。地上で振っているぶんには取らない。
+		// 尽きたらオーバーヒートし、IsActionLocked が立って技も畳まれる
+		if (position_.y > parameters_.groundY) {
+			if (ConsumeBoost(parameters_.actionHoverCost)) {
+				ChangeState(State::Overheat);
+			}
+		}
 	}
+
+	// --- 振り向き撃ち ---
+	// ロック対象を向いて水平の勢いを殺す。落下は止めないので、空中で撃てば降りていく。
+	// 「なぜ向くのか」は呼ぶ側の都合なので、ここでは理由を持たない
+	bool turningToLock = false;
+	if (turnToLockRequested_ && hasLockYaw_) {
+		velocity_.x = 0.0f;
+		velocity_.z = 0.0f;
+		facingDirection = { std::sin(lockYaw_), 0.0f, std::cos(lockYaw_) };
+		facingMode = FacingMode::Movement;
+		turningToLock = true;
+	}
+	turnToLockRequested_ = false;
 
 	// --- 位置の更新 ---
 	const float previousY = position_.y;
@@ -375,7 +396,8 @@ void Locomotion::Update(const InputCommand& command) {
 	// 入力ではなく速度で見ているので、慣性ジャンプのように入力を切って飛んでいる間も
 	// 勢いの向きを向き続ける。減速して止まれば、その向きのまま固まる。
 	// 移動入力の基準は対象のままなので、操作感は変わらず見た目の向きだけが変わる
-	if (state_ == State::Ground || state_ == State::Rise || state_ == State::Fall) {
+	// 振り向き撃ち中はそちらが優先。ここで進行方向に上書きすると振り向けない
+	if (!turningToLock && (state_ == State::Ground || state_ == State::Rise || state_ == State::Fall)) {
 		Vector3 horizontal = { velocity_.x, 0.0f, velocity_.z };
 		if (Length(horizontal) > parameters_.movementFacingSpeed) {
 			facingDirection = horizontal;
@@ -509,6 +531,10 @@ bool Locomotion::ConsumeBoost(float amount) {
 }
 
 
+void Locomotion::RequestTurnToLock() {
+	turnToLockRequested_ = true;
+}
+
 void Locomotion::SetLockYaw(bool hasLock, float yaw) {
 	hasLockYaw_ = hasLock;
 	lockYaw_ = yaw;
@@ -583,6 +609,7 @@ void Locomotion::DrawImGui() {
 		ImGui::DragFloat("BD Cost / F", &parameters_.boostDashCost, 0.01f, 0.0f, 5.0f);
 		ImGui::DragFloat("Step Cost", &parameters_.stepCost, 0.1f, 0.0f, 50.0f);
 		ImGui::DragFloat("Step Extend Cost", &parameters_.stepExtendCost, 0.01f, 0.0f, 5.0f);
+		ImGui::DragFloat("Action Hover Cost", &parameters_.actionHoverCost, 0.01f, 0.0f, 5.0f);
 
 		ImGui::SeparatorText("Speed");
 		ImGui::DragFloat("Walk Speed", &parameters_.walkSpeed, 0.01f, 0.0f, 3.0f);

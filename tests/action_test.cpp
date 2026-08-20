@@ -739,6 +739,44 @@ int main() {
 		Check(!action.IsBusy(), "中断後に溜めていた入力で技が出ない");
 	}
 
+
+	// --- 23. 格闘は技のあいだずっと自分を浮かせ続ける ---
+	{
+		// 突進が終わった後も保持を要求し続けないと、斬っている最中に落ちて
+		// 着地硬直に入り、技がそこで畳まれてしまう
+		MyMath::Vector3 velocity{};
+		ActionSystem action;
+		action.Initialize(table);
+		action.Update(pressMelee, melee);
+
+		int guard = 0;
+		bool heldEveryFrame = true;
+		ActionSystem::Phase seen[4] = {};
+		while (action.IsBusy() && guard++ < 400) {
+			if (!action.GetAdvanceVelocity(velocity)) {
+				heldEveryFrame = false;
+			}
+			switch (action.GetPhase()) {
+			case ActionSystem::Phase::Advance:  seen[0] = ActionSystem::Phase::Advance; break;
+			case ActionSystem::Phase::Startup:  seen[1] = ActionSystem::Phase::Startup; break;
+			case ActionSystem::Phase::Active:   seen[2] = ActionSystem::Phase::Active; break;
+			case ActionSystem::Phase::Recovery: seen[3] = ActionSystem::Phase::Recovery; break;
+			default: break;
+			}
+			action.Update(idle, melee);
+		}
+		Check(heldEveryFrame, "技のあいだ毎フレーム保持を要求し続ける");
+		Check(seen[1] == ActionSystem::Phase::Startup, "（前提）発生も通っている");
+		Check(seen[2] == ActionSystem::Phase::Active, "（前提）持続も通っている");
+		Check(seen[3] == ActionSystem::Phase::Recovery, "（前提）硬直も通っている");
+
+		// 技が終われば保持もやめる
+		// 技が終わったフレームまでは保持が乗っている（判定より先に UpdateAdvance が回るため）。
+		// 次のフレームには落ちる
+		action.Update(idle, melee);
+		Check(!action.GetAdvanceVelocity(velocity), "技が終われば保持もやめる");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

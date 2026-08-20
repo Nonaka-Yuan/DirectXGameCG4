@@ -451,7 +451,7 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 	advanceReached_ = false;
 	advanceHasTarget_ = false;
 
-	if (currentIndex_ < 0 || phase_ != Phase::Advance) {
+	if (currentIndex_ < 0) {
 		return;
 	}
 
@@ -461,9 +461,15 @@ void ActionSystem::UpdateAdvance(const Context& context) {
 		return;
 	}
 
-	// 突進中は落下も摩擦も止まる。相手がいなくても、その場に浮いたまま空振りする
+	// 突進する技は、突進が終わった後も技のあいだ空中で自分を保持する。
+	// 斬っている最中に落ちて着地硬直に入ると、技がそこで畳まれてしまう。
+	// 浮いているぶんのブースト消費は Locomotion 側が持つ（技の存在を移動層に持ち込まないため）
 	hasAdvance_ = true;
 	advanceVelocity_ = { 0.0f, 0.0f, 0.0f };
+
+	if (phase_ != Phase::Advance) {
+		return; // 斬りかかり中はその場で浮いたまま。誘導はしない
+	}
 
 	// 追う相手がいなければ前へ出るだけで、伸ばさずにすぐ斬りかかる。
 	// ロックを外して振ったときの空振りがこれ

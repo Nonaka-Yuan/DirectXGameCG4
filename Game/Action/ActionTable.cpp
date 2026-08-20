@@ -125,6 +125,8 @@ void ActionTable::Load(const std::string& filePath) {
 		ReadTo(node, "active", action.active);
 		ReadTo(node, "recovery", action.recovery);
 		ReadTo(node, "canMove", action.canMove);
+		ReadTo(node, "upperBody", action.upperBody);
+		ReadTo(node, "faceTarget", action.faceTarget);
 		ReadTo(node, "cancelFrom", action.cancelFrom);
 		ReadTo(node, "damage", action.damage);
 		ReadTo(node, "downValue", action.downValue);

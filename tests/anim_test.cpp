@@ -1,6 +1,7 @@
 // アニメーションのクリップ選択と再生モードの検証。
 // Animator は描画に依存しないのでゲーム抜きで回せる。
 #include "Animation/Animator.h"
+#include "Animation/Skeleton.h"
 #include <cmath>
 #include <cstdio>
 
@@ -164,6 +165,65 @@ int main() {
 	}
 
 	Animatior::Finalize();
+
+
+	// --- 8. 上半身レイヤー: 指定した部分木だけが差し替わる ---
+	{
+		// root -> waist -> body -> head と、waist -> leg の小さな骨格を手で組む。
+		// このリグと同じ形（脚は waist の子、胸から上は body の子）にしてある
+		Skeleton skeleton;
+		const char* names[] = { "root", "waist", "body", "head", "leg" };
+		for (int32_t i = 0; i < 5; ++i) {
+			Joint joint;
+			joint.name = names[i];
+			joint.index = i;
+			joint.transform.scale = { 1.0f, 1.0f, 1.0f };
+			joint.transform.rotate = { 0.0f, 0.0f, 0.0f, 1.0f };
+			joint.transform.translate = { 0.0f, 0.0f, 0.0f };
+			skeleton.joints.push_back(joint);
+			skeleton.jointMap[joint.name] = i;
+		}
+		skeleton.root = 0;
+		skeleton.joints[0].children = { 1 };          // root -> waist
+		skeleton.joints[1].children = { 2, 4 };       // waist -> body, leg
+		skeleton.joints[2].children = { 3 };          // body -> head
+		skeleton.joints[1].parent = 0;
+		skeleton.joints[2].parent = 1;
+		skeleton.joints[3].parent = 2;
+		skeleton.joints[4].parent = 1;
+
+		// 全ボーンに1キーだけ持つクリップを2本作る。値で見分ける
+		auto makeClip = [&](float mark) {
+			Animation clip;
+			clip.duration = 1.0f;
+			for (const char* name : names) {
+				NodeAnimation node;
+				node.translate.keyframes.push_back({ 0.0f, { mark, 0.0f, 0.0f } });
+				node.rotate.keyframes.push_back({ 0.0f, { 0.0f, 0.0f, 0.0f, 1.0f } });
+				node.scale.keyframes.push_back({ 0.0f, { 1.0f, 1.0f, 1.0f } });
+				clip.nodeAnimations[name] = node;
+			}
+			return clip;
+		};
+		Animation lower = makeClip(1.0f); // 下半身（走り）のつもり
+		Animation upper = makeClip(2.0f); // 上半身（射撃）のつもり
+
+		ApplyAnimation(skeleton, lower, 0.0f);
+		ApplyAnimationSubtree(skeleton, upper, 0.0f, "body");
+
+		auto markOf = [&](const char* name) {
+			return skeleton.joints[skeleton.jointMap[name]].transform.translate.x;
+		};
+		Check(markOf("body") == 2.0f, "body は上半身クリップに差し替わる");
+		Check(markOf("head") == 2.0f, "body の子（頭）も差し替わる");
+		Check(markOf("root") == 1.0f, "root は下半身クリップのまま");
+		Check(markOf("waist") == 1.0f, "waist は下半身クリップのまま");
+		Check(markOf("leg") == 1.0f, "脚は下半身クリップのまま（waist の子なので巻き込まれない）");
+
+		// 持っていないボーン名を渡しても何も起きない
+		ApplyAnimationSubtree(skeleton, lower, 0.0f, "__no_such_joint__");
+		Check(markOf("body") == 2.0f, "知らないボーン名なら何も上書きしない");
+	}
 
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;

@@ -605,6 +605,33 @@ namespace EwanEngine {
 		void ClearJointAdditiveRotations();
 
 		/// <summary>
+		/// 指定したボーン以下の部分木にだけ、別のクリップを重ねて流します。
+		/// </summary>
+		/// <param name="directoryPath">アニメーションファイルのあるディレクトリパス</param>
+		/// <param name="filename">アニメーションファイル名</param>
+		/// <param name="clipName">ファイル内のクリップ名</param>
+		/// <param name="rootJointName">部分木の起点。上半身なら胸のボーン（このモデルでは "body"）</param>
+		/// <param name="playback">ループさせるか、1回で止めるか</param>
+		/// <remarks>
+		/// 「下半身は走り、上半身は射撃」を作るための仕組みです。
+		/// 全身のクリップを流した後にこのレイヤーが上書きされ、その後に
+		/// SetJointAdditiveRotation の追加回転が乗ります。
+		///
+		/// PlayAnimation と同じく、同じ要求を毎フレーム出しても再生し直しません。
+		/// 重みを持たないので、境目のボーンは1フレームで切り替わります。
+		/// 止めるときは StopAnimationLayer を呼んでください。放っておくと流れ続けます。
+		/// </remarks>
+		void PlayAnimationOnLayer(const std::string& directoryPath, const std::string& filename,
+			const std::string& clipName, const std::string& rootJointName,
+			AnimationPlayback playback = AnimationPlayback::Once);
+
+		/// <summary>重ねているレイヤーを止めます。全身が下のクリップだけになります。</summary>
+		void StopAnimationLayer();
+
+		/// <summary>レイヤーの Once 再生が末尾に到達したか。流していなければ false。</summary>
+		bool IsLayerAnimationFinished() const { return upperLayer_.finished; }
+
+		/// <summary>
 		/// Once 再生が末尾に到達したか。Loop 再生では常に false を返します。
 		/// </summary>
 		bool IsAnimationFinished() const { return isAnimationFinished_; }
@@ -744,6 +771,23 @@ namespace EwanEngine {
 
 		/// <summary>アニメーションの上から掛ける、ボーンごとの追加回転</summary>
 		std::map<std::string, MyMath::Quaternion> jointAdditiveRotations_;
+
+		/// <summary>
+		/// 部分木にだけ重ねて流すクリップ（上半身の射撃など）。
+		/// </summary>
+		/// <remarks>
+		/// 下のクリップとは尺も再生方法も違うので、再生時刻を別に持ちます。
+		/// animation が nullptr なら何も重ねません。
+		/// </remarks>
+		struct AnimationLayer {
+			const Animation* animation = nullptr;
+			std::string clipKey;
+			std::string rootJoint;
+			float time = 0.0f;
+			AnimationPlayback playback = AnimationPlayback::Once;
+			bool finished = false;
+		};
+		AnimationLayer upperLayer_;
 		bool hasSkeleton_ = false;
 
 		/// <summary>
@@ -778,6 +822,9 @@ namespace EwanEngine {
 		/// Compute Pipelineにリソースをバインドし、GPU上でスキニング計算を行うCompute Shader（Dispatch）を実行します。
 		/// </summary>
 		/// <summary>jointAdditiveRotations_ をスケルトンへ反映します（ApplyAnimation の直後）。</summary>
+		/// <summary>レイヤーの時間を進め、部分木へ適用します（ApplyAnimation の直後）。</summary>
+		void UpdateAnimationLayer();
+
 		void ApplyJointAdditiveRotations();
 
 		void DispatchSkinning();

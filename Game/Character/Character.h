@@ -137,6 +137,16 @@ private:
 	void UpdateStepClip();
 
 	/// <summary>
+	/// 振り向き撃ちの判定と要求を出します（Locomotion を回す前に呼ぶ）。
+	/// </summary>
+	/// <remarks>
+	/// 相手に背を向けたまま撃つと、機体をロック方向へ向け直して水平の勢いを殺します。
+	/// 向きと速度を触るので、これは見た目ではなく挙動です。技データの faceTarget が根拠で、
+	/// 判定するのは「技を出した瞬間の向き」だけです。
+	/// </remarks>
+	void UpdateTurnaroundShot();
+
+	/// <summary>
 	/// 上半身だけを狙い先へ向けます（EXVS風の追従）。
 	/// </summary>
 	/// <remarks>
@@ -179,6 +189,16 @@ private:
 	/// <summary>上半身の追従角（機体の向きから見た相対角、ラジアン）。見た目専用</summary>
 	float aimYaw_ = 0.0f;
 	float aimPitch_ = 0.0f;
+
+	/// <summary>今の技が振り向き撃ちになっているか。技を出した瞬間に決まる</summary>
+	bool isTurnaroundShot_ = false;
+
+	/// <summary>射撃腕で補う追従の重み。撃っていないときは0へ戻す</summary>
+	/// <summary>腕で狙うときの角度（背骨より広い上限）</summary>
+	float aimArmYaw_ = 0.0f;
+	float aimArmPitch_ = 0.0f;
+
+	float aimArmWeight_ = 0.0f;
 
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;

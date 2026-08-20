@@ -822,6 +822,134 @@ int main() {
 		Check(locomotion.GetState() == Locomotion::State::Step, "方向が無ければステップのまま");
 	}
 
+
+	// --- 29. 振り向き撃ち: ロック方向を向いて水平の勢いが消える ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		// まず右へ走って、右を向いた状態を作る
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "右を向いて走っている");
+		Check(std::abs(locomotion.GetVelocity().x) > 0.1f, "右へ動いている");
+
+		// 対象は +Z。振り向き撃ちを要求する
+		locomotion.SetLockYaw(true, 0.0f);
+		locomotion.RequestTurnToLock();
+		locomotion.Update(walk);
+		Check(std::abs(locomotion.GetVelocity().x) < 0.001f, "水平の勢いが消える");
+
+		// 要求を出し続けているあいだに向き直る
+		for (int i = 0; i < 20; ++i) {
+			locomotion.RequestTurnToLock();
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw()) < 0.1f, "ロック方向を向く");
+		Check(MyMath::Length(locomotion.GetPosition() - MyMath::Vector3{ locomotion.GetPosition().x, 0.0f, 0.0f }) < 0.001f,
+			"止まったまま向きだけ変わる");
+
+		// 要求をやめれば、また進行方向を向いて動き出す
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "要求をやめれば元通り動ける");
+	}
+
+	// --- 30. ロック方向を渡していなければ振り向かない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		float before = locomotion.GetFacingYaw();
+
+		locomotion.RequestTurnToLock(); // SetLockYaw していない
+		locomotion.Update(walk);
+		Check(std::abs(locomotion.GetFacingYaw() - before) < 0.2f, "ロックが無ければ何も起きない");
+		Check(std::abs(locomotion.GetVelocity().x) > 0.1f, "勢いも殺されない");
+	}
+
+
+	// --- 31. 技に浮かされているあいだは落ちず、ブーストを食う ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		// 空中まで上がる
+		InputCommand rise;
+		rise.jump = true;
+		rise.jumpTrigger = true;
+		locomotion.Update(rise);
+		rise.jumpTrigger = false;
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(rise);
+		}
+		float height = locomotion.GetPosition().y;
+		float gauge = locomotion.GetBoostGauge();
+		Check(height > 1.0f, "浮いている");
+
+		// 技が「その場で保持」を指示し続ける（格闘の斬りかかり中と同じ状態）
+		for (int i = 0; i < 30; ++i) {
+			locomotion.SetExternalVelocity({ 0.0f, 0.0f, 0.0f });
+			locomotion.Update(InputCommand{});
+		}
+		Check(std::abs(locomotion.GetPosition().y - height) < 0.001f, "浮かされている間は落ちない");
+		Check(locomotion.GetState() != Locomotion::State::Landing, "着地硬直に入らない");
+		Check(std::abs((gauge - locomotion.GetBoostGauge()) - 30.0f * p.actionHoverCost) < 1.0f,
+			"浮いているフレームぶんブーストを食う");
+	}
+
+	// --- 32. 浮かされたままゲージが尽きたらオーバーヒートする ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand rise;
+		rise.jump = true;
+		rise.jumpTrigger = true;
+		locomotion.Update(rise);
+		rise.jumpTrigger = false;
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(rise);
+		}
+
+		int guard = 0;
+		while (locomotion.GetState() != Locomotion::State::Overheat && guard++ < 2000) {
+			locomotion.SetExternalVelocity({ 0.0f, 0.0f, 0.0f });
+			locomotion.Update(InputCommand{});
+		}
+		Check(locomotion.GetState() == Locomotion::State::Overheat,
+			"浮かし続けるといつかはオーバーヒートする");
+
+		// オーバーヒート中は指示を受け付けないので、そのまま落ちる
+		float before = locomotion.GetPosition().y;
+		locomotion.SetExternalVelocity({ 0.0f, 0.0f, 0.0f });
+		locomotion.Update(InputCommand{});
+		Check(locomotion.GetPosition().y < before, "オーバーヒート後は指示を無視して落ちる");
+	}
+
+	// --- 33. 地上で振っているぶんにはゲージを取らない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		float gauge = locomotion.GetBoostGauge();
+
+		for (int i = 0; i < 30; ++i) {
+			locomotion.SetExternalVelocity({ 0.0f, 0.0f, 0.0f });
+			locomotion.Update(InputCommand{});
+		}
+		Check(locomotion.GetBoostGauge() == gauge, "地上では浮かしの消費が発生しない");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }
