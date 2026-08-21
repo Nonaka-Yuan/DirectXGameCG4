@@ -14,6 +14,21 @@ enum class ActionInput {
 };
 
 /// <summary>
+/// ActionInput を端から回すための一覧。
+/// </summary>
+/// <remarks>
+/// HUDの弾数表示のように「持っている武装を全部並べる」側が使います。
+/// ここに並べた順がそのまま表示順になるので、射撃系を先に置いています。
+/// **ActionInput を増やしたらここにも足してください。**
+/// </remarks>
+inline constexpr ActionInput kAllActionInputs[] = {
+	ActionInput::Shot,
+	ActionInput::Sub,
+	ActionInput::Special,
+	ActionInput::Melee,
+};
+
+/// <summary>
 /// 弾数の回復方式。
 /// </summary>
 enum class ReloadType {

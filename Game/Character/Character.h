@@ -72,6 +72,7 @@ public:
 	void SetMoveBasisYaw(float yaw) { locomotion_.SetMoveBasisYaw(yaw); }
 
 	ActionSystem& GetActionSystem() { return action_; }
+	const ActionSystem& GetActionSystem() const { return action_; }
 
 	/// <summary>
 	/// 撃った弾の行き先を設定します。設定しない機体は撃てません。

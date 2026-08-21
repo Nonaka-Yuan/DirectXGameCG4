@@ -134,6 +134,18 @@ public:
 	/// <summary>指定の入力に対応する技の最大弾数。持っていない技は0を返します。</summary>
 	int GetAmmoMax(ActionInput input) const;
 
+	/// <summary>
+	/// 次の1発が戻るまでの進捗（0〜1）。
+	/// </summary>
+	/// <remarks>
+	/// HUDの「リロード中」表示のための取り出し口です。満タン・弾数無限・
+	/// 持っていない技は0を返します。
+	///
+	/// マガジン式は撃ち切るまで回復が始まらないので、残弾があるあいだは0のままです。
+	/// 表示側は「0のまま動かない＝まだ回復が始まっていない」として扱えます。
+	/// </remarks>
+	float GetReloadRate(ActionInput input) const;
+
 	/// <summary>ImGuiに技の進行と残弾を出します。</summary>
 	void DrawImGui();
 

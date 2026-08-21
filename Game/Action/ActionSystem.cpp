@@ -615,6 +615,21 @@ int ActionSystem::GetAmmoMax(ActionInput input) const {
 	return (index >= 0) ? table_->Get(static_cast<size_t>(index)).ammoMax : 0;
 }
 
+float ActionSystem::GetReloadRate(ActionInput input) const {
+	if (!table_) { return 0.0f; }
+	int index = table_->IndexOf(input);
+	if (index < 0) { return 0.0f; }
+
+	const ActionData& action = table_->Get(static_cast<size_t>(index));
+	// 弾数無限の技（格闘）と、回復フレームが未設定の技は進捗を持たない
+	if (action.ammoMax <= 0 || action.reloadFrames <= 0) { return 0.0f; }
+	if (ammo_[static_cast<size_t>(index)] >= action.ammoMax) { return 0.0f; }
+
+	float rate = static_cast<float>(reloadTimers_[static_cast<size_t>(index)])
+		/ static_cast<float>(action.reloadFrames);
+	return std::clamp(rate, 0.0f, 1.0f);
+}
+
 void ActionSystem::ChangePhase(Phase next) {
 	phase_ = next;
 	phaseFrame_ = 0;

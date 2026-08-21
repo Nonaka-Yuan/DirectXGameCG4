@@ -109,8 +109,14 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 WVP;
 		};
 
-		/// <summary>1フレームに積める四角形の上限</summary>
-		static constexpr uint32_t kMaxQuads = 256;
+		/// <summary>
+		/// 1フレームに積める四角形の上限。超えたぶんは黙って捨てられます。
+		/// </summary>
+		/// <remarks>
+		/// HUDの数字を7セグメント（1文字あたり最大7枚）で描いているので、
+		/// 桁数のぶんだけ枚数が要ります。敵の数だけHPの数字が並ぶ想定で余裕を持たせてあります。
+		/// </remarks>
+		static constexpr uint32_t kMaxQuads = 512;
 
 		/// <summary>定数バッファビューは256バイト境界にしか置けない</summary>
 		static constexpr uint32_t kMaterialStride = 256;

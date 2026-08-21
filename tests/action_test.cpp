@@ -1,6 +1,7 @@
 // M2のアクション層をゲーム抜きで走らせる検証用ハーネス。
 // ActionSystem / ActionTable が描画に依存していないことが前提で成立している。
 #include "Game/Action/ActionSystem.h"
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -166,6 +167,30 @@ int main() {
 			action.Update(idle, context);
 		}
 		Check(action.GetAmmo(ActionInput::Shot) == shot->ammoMax, "満タンを超えて増えない");
+	}
+
+	// --- 4.5 「次の1発が戻るまで」の進捗（HUDのリロード表示が読む） ---
+	{
+		ActionSystem action;
+		action.Initialize(table);
+
+		Check(action.GetReloadRate(ActionInput::Shot) == 0.0f, "満タンならリロードの進捗は0");
+		Check(action.GetReloadRate(ActionInput::Melee) == 0.0f, "弾数無限の技は進捗を持たない");
+
+		action.Update(pressShot, context);
+
+		int half = shot->reloadFrames / 2;
+		for (int frame = 0; frame < half; ++frame) {
+			action.Update(idle, context);
+		}
+		float expected = static_cast<float>(half) / static_cast<float>(shot->reloadFrames);
+		Check(std::fabs(action.GetReloadRate(ActionInput::Shot) - expected) < 0.001f,
+			"撃った後は進捗が進む");
+
+		for (int frame = 0; frame < shot->reloadFrames - half; ++frame) {
+			action.Update(idle, context);
+		}
+		Check(action.GetReloadRate(ActionInput::Shot) == 0.0f, "満タンに戻れば進捗も0へ戻る");
 	}
 
 	// --- 5. canMove による移動入力の扱い ---

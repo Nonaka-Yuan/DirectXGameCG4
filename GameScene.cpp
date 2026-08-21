@@ -409,31 +409,9 @@ void GameScene::Update() {
 		followCamera_.Update(playerController_.GetCommand());
 	}
 
-	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）
-	battleHud_.Update(camera_, lockOn_);
-
-	// 仮のHUD。ちゃんとしたレイアウトはM6で詰める
-	{
-		auto* shapes = ShapeDrawer::GetInstance();
-
-		// HP
-		float hpRate = player_->GetStatus().GetHpRate();
-		Quad hpBar = Quad::FromSkewedRect({ 40.0f, 588.0f }, { 320.0f, 22.0f }, 12.0f);
-		shapes->DrawGauge(hpBar, hpRate, { 0.3f, 0.9f, 0.4f, 0.9f });
-
-		// ブースト。EXVS流に、残量が減るほど色を寄せる
-		float boostRate = player_->GetLocomotion().GetBoostRate();
-		Vector4 boostColor = (boostRate <= 0.0f) ? Vector4{ 1.0f, 0.2f, 0.2f, 0.9f }
-			: (boostRate < 0.3f) ? Vector4{ 1.0f, 0.6f, 0.1f, 0.9f }
-			: Vector4{ 0.3f, 0.8f, 1.0f, 0.9f };
-		Quad boostBar = Quad::FromSkewedRect({ 40.0f, 620.0f }, { 320.0f, 22.0f }, 12.0f);
-		shapes->DrawGauge(boostBar, boostRate, boostColor);
-
-		// ダウン値。溜まるほど強制ダウンが近い
-		float downRate = player_->GetStatus().GetDownValueRate();
-		Quad downBar = Quad::FromSkewedRect({ 40.0f, 652.0f }, { 320.0f, 10.0f }, 6.0f);
-		shapes->DrawGauge(downBar, downRate, { 1.0f, 0.7f, 0.2f, 0.9f });
-	}
+	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）。
+	// ゲージも数字もこの中で積まれる。UIを足すときは BattleHud 側に書くこと
+	battleHud_.Update(camera_, lockOn_, player_.get());
 
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
 
