@@ -50,6 +50,20 @@ public:
 		/// <summary>機体の向き（ラジアン）</summary>
 		float facingYaw = 0.0f;
 
+		/// <summary>
+		/// 銃口ボーンのワールド行列。
+		/// </summary>
+		/// <remarks>
+		/// 渡されている場合、BulletSpec::muzzleOffset を**このボーンの空間**で解釈します。
+		/// 腕のモーションや上半身の追従がそのまま発射位置に乗るので、銃の先から弾が出ます。
+		/// 渡されていなければ、機体ローカルのオフセットを機体の向きで回す従来の方式に戻ります。
+		///
+		/// 行列を作るのは Character（描画側）の仕事です。ここは受け取るだけで、
+		/// アクション層はボーンの存在もモデルの構造も知りません。
+		/// </remarks>
+		bool hasMuzzleJoint = false;
+		MyMath::Matrix4x4 muzzleJointMatrix{};
+
 		/// <summary>弾の発射先。nullptr なら撃てません</summary>
 		IBulletSpawner* bullets = nullptr;
 

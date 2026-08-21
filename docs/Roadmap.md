@@ -181,6 +181,15 @@ locomotion_.Update(action_.FilterCommand(...)) 移動の解決
 水平の勢いを殺します（`Locomotion::RequestTurnToLock`）。相手を向いて撃てば何も起きないので、
 `canMove` の技は移動を保ったまま撃てます。BD撃ちが成立するのはこの差です。
 
+**弾は銃口ボーンから出ます。** 機体データの `"muzzleJoint": "R_hand"` が根拠で、技ごとの
+`muzzleOffset` は**そのボーンの空間**で解釈されます（`Model::TryGetJointMatrix` で姿勢を取り、
+`Character` がワールド行列に直して `ActionSystem::Context` へ渡す）。腕のモーションも上半身の追従も
+そのまま発射位置に乗ります。`muzzleJoint` が空、またはモデルがそのボーンを持たない場合は、
+機体ローカルのオフセットを向きで回す従来の方式に戻ります。
+
+位置合わせは `Battle Debug → Player → Show Muzzle` で球を出しながら `Muzzle Offset` を動かし、
+合った値を JSON に書き戻してください（実行中の変更は保存されません）。
+
 ---
 
 ## 検証
@@ -291,7 +300,6 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 
 | 項目 | 現状 | いつ直すか |
 |---|---|---|
-| 銃口位置 | ボーンではなく機体からのオフセット。上半身の追従で見た目とわずかにズレる | ボーン姿勢を取り出すAPIが要る。必要になったら |
 | スキニング出力バッファ | 体数分（入力頂点とウェイトは共有済み） | 構造上どうしても個別。問題が出たら |
 | HUD | 仮レイアウト。敵のHPバー無し | M6 |
 | 弾の誘導先 | 生ポインタ。M6で対象が消えると宙に浮く | M6のウェーブ制と同時 |

@@ -85,6 +85,12 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	// 技表に出てくる武器のうち、このモデルが実際に持っているものだけ覚える。
 	// サーベルを書き出していないモデルでは一覧が空になり、持ち替えは何も起きない
 	defaultWeapon_ = table->GetDefaultWeapon();
+	muzzleJoint_ = table->GetMuzzleJoint();
+#ifdef _DEBUG
+	if (const ActionData* shot = table->Find(ActionInput::Shot)) {
+		debugMuzzleOffset_ = shot->bullet.muzzleOffset;
+	}
+#endif
 	CollectWeaponNames(*table);
 
 	// 開幕の見た目を既定の武器に合わせる。currentWeapon_ は空なので必ず一度は通る
@@ -117,6 +123,15 @@ void Character::Update(const Camera& camera) {
 	context.isRedLock = isRedLock_;
 	context.isActionLocked = locomotion_.IsActionLocked();
 	context.owner = this;
+
+	// 銃口ボーンの姿勢を渡す。腕のモーションと上半身の追従がそのまま発射位置に乗る。
+	// ポーズもワールド行列も前フレームの結果なので1フレーム遅れるが、
+	// 技の解決を移動より先に回す以上ここは避けられない（見た目には出ない）
+	MyMath::Matrix4x4 muzzleMatrix;
+	if (model_ && !muzzleJoint_.empty() && model_->TryGetJointMatrix(muzzleJoint_, muzzleMatrix)) {
+		context.hasMuzzleJoint = true;
+		context.muzzleJointMatrix = muzzleMatrix * worldTransform_.matWorld_;
+	}
 
 	// Action層を先に回す。硬直中の移動禁止もキャンセル成立も、
 	// この後 Locomotion に渡す入力の形だけで表現される
@@ -164,6 +179,17 @@ void Character::Draw(const Camera& camera) {
 	if (model_) {
 		model_->Draw(worldTransform_, camera);
 	}
+
+#ifdef _DEBUG
+	// 銃口の位置を球で出す。muzzleOffset を詰めるときはこれを見ながら合わせる
+	if (drawMuzzle_ && model_ && !muzzleJoint_.empty()) {
+		MyMath::Matrix4x4 jointMatrix;
+		if (model_->TryGetJointMatrix(muzzleJoint_, jointMatrix)) {
+			Vector3 muzzle = TransformVectorByMatrix(debugMuzzleOffset_, jointMatrix * worldTransform_.matWorld_);
+			EwanEngine::PrimitiveDrawer::GetInstance()->DrawSphere(muzzle, 0.25f, { 1.0f, 0.3f, 0.0f, 1.0f });
+		}
+	}
+#endif
 }
 
 Vector3 Character::GetWorldPosition() const {
@@ -454,6 +480,11 @@ void Character::DrawImGui(const char* label) {
 		ImGui::Text("Aim   : torso %5.1f  arm %5.1f (deg)  armWeight %.2f",
 			aimYaw_ * 180.0f / kPi, aimArmYaw_ * 180.0f / kPi, aimArmWeight_);
 		ImGui::Text("Shot  : %s", isTurnaroundShot_ ? "turnaround" : "-");
+
+		// 銃口の位置合わせ。チェックを入れると発射位置に球が出る。
+		// 合った値を resources/actions/<機体>.json の muzzleOffset に書き戻す
+		ImGui::Checkbox("Show Muzzle", &drawMuzzle_);
+		ImGui::DragFloat3("Muzzle Offset", &debugMuzzleOffset_.x, 0.01f, -10.0f, 10.0f);
 
 		// 武器の出し分けに使う名前を確認・試行するための一覧。
 		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける

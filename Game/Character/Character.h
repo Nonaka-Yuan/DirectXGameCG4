@@ -171,6 +171,15 @@ private:
 	std::vector<std::string> weaponNames_;
 	/// <summary>技を出していないときに持つ武器</summary>
 	std::string defaultWeapon_;
+
+	/// <summary>弾を出すボーン名。空なら機体ローカルのオフセットで撃つ</summary>
+	std::string muzzleJoint_;
+
+#ifdef _DEBUG
+	/// <summary>銃口の位置合わせ用。JSONのメイン射撃の値から起こして、ImGuiで動かす</summary>
+	MyMath::Vector3 debugMuzzleOffset_ = { 0.0f, 0.0f, 0.0f };
+	bool drawMuzzle_ = false;
+#endif
 	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>
 	std::string currentWeapon_;
 

@@ -1,6 +1,7 @@
 ﻿{
   "name": "OO_Frame",
   "defaultWeapon": "Rifle",
+  "muzzleJoint": "R_hand",
   "actions": [
     {
       "name": "MainShot",
@@ -20,7 +21,7 @@
         "speed": 4.0,
         "lifeFrames": 120,
         "radius": 0.6,
-        "muzzleOffset": [1.2, 4.2, 1.5],
+        "muzzleOffset": [0.19, 2.41, 0.60],
         "homing": 0.035
       },
       "damage": 75,

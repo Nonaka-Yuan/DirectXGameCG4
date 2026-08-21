@@ -51,6 +51,16 @@ public:
 	/// </summary>
 	const std::string& GetDefaultWeapon() const { return defaultWeapon_; }
 
+	/// <summary>
+	/// 弾を出すボーン名（機体ごとに1つ）。空なら機体ローカルのオフセットで撃ちます。
+	/// </summary>
+	/// <remarks>
+	/// BulletSpec::muzzleOffset は、この名前が入っているとき**そのボーンの空間**で解釈されます。
+	/// 銃を持つ手のボーン（このモデルでは R_hand）を指すのが基本で、
+	/// 銃口に専用のボーンを足したならそちらを指してください（その場合オフセットは 0 になります）。
+	/// </remarks>
+	const std::string& GetMuzzleJoint() const { return muzzleJoint_; }
+
 private:
 	/// <summary>JSONを読んで中身を構築します。失敗したら既定値を1つ入れます。</summary>
 	void Load(const std::string& filePath);
@@ -62,4 +72,7 @@ private:
 
 	/// <summary>技中でないときの武器。JSONの "defaultWeapon"</summary>
 	std::string defaultWeapon_;
+
+	/// <summary>弾を出すボーン名。空なら機体ローカルのオフセットで撃つ</summary>
+	std::string muzzleJoint_;
 };

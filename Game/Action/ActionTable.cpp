@@ -101,6 +101,7 @@ void ActionTable::Load(const std::string& filePath) {
 	}
 
 	ReadTo(root, "defaultWeapon", defaultWeapon_);
+	ReadTo(root, "muzzleJoint", muzzleJoint_);
 
 	auto actionsNode = root.find("actions");
 	if (actionsNode == root.end() || !actionsNode->is_array()) {

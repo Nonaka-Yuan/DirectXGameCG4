@@ -354,14 +354,20 @@ void ActionSystem::FireBullet(const Context& context) {
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
 	const BulletSpec& spec = action.bullet;
 
-	// 銃口位置。機体ローカルのオフセットを機体の向きで回してから足す。
-	// 本来はボーンから取りたいが、Model に骨の姿勢を取り出すAPIが無いので当面はこの形
+	// 銃口位置。銃口ボーンの行列が渡されていれば、オフセットをそのボーンの空間で解釈する。
+	// こうするとモーションと上半身の追従がそのまま乗り、銃の先から弾が出る
 	float sinYaw = std::sin(context.facingYaw);
 	float cosYaw = std::cos(context.facingYaw);
-	Vector3 muzzle = context.position;
-	muzzle.x += spec.muzzleOffset.x * cosYaw + spec.muzzleOffset.z * sinYaw;
-	muzzle.y += spec.muzzleOffset.y;
-	muzzle.z += -spec.muzzleOffset.x * sinYaw + spec.muzzleOffset.z * cosYaw;
+	Vector3 muzzle;
+	if (context.hasMuzzleJoint) {
+		muzzle = TransformVectorByMatrix(spec.muzzleOffset, context.muzzleJointMatrix);
+	} else {
+		// ボーンを持たないモデル。機体ローカルのオフセットを向きで回して足す
+		muzzle = context.position;
+		muzzle.x += spec.muzzleOffset.x * cosYaw + spec.muzzleOffset.z * sinYaw;
+		muzzle.y += spec.muzzleOffset.y;
+		muzzle.z += -spec.muzzleOffset.x * sinYaw + spec.muzzleOffset.z * cosYaw;
+	}
 
 	// 撃つ向き。対象がいればそこへ、いなければ機体の正面へ
 	Vector3 direction = { sinYaw, 0.0f, cosYaw };

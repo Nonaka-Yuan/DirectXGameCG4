@@ -1307,6 +1307,21 @@ void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		jointAdditiveRotations_[jointName] = rotation;
 	}
 
+
+	bool Model::TryGetJointMatrix(const std::string& jointName, Matrix4x4& out) const {
+		if (!hasSkeleton_) {
+			return false;
+		}
+
+		auto found = skeleton_.jointMap.find(jointName);
+		if (found == skeleton_.jointMap.end()) {
+			return false;
+		}
+
+		out = skeleton_.joints[found->second].skeletonSpaceMatrix;
+		return true;
+	}
+
 	void Model::ClearJointAdditiveRotations() {
 		jointAdditiveRotations_.clear();
 	}

@@ -777,6 +777,54 @@ int main() {
 		Check(!action.GetAdvanceVelocity(velocity), "技が終われば保持もやめる");
 	}
 
+
+	// --- 24. 銃口ボーンが渡されていれば、そこから弾が出る ---
+	{
+		spawner.shots.clear();
+		ActionSystem action;
+		action.Initialize(table);
+
+		// 機体からかけ離れた場所にボーンがある、という極端な行列を渡す。
+		// 機体ローカルのオフセット方式なら絶対に届かない位置
+		ActionSystem::Context boned = context;
+		boned.hasMuzzleJoint = true;
+		boned.muzzleJointMatrix = MyMath::MakeIdentity4x4();
+		boned.muzzleJointMatrix.m[3][0] = 100.0f;
+		boned.muzzleJointMatrix.m[3][1] = 50.0f;
+		boned.muzzleJointMatrix.m[3][2] = -30.0f;
+
+		action.Update(pressShot, boned);
+		while (action.GetPhase() == ActionSystem::Phase::Startup) {
+			action.Update(idle, boned);
+		}
+		Check(spawner.shots.size() == 1, "撃てている");
+
+		const MyMath::Vector3& from = spawner.shots.back().position;
+		const MyMath::Vector3& offset = shot->bullet.muzzleOffset;
+		Check(std::abs(from.x - (100.0f + offset.x)) < 0.001f, "銃口ボーンの位置から出る");
+		Check(std::abs(from.y - (50.0f + offset.y)) < 0.001f, "オフセットはボーンの空間で足される");
+		Check(std::abs(from.z - (-30.0f + offset.z)) < 0.001f, "機体の座標には引きずられない");
+	}
+
+	// --- 25. 銃口ボーンが無ければ従来のオフセットで撃つ ---
+	{
+		spawner.shots.clear();
+		ActionSystem action;
+		action.Initialize(table);
+
+		action.Update(pressShot, context); // hasMuzzleJoint は false のまま
+		while (action.GetPhase() == ActionSystem::Phase::Startup) {
+			action.Update(idle, context);
+		}
+		Check(spawner.shots.size() == 1, "撃てている");
+
+		// facingYaw = 0 なので、機体ローカルのオフセットがそのまま乗る
+		const MyMath::Vector3& from = spawner.shots.back().position;
+		const MyMath::Vector3& offset = shot->bullet.muzzleOffset;
+		Check(std::abs(from.y - (context.position.y + offset.y)) < 0.001f,
+			"ボーンが無ければ機体からのオフセットに戻る");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

@@ -605,6 +605,21 @@ namespace EwanEngine {
 		void ClearJointAdditiveRotations();
 
 		/// <summary>
+		/// ボーンの姿勢を取り出します（スケルトン空間）。
+		/// </summary>
+		/// <param name="jointName">ボーン名</param>
+		/// <param name="out">見つかった場合に書き込まれる行列</param>
+		/// <returns>そのボーンを持っていれば true</returns>
+		/// <remarks>
+		/// 銃口の位置のように「モーションに追従させたい点」を作るために使います。
+		/// 返るのはモデルのローカル空間（スケルトン空間）なので、ワールドに置くには
+		/// 呼ぶ側で WorldTransform の行列を掛けてください。
+		///
+		/// Update の後に呼んでください。値はその時点で計算済みのポーズのものです。
+		/// </remarks>
+		bool TryGetJointMatrix(const std::string& jointName, MyMath::Matrix4x4& out) const;
+
+		/// <summary>
 		/// 指定したボーン以下の部分木にだけ、別のクリップを重ねて流します。
 		/// </summary>
 		/// <param name="directoryPath">アニメーションファイルのあるディレクトリパス</param>
