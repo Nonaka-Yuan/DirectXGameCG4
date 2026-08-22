@@ -451,6 +451,9 @@ void GameScene::Draw() {
 	Model::PostDraw();
 
 	Sprite::PreDraw();
+	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。
+	// ゲージの中身は ShapeDrawer 側にあるので、枠を先に敷かないと中身が隠れる
+	battleHud_.DrawConsoles();
 	ShapeDrawer::GetInstance()->ExecuteDraw();
 	battleHud_.Draw();
 	Sprite::PostDraw();

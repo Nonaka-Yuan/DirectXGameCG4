@@ -171,6 +171,9 @@
     <ClCompile Include="Game\Battle\BattleHud.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Battle\HudLayout.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Battle\BulletManager.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -360,6 +363,9 @@
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\BattleHud.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\HudLayout.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\Bullet.h">

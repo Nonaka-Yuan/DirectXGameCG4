@@ -1,5 +1,6 @@
 #pragma once
 #include "EwanEngine.h"
+#include "HudLayout.h"
 #include "LockOnSystem.h"
 #include <array>
 #include <memory>
@@ -12,16 +13,24 @@ class Character;
 /// <remarks>
 /// ロックオン枠・画面外マーカーに加えて、自機のHP／ブースト／ダウン値／弾数と
 /// 相手のHPまでここで面倒を見ます。**UIは全部このクラスに置いてください。**
-/// レイアウトを詰めるときに複数のファイルを行き来しないで済むようにするためで、
-/// 後から Sprite で見た目を作り込むときも差し替えが1箇所で終わります。
+/// レイアウトを詰めるときに複数のファイルを行き来しないで済むようにするためです。
 ///
 /// 1v多数では画面外からの攻撃が理不尽になりやすいため、
 /// 画面外マーカーは装飾ではなく必須の情報表示です。
 /// EXVSのレーダーに相当する役割を、画面端の矢印で担わせています。
 ///
-/// 枠とマーカーは Sprite、ゲージと数字は ShapeDrawer（即時モード）で描きます。
-/// ShapeDrawer は Update で積んで Draw のパスで流す方式なので、
-/// ゲージを積むのは Draw ではなくこの Update の中です。
+/// **絵は `resources/BattleHud/` に置いてあります。**（ロックオン3種・HP枠・ブースト枠・
+/// 武装枠・数字シート）。置き場所と大きさは `HudLayout` に集めてあり、
+/// `Battle Debug → HUD Layout` から実行中に動かして、そのままJSONへ保存できます。
+///
+/// 描画は2系統に分かれます。**絵は `Sprite`、ゲージの中身は `ShapeDrawer`**。
+/// `ShapeDrawer` は「Update で積んで Draw のパスで流す」即時モードなので、
+/// **ゲージを積むコードは Update の中にあります**（Draw ではありません）。
+/// 枠の絵はゲージの中身より下に来る必要があるので、描画は3段に分けてください。
+///
+///   battleHud_.DrawConsoles();                  枠の絵
+///   ShapeDrawer::GetInstance()->ExecuteDraw();  ゲージの中身
+///   battleHud_.Draw();                          ロックオン枠・数字
 /// </remarks>
 class BattleHud {
 public:
@@ -33,7 +42,10 @@ public:
 	/// <param name="player">自機。nullptr なら自機まわりの表示を省きます</param>
 	void Update(const EwanEngine::Camera& camera, const LockOnSystem& lockOn, const Character* player);
 
-	/// <summary>Sprite::PreDraw と PostDraw の間で呼びます。</summary>
+	/// <summary>ゲージの中身より下に敷く枠の絵。Sprite::PreDraw と PostDraw の間で呼びます。</summary>
+	void DrawConsoles();
+
+	/// <summary>ロックオン枠・画面外マーカー・数字。ゲージの中身より後に呼びます。</summary>
 	void Draw();
 
 	void DrawImGui();
@@ -56,29 +68,14 @@ public:
 	static ScreenPoint WorldToScreen(const MyMath::Vector3& world, const EwanEngine::Camera& camera);
 
 private:
-	/// <summary>
-	/// 4辺の細い矩形で作るロックオン枠。
-	/// </summary>
-	/// <remarks>
-	/// 中央が抜けている必要があるため、1枚のテクスチャではなく辺を並べて作ります
-	/// （不透明なテクスチャを重ねると狙っている相手が隠れてしまう）。
-	/// </remarks>
-	struct Bracket {
-		std::array<std::unique_ptr<EwanEngine::Sprite>, 4> edges;
-
-		void Initialize(uint32_t textureHandle);
-		void Update(const MyMath::Vector2& center, float size, float thickness, const MyMath::Vector4& color);
-		void Draw(uint32_t textureHandle);
-	};
-
 	/// <summary>方向ベクトルから画面端の位置と、矢印を向けるための角度を求めます。</summary>
-	static MyMath::Vector2 ClampToScreenEdge(const MyMath::Vector2& direction, float& outAngle);
+	MyMath::Vector2 ClampToScreenEdge(const MyMath::Vector2& direction, float& outAngle) const;
 
-	/// <summary>自機のHP・ブースト・ダウン値を左下へ積みます。</summary>
+	/// <summary>自機のHP・ブースト・ダウン値を積みます。</summary>
 	void UpdatePlayerGauges(const Character& player);
 
 	/// <summary>
-	/// 弾数を持つ武装を並べて、残弾と「次の1発まで」を右下へ積みます。
+	/// 弾数を持つ武装を並べて、残弾と「次の1発まで」を積みます。
 	/// </summary>
 	/// <remarks>
 	/// 技表を回して弾数を持つものだけ拾うので、JSONに武装を足せば行が増えます。
@@ -87,22 +84,85 @@ private:
 	void UpdatePlayerAmmo(const Character& player);
 
 	/// <summary>ロックオン枠の右上に相手のHPを積みます。</summary>
-	void UpdateEnemyHp(const MyMath::Vector2& bracketCenter, float bracketSize, float hp, bool isTarget);
+	void UpdateEnemyHp(const MyMath::Vector2& markerCenter, float markerSize, float hp, bool isTarget);
+
+	/// <summary>枠の絵1枚の位置と大きさを反映します。</summary>
+	static void ApplyRect(EwanEngine::Sprite* sprite, const HudRect& rect);
+
+	// --- 数字 ---
+
+	/// <summary>
+	/// 数を1つ積みます。数字シートを使うか7セグメントで描くかは HudLayout が決めます。
+	/// </summary>
+	/// <param name="leftTop">左上。右揃えにしたい場合は PushNumberRight を使ってください</param>
+	void PushNumber(int value, const MyMath::Vector2& leftTop, const HudText& style,
+		const MyMath::Vector4& color, int minDigits = 1);
+
+	/// <summary>右端を指定して数を積みます。桁が増えても右端が動きません。</summary>
+	void PushNumberRight(int value, const MyMath::Vector2& rightTop, const HudText& style,
+		const MyMath::Vector4& color, int minDigits = 1);
+
+	/// <summary>数字シートから1文字ぶん切り出してスプライトを1枚積みます。</summary>
+	void PushDigitSprite(int digit, const MyMath::Vector2& leftTop, const HudText& style,
+		const MyMath::Vector4& color);
+
+	/// <summary>
+	/// 1文字ぶんの表示幅。
+	/// </summary>
+	/// <remarks>
+	/// 1文字ずつ切り出す設定のときは、**シート上のコマの縦横比をそのまま使います**
+	/// （`1` を `8` と同じ幅に引き伸ばすと字が太って見えるため）。
+	/// 等分割のときは HudText::aspect の一定幅です。
+	/// </remarks>
+	float DigitWidth(int digit, const HudText& style) const;
+
+	/// <summary>字数ぶんの横幅。右揃えの位置決めに使います。</summary>
+	float NumberWidth(const int* digits, int count, const HudText& style) const;
 
 	uint32_t whiteHandle_ = 0;
 	uint32_t edgeMarkerHandle_ = 0;
 
-	/// <summary>画面内の敵に重ねるロックオン枠</summary>
-	std::array<Bracket, 8> brackets_;
-	int bracketCount_ = 0;
+	// --- 絵 ---
+	uint32_t lockRedHandle_ = 0;
+	uint32_t lockGreenHandle_ = 0;
+	uint32_t lockYellowHandle_ = 0;
+	uint32_t hpConsoleHandle_ = 0;
+	uint32_t boostConsoleHandle_ = 0;
+	uint32_t weaponConsoleHandle_ = 0;
+	uint32_t numbersHandle_ = 0;
+
+	/// <summary>実行中に位置を詰めるためのレイアウト。JSONへ保存できます</summary>
+	HudLayout layout_;
+
+	/// <summary>枠の絵。1枚ずつしか出ないので使い回しません</summary>
+	std::unique_ptr<EwanEngine::Sprite> hpConsole_;
+	std::unique_ptr<EwanEngine::Sprite> boostConsole_;
+	std::unique_ptr<EwanEngine::Sprite> weaponConsole_;
 
 	/// <summary>
-	/// 画面外の敵を指すマーカー。四角スプライトを Sprite のスクリーン座標モードで回します。
+	/// 画面内の相手に重ねるロックオン枠。赤／緑／黄で絵を差し替えます。
+	/// </summary>
+	/// <remarks>
+	/// 差し替えるのはテクスチャだけなので、スプライトの実体は使い回します。
+	/// どの絵で描くかは lockMarkerTextures_ に覚えておいて、Draw で渡します。
+	/// </remarks>
+	std::array<std::unique_ptr<EwanEngine::Sprite>, 8> lockMarkers_;
+	std::array<uint32_t, 8> lockMarkerTextures_{};
+	int lockMarkerCount_ = 0;
+
+	/// <summary>
+	/// 画面外の相手を指すマーカー。四角スプライトを Sprite のスクリーン座標モードで回します。
 	/// 矢印の形はテクスチャ側で用意する前提です。
 	/// </summary>
 	std::array<std::unique_ptr<EwanEngine::Sprite>, 8> edgeMarkers_;
 	std::array<float, 8> edgeAngles_{};
 	int edgeMarkerCount_ = 0;
+
+	/// <summary>
+	/// 数字シートから切り出す1文字ぶんのスプライト。全表示ぶんを1つのプールで使い回します。
+	/// </summary>
+	std::array<std::unique_ptr<EwanEngine::Sprite>, 64> digitSprites_;
+	int digitSpriteCount_ = 0;
 
 	/// <summary>このフレームに並べた弾数表示の行数。デバッグ表示用</summary>
 	int ammoRowCount_ = 0;
@@ -110,13 +170,12 @@ private:
 	static constexpr int kMaxMarkers = 8;
 	/// <summary>弾数表示の行数の上限。武装が増えても画面からはみ出させないための歯止め</summary>
 	static constexpr int kMaxAmmoRows = 4;
-	/// <summary>画面端マーカーを置く内側の余白</summary>
-	static constexpr float kEdgeInset = 70.0f;
-	static constexpr float kTargetBracketSize = 130.0f;
-	static constexpr float kSubBracketSize = 64.0f;
-	static constexpr float kTargetBracketThickness = 4.0f;
-	static constexpr float kSubBracketThickness = 2.0f;
-	static constexpr float kEdgeMarkerSize = 46.0f;
+	/// <summary>1フレームに出せる数字の文字数の上限</summary>
+	static constexpr int kMaxDigitSprites = 64;
+
+	static constexpr const char* kTextureDirectory = "resources/BattleHud/";
+	/// <summary>調整した位置の保存先。無ければコードの既定値で動きます</summary>
+	static constexpr const char* kLayoutPath = "resources/BattleHud/layout.json";
 
 	/// <summary>
 	/// 画面外マーカーのテクスチャ。矢印の絵を用意したらここを差し替えるだけで済みます。

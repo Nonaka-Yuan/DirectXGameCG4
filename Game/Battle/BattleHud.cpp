@@ -1,4 +1,4 @@
-﻿#include "BattleHud.h"
+#include "BattleHud.h"
 #include "Game/Character/Character.h"
 #include <algorithm>
 #include <cfloat>
@@ -12,18 +12,17 @@ namespace {
 	constexpr float kScreenWidth = static_cast<float>(WinApp::kWindowWidth);
 	constexpr float kScreenHeight = static_cast<float>(WinApp::kWindowHeight);
 
-	const Vector4 kRedLockColor = { 1.0f, 0.25f, 0.25f, 1.0f };
-	const Vector4 kGreenLockColor = { 0.35f, 1.0f, 0.5f, 1.0f };
-	const Vector4 kSubMarkerColor = { 1.0f, 1.0f, 1.0f, 0.5f };
+	const Vector4 kMarkerTint = { 1.0f, 1.0f, 1.0f, 1.0f };
+	const Vector4 kSubMarkerTint = { 1.0f, 1.0f, 1.0f, 0.75f };
 	const Vector4 kEdgeTargetColor = { 1.0f, 0.25f, 0.25f, 0.9f };
 	const Vector4 kEdgeSubColor = { 1.0f, 0.85f, 0.3f, 0.75f };
 
 	// ------------------------------------------------------------------
-	// 仮の数字描画
+	// 数字シートが無いときの逃げ道（7セグメント）
 	// ------------------------------------------------------------------
-	// engine に文字を描く手段が無いので、7セグメント風に矩形を並べて数字を作ります。
-	// 数字のスプライトシートを用意したら、DrawNumber の中身だけ差し替えれば
-	// 呼び出し側（レイアウト）は触らずに済みます。
+	// 数字はシートから切り出すのが本筋ですが、シートがまだ無い・切り出しがずれていて
+	// 読めない、という状況で画面から数字が消えると調整ができません。
+	// HudLayout::useSpriteDigits を false にすると、こちらで矩形を並べて描きます。
 
 	/// <summary>7セグメントの各辺</summary>
 	enum Segment : uint8_t {
@@ -50,30 +49,12 @@ namespace {
 		kSegTop | kSegTopLeft | kSegTopRight | kSegMiddle | kSegBottomRight | kSegBottom,                  // 9
 	};
 
-	/// <summary>字の高さに対する各寸法の比。ここを触ると数字の太さと詰まりが変わります</summary>
-	constexpr float kDigitWidthRate = 0.58f;     ///< 字の横幅
-	constexpr float kDigitSpacingRate = 0.20f;   ///< 字と字の間隔
-	constexpr float kDigitThicknessRate = 0.15f; ///< 辺の太さ
-	constexpr float kDigitSlantRate = 0.14f;     ///< 上辺を右へ倒す量（EXVS風の斜体）
+	constexpr float kSegmentThicknessRate = 0.15f; ///< 辺の太さ（字の高さに対する比）
+	constexpr float kSegmentSlantRate = 0.14f;     ///< 上辺を右へ倒す量
 
-	float DigitWidth(float height) { return height * kDigitWidthRate; }
-
-	/// <summary>字数ぶんの横幅。右揃えの位置決めに使います</summary>
-	float NumberWidth(int digitCount, float height) {
-		return digitCount * DigitWidth(height)
-			+ (digitCount - 1) * height * kDigitSpacingRate
-			+ height * kDigitSlantRate;
-	}
-
-	/// <summary>
-	/// 字の中のローカル矩形を、斜体にした画面座標の四角形へ直します。
-	/// </summary>
-	/// <remarks>
-	/// 下辺を基準に、上へ行くほど右へずらします。辺ごとにずらすので、
-	/// 縦の辺も含めて全体が同じ角度で傾きます。
-	/// </remarks>
-	Quad DigitQuad(const Vector2& leftTop, float height, float x, float y, float width, float rectHeight) {
-		float slant = height * kDigitSlantRate;
+	/// <summary>字の中のローカル矩形を、斜体にした画面座標の四角形へ直します。</summary>
+	Quad SegmentQuad(const Vector2& leftTop, float height, float x, float y, float width, float rectHeight) {
+		float slant = height * kSegmentSlantRate;
 		auto screenX = [&](float localX, float localY) {
 			return leftTop.x + localX + slant * (1.0f - localY / height);
 		};
@@ -86,11 +67,10 @@ namespace {
 		return quad;
 	}
 
-	void DrawDigit(int digit, const Vector2& leftTop, float height, const Vector4& color) {
+	void DrawSegmentDigit(int digit, const Vector2& leftTop, float height, float width, const Vector4& color) {
 		auto* shapes = ShapeDrawer::GetInstance();
 
-		float width = DigitWidth(height);
-		float thickness = height * kDigitThicknessRate;
+		float thickness = height * kSegmentThicknessRate;
 		float half = height * 0.5f;
 		float halfThickness = thickness * 0.5f;
 		// 縦の辺は横の辺と食い違わないように、半分の太さぶん詰める
@@ -99,25 +79,25 @@ namespace {
 		uint8_t mask = kDigitSegments[digit];
 
 		if (mask & kSegTop) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, halfThickness, 0.0f, width - thickness, thickness), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, halfThickness, 0.0f, width - thickness, thickness), color);
 		}
 		if (mask & kSegMiddle) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, halfThickness, half - halfThickness, width - thickness, thickness), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, halfThickness, half - halfThickness, width - thickness, thickness), color);
 		}
 		if (mask & kSegBottom) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, halfThickness, height - thickness, width - thickness, thickness), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, halfThickness, height - thickness, width - thickness, thickness), color);
 		}
 		if (mask & kSegTopLeft) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, 0.0f, halfThickness, thickness, verticalLength), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, 0.0f, halfThickness, thickness, verticalLength), color);
 		}
 		if (mask & kSegTopRight) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, width - thickness, halfThickness, thickness, verticalLength), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, width - thickness, halfThickness, thickness, verticalLength), color);
 		}
 		if (mask & kSegBottomLeft) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, 0.0f, half + halfThickness, thickness, verticalLength), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, 0.0f, half + halfThickness, thickness, verticalLength), color);
 		}
 		if (mask & kSegBottomRight) {
-			shapes->DrawQuad(DigitQuad(leftTop, height, width - thickness, half + halfThickness, thickness, verticalLength), color);
+			shapes->DrawQuad(SegmentQuad(leftTop, height, width - thickness, half + halfThickness, thickness, verticalLength), color);
 		}
 	}
 
@@ -138,66 +118,10 @@ namespace {
 		return count;
 	}
 
-	/// <summary>左上を指定して数を描きます。</summary>
-	void DrawNumber(int value, const Vector2& leftTop, float height, const Vector4& color, int minDigits = 1) {
-		int digits[6];
-		int count = SplitDigits(value, minDigits, digits);
-
-		float pitch = DigitWidth(height) + height * kDigitSpacingRate;
-		for (int i = 0; i < count; ++i) {
-			// digits は下の桁から入っているので、右端から左へ置いていく
-			float x = leftTop.x + (count - 1 - i) * pitch;
-			DrawDigit(digits[i], { x, leftTop.y }, height, color);
-		}
-	}
-
-	/// <summary>右端を指定して数を描きます。桁が増えても右端が動きません。</summary>
-	void DrawNumberRightAligned(int value, const Vector2& rightTop, float height, const Vector4& color, int minDigits = 1) {
-		int digits[6];
-		int count = SplitDigits(value, minDigits, digits);
-		DrawNumber(value, { rightTop.x - NumberWidth(count, height), rightTop.y }, height, color, minDigits);
-	}
-
 	/// <summary>表示用にHPを整数へ丸めます。1でも残っていれば1と出るように切り上げます。</summary>
 	int ToDisplayHp(float hp) {
 		return static_cast<int>(std::ceil((std::max)(hp, 0.0f)));
 	}
-
-	// ------------------------------------------------------------------
-	// 仮レイアウト（1920x1080基準）
-	// ------------------------------------------------------------------
-	// Sprite で作り込む段階で全部差し替わる数字です。位置合わせはここだけを触ります。
-
-	/// 自機まわり：左下
-	constexpr float kPanelLeft = 60.0f;
-	constexpr float kBarWidth = 460.0f;
-	constexpr float kBarSkew = 14.0f;
-
-	constexpr float kHpNumberTop = 866.0f;
-	constexpr float kHpNumberHeight = 66.0f;
-	constexpr float kHpBarTop = 948.0f;
-	constexpr float kHpBarHeight = 26.0f;
-	constexpr float kBoostBarTop = 984.0f;
-	constexpr float kBoostBarHeight = 22.0f;
-	constexpr float kDownBarTop = 1016.0f;
-	constexpr float kDownBarHeight = 10.0f;
-
-	/// 弾数：右下。行は下から上へ積む（メイン射撃が一番手前）
-	constexpr float kAmmoRight = 1860.0f;
-	constexpr float kAmmoBottom = 1020.0f;
-	constexpr float kAmmoRowPitch = 78.0f;
-	constexpr float kAmmoDigitHeight = 46.0f;
-	constexpr float kAmmoGaugeWidth = 150.0f;
-	constexpr float kAmmoGaugeHeight = 8.0f;
-	constexpr float kAmmoGaugeGap = 10.0f;
-	constexpr float kAmmoGaugeSkew = 5.0f;
-	/// <summary>弾数は常に2桁で出す。1桁と2桁で幅が変わると並びが落ち着かない</summary>
-	constexpr int kAmmoMinDigits = 2;
-
-	/// 相手のHP：ロックオン枠の右上
-	constexpr float kEnemyHpDigitHeight = 30.0f;
-	constexpr float kEnemyHpSubDigitHeight = 20.0f;
-	constexpr float kEnemyHpMargin = 8.0f;
 
 	/// <summary>この割合を切ったらHPの表示を赤に寄せる</summary>
 	constexpr float kHpDangerRate = 0.3f;
@@ -217,64 +141,69 @@ namespace {
 		if (rate < 0.3f) { return { 1.0f, 0.6f, 0.1f, 0.9f }; }
 		return { 0.3f, 0.8f, 1.0f, 0.9f };
 	}
-}
 
-void BattleHud::Bracket::Initialize(uint32_t textureHandle) {
-	for (auto& edge : edges) {
-		edge = Sprite::Create(textureHandle, { 0.0f, 0.0f });
-		edge->SetAnchorPoint({ 0.5f, 0.5f });
-	}
-}
-
-void BattleHud::Bracket::Update(const Vector2& center, float size, float thickness, const Vector4& color) {
-	float half = size * 0.5f;
-
-	// 上・下・左・右の順に辺を並べる
-	const Vector2 positions[4] = {
-		{ center.x,        center.y - half },
-		{ center.x,        center.y + half },
-		{ center.x - half, center.y        },
-		{ center.x + half, center.y        },
-	};
-	const Vector2 sizes[4] = {
-		{ size,      thickness },
-		{ size,      thickness },
-		{ thickness, size      },
-		{ thickness, size      },
-	};
-
-	for (int i = 0; i < 4; ++i) {
-		edges[i]->SetPosition(positions[i]);
-		edges[i]->SetSize(sizes[i]);
-		edges[i]->SetColor(color);
-		edges[i]->Update();
-	}
-}
-
-void BattleHud::Bracket::Draw(uint32_t textureHandle) {
-	for (auto& edge : edges) {
-		edge->Draw(textureHandle);
+	/// <summary>HudBar を ShapeDrawer の四角形へ直します。</summary>
+	Quad ToQuad(const HudBar& bar) {
+		return Quad::FromSkewedRect(bar.position, bar.size, bar.skew);
 	}
 }
 
 void BattleHud::Initialize() {
-	whiteHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
-	edgeMarkerHandle_ = TextureManager::GetInstance()->Load(kEdgeMarkerTexturePath);
+	auto* textures = TextureManager::GetInstance();
+
+	whiteHandle_ = textures->Load("resources/white1x1.png");
+	edgeMarkerHandle_ = textures->Load(kEdgeMarkerTexturePath);
+
+	std::string directory = kTextureDirectory;
+	lockRedHandle_ = textures->Load(directory + "lockOn_red.png");
+	lockGreenHandle_ = textures->Load(directory + "lockOn_green.png");
+	lockYellowHandle_ = textures->Load(directory + "lockOn_yellow.png");
+	hpConsoleHandle_ = textures->Load(directory + "HP_Console.png");
+	boostConsoleHandle_ = textures->Load(directory + "Boost_Console.png");
+	weaponConsoleHandle_ = textures->Load(directory + "Weapon_Console.png");
+	numbersHandle_ = textures->Load(directory + "numbers.png");
+
+	// 位置を詰めた結果が残っていれば読む。無ければコードの既定値のまま
+	HudLayout::Load(layout_, kLayoutPath);
+
+	// --- 枠の絵 ---
+	// 左上を position で指定したいのでアンカーは左上に置く
+	hpConsole_ = Sprite::Create(hpConsoleHandle_, { 0.0f, 0.0f });
+	hpConsole_->SetAnchorPoint({ 0.0f, 0.0f });
+	boostConsole_ = Sprite::Create(boostConsoleHandle_, { 0.0f, 0.0f });
+	boostConsole_->SetAnchorPoint({ 0.0f, 0.0f });
+	weaponConsole_ = Sprite::Create(weaponConsoleHandle_, { 0.0f, 0.0f });
+	weaponConsole_->SetAnchorPoint({ 0.0f, 0.0f });
 
 	for (int i = 0; i < kMaxMarkers; ++i) {
-		brackets_[i].Initialize(whiteHandle_);
+		// ロックオン枠は相手の中心に重ねるので、アンカーは中央
+		lockMarkers_[i] = Sprite::Create(lockRedHandle_, { 0.0f, 0.0f });
+		lockMarkers_[i]->SetAnchorPoint({ 0.5f, 0.5f });
+		lockMarkerTextures_[i] = lockRedHandle_;
 
 		// 四角スプライト。矢印の見た目はテクスチャ側で用意して、ここは回すだけにする
 		edgeMarkers_[i] = Sprite::Create(edgeMarkerHandle_, { 0.0f, 0.0f });
 		edgeMarkers_[i]->SetAnchorPoint({ 0.5f, 0.5f });
-		edgeMarkers_[i]->SetSize({ kEdgeMarkerSize, kEdgeMarkerSize });
+	}
+
+	// --- 数字 ---
+	// 1文字1枚。どの数字を出すかは毎フレーム切り出し位置を変えるだけで済む
+	for (int i = 0; i < kMaxDigitSprites; ++i) {
+		digitSprites_[i] = Sprite::Create(numbersHandle_, { 0.0f, 0.0f });
+		digitSprites_[i]->SetAnchorPoint({ 0.0f, 0.0f });
 	}
 }
 
 void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const Character* player) {
-	bracketCount_ = 0;
+	lockMarkerCount_ = 0;
 	edgeMarkerCount_ = 0;
+	digitSpriteCount_ = 0;
 	ammoRowCount_ = 0;
+
+	// 枠の絵は毎フレーム位置を反映する。ImGuiで動かした結果がその場で見えるように
+	ApplyRect(hpConsole_.get(), layout_.hpConsole);
+	ApplyRect(boostConsole_.get(), layout_.boostConsole);
+	ApplyRect(weaponConsole_.get(), layout_.weaponConsole);
 
 	if (player) {
 		UpdatePlayerGauges(*player);
@@ -293,20 +222,32 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 		ScreenPoint point = WorldToScreen(candidate->GetCenterPosition(), camera);
 
 		if (point.isVisible) {
-			if (bracketCount_ >= kMaxMarkers) {
+			if (lockMarkerCount_ >= kMaxMarkers) {
 				continue;
 			}
-			// ロック中の相手だけ大きく、赤ロックなら赤に変える
-			float bracketSize = isTarget ? kTargetBracketSize : kSubBracketSize;
-			brackets_[bracketCount_].Update(
-				point.position,
-				bracketSize,
-				isTarget ? kTargetBracketThickness : kSubBracketThickness,
-				isTarget ? (isRedLock ? kRedLockColor : kGreenLockColor) : kSubMarkerColor);
-			++bracketCount_;
+
+			// ロック中は赤／緑、それ以外は黄。赤ロックかどうかが一番大事な情報なので、
+			// 大きさではなく色で分ける
+			uint32_t texture = isTarget ? (isRedLock ? lockRedHandle_ : lockGreenHandle_) : lockYellowHandle_;
+			float markerSize = isTarget ? layout_.lockTargetSize : layout_.lockSubSize;
+
+			// 相手の中心そのものではなく、絵の収まりが良い位置へずらせるようにしておく。
+			// 相手のHPの数字も枠に付いていくので、ここでずらした結果を渡す
+			Vector2 markerCenter = {
+				point.position.x + layout_.lockMarkerOffset.x,
+				point.position.y + layout_.lockMarkerOffset.y,
+			};
+
+			Sprite* marker = lockMarkers_[lockMarkerCount_].get();
+			marker->SetPosition(markerCenter);
+			marker->SetSize({ markerSize, markerSize });
+			marker->SetColor(isTarget ? kMarkerTint : kSubMarkerTint);
+			marker->Update();
+			lockMarkerTextures_[lockMarkerCount_] = texture;
+			++lockMarkerCount_;
 
 			// 枠の右上に相手のHP。1v多数では「どれが落とせるか」が読めないと詰めどころが分からない
-			UpdateEnemyHp(point.position, bracketSize, candidate->GetStatus().GetHp(), isTarget);
+			UpdateEnemyHp(markerCenter, markerSize, candidate->GetStatus().GetHp(), isTarget);
 			continue;
 		}
 
@@ -320,6 +261,7 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 		Sprite* marker = edgeMarkers_[edgeMarkerCount_].get();
 		marker->SetPosition(edgePosition);
 		marker->SetRotation(angle);
+		marker->SetSize({ layout_.edgeMarkerSize, layout_.edgeMarkerSize });
 		marker->SetScale(isTarget ? Vector2{ 1.0f, 1.0f } : Vector2{ 0.7f, 0.7f });
 		marker->SetColor(isTarget ? kEdgeTargetColor : kEdgeSubColor);
 		marker->Update();
@@ -335,26 +277,16 @@ void BattleHud::UpdatePlayerGauges(const Character& player) {
 	float hpRate = status.GetHpRate();
 	const Vector4& hpColor = (hpRate < kHpDangerRate) ? kHpDangerColor : kHpColor;
 
-	// HPは数字が主役。ゲージは残りの見当をつけるための添え物
-	DrawNumberRightAligned(
-		ToDisplayHp(status.GetHp()),
-		{ kPanelLeft + kBarWidth, kHpNumberTop },
-		kHpNumberHeight,
-		hpColor);
+	shapes->DrawGauge(ToQuad(layout_.hpBar), hpRate, hpColor, kGaugeBackColor);
 
-	shapes->DrawGauge(
-		Quad::FromSkewedRect({ kPanelLeft, kHpBarTop }, { kBarWidth, kHpBarHeight }, kBarSkew),
-		hpRate, hpColor, kGaugeBackColor);
-
-	shapes->DrawGauge(
-		Quad::FromSkewedRect({ kPanelLeft, kBoostBarTop }, { kBarWidth, kBoostBarHeight }, kBarSkew),
-		player.GetLocomotion().GetBoostRate(),
-		BoostColor(player.GetLocomotion().GetBoostRate()), kGaugeBackColor);
+	float boostRate = player.GetLocomotion().GetBoostRate();
+	shapes->DrawGauge(ToQuad(layout_.boostBar), boostRate, BoostColor(boostRate), kGaugeBackColor);
 
 	// ダウン値。溜まるほど強制ダウンが近い
-	shapes->DrawGauge(
-		Quad::FromSkewedRect({ kPanelLeft, kDownBarTop }, { kBarWidth, kDownBarHeight }, kBarSkew * 0.5f),
-		status.GetDownValueRate(), kDownColor, kGaugeBackColor);
+	shapes->DrawGauge(ToQuad(layout_.downBar), status.GetDownValueRate(), kDownColor, kGaugeBackColor);
+
+	// HPは数字が主役。ゲージは残りの見当をつけるための添え物
+	PushNumberRight(ToDisplayHp(status.GetHp()), layout_.hpNumber.position, layout_.hpNumber, hpColor);
 }
 
 void BattleHud::UpdatePlayerAmmo(const Character& player) {
@@ -370,56 +302,178 @@ void BattleHud::UpdatePlayerAmmo(const Character& player) {
 			break;
 		}
 
+		// 2つ目以降の武装は、枠の絵に合わせて縦にも横にもずらせる
+		Vector2 rowOffset = {
+			ammoRowCount_ * layout_.ammoRowOffset.x,
+			ammoRowCount_ * layout_.ammoRowOffset.y,
+		};
 		int ammo = action.GetAmmo(input);
-		float rowTop = kAmmoBottom - (ammoRowCount_ + 1) * kAmmoRowPitch;
 
-		DrawNumberRightAligned(
+		PushNumberRight(
 			ammo,
-			{ kAmmoRight, rowTop },
-			kAmmoDigitHeight,
+			{ layout_.ammoNumber.position.x + rowOffset.x, layout_.ammoNumber.position.y + rowOffset.y },
+			layout_.ammoNumber,
 			(ammo <= 0) ? kAmmoEmptyColor : kAmmoColor,
-			kAmmoMinDigits);
+			layout_.ammoDigits);
 
 		// 次の1発が戻るまで。満タンなら 0 のままなので、空のゲージが残るだけ
-		shapes->DrawGauge(
-			Quad::FromSkewedRect(
-				{ kAmmoRight - kAmmoGaugeWidth, rowTop + kAmmoDigitHeight + kAmmoGaugeGap },
-				{ kAmmoGaugeWidth, kAmmoGaugeHeight },
-				kAmmoGaugeSkew),
-			action.GetReloadRate(input), kReloadColor, kGaugeBackColor);
+		HudBar bar = layout_.ammoBar;
+		bar.position.x += rowOffset.x;
+		bar.position.y += rowOffset.y;
+		shapes->DrawGauge(ToQuad(bar), action.GetReloadRate(input), kReloadColor, kGaugeBackColor);
 
 		++ammoRowCount_;
 	}
 }
 
-void BattleHud::UpdateEnemyHp(const Vector2& bracketCenter, float bracketSize, float hp, bool isTarget) {
-	float height = isTarget ? kEnemyHpDigitHeight : kEnemyHpSubDigitHeight;
-	float half = bracketSize * 0.5f;
+void BattleHud::UpdateEnemyHp(const Vector2& markerCenter, float markerSize, float hp, bool isTarget) {
+	HudText style;
+	style.height = layout_.enemyHpHeight * (isTarget ? 1.0f : layout_.enemyHpSubScale);
+	style.aspect = layout_.hpNumber.aspect;
+	style.spacing = layout_.hpNumber.spacing;
+
+	float half = markerSize * 0.5f;
 
 	// 枠の右上。枠の外に出すので、狙っている相手が数字で隠れない
 	Vector2 leftTop = {
-		bracketCenter.x + half + kEnemyHpMargin,
-		bracketCenter.y - half - height,
+		markerCenter.x + half + layout_.enemyHpOffset.x,
+		markerCenter.y - half - style.height + layout_.enemyHpOffset.y,
 	};
 
-	DrawNumber(ToDisplayHp(hp), leftTop, height, isTarget ? kAmmoColor : kEnemyHpSubColor);
+	PushNumber(ToDisplayHp(hp), leftTop, style, isTarget ? kAmmoColor : kEnemyHpSubColor);
+}
+
+void BattleHud::ApplyRect(Sprite* sprite, const HudRect& rect) {
+	sprite->SetPosition(rect.position);
+	sprite->SetSize(rect.size);
+	sprite->Update();
+}
+
+float BattleHud::DigitWidth(int digit, const HudText& style) const {
+	if (layout_.useSpriteDigits && layout_.useDigitCells) {
+		const HudDigitCell& cell = layout_.digitCells[digit];
+		if (cell.height > 0.001f) {
+			return style.height * (cell.width / cell.height);
+		}
+	}
+	return style.height * style.aspect;
+}
+
+float BattleHud::NumberWidth(const int* digits, int count, const HudText& style) const {
+	float total = (count - 1) * style.height * style.spacing;
+	for (int i = 0; i < count; ++i) {
+		total += DigitWidth(digits[i], style);
+	}
+	return total;
+}
+
+void BattleHud::PushNumber(int value, const Vector2& leftTop, const HudText& style,
+	const Vector4& color, int minDigits) {
+	int digits[6];
+	int count = SplitDigits(value, minDigits, digits);
+
+	float spacing = style.height * style.spacing;
+	float x = leftTop.x;
+
+	// digits は下の桁から入っているので、上の桁（配列の末尾）から左詰めで置いていく
+	for (int i = count - 1; i >= 0; --i) {
+		float width = DigitWidth(digits[i], style);
+
+		if (layout_.useSpriteDigits) {
+			PushDigitSprite(digits[i], { x, leftTop.y }, style, color);
+		} else {
+			DrawSegmentDigit(digits[i], { x, leftTop.y }, style.height, width, color);
+		}
+		x += width + spacing;
+	}
+}
+
+void BattleHud::PushNumberRight(int value, const Vector2& rightTop, const HudText& style,
+	const Vector4& color, int minDigits) {
+	int digits[6];
+	int count = SplitDigits(value, minDigits, digits);
+	PushNumber(value, { rightTop.x - NumberWidth(digits, count, style), rightTop.y }, style, color, minDigits);
+}
+
+void BattleHud::PushDigitSprite(int digit, const Vector2& leftTop, const HudText& style, const Vector4& color) {
+	if (digitSpriteCount_ >= kMaxDigitSprites) {
+		return;
+	}
+
+	Vector2 texBase{ 0.0f, 0.0f };
+	Vector2 texSize{ 1.0f, 1.0f };
+
+	if (layout_.useDigitCells) {
+		// シート上のピクセルで持っているコマをUVへ直す。
+		// ピクセルで持たせているのは、切り出しを詰めるときに読みやすいから
+		const HudDigitCell& cell = layout_.digitCells[digit];
+		float sheetWidth = (layout_.digitSheetSize.x > 0.001f) ? layout_.digitSheetSize.x : 1.0f;
+		float sheetHeight = (layout_.digitSheetSize.y > 0.001f) ? layout_.digitSheetSize.y : 1.0f;
+
+		texBase = { cell.x / sheetWidth, cell.y / sheetHeight };
+		texSize = { cell.width / sheetWidth, cell.height / sheetHeight };
+	} else {
+		// 等分割。何番目のコマかを行と列に直す。0が左上で、そこから右へ 1,2,3...
+		int columns = (layout_.digitColumns > 0) ? layout_.digitColumns : 1;
+		int rows = (layout_.digitRows > 0) ? layout_.digitRows : 1;
+		int column = digit % columns;
+		int row = (digit / columns) % rows;
+
+		texSize = { 1.0f / static_cast<float>(columns), 1.0f / static_cast<float>(rows) };
+		texBase = { texSize.x * static_cast<float>(column), texSize.y * static_cast<float>(row) };
+	}
+
+	Sprite* sprite = digitSprites_[digitSpriteCount_].get();
+	sprite->SetPosition(leftTop);
+	sprite->SetSize({ DigitWidth(digit, style), style.height });
+	sprite->SetColor(color);
+	sprite->SetTexBase(texBase);
+	sprite->SetTexSize(texSize);
+	sprite->Update();
+
+	++digitSpriteCount_;
+}
+
+void BattleHud::DrawConsoles() {
+	// ゲージの中身より先に敷く。順番を入れ替えると枠が中身を覆います
+	hpConsole_->Draw(hpConsoleHandle_);
+	boostConsole_->Draw(boostConsoleHandle_);
+	weaponConsole_->Draw(weaponConsoleHandle_);
 }
 
 void BattleHud::Draw() {
-	for (int i = 0; i < bracketCount_; ++i) {
-		brackets_[i].Draw(whiteHandle_);
+	for (int i = 0; i < lockMarkerCount_; ++i) {
+		lockMarkers_[i]->Draw(lockMarkerTextures_[i]);
 	}
 	for (int i = 0; i < edgeMarkerCount_; ++i) {
 		edgeMarkers_[i]->Draw(edgeMarkerHandle_);
+	}
+	for (int i = 0; i < digitSpriteCount_; ++i) {
+		digitSprites_[i]->Draw(numbersHandle_);
 	}
 }
 
 void BattleHud::DrawImGui() {
 #ifdef _DEBUG
-	ImGui::Text("HUD markers: on-screen %d / off-screen %d", bracketCount_, edgeMarkerCount_);
-	ImGui::Text("HUD ammo rows: %d", ammoRowCount_);
-	for (int i = 0; i < edgeMarkerCount_; ++i) {
-		ImGui::Text("  edge[%d] angle %.0f deg", i, edgeAngles_[i] * 180.0f / 3.14159265f);
+	ImGui::Text("HUD markers: on-screen %d / off-screen %d", lockMarkerCount_, edgeMarkerCount_);
+	ImGui::Text("HUD ammo rows: %d  digits: %d/%d", ammoRowCount_, digitSpriteCount_, kMaxDigitSprites);
+
+	if (ImGui::CollapsingHeader("HUD Layout")) {
+		// 詰めた値をその場で残せるようにしておく。手でJSONへ書き戻す作業を無くすため
+		if (ImGui::Button("Save Layout")) {
+			HudLayout::Save(layout_, kLayoutPath);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Reload Layout")) {
+			HudLayout::Load(layout_, kLayoutPath);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Reset Layout")) {
+			layout_ = HudLayout{};
+		}
+		ImGui::TextDisabled("%s", kLayoutPath);
+
+		layout_.DrawImGui();
 	}
 #endif
 }
@@ -489,12 +543,12 @@ BattleHud::ScreenPoint BattleHud::WorldToScreen(const Vector3& world, const Came
 	return result;
 }
 
-Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction, float& outAngle) {
+Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction, float& outAngle) const {
 	const Vector2 center = { kScreenWidth * 0.5f, kScreenHeight * 0.5f };
 
 	// 中心から伸ばした半直線が、内側に詰めた矩形のどの辺に当たるかを求める
-	float halfWidth = center.x - kEdgeInset;
-	float halfHeight = center.y - kEdgeInset;
+	float halfWidth = center.x - layout_.edgeInset;
+	float halfHeight = center.y - layout_.edgeInset;
 
 	float scaleX = (std::abs(direction.x) > 0.0001f) ? halfWidth / std::abs(direction.x) : FLT_MAX;
 	float scaleY = (std::abs(direction.y) > 0.0001f) ? halfHeight / std::abs(direction.y) : FLT_MAX;
