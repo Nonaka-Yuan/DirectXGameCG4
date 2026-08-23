@@ -72,38 +72,51 @@ void PlayerController::ReadGamePad() {
 	// 前フレームが取れない場合はトリガー判定だけ諦めて押しっぱなしは拾う
 	bool hasPrevious = input_->GetJoystickStatePrevious(padIndex_, previous);
 
-	// --- スティック ---
-	command_.move.x += NormalizeStick(current.Gamepad.sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-	command_.move.y += NormalizeStick(current.Gamepad.sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-	command_.look.x += NormalizeStick(current.Gamepad.sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-	command_.look.y += NormalizeStick(current.Gamepad.sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-
-	// --- ボタン（EXVS配置: ×ジャンプ / □射撃 / △格闘 / ○サブ）---
 	auto isPressed = [&](WORD button) { return (current.Gamepad.wButtons & button) != 0; };
 	auto isTriggered = [&](WORD button) {
 		if (!hasPrevious) { return false; }
 		return isPressed(button) && (previous.Gamepad.wButtons & button) == 0;
 	};
 
+	// --- スティック ---
+	command_.move.x += NormalizeStick(current.Gamepad.sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+	command_.move.y += NormalizeStick(current.Gamepad.sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+	command_.look.x += NormalizeStick(current.Gamepad.sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+	command_.look.y += NormalizeStick(current.Gamepad.sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+
+	// --- 十字キー ---
+	// スティックと同じ move へ足す。長さは Update の最後で1に丸めるので、
+	// スティックと同時に入れても速くなりません。
+	// デジタル入力なので方向がぶれず、ダブルタップのステップが素直に出ます
+	if (isPressed(XINPUT_GAMEPAD_DPAD_UP)) { command_.move.y += 1.0f; }
+	if (isPressed(XINPUT_GAMEPAD_DPAD_DOWN)) { command_.move.y -= 1.0f; }
+	if (isPressed(XINPUT_GAMEPAD_DPAD_RIGHT)) { command_.move.x += 1.0f; }
+	if (isPressed(XINPUT_GAMEPAD_DPAD_LEFT)) { command_.move.x -= 1.0f; }
+
+	// --- ボタン ---
+	// アーケードの4ボタン配置に合わせて、○（B）はサーチ切り替えです。
+	// 押し出されたサブ射撃はR1へ移してあります
 	command_.jump |= isPressed(XINPUT_GAMEPAD_A);
 	command_.shot |= isPressed(XINPUT_GAMEPAD_X);
 	command_.melee |= isPressed(XINPUT_GAMEPAD_Y);
-	command_.sub |= isPressed(XINPUT_GAMEPAD_B);
+	command_.sub |= isPressed(XINPUT_GAMEPAD_RIGHT_SHOULDER);
 	command_.special |= current.Gamepad.bRightTrigger >= kTriggerThreshold;
 
 	command_.jumpTrigger |= isTriggered(XINPUT_GAMEPAD_A);
 	command_.shotTrigger |= isTriggered(XINPUT_GAMEPAD_X);
 	command_.meleeTrigger |= isTriggered(XINPUT_GAMEPAD_Y);
-	command_.subTrigger |= isTriggered(XINPUT_GAMEPAD_B);
+	command_.subTrigger |= isTriggered(XINPUT_GAMEPAD_RIGHT_SHOULDER);
 	if (hasPrevious) {
 		command_.specialTrigger |= (current.Gamepad.bRightTrigger >= kTriggerThreshold) &&
 			(previous.Gamepad.bRightTrigger < kTriggerThreshold);
 	}
 
-	// L1 = ステップ、R1 = サーチ切り替え。L1の押しっぱなしはステップを伸ばす
-	command_.step |= (current.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
+	// ○ = サーチ切り替え
+	command_.targetSwitchTrigger |= isTriggered(XINPUT_GAMEPAD_B);
+
+	// L1 = ステップ。押しっぱなしはステップを伸ばす
+	command_.step |= isPressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
 	command_.stepTrigger |= isTriggered(XINPUT_GAMEPAD_LEFT_SHOULDER);
-	command_.targetSwitchTrigger |= isTriggered(XINPUT_GAMEPAD_RIGHT_SHOULDER);
 }
 
 void PlayerController::UpdateStepDetection() {

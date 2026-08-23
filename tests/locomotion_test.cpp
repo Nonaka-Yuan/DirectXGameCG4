@@ -1,6 +1,8 @@
 // 移動層をゲーム抜きで走らせる検証用ハーネス。
 #include "Game/Character/Locomotion.h"
+#include "Game/Character/StepClip.h"
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 
 static int g_failed = 0;
@@ -502,6 +504,35 @@ int main() {
 		}
 		Check(std::abs(locomotion.GetFacingYaw()) < 0.1f, "ステップ中に相手のほうへ向き直る");
 		Check(locomotion.GetPosition().x > 1.0f, "向きとは別に、踏み出した方向へ飛んでいる");
+
+		// ロック方向を渡してあるので、モーションの振り分けもそこを基準にできる
+		Check(locomotion.HasLockYaw(), "ロック方向を取り出せる");
+		Check(std::abs(locomotion.GetLockYaw()) < 0.001f, "渡した角度がそのまま返る");
+	}
+
+	// --- 16.5 ステップのモーションが入力方向と一致する ---
+	{
+		constexpr float kPi = 3.14159265f;
+		auto clipOf = [](float stepYaw, float baseYaw) { return SelectStepClip(stepYaw, baseYaw); };
+		auto is = [](const char* actual, const char* expected) { return std::strcmp(actual, expected) == 0; };
+
+		// 相手（＝ステップ中に向く先）が +Z にいる場合
+		Check(is(clipOf(0.0f, 0.0f), "Step_F"), "相手側へ踏めば前");
+		Check(is(clipOf(kPi, 0.0f), "Step_B"), "相手と反対へ踏めば後ろ");
+		Check(is(clipOf(kPi * 0.5f, 0.0f), "Step_R"), "右へ踏めば右");
+		Check(is(clipOf(-kPi * 0.5f, 0.0f), "Step_L"), "左へ踏めば左");
+
+		// 基準が回っても、相手から見た前後左右は変わらない
+		Check(is(clipOf(kPi * 0.5f, kPi * 0.5f), "Step_F"), "基準が回っても相手側は前");
+		Check(is(clipOf(kPi, kPi * 0.5f), "Step_R"), "基準が回っても右は右");
+
+		// 相手に背を向けて逃げている最中の横ステップ。
+		// 踏み出す前の向き（背中側 = π）で測ると左右が入れ替わるので、ここが本題
+		Check(is(clipOf(kPi * 0.5f, 0.0f), "Step_R"), "背を向けて逃げていても右ステップは右");
+		Check(is(clipOf(-kPi * 0.5f, 0.0f), "Step_L"), "背を向けて逃げていても左ステップは左");
+
+		// 角度の折り返しをまたいでも壊れない
+		Check(is(clipOf(-kPi * 0.9f, kPi * 0.9f), "Step_F"), "±πをまたいでも前は前");
 	}
 
 	// --- 17. 上昇中も水平に流れていれば進行方向を向く ---

@@ -442,8 +442,19 @@ void GameScene::Update() {
 	bullets_.Update();
 
 	// 撃破された敵をロック候補から外す。
-	// ヒットが起きたフレームだけ見ればよいので、毎フレーム作り直さない
-	if (bullets_.GetHitCountThisFrame() > 0) {
+	//
+	// 「弾が当たったフレームだけ」で見ていたときは、**格闘で倒した相手が候補に残り続けました**
+	// （格闘の判定は ActionSystem が自分で解決するので、弾のヒット数には出てこない）。
+	// 倒した手段を数えるのをやめて、候補に撃破済みが混ざっていないかだけを見ます。
+	// 相手は最大でも数体なので、毎フレーム覗いても安く済みます
+	bool hasDefeatedCandidate = false;
+	for (const Character* candidate : lockOn_.GetCandidates()) {
+		if (candidate && candidate->IsDefeated()) {
+			hasDefeatedCandidate = true;
+			break;
+		}
+	}
+	if (hasDefeatedCandidate) {
 		RefreshTargets();
 	}
 

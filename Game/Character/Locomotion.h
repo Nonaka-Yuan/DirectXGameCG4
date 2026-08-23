@@ -269,6 +269,18 @@ public:
 	/// </remarks>
 	void SetLockYaw(bool hasLock, float yaw = 0.0f);
 
+	/// <summary>ロック方向を渡されているか。</summary>
+	bool HasLockYaw() const { return hasLockYaw_; }
+
+	/// <summary>
+	/// ロック対象の方向（ラジアン）。
+	/// </summary>
+	/// <remarks>
+	/// **ステップ中に機体が向く先**でもあります。ステップのモーションを前後左右へ
+	/// 振り分けるときは、踏み出す前の向きではなくこちらを基準にしてください。
+	/// </remarks>
+	float GetLockYaw() const { return lockYaw_; }
+
 	/// <summary>
 	/// この1フレーム、ロック対象を向いて水平の勢いを殺します（振り向き撃ち）。
 	/// </summary>

@@ -1,4 +1,5 @@
 #include "Character.h"
+#include "StepClip.h"
 #include <cassert>
 #include <cmath>
 #include <algorithm>
@@ -334,20 +335,15 @@ void Character::UpdateStepClip() {
 		return;
 	}
 
-	const Vector3& direction = locomotion_.GetLockedDirection();
-	float relative = std::atan2(direction.x, direction.z) - previousFacingYaw_;
-	while (relative > kPi) { relative -= kPi * 2.0f; }
-	while (relative < -kPi) { relative += kPi * 2.0f; }
+	// 基準は「ステップ中に機体が向いている先」でなければいけません。
+	// ステップ中はロック対象のほうへ向き直るので、ロックがあればその方向が基準です
+	// （踏み出す前の向きで測ると、相手に背を向けて逃げている最中の横ステップが
+	//  前や後ろのモーションになって、見た目と入力が食い違います）。
+	// ロックが無いときは踏み出した方向を向くので、そのときだけ元の向きで測ります。
+	float baseYaw = locomotion_.HasLockYaw() ? locomotion_.GetLockYaw() : previousFacingYaw_;
 
-	float absolute = std::abs(relative);
-	if (absolute <= kPi * 0.25f) {
-		stepClip_ = "Step_F";
-	} else if (absolute >= kPi * 0.75f) {
-		stepClip_ = "Step_B";
-	} else {
-		// yaw は +X 側へ増えるので、正なら機体から見て右
-		stepClip_ = (relative > 0.0f) ? "Step_R" : "Step_L";
-	}
+	const Vector3& direction = locomotion_.GetLockedDirection();
+	stepClip_ = SelectStepClip(std::atan2(direction.x, direction.z), baseYaw);
 }
 
 void Character::UpdateUpperBodyAim() {

@@ -251,6 +251,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Character\IController.h" />
     <ClInclude Include="Game\Character\InputCommand.h" />
     <ClInclude Include="Game\Character\Locomotion.h" />
+    <ClInclude Include="Game\Character\StepClip.h" />
     <ClInclude Include="Game\Character\PlayerController.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="GlobalVariables.h" />

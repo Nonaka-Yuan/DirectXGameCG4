@@ -347,6 +347,9 @@
     <ClInclude Include="Game\Character\Locomotion.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Character\StepClip.h">
+      <Filter>Game\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Character\PlayerController.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
