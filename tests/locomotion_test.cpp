@@ -223,6 +223,87 @@ int main() {
 		Check(!locomotion.HasJustStoodUp(), "起き上がり完了フラグは翌フレームに落ちる");
 	}
 
+	// --- 10.5 ダウン中の追撃でダウンがやり直されない（ハメ防止） ---
+	{
+		// まず、邪魔されずに起き上がるまでのフレーム数を測る
+		Locomotion clean;
+		clean.Initialize({ 0.0f, 0.0f, 0.0f });
+		clean.Update(InputCommand{});
+		clean.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, false);
+
+		int cleanFrames = 0;
+		while (!clean.HasJustStoodUp() && cleanFrames < 100000) {
+			clean.Update(InputCommand{});
+			++cleanFrames;
+		}
+		Check(clean.HasJustStoodUp(), "（前提）邪魔されなければ起き上がる");
+
+		// 同じことを、毎フレーム追撃を入れながらやる。
+		// ダウンを入れ直していたら、浮き直しが続いて永久に起き上がれない
+		Locomotion hammered;
+		hammered.Initialize({ 0.0f, 0.0f, 0.0f });
+		hammered.Update(InputCommand{});
+		hammered.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, false);
+
+		int hammeredFrames = 0;
+		while (!hammered.HasJustStoodUp() && hammeredFrames < 100000) {
+			hammered.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, false);
+			hammered.Update(InputCommand{});
+			++hammeredFrames;
+		}
+		Check(hammered.HasJustStoodUp(), "撃たれ続けても起き上がれる");
+		Check(hammeredFrames == cleanFrames, "追撃してもダウンの長さが変わらない");
+
+		// よろけからのダウンは今までどおり通る（塞いだのはダウン中だけ）
+		Locomotion staggered;
+		staggered.Initialize({ 0.0f, 0.0f, 0.0f });
+		staggered.Update(InputCommand{});
+		staggered.ApplyHitReaction(HitReaction::Stagger, { 0.0f, 0.0f, 1.0f }, false);
+		staggered.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, false);
+		Check(staggered.GetState() == Locomotion::State::Down, "よろけ中の相手はダウンさせられる");
+	}
+
+	// --- 10.6 寝ているあいだは攻撃が通らない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		locomotion.Update(InputCommand{});
+		locomotion.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, false);
+
+		// 落ちているあいだは追撃できる窓
+		Check(!locomotion.IsDownInvincible(), "浮いているあいだは無敵にならない（ダウン追撃）");
+
+		bool sawAirborneHittable = false;
+		int guard = 0;
+		while (guard < 100000) {
+			locomotion.Update(InputCommand{});
+			if (locomotion.GetState() == Locomotion::State::Down && !locomotion.IsDownInvincible()) {
+				sawAirborneHittable = true;
+			}
+			if (locomotion.IsDownInvincible()) {
+				break;
+			}
+			++guard;
+		}
+		Check(sawAirborneHittable, "落ちているあいだは当たる状態が続く");
+		Check(locomotion.IsDownInvincible(), "着地した時点で無敵になる");
+
+		// 起き上がりモーション中もそのまま無敵
+		bool invincibleThroughStandUp = true;
+		guard = 0;
+		while (!locomotion.HasJustStoodUp() && guard < 100000) {
+			locomotion.Update(InputCommand{});
+			if (!locomotion.HasJustStoodUp() && !locomotion.IsDownInvincible()) {
+				invincibleThroughStandUp = false;
+			}
+			++guard;
+		}
+		Check(invincibleThroughStandUp, "起き上がりモーション中も無敵のまま");
+
+		// 立ち上がった後は Locomotion 側の無敵は切れる（そこからは Status の無敵に引き継ぐ）
+		Check(!locomotion.IsDownInvincible(), "立ち上がったら Locomotion 側の無敵は終わる");
+	}
+
 	// --- 11. 撃破されると起き上がらない ---
 	{
 		Locomotion locomotion;

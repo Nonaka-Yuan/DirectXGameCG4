@@ -487,6 +487,22 @@ void Locomotion::ApplyHitReaction(HitReaction reaction, const Vector3& direction
 
 	isDefeated_ = isDefeated_ || isDefeated;
 
+	// --- すでにダウンしているなら、ダウンをやり直さない ---
+	// 入れ直すと hasLandedWhileDown_ が false に戻って浮き直すので、当て続けるだけで
+	// 相手が永久に着地できなくなります（空中でのお手玉）。
+	// ダメージと補正は Status 側で通っているので、追撃そのものは成立します。
+	// **ダウンの長さと軌道を攻撃側の入力で変えさせない**、というのがここの約束です。
+	if (state_ == State::Down || state_ == State::StandUp) {
+		if (isDefeated) {
+			// 起き上がりモーション中に撃破されたら、そこで倒れる。
+			// ダウン中なら着地の処理が Defeated へ送るので、ここでは何もしない
+			if (state_ == State::StandUp) {
+				ChangeState(State::Defeated);
+			}
+		}
+		return;
+	}
+
 	// 押し出しは水平方向だけ使う。弾が上下に飛んでいても、
 	// のけぞりで真上に打ち上がったり地面へめり込んだりしないようにする
 	Vector3 push = { direction.x, 0.0f, direction.z };

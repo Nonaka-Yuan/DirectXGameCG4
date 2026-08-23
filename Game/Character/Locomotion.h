@@ -196,6 +196,20 @@ public:
 		return state_ == State::Stagger || state_ == State::Down || state_ == State::StandUp;
 	}
 
+	/// <summary>
+	/// ダウンして地面に着いてから起き上がるまでの、攻撃が通らない状態か。
+	/// </summary>
+	/// <remarks>
+	/// **落ちているあいだは含みません。** そこはダウン追撃を通す窓です
+	/// （追撃してもダウンはやり直されないので、起き上がりが遅れることはありません）。
+	///
+	/// 起き上がった後の無敵は `Status` が別に持ちます（`invincibleFramesAfterDown`）。
+	/// ここは「寝ているあいだ」だけを見ます。
+	/// </remarks>
+	bool IsDownInvincible() const {
+		return (state_ == State::Down && hasLandedWhileDown_) || state_ == State::StandUp;
+	}
+
 	bool IsDefeated() const { return state_ == State::Defeated; }
 
 	/// <summary>

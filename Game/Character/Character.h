@@ -45,8 +45,18 @@ public:
 
 	// --- IHittable ---
 	float GetHitRadius() const override { return kHitRadius; }
-	bool IsHittable() const override { return status_.IsHittable(); }
+	bool IsHittable() const override;
 	void ApplyHit(const HitInfo& hit) override;
+
+	/// <summary>
+	/// 今、攻撃が通らない状態か（表示用）。
+	/// </summary>
+	/// <remarks>
+	/// 無敵は2箇所から来ます。**寝ているあいだ**（Locomotion）と、
+	/// **起き上がった後のしばらく**（Status の `invincibleFramesAfterDown`）です。
+	/// UIは片方だけ見ると途中で色が戻ってしまうので、必ずここを通してください。
+	/// </remarks>
+	bool IsInvincible() const;
 
 	Locomotion& GetLocomotion() { return locomotion_; }
 	const Locomotion& GetLocomotion() const { return locomotion_; }

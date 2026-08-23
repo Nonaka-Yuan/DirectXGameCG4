@@ -243,9 +243,18 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 				continue;
 			}
 
-			// ロック中は赤／緑、それ以外は黄。赤ロックかどうかが一番大事な情報なので、
-			// 大きさではなく色で分ける
-			uint32_t texture = isTarget ? (isRedLock ? lockRedHandle_ : lockGreenHandle_) : lockYellowHandle_;
+			// 色は「その相手に今なにができるか」を表します。
+			//   黄 … 攻撃が通らない（ダウンして寝ている・起き上がりの無敵）
+			//   赤 … 赤ロック。誘導が乗る
+			//   緑 … 緑ロック、またはロックしていない相手
+			// 無敵の判定を先に見るのは、撃っても無駄なことが赤ロックより大事だからです。
+			// ロックしているかどうかは枠の大きさで分けます
+			uint32_t texture = lockGreenHandle_;
+			if (candidate->IsInvincible()) {
+				texture = lockYellowHandle_;
+			} else if (isTarget && isRedLock) {
+				texture = lockRedHandle_;
+			}
 			float markerSize = isTarget ? layout_.lockTargetSize : layout_.lockSubSize;
 
 			// 相手の中心そのものではなく、絵の収まりが良い位置へずらせるようにしておく。

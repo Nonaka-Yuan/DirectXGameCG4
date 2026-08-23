@@ -205,7 +205,25 @@ void Character::Revive() {
 	locomotion_.Revive();
 }
 
+bool Character::IsHittable() const {
+	// 寝ているあいだは通らない。落ちているあいだは通る（ダウン追撃）
+	if (locomotion_.IsDownInvincible()) {
+		return false;
+	}
+	return status_.IsHittable();
+}
+
+bool Character::IsInvincible() const {
+	return locomotion_.IsDownInvincible() || status_.IsInvincible();
+}
+
 void Character::ApplyHit(const HitInfo& hit) {
+	// 寝ているあいだは通さない。撃つ側は IsHittable を見てから当てにきますが、
+	// 見ずに呼ばれても同じ結論になるようにしておく
+	if (locomotion_.IsDownInvincible()) {
+		return;
+	}
+
 	// ダメージ・ダウン値・補正の計算は Status、のけぞりの動きは Locomotion。
 	// どちらになるか（よろけか強制ダウンか）を決めるのは受け側なので、
 	// Status の判定結果をそのまま Locomotion へ流す
