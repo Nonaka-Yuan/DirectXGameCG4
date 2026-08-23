@@ -692,23 +692,30 @@ int main() {
 
 	// --- 23. 射撃から格闘へキャンセルできる ---
 	{
+		// 「突進が挟まらない」ことを見たいので、確実に maxRange の外へ相手を置く。
+		// 座標を決め打ちにすると、JSONの maxRange を広げたときにここが釣られて落ちる
+		FixedTarget farTarget;
+		farTarget.position = { 0.0f, 5.0f, n1->advance.maxRange + 50.0f };
+		ActionSystem::Context farContext = context;
+		farContext.target = &farTarget;
+
 		// cancelFrom の手前では通らない
 		ActionSystem early;
 		early.Initialize(table);
-		early.Update(pressShot, context);
+		early.Update(pressShot, farContext);
 		while (early.GetActionFrame() < shot->cancelFrom - 2) {
-			early.Update(idle, context);
+			early.Update(idle, farContext);
 		}
-		early.Update(pressMelee, context);
+		early.Update(pressMelee, farContext);
 		Check(early.GetCurrentAction() == shot, "cancelFrom より前は格闘へキャンセルできない");
 
 		ActionSystem late;
 		late.Initialize(table);
-		late.Update(pressShot, context);
+		late.Update(pressShot, farContext);
 		while (late.GetActionFrame() < shot->cancelFrom - 1) {
-			late.Update(idle, context);
+			late.Update(idle, farContext);
 		}
-		late.Update(pressMelee, context);
+		late.Update(pressMelee, farContext);
 		Check(late.GetCurrentAction() == n1, "cancelFrom 以降は射撃から格闘へキャンセルできる");
 		// 相手が maxRange の外なので伸びない。突進の段階はその場で終わる
 		Check(late.GetPhase() == ActionSystem::Phase::Startup, "射程外の相手には突進を挟まない");

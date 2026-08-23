@@ -40,7 +40,11 @@ void FollowCamera::Update(const InputCommand& command) {
 	if (lockTarget_ && target_) {
 		// ロック中は向きを操作させない。常に対象を正面に置く
 		Vector3 toLock = lockTarget_->GetWorldPosition() - target_->GetWorldPosition();
-		if (std::abs(toLock.x) > 0.001f || std::abs(toLock.z) > 0.001f) {
+
+		// 真横から重なるほど近づくと、わずかな座標の差で向きが半回転する。
+		// 近すぎる間は今の向きを保つ（機体同士の押し合いと合わせた二重の歯止め）
+		float horizontal = std::sqrt(toLock.x * toLock.x + toLock.z * toLock.z);
+		if (horizontal > lockYawMinDistance_) {
 			float desiredYaw = std::atan2(toLock.x, toLock.z);
 			yaw_ = LerpShortAngle(yaw_, desiredYaw, lockYawRate_);
 		}
@@ -53,9 +57,19 @@ void FollowCamera::Update(const InputCommand& command) {
 	pitch_ = std::clamp(pitch_, kPitchMin, kPitchMax);
 
 	// --- カメラ位置 ---
+	// 注視点は「対象側へ寄せた点」で、しかも自機に遅れて追従している。
+	// そのぶんを足し引きして、**自機からカメラまでの距離を一定に保つ**
+	float backDistance = distance_;
+	if (keepPlayerDistance_ && target_) {
+		Vector3 toFocus = interpolatedTarget_ - target_->GetWorldPosition();
+		// 前方向への成分だけを見る。横やY方向のずれは画面内の位置の話で、奥行きではない
+		float forwardOffset = toFocus.x * std::sin(yaw_) + toFocus.z * std::cos(yaw_);
+		backDistance = (std::max)(distance_ + forwardOffset, kMinBackDistance);
+	}
+
 	// rotation_ は Rx * Ry の順で適用されるため、同じ順で後方ベクトルを回す
 	Matrix4x4 rotateMatrix = Multiply(MakeRotateXMatrix(pitch_), MakeRotateYMatrix(yaw_));
-	Vector3 offset = TransformNormal({ 0.0f, 0.0f, -distance_ }, rotateMatrix);
+	Vector3 offset = TransformNormal({ 0.0f, 0.0f, -backDistance }, rotateMatrix);
 
 	camera_->rotation_ = { pitch_, yaw_, 0.0f };
 	camera_->translation_ = interpolatedTarget_ + offset;
@@ -72,11 +86,23 @@ void FollowCamera::DrawImGui() {
 		ImGui::DragFloat("Height Offset", &heightOffset_, 0.1f, -10.0f, 30.0f);
 		ImGui::SliderFloat("Follow Rate", &followRate_, 0.01f, 1.0f);
 		ImGui::SliderFloat("Rotate Speed", &rotateSpeed_, 0.005f, 0.2f);
+
+		ImGui::Checkbox("Keep Player Distance", &keepPlayerDistance_);
+		ImGui::SameLine();
+		ImGui::TextDisabled("(off = camera sits behind the focus)");
+
 		ImGui::SeparatorText("Lock On");
 		ImGui::SliderFloat("Lock Yaw Rate", &lockYawRate_, 0.01f, 1.0f);
 		ImGui::SliderFloat("Lock Focus Rate", &lockFocusRate_, 0.0f, 1.0f);
 		ImGui::DragFloat("Lock Focus Max", &lockFocusMaxOffset_, 0.5f, 0.0f, 200.0f);
+		ImGui::DragFloat("Lock Yaw Min Distance", &lockYawMinDistance_, 0.1f, 0.0f, 30.0f);
+
 		ImGui::Text("Yaw: %.2f  Pitch: %.2f", yaw_, pitch_);
+		if (target_) {
+			// 実際に自機からどれだけ離れているか。Keep Player Distance の効きを見る用
+			MyMath::Vector3 toCamera = camera_->translation_ - target_->GetWorldPosition();
+			ImGui::Text("Player distance: %.1f", Length(toCamera));
+		}
 	}
 #endif
 }

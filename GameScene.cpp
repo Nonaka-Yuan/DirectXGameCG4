@@ -203,6 +203,41 @@ void GameScene::RefreshTargets() {
 	bullets_.SetTargets(hittables_);
 }
 
+void GameScene::ResolveBodyCollisions() {
+	if (!isBodyCollisionEnabled_) {
+		return;
+	}
+
+	// 撃破された機体は外す。消えずにその場へ残る仕様なので、
+	// 押し合いに残すと二度と退かない障害物になる
+	bodyEntries_.clear();
+	bodyOwners_.clear();
+
+	auto add = [this](Character* character) {
+		if (!character || character->IsDefeated()) {
+			return;
+		}
+		BodyCollisionEntry entry;
+		// 見た目の行列ではなく移動層の座標を使う。押し出しは移動層へ書き戻すので、
+		// 同じものを読んで同じものへ返す形にしておく
+		entry.position = character->GetLocomotion().GetPosition();
+		entry.isMovable = true;
+		bodyEntries_.push_back(entry);
+		bodyOwners_.push_back(character);
+	};
+
+	add(player_.get());
+	for (auto& enemy : enemies_) {
+		add(enemy.get());
+	}
+
+	ResolveBodyOverlaps(bodyEntries_, bodyCollision_);
+
+	for (size_t i = 0; i < bodyOwners_.size(); ++i) {
+		bodyOwners_[i]->GetLocomotion().Push(bodyEntries_[i].push);
+	}
+}
+
 void GameScene::ApplyLockOnToPlayer() {
 	if (lockOn_.HasTarget()) {
 		// 前後左右をロック対象基準にする（EXVSの相対移動）。
@@ -310,6 +345,16 @@ void GameScene::Update() {
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
 
+		// 機体同士の押し合い。重なりを許すとロック方向が反転してカメラが暴れる
+		if (ImGui::CollapsingHeader("Body Collision")) {
+			ImGui::Checkbox("Enabled", &isBodyCollisionEnabled_);
+			ImGui::DragFloat("Radius", &bodyCollision_.radius, 0.1f, 0.0f, 30.0f);
+			ImGui::DragFloat("Height", &bodyCollision_.height, 0.1f, 0.0f, 60.0f);
+			ImGui::SliderFloat("Push Rate", &bodyCollision_.pushRate, 0.0f, 1.0f);
+			ImGui::DragInt("Iterations", &bodyCollision_.iterations, 0.1f, 1, 8);
+			ImGui::Text("Bodies : %d", static_cast<int>(bodyEntries_.size()));
+		}
+
 		// 数値を詰めるときに一番使うので、折りたたみの外に出しておく
 		ImGui::SeparatorText("Debug");
 		aiDirector_.DrawPauseButton();
@@ -388,6 +433,10 @@ void GameScene::Update() {
 	for (auto& enemy : enemies_) {
 		enemy->Update(camera_);
 	}
+
+	// 重なりを押し離すのは全機が動いた後。カメラより前でないと、
+	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
+	ResolveBodyCollisions();
 
 	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
 	bullets_.Update();

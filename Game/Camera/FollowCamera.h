@@ -40,7 +40,15 @@ private:
 	/// <summary>注視点。実際の自機座標に遅れて追従させて画面の揺れを抑える</summary>
 	MyMath::Vector3 interpolatedTarget_ = { 0.0f, 0.0f, 0.0f };
 
-	float distance_ = 30.0f;      ///< 注視点からの距離
+	/// <summary>
+	/// カメラを引く距離。
+	/// </summary>
+	/// <remarks>
+	/// `keepPlayerDistance_` が有効なあいだは**自機からの距離**です（無効なら注視点から）。
+	/// 以前は注視点からの距離30でしたが、注視点が相手側へ最大14寄るので、
+	/// 実際の自機との距離は16〜30のあいだで動いていました。その近い側に合わせてあります。
+	/// </remarks>
+	float distance_ = 17.0f;
 	float heightOffset_ = 2.4f;  ///< 注視点を機体のどれだけ上に置くか
 	float followRate_ = 0.18f;    ///< 注視点の追従率
 	float rotateSpeed_ = 0.045f;  ///< 1フレームあたりの回転量（ラジアン）
@@ -52,6 +60,31 @@ private:
 	/// <summary>注視点を寄せる距離の上限。遠い相手で自機が画面外に出ないようにする</summary>
 	float lockFocusMaxOffset_ = 14.0f;
 
+	/// <summary>
+	/// 相手がこれより近いあいだは向きを更新しない（水平距離）。
+	/// </summary>
+	/// <remarks>
+	/// 重なるほど近づくと、わずかな座標の差で「自機→対象」の向きが半回転して
+	/// カメラが振り回されます。機体同士の押し合いが本命の対策で、これは保険です。
+	/// </remarks>
+	float lockYawMinDistance_ = 2.0f;
+
+	/// <summary>
+	/// 自機からカメラまでの距離を一定に保つか。
+	/// </summary>
+	/// <remarks>
+	/// 注視点は「対象側へ寄せた点」で、しかも自機に遅れて追従します。そのまま
+	/// 注視点の後ろにカメラを置くと、**相手に近づくほど・速く動くほど自機が奥へ下がり**、
+	/// 画面内での大きさが動くたびに変わってしまいます。
+	/// 寄せたぶんと遅れたぶんを足し引きして、自機との距離を `distance_` に固定します。
+	///
+	/// 注視点の遅れが打ち消されるのは**奥行き方向だけ**です。横と上下の遅れは
+	/// 残るので、細かい揺れを吸収する役目はそのまま残ります。
+	/// </remarks>
+	bool keepPlayerDistance_ = true;
+
 	static constexpr float kPitchMin = -0.5f;
 	static constexpr float kPitchMax = 1.2f;
+	/// <summary>補正でカメラが自機にめり込まないための下限</summary>
+	static constexpr float kMinBackDistance = 5.0f;
 };

@@ -2,6 +2,7 @@
 #include "EwanEngine.h"
 #include "Ground.h"
 #include "Game/Battle/BattleHud.h"
+#include "Game/Battle/BodyCollision.h"
 #include "Game/Battle/BulletManager.h"
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
@@ -34,6 +35,15 @@ private:
 
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
+
+	/// <summary>
+	/// 機体同士の重なりを押し離します（全機の Update の後・カメラの前）。
+	/// </summary>
+	/// <remarks>
+	/// カメラより前に呼ぶ必要があります。重なったままの座標でカメラを組むと、
+	/// 押し離す前の暴れた向きが1フレーム画面に出ます。
+	/// </remarks>
+	void ResolveBodyCollisions();
 
 	/// <summary>
 	/// ロック候補と弾の当たり判定対象を作り直します。
@@ -71,6 +81,15 @@ private:
 
 	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
 	AIDirector aiDirector_;
+
+	/// <summary>機体同士の押し合いの調整値。`Battle Debug → Body Collision`</summary>
+	BodyCollisionParameters bodyCollision_;
+	/// <summary>押し合いの計算に渡す入れ物。毎フレーム詰め直すので使い回す</summary>
+	std::vector<BodyCollisionEntry> bodyEntries_;
+	/// <summary>bodyEntries_ と同じ並びの機体。押し出しを書き戻すのに使う</summary>
+	std::vector<Character*> bodyOwners_;
+	/// <summary>押し合いを止めるデバッグ用スイッチ</summary>
+	bool isBodyCollisionEnabled_ = true;
 
 	// --- 戦闘システム ---
 	LockOnSystem lockOn_;

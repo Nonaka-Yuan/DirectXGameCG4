@@ -280,6 +280,20 @@ public:
 	/// </remarks>
 	void SetExternalVelocity(const MyMath::Vector3& velocity);
 
+	/// <summary>
+	/// 座標を直接ずらします（機体同士の押し合いに使います）。
+	/// </summary>
+	/// <remarks>
+	/// 速度ではなく座標を動かすので、慣性も状態も変わりません。押された勢いが
+	/// 残ってほしくない（押し返されて滑り続けない）ためです。
+	///
+	/// **Update の後に呼んでください。** 先に呼ぶと、そのフレームの移動計算に
+	/// 巻き込まれて押し出しが打ち消されます。
+	///
+	/// このクラスは「誰に押されたのか」を知りません。SetExternalVelocity と同じ約束です。
+	/// </remarks>
+	void Push(const MyMath::Vector3& displacement) { position_ += displacement; }
+
 	Parameters& GetParameters() { return parameters_; }
 
 	/// <summary>ImGuiに調整UIとデバッグ表示を出します。</summary>

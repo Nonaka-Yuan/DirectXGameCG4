@@ -169,6 +169,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Game\Action\ActionTable.cpp" />
     <ClCompile Include="Game\Battle\BattleHud.cpp" />
     <ClCompile Include="Game\Battle\BulletManager.cpp" />
+    <ClCompile Include="Game\Battle\BodyCollision.cpp" />
     <ClCompile Include="Game\Battle\HudLayout.cpp" />
     <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
     <ClCompile Include="Game\Camera\FollowCamera.cpp" />
@@ -237,6 +238,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Battle\Bullet.h" />
     <ClInclude Include="Game\Battle\BulletSpawner.h" />
     <ClInclude Include="Game\Battle\HitInfo.h" />
+    <ClInclude Include="Game\Battle\BodyCollision.h" />
     <ClInclude Include="Game\Battle\HudLayout.h" />
     <ClInclude Include="Game\Character\Status.h" />
     <ClInclude Include="Game\Battle\BulletManager.h" />
