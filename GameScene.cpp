@@ -8,6 +8,16 @@
 using namespace EwanEngine;
 using namespace MyMath;
 
+namespace {
+	/// 機体に乗せる空の映り込みの強さ。
+	///
+	/// Object3d.PS ではライティング結果に environmentColor をそのまま加算しています。
+	/// 以前の値(0.8)は HDR の空港HDRIを前提にしていましたが、
+	/// 空を LDR のキューブマップに差し替えたので、そのままだと機体が青白く飛びます。
+	/// 「背景と地続きに見える」程度の薄がけに留めるのが狙いです。
+	constexpr float kEnvironmentCoefficient = 0.15f;
+}
+
 GameScene::GameScene() {
 }
 
@@ -24,7 +34,7 @@ void GameScene::Initialize() {
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
 
 	skybox_ = std::make_unique<Skybox>();
-	skybox_->Initialize("resources/rostock_laage_airport_4k.dds");
+	skybox_->Initialize(kDefaultEnvironmentMapPath);
 
 	// ライト初期化
 	directionalLight_ = std::make_unique<DirectionalLight>();
@@ -57,17 +67,19 @@ void GameScene::Initialize() {
 	spotLight_->data->active = 1;
 	Model::SetDefaultSpotLight(spotLight_.get());
 
-	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
 
 	// 自機の生成と初期化。モデルは Character が1体ずつ所有する
 	playerController_.Initialize(0);
 	player_ = std::make_unique<Character>();
 	player_->Initialize(kMobileSuitModelName, &playerController_, { 0.0f, 0.0f, 0.0f });
 	player_->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
-	player_->GetModel()->SetEnvironmentCoefficient(0.8f);
+	player_->GetModel()->SetEnvironmentCoefficient(kEnvironmentCoefficient);
 
 	// 弾のプール。撃てる機体にはこれを差しておく
 	bullets_.Initialize();
+	// フィールドの外へ出た弾を消させる。参照を渡すので fieldBounds_ より先に壊さないこと
+	bullets_.SetFieldBounds(&fieldBounds_);
 	player_->SetBulletManager(&bullets_);
 
 	// 格闘の判定対象。中身は毎フレーム詰め直すが、入れ物は動かないので一度渡せば足りる。
@@ -84,7 +96,7 @@ void GameScene::Initialize() {
 	SpawnEnemies();
 	for (auto& enemy : enemies_) {
 		enemy->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
-		enemy->GetModel()->SetEnvironmentCoefficient(0.8f);
+		enemy->GetModel()->SetEnvironmentCoefficient(kEnvironmentCoefficient);
 	}
 
 	// バーニアの噴射。機体1機につき1つ作って差す。
@@ -129,6 +141,9 @@ void GameScene::Initialize() {
 	// グラウンドの生成
 	ground_ = std::make_unique<Ground>();
 	ground_->Initialize();
+
+	// フィールド制限のリング。判定は fieldBounds_ 側にあり、これは見た目だけ
+	fieldLimitRing_.Initialize();
 
 	// キーボード入力の初期化
 	input_ = Input::GetInstance();
@@ -263,6 +278,43 @@ void GameScene::ResolveBodyCollisions() {
 	}
 }
 
+void GameScene::ApplyFieldBounds() {
+	fieldProximity_ = 0.0f;
+
+	if (!isFieldBoundsEnabled_) {
+		return;
+	}
+
+	auto apply = [this](Character* character, bool countsForRing) {
+		if (!character) {
+			return;
+		}
+
+		Locomotion& locomotion = character->GetLocomotion();
+		FieldBoundsResult result = ResolveFieldBounds(locomotion.GetPosition(), fieldBounds_);
+
+		// 撃破された機体もフィールド内に留めます。押し合いからは外していますが、
+		// 外に置き去りにするとリングの向こうに死体が転がって見えます
+		locomotion.Push(result.push);
+
+		// 押し戻しだけだと速度が外を向いたまま残り、機体が外を向いて横滑りします
+		if (result.touching) {
+			locomotion.SlideVelocity(result.normal);
+		}
+
+		// リングの濃さは自機基準。敵が端に張り付いているだけで
+		// 画面の反対側のリングが光り続けるのは邪魔なだけです
+		if (countsForRing) {
+			fieldProximity_ = (std::max)(fieldProximity_, result.proximity);
+		}
+		};
+
+	apply(player_.get(), true);
+	for (auto& enemy : enemies_) {
+		apply(enemy.get(), false);
+	}
+}
+
 void GameScene::ApplyLockOnToPlayer() {
 	if (lockOn_.HasTarget()) {
 		// 前後左右をロック対象基準にする（EXVSの相対移動）。
@@ -384,6 +436,23 @@ void GameScene::Update() {
 			ImGui::Text("Bodies : %d", static_cast<int>(bodyEntries_.size()));
 		}
 
+		// フィールド制限。Radius を動かすとリングの見た目もその場で追従する
+		if (ImGui::CollapsingHeader("Field Bounds")) {
+			ImGui::Checkbox("Enabled", &isFieldBoundsEnabled_);
+			ImGui::DragFloat("Radius", &fieldBounds_.radius, 1.0f, 10.0f, 2000.0f);
+			ImGui::DragFloat("Character Radius", &fieldBounds_.characterRadius, 0.1f, 0.0f, 30.0f);
+			ImGui::DragFloat("Warn Margin", &fieldBounds_.warnMargin, 1.0f, 0.0f, 500.0f);
+			ImGui::DragFloat3("Center", &fieldBounds_.center.x, 1.0f);
+			ImGui::Text("Proximity : %.2f", fieldProximity_);
+
+			// 自機が今どのくらい外側にいるか。半径を決めるときの目安
+			Vector3 toPlayer = player_->GetLocomotion().GetPosition() - fieldBounds_.center;
+			toPlayer.y = 0.0f;
+			ImGui::Text("Player Dist : %.1f", Length(toPlayer));
+
+			fieldLimitRing_.DrawImGui();
+		}
+
 		// 数値を詰めるときに一番使うので、折りたたみの外に出しておく
 		ImGui::SeparatorText("Debug");
 		aiDirector_.DrawPauseButton();
@@ -467,6 +536,10 @@ void GameScene::Update() {
 	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
 	ResolveBodyCollisions();
 
+	// フィールドの外へ出た機体を戻すのは押し合いの**後**。
+	// 逆にすると、壁際で重なった2機を押し離す処理が最後に効いて外へ突き飛ばします
+	ApplyFieldBounds();
+
 	// 噴射のパーティクルを進める。機体が噴射の指示を出した後に回す。
 	// 中でコンピュートシェーダを積むが、コマンドリストはフレームをまたいで
 	// 開いたままなので Update から呼んで問題ない
@@ -519,6 +592,9 @@ void GameScene::Update() {
 
 	ground_->Update();
 
+	// リングは判定の後で。ApplyFieldBounds が詰めた proximity をそのまま濃さにする
+	fieldLimitRing_.Update(fieldBounds_, fieldProximity_);
+
 }
 
 void GameScene::Draw() {
@@ -548,6 +624,12 @@ void GameScene::Draw() {
 
 	// 3Dモデル描画後処理
 	Model::PostDraw();
+
+	// フィールド制限のリング。地面の上に加算で乗せるので、地面を描いた後・
+	// 他の加算エフェクトより前に置く。
+	// Object3d は深度を書く（ビームの筒のパイプラインと違う）ので、後ろに回すと
+	// リングの帯の上に来たエフェクトが欠けます
+	fieldLimitRing_.Draw(camera_);
 
 	// 加算合成のものは不透明を描いた後にまとめて。深度テストはONなので機体に隠れ、
 	// 深度は書かないので互いを消さない

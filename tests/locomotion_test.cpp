@@ -1062,6 +1062,70 @@ int main() {
 		Check(locomotion.GetBoostGauge() == gauge, "地上では浮かしの消費が発生しない");
 	}
 
+	// --- 34. SlideVelocity は面にめり込む向きの速度だけを消す ---
+	// フィールド制限で壁に押し付けられたときに、外を向いたまま横滑りしないようにするための処理
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		// +X 方向へBDして水平の速度を作る
+		InputCommand dash;
+		dash.move = { 1.0f, 0.0f };
+		dash.jump = true;
+		dash.jumpTrigger = true;
+		locomotion.Update(dash);
+		dash.jumpTrigger = false;
+		locomotion.Update(dash);
+		locomotion.Update(dash);
+
+		Check(locomotion.GetVelocity().x > 0.0f, "（前提）+X へ動いている");
+		float speedZ = locomotion.GetVelocity().z;
+
+		// 内向き法線 -X（＝+X 側に制限がある）を渡す
+		locomotion.SlideVelocity({ -1.0f, 0.0f, 0.0f });
+		Check(std::fabs(locomotion.GetVelocity().x) < 0.0001f, "面へ向かう成分が消える");
+		Check(std::fabs(locomotion.GetVelocity().z - speedZ) < 0.0001f, "面に沿う成分は残る（滑る）");
+	}
+
+	// --- 35. 面から離れる向きの速度は削らない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand dash;
+		dash.move = { 1.0f, 0.0f };
+		dash.jump = true;
+		dash.jumpTrigger = true;
+		locomotion.Update(dash);
+		dash.jumpTrigger = false;
+		locomotion.Update(dash);
+
+		float before = locomotion.GetVelocity().x;
+		// 内向き法線 +X（＝-X 側に制限がある）。+X へ動くのは離れる向きなので触らない
+		locomotion.SlideVelocity({ 1.0f, 0.0f, 0.0f });
+		Check(std::fabs(locomotion.GetVelocity().x - before) < 0.0001f,
+			"制限から離れる向きの速度はそのまま（脱出できる）");
+	}
+
+	// --- 36. ゼロベクトルを渡しても壊れない ---
+	// 制限に触れていないフレームは法線がゼロで返ってくる
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand dash;
+		dash.move = { 1.0f, 0.0f };
+		dash.jump = true;
+		dash.jumpTrigger = true;
+		locomotion.Update(dash);
+		dash.jumpTrigger = false;
+		locomotion.Update(dash);
+
+		float before = locomotion.GetVelocity().x;
+		locomotion.SlideVelocity({ 0.0f, 0.0f, 0.0f });
+		Check(locomotion.GetVelocity().x == before, "ゼロ法線は無視される（0除算しない）");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

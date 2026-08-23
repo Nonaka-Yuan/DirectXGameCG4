@@ -189,6 +189,12 @@
     <ClCompile Include="Game\Battle\BodyCollision.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Battle\FieldBounds.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Battle\FieldLimitRing.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Battle\BulletManager.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -396,6 +402,12 @@
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\BodyCollision.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\FieldBounds.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\FieldLimitRing.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\Bullet.h">

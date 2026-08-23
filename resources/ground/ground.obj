@@ -1,0 +1,18 @@
+# CG4 - ground plane
+# 40000 x 40000 quad with UV 0..1. The tiling is set by the -s option in ground.mtl.
+# The material name must stay in sync with newmtl in ground.mtl: assimp resolves the
+# texture by matching these names, and a mismatch silently renders the ground white.
+mtllib ground.mtl
+o GroundPlane
+v -20000.000000 0.000000 20000.000000
+v 20000.000000 0.000000 20000.000000
+v -20000.000000 0.000000 -20000.000000
+v 20000.000000 0.000000 -20000.000000
+vn -0.0000 1.0000 -0.0000
+vt 0.000000 0.000000
+vt 1.000000 0.000000
+vt 1.000000 1.000000
+vt 0.000000 1.000000
+s 0
+usemtl Concrete
+f 1/1/1 2/2/1 4/3/1 3/4/1

@@ -25,6 +25,16 @@ namespace EwanEngine {
 	class ObjectColor;
 	struct ModelResource;
 
+	/// <summary>
+	/// 既定の環境マップ（映り込み用キューブマップ）のパス。
+	/// </summary>
+	/// <remarks>
+	/// 背景のスカイボックスと同じテクスチャを指しておくことで、機体への映り込みが背景と一致します。
+	/// ここと GameScene の Skybox::Initialize が食い違うと、映り込みだけ別の空になるので必ず揃えてください。
+	/// テクスチャ自体は tools/TexGen/build.ps1 で生成します。
+	/// </remarks>
+	inline constexpr const char* kDefaultEnvironmentMapPath = "resources/skybox/sky_city.dds";
+
 	struct MaterialData {
 		std::string textureFilePath;
 		MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
@@ -405,6 +415,21 @@ namespace EwanEngine {
 		/// </summary>
 		/// <returns>ライティングモード</returns>
 		LightingMode GetLightingMode() const { return materialData ? static_cast<LightingMode>(materialData->lightingMode) : LightingMode::kNone; }
+
+		/// <summary>
+		/// このモデルを描くときのブレンドモードを設定します。
+		/// </summary>
+		/// <param name="blendMode">合成方法（既定は kNormal）</param>
+		/// <remarks>
+		/// **`PreDraw(BlendMode)` の引数はここには届きません。**
+		/// `Draw` が描画のたびにパイプラインを張り直すので、PreDraw で選んだブレンドは
+		/// 毎回上書きされます。加算で乗せたいモデル（フィールド制限のリングなど）は
+		/// こちらを使ってください。
+		/// </remarks>
+		void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
+
+		/// <summary>現在のブレンドモードを取得します</summary>
+		BlendMode GetBlendMode() const { return blendMode_; }
 
 		/// <summary>
 		/// UVTransformを設定します
@@ -819,6 +844,8 @@ namespace EwanEngine {
 		SkinCluster CreateInstanceSkinCluster();
 
 		uint32_t environmentTextureHandle_ = 0;
+		/// <summary>このモデルの合成方法。既定は不透明と同じ kNormal</summary>
+		BlendMode blendMode_ = BlendMode::kNormal;
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> outputVerticesResource_;
 		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};

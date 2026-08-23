@@ -29,6 +29,7 @@ $tests += @{ Name = "action_test";     Sources = "Game\Action\ActionSystem.cpp G
 $tests += @{ Name = "ai_test";         Sources = "Game\AI\AIController.cpp Game\AI\AIBehaviorTable.cpp Game\AI\AIDirector.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "sweep_test";      Sources = "EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "body_test";       Sources = "Game\Battle\BodyCollision.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
+$tests += @{ Name = "field_test";      Sources = "Game\Battle\FieldBounds.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "anim_test";       Sources = "EwanEngine\Animation\Animator.cpp EwanEngine\Animation\Skeleton.cpp EwanEngine\Math\MyMath.cpp"; Libs = "/link /LIBPATH:externals\assimp\lib\Release assimp-vc143-mt.lib" }
 
 $failed = 0

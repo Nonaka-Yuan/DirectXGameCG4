@@ -268,7 +268,7 @@ namespace EwanEngine {
 		materialData->environmentCoefficient = 0.0f;
 
 		// デフォルト環境マップテクスチャのロード
-		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
 		// デフォルトカラーの初期化
@@ -376,7 +376,7 @@ namespace EwanEngine {
 		materialData->environmentCoefficient = 0.0f;
 
 		static uint32_t defaultEnvironmentTextureHandle =
-			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+			TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
 
@@ -455,7 +455,7 @@ namespace EwanEngine {
 		materialData->shininess = 32.0f;
 		UpdateUVTransform();
 		static uint32_t defaultEnvironmentTextureHandle =
-			TextureManager::GetInstance()->Load("resources/rostock_laage_airport_4k.dds");
+			TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -793,7 +793,8 @@ namespace EwanEngine {
 		// 布か通常の3Dオブジェクトかでパイプラインを分ける
 		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
-		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, BlendMode::kNormal));
+		// ブレンドはモデルごとに持つ。PreDraw の引数はここで上書きされるので届かない（SetBlendMode 参照）
+		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, blendMode_));
 
 		// ダミー用静的ライトオブジェクトの初期生成
 		if (!dummyPointLight_) {

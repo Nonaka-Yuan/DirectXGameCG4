@@ -24,6 +24,26 @@ namespace {
 	}
 }
 
+void Locomotion::SlideVelocity(const Vector3& normal) {
+	// 法線の長さが取れないと向きが決まらない。呼び出し側が「押されていない」ケースで
+	// ゼロベクトルを渡してくるので、ここで黙って弾く
+	float lengthSquared = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
+	if (lengthSquared <= kDirectionEpsilon * kDirectionEpsilon) {
+		return;
+	}
+
+	Vector3 unitNormal = normal * (1.0f / std::sqrt(lengthSquared));
+
+	// 面の外を向いている成分だけを抜く。内向き（法線と同じ側）の速度は残すので、
+	// 制限から離れる操作は普通に効きます
+	float intoSurface = velocity_.x * unitNormal.x + velocity_.y * unitNormal.y + velocity_.z * unitNormal.z;
+	if (intoSurface >= 0.0f) {
+		return;
+	}
+
+	velocity_ -= unitNormal * intoSurface;
+}
+
 void Locomotion::Initialize(const Vector3& position) {
 	position_ = position;
 	velocity_ = { 0.0f, 0.0f, 0.0f };

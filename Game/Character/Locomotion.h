@@ -320,6 +320,25 @@ public:
 	/// </remarks>
 	void Push(const MyMath::Vector3& displacement) { position_ += displacement; }
 
+	/// <summary>
+	/// この面にめり込む向きの速度成分だけを消します（＝面に沿って滑る）。
+	/// </summary>
+	/// <param name="normal">面の内向き単位ベクトル。ゼロベクトルなら何もしません</param>
+	/// <remarks>
+	/// `Push` は座標しか動かさないので、押し戻しても**速度は面の外を向いたまま残ります**。
+	/// 機体の向きは速度から決めているため（`FacingMode::Movement`）、
+	/// それだけだと**外を向いたまま横滑りします**。
+	///
+	/// 押し合いは一瞬なので `Push` だけで足りていますが、フィールド制限のように
+	/// 数秒押し付け続けられる拘束ではこれが目に見えます。
+	///
+	/// このクラスは面の出どころ（フィールドなのか地形なのか）を知りません。
+	/// `Push` と同じく「面と法線」だけ受け取ります。
+	///
+	/// **Push と同じく Update の後に呼んでください。**
+	/// </remarks>
+	void SlideVelocity(const MyMath::Vector3& normal);
+
 	Parameters& GetParameters() { return parameters_; }
 
 	/// <summary>ImGuiに調整UIとデバッグ表示を出します。</summary>

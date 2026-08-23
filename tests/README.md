@@ -31,6 +31,7 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 | `ai_test.cpp` | 攻撃トークンの配分、距離帯抽選、反応遅延、AI停止 |
 | `sweep_test.cpp` | 弾のすり抜け対策（線分判定）の妥当性 |
 | `body_test.cpp` | 機体同士の押し合い（円柱判定、完全な重なり、片方が不動、団子の解消） |
+| `field_test.cpp` | フィールド制限（押し戻し量、警告帯の立ち上がり、中心での0除算、弾の消滅判定） |
 | `anim_test.cpp` | クリップ読み込み、ループ／1回再生、壊れたファイルへの耐性 |
 
 ## 補助ツール

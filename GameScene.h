@@ -4,6 +4,8 @@
 #include "Game/Battle/BattleHud.h"
 #include "Game/Battle/BodyCollision.h"
 #include "Game/Battle/BulletManager.h"
+#include "Game/Battle/FieldBounds.h"
+#include "Game/Battle/FieldLimitRing.h"
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
 #include "Game/Effect/ThrusterEffect.h"
@@ -47,6 +49,17 @@ private:
 	/// 押し離す前の暴れた向きが1フレーム画面に出ます。
 	/// </remarks>
 	void ResolveBodyCollisions();
+
+	/// <summary>
+	/// フィールドの外へ出た機体を押し戻します。
+	/// </summary>
+	/// <remarks>
+	/// **必ず `ResolveBodyCollisions()` の後に呼んでください。** 逆にすると、壁際で重なった
+	/// 2機を押し離す処理が最後に効いて、片方をフィールドの外へ突き飛ばします。
+	///
+	/// リングの濃さに使う `proximity` もここで集めます（全機のうち一番大きい値）。
+	/// </remarks>
+	void ApplyFieldBounds();
 
 	/// <summary>
 	/// ロック候補と弾の当たり判定対象を作り直します。
@@ -114,6 +127,15 @@ private:
 	std::vector<Character*> bodyOwners_;
 	/// <summary>押し合いを止めるデバッグ用スイッチ</summary>
 	bool isBodyCollisionEnabled_ = true;
+
+	/// <summary>フィールド制限の調整値。`Battle Debug → Field Bounds`</summary>
+	FieldBoundsParameters fieldBounds_;
+	/// <summary>地面に敷く赤いリング。判定は持たず、下の proximity を濃さに変えるだけ</summary>
+	FieldLimitRing fieldLimitRing_;
+	/// <summary>全機のうち制限に一番近い値。リングの濃さの入力</summary>
+	float fieldProximity_ = 0.0f;
+	/// <summary>フィールド制限を止めるデバッグ用スイッチ</summary>
+	bool isFieldBoundsEnabled_ = true;
 
 	// --- 戦闘システム ---
 	LockOnSystem lockOn_;

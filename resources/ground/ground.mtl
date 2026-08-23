@@ -1,7 +1,9 @@
-# Blender 5.0.1 MTL File: 'renga&kusa.blend'
-# www.blender.org
+# CG4 - concrete apron for the ground plane
+# ground.obj is a 40000 x 40000 quad with UV 0..1, so a UV scale of 625
+# makes one texture tile span 64 world units (= 8 slabs of 8 units, about one mech per slab).
+# Regenerate the texture with: powershell -ExecutionPolicy Bypass -File tools\TexGen\build.ps1
 
-newmtl マテリアル.001
+newmtl Concrete
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
 Ks 0.500000 0.500000 0.500000
@@ -9,4 +11,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd -s 100 100 1 grid.png
+map_Kd -s 625 625 1 ground_concrete.dds

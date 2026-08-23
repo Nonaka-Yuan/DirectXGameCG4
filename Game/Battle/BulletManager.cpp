@@ -213,6 +213,13 @@ void BulletManager::Update() {
 			continue;
 		}
 
+		// フィールドの外へ出た弾は消す。機体は制限の内側で止まるので、
+		// これが無いと「絶対に誰にも当たらない弾」が寿命ぶん飛び続けます
+		if (fieldBounds_ && IsOutsideField(bullet.position, *fieldBounds_)) {
+			bullet.alive = false;
+			continue;
+		}
+
 		// 見た目を今の位置と向きに合わせる。生き残った弾だけでよい
 		if (bullet.beam.length > 0.0f) {
 			UpdateBeamVisual(i);

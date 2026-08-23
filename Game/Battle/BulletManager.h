@@ -2,6 +2,7 @@
 #include "Bullet.h"
 #include "EwanEngine.h"
 #include "Game/Action/ActionData.h"
+#include "Game/Battle/FieldBounds.h"
 #include "Game/Effect/SparkEffect.h"
 #include <array>
 #include <memory>
@@ -40,6 +41,15 @@ public:
 	/// 銃口フラッシュを出す先を差します。設定しなければ光りません。
 	/// </summary>
 	void SetSparkEffect(SparkEffect* spark) { spark_ = spark; }
+
+	/// <summary>
+	/// フィールド制限を教えます。渡すと、外へ出た弾がその場で消えます。
+	/// </summary>
+	/// <remarks>
+	/// 参照を持つので、GameScene 側の実体より長生きさせないでください。
+	/// nullptr のままなら寿命だけで消えます（制限を切っていても弾は飛び続けます）。
+	/// </remarks>
+	void SetFieldBounds(const FieldBoundsParameters* bounds) { fieldBounds_ = bounds; }
 
 	void Update();
 
@@ -93,6 +103,9 @@ private:
 
 	/// <summary>銃口フラッシュの出し先。所有はしません</summary>
 	SparkEffect* spark_ = nullptr;
+
+	/// <summary>フィールド制限。nullptr なら制限による消滅はしない</summary>
+	const FieldBoundsParameters* fieldBounds_ = nullptr;
 
 	/// <summary>ビームを持たない弾の見た目（共有の球）</summary>
 	std::unique_ptr<EwanEngine::Model> model_;
