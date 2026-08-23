@@ -25,14 +25,23 @@ public:
 		/// <summary>火花の数</summary>
 		int sparkCount = 24;
 		/// <summary>火花の飛ぶ速さ（1フレームあたりの距離）</summary>
-		float sparkSpeed = 0.35f;
-		/// <summary>火花の大きさ</summary>
-		float sparkScale = 0.35f;
+		float sparkSpeed = 0.45f;
+		/// <summary>
+		/// 火花の太さ（飛ぶ向きに対して横）。
+		/// </summary>
+		/// <remarks>
+		/// **粒は飛んでいく向きを向きます**（`GPUParticle.VS.hlsl`）。
+		/// 長さを太さより大きくすると、細長い破片が散らばる見た目になります。
+		/// </remarks>
+		float sparkWidth = 1.00f;
+
+		/// <summary>火花の長さ（飛ぶ向き）</summary>
+		float sparkLength = 4.00f;
 		/// <summary>火花の寿命（秒）</summary>
-		float sparkLife = 0.22f;
+		float sparkLife = 5.30f;
 
 		/// <summary>リングの最終的な半径。0以下ならリングを出しません</summary>
-		float ringRadius = 2.2f;
+		float ringRadius = 7.75f;
 		/// <summary>リングが広がりきるまでの時間（秒）</summary>
 		float ringDuration = 0.18f;
 
@@ -77,11 +86,20 @@ private:
 	std::array<std::unique_ptr<EwanEngine::Primitive>, 8> rings_;
 	int nextRing_ = 0;
 
+	/// <summary>デバッグ用。Spawn が呼ばれた回数</summary>
+	int spawnCount_ = 0;
+
 	Spec hitSpec_;
 	Spec muzzleSpec_;
 
-	/// <summary>火花の絵。噴射と同じものを使い回します</summary>
-	static constexpr const char* kSparkTexture = "resources/thrusterParticle.png";
+	/// <summary>
+	/// 火花の絵。
+	/// </summary>
+	/// <remarks>
+	/// **縦（V方向）に走る筋**として描いてあります。粒は飛んでいく向きを向くので、
+	/// 絵の縦がそのまま飛ぶ向きになります。丸い絵を伸ばすと角の丸い棒にしか見えません。
+	/// </remarks>
+	static constexpr const char* kSparkTexture = "resources/sparkStreak.png";
 	/// <summary>リングの絵</summary>
 	static constexpr const char* kRingTexture = "resources/thrusterParticle.png";
 

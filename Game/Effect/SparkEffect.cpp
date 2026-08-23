@@ -37,7 +37,8 @@ void SparkEffect::Initialize() {
 	// 銃口は火花より小さく短く。被弾と同じ大きさで光ると撃つたびに画面がうるさい
 	muzzleSpec_.sparkCount = 10;
 	muzzleSpec_.sparkSpeed = 0.22f;
-	muzzleSpec_.sparkScale = 0.28f;
+	muzzleSpec_.sparkWidth = 0.09f;
+	muzzleSpec_.sparkLength = 0.70f;
 	muzzleSpec_.sparkLife = 0.12f;
 	muzzleSpec_.ringRadius = 1.1f;
 	muzzleSpec_.ringDuration = 0.10f;
@@ -45,6 +46,8 @@ void SparkEffect::Initialize() {
 }
 
 void SparkEffect::Spawn(const Vector3& position, const Vector3& direction, const Spec& spec) {
+	++spawnCount_;
+
 	// --- 火花 ---
 	if (spec.sparkCount > 0 && !sparks_.empty()) {
 		GPUParticle& spark = *sparks_[static_cast<size_t>(nextSpark_)];
@@ -60,9 +63,11 @@ void SparkEffect::Spawn(const Vector3& position, const Vector3& direction, const
 		spark.SetVelocityRange(back - spread, back + spread);
 
 		spark.SetLifeTimeRange(spec.sparkLife * 0.5f, spec.sparkLife);
+		// x が太さ、y が飛ぶ向きの長さ。z は板の奥行きなので見た目に出ない。
+		// 長さだけ幅を持たせて、揃った棒が並んで見えないようにする
 		spark.SetScaleRange(
-			{ spec.sparkScale * 0.5f, spec.sparkScale * 0.5f, spec.sparkScale * 0.5f },
-			{ spec.sparkScale, spec.sparkScale, spec.sparkScale });
+			{ spec.sparkWidth, spec.sparkLength * 0.45f, spec.sparkWidth },
+			{ spec.sparkWidth, spec.sparkLength, spec.sparkWidth });
 		spark.SetColorRange(spec.color, { 1.0f, 1.0f, 1.0f });
 		spark.SetEndColor(spec.color, 0.15f);
 
@@ -105,6 +110,7 @@ void SparkEffect::Draw(const Camera& camera) {
 
 void SparkEffect::DrawImGui() {
 #ifdef _DEBUG
+	ImGui::Text("Spark spawns: %d", spawnCount_);
 	if (!ImGui::CollapsingHeader("Spark")) {
 		return;
 	}
@@ -114,7 +120,8 @@ void SparkEffect::DrawImGui() {
 		ImGui::SeparatorText(label);
 		ImGui::DragInt("Spark Count", &spec.sparkCount, 0.2f, 0, 128);
 		ImGui::DragFloat("Spark Speed", &spec.sparkSpeed, 0.005f, 0.0f, 3.0f);
-		ImGui::DragFloat("Spark Scale", &spec.sparkScale, 0.01f, 0.01f, 5.0f);
+		ImGui::DragFloat("Spark Width", &spec.sparkWidth, 0.005f, 0.005f, 3.0f);
+		ImGui::DragFloat("Spark Length", &spec.sparkLength, 0.01f, 0.01f, 10.0f);
 		ImGui::DragFloat("Spark Life", &spec.sparkLife, 0.005f, 0.01f, 3.0f);
 		ImGui::DragFloat("Ring Radius", &spec.ringRadius, 0.05f, 0.0f, 20.0f);
 		ImGui::DragFloat("Ring Duration", &spec.ringDuration, 0.005f, 0.01f, 3.0f);
