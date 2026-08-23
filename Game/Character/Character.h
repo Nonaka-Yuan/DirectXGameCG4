@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Game/Action/ActionSystem.h"
+#include "Game/Effect/SparkEffect.h"
 #include "Game/Effect/ThrusterEffect.h"
 #include "Game/Battle/HitInfo.h"
 #include "IController.h"
@@ -104,6 +105,15 @@ public:
 	void SetThrusterEffect(ThrusterEffect* thruster) { thruster_ = thruster; }
 
 	/// <summary>
+	/// 被弾の火花を出す先を差します。
+	/// </summary>
+	/// <remarks>
+	/// **弾も格闘もここに合流する**ので、攻撃の種類ごとにエフェクトを書く必要はありません。
+	/// 当たった位置は `HitInfo::position` が運んできます。
+	/// </remarks>
+	void SetSparkEffect(SparkEffect* spark) { spark_ = spark; }
+
+	/// <summary>
 	/// 格闘の判定対象の一覧を設定します。設定しない機体の格闘は当たりません。
 	/// </summary>
 	/// <remarks>
@@ -200,6 +210,9 @@ private:
 
 	/// <summary>バーニアの噴射。差されていなければ噴かない（見た目だけ）</summary>
 	ThrusterEffect* thruster_ = nullptr;
+
+	/// <summary>被弾の火花。差されていなければ出ない（見た目だけ）</summary>
+	SparkEffect* spark_ = nullptr;
 	const std::vector<IHittable*>* meleeTargets_ = nullptr;
 	const Character* aimTarget_ = nullptr;
 	bool isRedLock_ = false;

@@ -440,6 +440,9 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 			? Normalize(direction)
 			: Vector3{ std::sin(context.facingYaw), 0.0f, std::cos(context.facingYaw) };
 
+		// 火花を散らす場所。刃と相手の中間に置くと、めり込みでも埋もれずに見える
+		hit.position = center + diff * 0.5f;
+
 		target->ApplyHit(hit);
 
 		hasHitThisAction_ = true;

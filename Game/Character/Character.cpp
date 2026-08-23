@@ -260,6 +260,12 @@ void Character::ApplyHit(const HitInfo& hit) {
 		return;
 	}
 
+	// 火花は「通ったヒット」だけ。無敵や同フレーム上限で弾かれたぶんまで光ると、
+	// 当たっていないのに当たったように見える
+	if (spark_) {
+		spark_->Spawn(hit.position, hit.direction, spark_->GetHitSpec());
+	}
+
 	locomotion_.ApplyHitReaction(
 		result.causedDown ? HitReaction::Down : HitReaction::Stagger,
 		hit.direction,

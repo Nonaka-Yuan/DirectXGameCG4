@@ -224,8 +224,16 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
 		uint32_t descriptorSizeSRV;
 
-		/// <summary>SRVヒープの総枠数。InitializeDescriptorHeap の NumDescriptors と必ず一致させること</summary>
-		static constexpr uint32_t kMaxSrvCount = 128;
+		/// <summary>
+		/// SRVヒープの総枠数。InitializeDescriptorHeap の NumDescriptors と必ず一致させること。
+		/// </summary>
+		/// <remarks>
+		/// テクスチャ1枚だけでなく、**インスタンシングを使う描画物が1つにつき1枠以上**取ります
+		/// （`Primitive` が1枠、`GPUParticle` は UAV と SRV で4枠）。
+		/// 弾ぶんのビームやエフェクトを並べるとすぐ100を超えるので、128では足りませんでした。
+		/// ディスクリプタ自体は1枠32バイト程度なので、増やしても実質のコストはありません。
+		/// </remarks>
+		static constexpr uint32_t kMaxSrvCount = 1024;
 
 		/// <summary>0〜3 はオフスクリーン・ImGui用にシステムが予約済み</summary>
 		static constexpr uint32_t kReservedSrvCount = 4;

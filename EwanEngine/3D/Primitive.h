@@ -189,6 +189,21 @@ namespace EwanEngine {
 		void SetScale(float scale) { scale_ = scale; }
 
 		/// <summary>
+		/// 軸ごとのスケールを設定します。
+		/// </summary>
+		/// <param name="scale">各軸の倍率</param>
+		/// <remarks>
+		/// 一様スケール（`SetScale(float)`）に**掛け算で重なります**。
+		/// `Play` が動かすのは一様スケールのほうなので、
+		/// 「形は軸ごとに決めて、演出で全体を膨らませる」が両立します。
+		///
+		/// シリンダーはY軸が中心軸なので、ビームのように
+		/// **太さと長さを別々に決めたい**ときはここを使ってください
+		/// （高さ1・半径1で作っておき、{太さ, 長さ, 太さ} を渡す）。
+		/// </remarks>
+		void SetScale(const MyMath::Vector3& scale) { scaleVector_ = scale; }
+
+		/// <summary>
 		/// UVスクロールの速度を設定します。
 		/// </summary>
 		/// <param name="speed">1秒あたりのUV移動量</param>
@@ -344,6 +359,8 @@ namespace EwanEngine {
 		MyMath::Vector3 position_ = { 0.0f, 0.0f, 0.0f };
 		MyMath::Vector3 rotation_ = { 0.0f, 0.0f, 0.0f };
 		float scale_ = 1.0f;
+		/// <summary>軸ごとのスケール。一様スケールに掛け算で重なる</summary>
+		MyMath::Vector3 scaleVector_ = { 1.0f, 1.0f, 1.0f };
 
 		std::unique_ptr<ObjectColor> objectColor_;
 		MyMath::Vector4 baseColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };

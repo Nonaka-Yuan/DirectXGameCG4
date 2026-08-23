@@ -103,6 +103,15 @@ void GameScene::Initialize() {
 		}
 	}
 
+	// 被弾の火花と銃口フラッシュ。弾も格闘も Character::ApplyHit に合流するので、
+	// 全機に同じものを差しておけば攻撃の種類を問わず出る
+	sparks_.Initialize();
+	bullets_.SetSparkEffect(&sparks_);
+	player_->SetSparkEffect(&sparks_);
+	for (auto& enemy : enemies_) {
+		enemy->SetSparkEffect(&sparks_);
+	}
+
 	// ロックオンとHUD
 	lockOn_.Initialize(player_.get());
 	RefreshTargets();
@@ -363,6 +372,7 @@ void GameScene::Update() {
 
 		// バーニアの噴射。読み込み済みの機体ごとに並ぶ
 		ThrusterTable::DrawImGui();
+		sparks_.DrawImGui();
 
 		// 機体同士の押し合い。重なりを許すとロック方向が反転してカメラが暴れる
 		if (ImGui::CollapsingHeader("Body Collision")) {
@@ -464,6 +474,9 @@ void GameScene::Update() {
 		thruster->Update();
 	}
 
+	// 火花は当たったフレームに積まれるので、弾と機体を動かした後に進める
+	sparks_.Update();
+
 	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
 	bullets_.Update();
 
@@ -536,11 +549,13 @@ void GameScene::Draw() {
 	// 3Dモデル描画後処理
 	Model::PostDraw();
 
-	// 噴射は不透明を描いた後。深度テストはONなので機体に隠れ、
-	// 深度は書かないので粒同士は互いを消さない
+	// 加算合成のものは不透明を描いた後にまとめて。深度テストはONなので機体に隠れ、
+	// 深度は書かないので互いを消さない
 	for (auto& thruster : thrusters_) {
 		thruster->Draw(camera_);
 	}
+	bullets_.DrawBeams(camera_);
+	sparks_.Draw(camera_);
 
 	Sprite::PreDraw();
 	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。

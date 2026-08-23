@@ -333,7 +333,8 @@ namespace EwanEngine {
 
 	// カメラ情報と自身のトランスフォームから、ワールド行列を計算
 	MyMath::Matrix4x4 Primitive::MakeWorldMatrix(const Camera& camera) const {
-		Matrix4x4 matScale = MakeScaleMatrix({ scale_, scale_, scale_ });
+		Matrix4x4 matScale = MakeScaleMatrix({
+			scale_ * scaleVector_.x, scale_ * scaleVector_.y, scale_ * scaleVector_.z });
 		Matrix4x4 matTranslate = MakeTranslateMatrix(position_);
 
 		const bool useBillboard = (shapeType_ == ShapeType::kRing && ringDesc_.mode == RingMode::kBillboard2D);

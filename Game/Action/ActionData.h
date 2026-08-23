@@ -52,6 +52,81 @@ enum class CancelTarget {
 };
 
 /// <summary>
+/// ビームの外側に重ねる、太くて暗い筒。
+/// </summary>
+/// <remarks>
+/// **縁のぼかしはテクスチャでは作れません。** 中空のシリンダーを加算合成で描くと、
+/// どのピクセルも表と裏の2枚ぶんになって明るさが揃うので、
+/// 「縁がぼけた光の筒」ではなく、のっぺりした帯になります。
+///
+/// そこで、細く明るい芯の外側に**太くて暗い筒をもう1本重ねて形で作ります**。
+/// 弾1発につきシリンダーが2本になりますが、増えるのは描画だけで当たり判定は変わりません。
+/// </remarks>
+struct BeamHaloSpec {
+	/// <summary>芯の半径に対する倍率。0以下ならハローを出しません</summary>
+	float radiusScale = 0.0f;
+
+	/// <summary>
+	/// 芯の色に対する明るさ。
+	/// </summary>
+	/// <remarks>
+	/// 加算合成なので、ここを上げすぎると芯との差が消えてただ太いだけになります。
+	/// 0.2〜0.4くらいが「外側がぼけて見える」範囲です。
+	/// </remarks>
+	float brightness = 0.35f;
+
+	/// <summary>
+	/// ハロー自身の色。書かなければ芯の色を `brightness` で暗くしたものになります。
+	/// </summary>
+	/// <remarks>
+	/// **ビームらしさはここで決まります。** 芯を白く、ハローに機体の色を持たせると
+	/// 「白熱した芯のまわりに色の光がある」形になります。
+	/// 芯とハローを同じ色にすると、ただ太いだけの筒に見えます。
+	///
+	/// 負の値なら「指定なし」の扱いです（色に負は無いので番兵に使えます）。
+	/// </remarks>
+	MyMath::Vector3 color = { -1.0f, -1.0f, -1.0f };
+
+	/// <summary>テクスチャ。空なら芯と同じものを使います</summary>
+	std::string texture;
+};
+
+/// <summary>
+/// 弾の見た目（ビーム）。
+/// </summary>
+/// <remarks>
+/// **武装ごとに変わるので技データに置いています。** 機体ごとではありません
+/// （同じ機体でもメインとサブで色も太さも違うため）。
+///
+/// 描画は `Primitive` のシリンダーです。高さ1・半径1で作ったものを
+/// 軸ごとのスケールで伸ばすので、ここの値は**そのままワールドの長さと太さ**です。
+/// </remarks>
+struct BeamSpec {
+	/// <summary>ビームの長さ。0以下なら弾の見た目を出しません（球のまま）</summary>
+	float length = 0.0f;
+	/// <summary>ビームの太さ（半径）</summary>
+	float radius = 0.25f;
+
+	/// <summary>色。加算合成なので明るいほど強く出ます</summary>
+	MyMath::Vector3 color = { 0.45f, 0.80f, 1.00f };
+
+	/// <summary>
+	/// 軸方向のUVスクロール速度（1秒あたり）。
+	/// </summary>
+	/// <remarks>
+	/// 負で「進行方向へ流れる」向きになります（Vが上0〜下1のため）。
+	/// 0にすると模様が止まって棒に見えます。
+	/// </remarks>
+	float scrollSpeed = -4.0f;
+
+	/// <summary>テクスチャ。空なら既定のビームテクスチャを使います</summary>
+	std::string texture;
+
+	/// <summary>外側に重ねる薄い筒。縁のぼかしはこれで作ります</summary>
+	BeamHaloSpec halo;
+};
+
+/// <summary>
 /// 発射される弾のパラメータ。
 /// </summary>
 struct BulletSpec {
@@ -65,6 +140,9 @@ struct BulletSpec {
 	MyMath::Vector3 muzzleOffset = { 0.0f, 4.0f, 1.5f };
 	/// <summary>1フレームあたり進行方向を目標へ寄せる率。0で完全な直進</summary>
 	float homing = 0.02f;
+
+	/// <summary>見た目（ビーム）。length が0以下なら従来の球で描きます</summary>
+	BeamSpec beam;
 };
 
 /// <summary>

@@ -178,6 +178,25 @@ void ActionTable::Load(const std::string& filePath) {
 			ReadTo(*bulletNode, "radius", action.bullet.radius);
 			ReadTo(*bulletNode, "homing", action.bullet.homing);
 			ReadVector3To(*bulletNode, "muzzleOffset", action.bullet.muzzleOffset);
+
+			// 見た目。書かなければ length が0のままなので従来の球で描かれる
+			auto beamNode = bulletNode->find("beam");
+			if (beamNode != bulletNode->end() && beamNode->is_object()) {
+				ReadTo(*beamNode, "length", action.bullet.beam.length);
+				ReadTo(*beamNode, "radius", action.bullet.beam.radius);
+				ReadTo(*beamNode, "scrollSpeed", action.bullet.beam.scrollSpeed);
+				ReadTo(*beamNode, "texture", action.bullet.beam.texture);
+				ReadVector3To(*beamNode, "color", action.bullet.beam.color);
+
+				// 縁のぼかし。書かなければ radiusScale が0のままで出ない
+				auto haloNode = beamNode->find("halo");
+				if (haloNode != beamNode->end() && haloNode->is_object()) {
+					ReadTo(*haloNode, "radiusScale", action.bullet.beam.halo.radiusScale);
+					ReadTo(*haloNode, "brightness", action.bullet.beam.halo.brightness);
+					ReadTo(*haloNode, "texture", action.bullet.beam.halo.texture);
+					ReadVector3To(*haloNode, "color", action.bullet.beam.halo.color);
+				}
+			}
 		}
 
 		// "melee" を書いた時点で近接技として扱う。弾は撃たなくなる

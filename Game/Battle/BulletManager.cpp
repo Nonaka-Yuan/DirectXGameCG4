@@ -19,7 +19,87 @@ void BulletManager::Initialize() {
 	for (WorldTransform& transform : transforms_) {
 		transform.Initialize();
 	}
+
+	// ビームは高さ1・半径1で作っておいて、軸ごとのスケールで伸ばす。
+	// 技ごとに長さと太さが違ってもメッシュを作り直さずに済む
+	uint32_t defaultTexture = TextureManager::GetInstance()->Load(kDefaultBeamTexture);
+	Primitive::CylinderDesc desc;
+	desc.radiusTop = 1.0f;
+	desc.radiusBottom = 1.0f;
+	desc.height = 1.0f;
+	desc.segments = kBeamSegments;
+
+	for (auto& beam : beams_) {
+		beam = Primitive::CreateCylinder(desc, defaultTexture);
+		beam->SetBlendMode(BlendMode::kAdd);
+	}
+	for (auto& halo : halos_) {
+		halo = Primitive::CreateCylinder(desc, defaultTexture);
+		halo->SetBlendMode(BlendMode::kAdd);
+	}
+
 	Clear();
+}
+
+void BulletManager::UpdateBeamVisual(size_t index) {
+	const Bullet& bullet = bullets_[index];
+	Primitive& beam = *beams_[index];
+
+	// シリンダーはY軸が中心軸。+Y を進行方向へ倒す角度を出す。
+	// この engine の回転は Rx→Ry の順に効くので、
+	//   Rx で +Y を進行方向の傾きまで倒し、Ry で水平の向きへ回す
+	// という2段で決まる（Rzは要らない）
+	const Vector3& direction = bullet.direction;
+	float pitch = std::acos(std::clamp(direction.y, -1.0f, 1.0f));
+	float yaw = std::atan2(direction.x, direction.z);
+	beam.SetRotation({ pitch, yaw, 0.0f });
+
+	// 撃った位置から進んだぶんで長さを頭打ちにする。
+	// **長いビームほど効きます。** 撃った瞬間から全長で描くと、
+	// 尾が機体を突き抜けて後ろへ飛び出すので、銃口から生えてくるように見えません
+	float travelled = Length(bullet.position - bullet.spawnPosition);
+	float visibleLength = (std::min)(bullet.beam.length, travelled);
+	if (visibleLength <= 0.0f) {
+		return;
+	}
+
+	// 弾の座標は当たり判定の点なので、そこがビームの**先端**に来るように半分ぶん下げる。
+	// 中心を合わせると、判定より前へ絵が飛び出して当たっていないのに刺さって見える
+	beam.SetPosition(bullet.position - direction * (visibleLength * 0.5f));
+	beam.SetScale(Vector3{ bullet.beam.radius, visibleLength, bullet.beam.radius });
+
+	beam.SetColor({ bullet.beam.color.x, bullet.beam.color.y, bullet.beam.color.z, 1.0f });
+	beam.SetTextureHandle(bullet.beamTextureHandle);
+	// Vが軸方向なので、ここを動かすとエネルギーが軸に沿って流れる
+	beam.SetUVScrollSpeed({ 0.0f, bullet.beam.scrollSpeed });
+	beam.Update();
+
+	// --- ハロー ---
+	// 芯とまったく同じ位置・向き・長さで、太さと明るさだけ変える。
+	// ずらすと2本に見えてしまうので、変えるのは半径と色だけにすること
+	const BeamHaloSpec& halo = bullet.beam.halo;
+	if (halo.radiusScale <= 0.0f) {
+		return;
+	}
+
+	Primitive& glow = *halos_[index];
+	glow.SetRotation({ pitch, yaw, 0.0f });
+	glow.SetPosition(beam.GetPosition());
+	glow.SetScale(Vector3{
+		bullet.beam.radius * halo.radiusScale,
+		visibleLength,
+		bullet.beam.radius * halo.radiusScale });
+
+	// 色が書いてあればそれを使う。無ければ芯の色を暗くしたもの。
+	// **芯を白く、ハローに色を持たせる**のがビームらしく見える組み合わせです
+	Vector3 haloColor = (halo.color.x >= 0.0f)
+		? halo.color
+		: bullet.beam.color * halo.brightness;
+	glow.SetColor({ haloColor.x, haloColor.y, haloColor.z, 1.0f });
+	glow.SetTextureHandle(bullet.haloTextureHandle);
+	// 芯より少しゆっくり流すと、2枚が同じ模様で重なって見えない
+	glow.SetUVScrollSpeed({ 0.0f, bullet.beam.scrollSpeed * 0.6f });
+	glow.Update();
 }
 
 void BulletManager::Clear() {
@@ -48,17 +128,44 @@ bool BulletManager::Fire(const FireRequest& request) {
 
 		bullet.position = request.position;
 		bullet.previousPosition = request.position;
+		bullet.spawnPosition = request.position;
 		bullet.direction = request.direction * (1.0f / length);
 		bullet.speed = request.spec.speed;
 		bullet.radius = request.spec.radius;
 		bullet.lifeFrames = request.spec.lifeFrames;
 		bullet.elapsedFrames = 0;
 		bullet.homing = request.spec.homing;
+
+		// 見た目。テクスチャは番号にして持つ（毎フレーム文字列で引き直さないため）。
+		// TextureManager がパスでキャッシュしているので、2発目以降は読み直しません
+		bullet.beam = request.spec.beam;
+		if (bullet.beam.length > 0.0f) {
+			const std::string& path = bullet.beam.texture.empty() ? kDefaultBeamTexture : bullet.beam.texture;
+			bullet.beamTextureHandle = TextureManager::GetInstance()->Load(path);
+
+			// ハローは指定が無ければ芯と同じ絵。暗くするだけでも縁のぼかしにはなる
+			bullet.haloTextureHandle = bullet.beam.halo.texture.empty()
+				? bullet.beamTextureHandle
+				: TextureManager::GetInstance()->Load(bullet.beam.halo.texture);
+		}
+
 		bullet.target = request.target;
 		bullet.owner = request.owner;
 		bullet.damage = request.damage;
 		bullet.downValue = request.downValue;
 		bullet.reaction = request.causesDown ? HitReaction::Down : HitReaction::Stagger;
+
+		// 銃口フラッシュ。撃った瞬間にしか無い情報（銃口の位置と向き）はここにしかない
+		if (spark_) {
+			SparkEffect::Spec muzzle = spark_->GetMuzzleSpec();
+			// ビームの色を持っている技なら、その色で光らせる。
+			// 銃口だけ別の色だと、同じ武装から出たものに見えない
+			if (bullet.beam.length > 0.0f) {
+				muzzle.color = bullet.beam.color;
+			}
+			// 火花は当たった向きの逆へ跳ねるので、銃口では進行方向を反転して渡す
+			spark_->Spawn(bullet.position, bullet.direction * -1.0f, muzzle);
+		}
 
 		++activeCount_;
 		return true;
@@ -73,7 +180,8 @@ void BulletManager::Update() {
 	activeCount_ = 0;
 	hitCountThisFrame_ = 0;
 
-	for (Bullet& bullet : bullets_) {
+	for (size_t i = 0; i < bullets_.size(); ++i) {
+		Bullet& bullet = bullets_[i];
 		if (!bullet.alive) {
 			continue;
 		}
@@ -103,6 +211,11 @@ void BulletManager::Update() {
 			bullet.alive = false;
 			++hitCountThisFrame_;
 			continue;
+		}
+
+		// 見た目を今の位置と向きに合わせる。生き残った弾だけでよい
+		if (bullet.beam.length > 0.0f) {
+			UpdateBeamVisual(i);
 		}
 
 		++activeCount_;
@@ -150,6 +263,8 @@ bool BulletManager::ResolveHit(const Bullet& bullet) {
 		hit.downValue = bullet.downValue;
 		hit.reaction = bullet.reaction;
 		hit.direction = bullet.direction;
+		// 火花を散らす場所。弾が消えた位置をそのまま使う
+		hit.position = bullet.position;
 		target->ApplyHit(hit);
 		return true;
 	}
@@ -161,9 +276,10 @@ void BulletManager::Draw(const Camera& camera) {
 		return;
 	}
 
+	// ビームを持つ弾は後でまとめて描く。加算合成のものを不透明の後ろに回すため
 	for (size_t i = 0; i < bullets_.size(); ++i) {
 		const Bullet& bullet = bullets_[i];
-		if (!bullet.alive) {
+		if (!bullet.alive || bullet.beam.length > 0.0f) {
 			continue;
 		}
 
@@ -174,6 +290,26 @@ void BulletManager::Draw(const Camera& camera) {
 		transform.TransferMatrix();
 
 		model_->Draw(transform, camera);
+	}
+}
+
+void BulletManager::DrawBeams(const Camera& camera) {
+	// ハローを先に、芯を後に。加算合成なので結果は同じだが、
+	// 「外側の光の中に芯がある」という重ね順を崩さないため
+	for (size_t i = 0; i < bullets_.size(); ++i) {
+		if (!bullets_[i].alive || bullets_[i].beam.length <= 0.0f) {
+			continue;
+		}
+		if (bullets_[i].beam.halo.radiusScale > 0.0f) {
+			halos_[i]->Draw(camera);
+		}
+	}
+
+	for (size_t i = 0; i < bullets_.size(); ++i) {
+		if (!bullets_[i].alive || bullets_[i].beam.length <= 0.0f) {
+			continue;
+		}
+		beams_[i]->Draw(camera);
 	}
 }
 

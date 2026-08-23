@@ -550,7 +550,7 @@ namespace EwanEngine {
 
 		uint32_t index = nextSrvIndex_++;
 		// 確保数が初期予約したヒープの上限を超えてクラッシュを招かないように事前トラップ
-		assert(index < kMaxSrvCount && "SRVディスクリプタヒープの上限(128)を超えました！");
+		assert(index < kMaxSrvCount && "SRVディスクリプタヒープの上限を超えました！ kMaxSrvCount を増やしてください");
 		return index;
 	}
 

@@ -579,7 +579,19 @@ namespace EwanEngine {
 
 		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
 		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		psoDesc.DepthStencilState.DepthEnable = FALSE;
+
+		// 深度テストはON、深度の書き込みはOFF。
+		// このパイプラインは Particle2D と Primitive（3Dのリング・シリンダー）が共用しています。
+		// テストを切ると、**3Dに置いたビームや衝撃波が機体を突き抜けて手前に出ます**。
+		// 書き込みまでONにすると半透明同士が互いを消すので、加算合成の定番どおり書き込みは切ります。
+		//
+		// Particle2D のスクリーン座標モード（k2D）は正射影で z=0 に出るので、
+		// クリア済み（1.0）の深度に対して LESS_EQUAL が通り、今までどおり描かれます。
+		psoDesc.DepthStencilState.DepthEnable = TRUE;
+		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+
 		psoDesc.NumRenderTargets = 1;
 		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
 		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;

@@ -2,6 +2,7 @@
 #include "Bullet.h"
 #include "EwanEngine.h"
 #include "Game/Action/ActionData.h"
+#include "Game/Effect/SparkEffect.h"
 #include <array>
 #include <memory>
 
@@ -35,8 +36,20 @@ public:
 	/// </remarks>
 	void SetTargets(const std::vector<IHittable*>& targets);
 
+	/// <summary>
+	/// 銃口フラッシュを出す先を差します。設定しなければ光りません。
+	/// </summary>
+	void SetSparkEffect(SparkEffect* spark) { spark_ = spark; }
+
 	void Update();
+
+	/// <summary>ビームを持たない弾（球）を描きます。3Dの不透明パスで呼びます。</summary>
 	void Draw(const EwanEngine::Camera& camera);
+
+	/// <summary>
+	/// ビームを描きます。加算合成なので**不透明を描き終えた後**に呼んでください。
+	/// </summary>
+	void DrawBeams(const EwanEngine::Camera& camera);
 
 	void DrawImGui();
 
@@ -78,6 +91,43 @@ private:
 	/// <summary>当たり判定の対象。所有はしません</summary>
 	std::vector<IHittable*> targets_;
 
-	/// <summary>全弾で共有する見た目</summary>
+	/// <summary>銃口フラッシュの出し先。所有はしません</summary>
+	SparkEffect* spark_ = nullptr;
+
+	/// <summary>ビームを持たない弾の見た目（共有の球）</summary>
 	std::unique_ptr<EwanEngine::Model> model_;
+
+	/// <summary>
+	/// ビームの見た目。bullets_ と同じ添字で対応します。
+	/// </summary>
+	/// <remarks>
+	/// `Primitive` は1インスタンス固定なので、弾1発につき1本必要です。
+	/// **高さ1・半径1のシリンダーを1度だけ作り、軸ごとのスケールで伸ばします。**
+	/// 技ごとに長さが違っても、メッシュを作り直さずに済みます。
+	/// </remarks>
+	std::array<std::unique_ptr<EwanEngine::Primitive>, kMaxBullets> beams_;
+
+	/// <summary>
+	/// 芯の外側に重ねる薄い筒。beams_ と同じ添字で対応します。
+	/// </summary>
+	/// <remarks>
+	/// 縁のぼかしをテクスチャで作れないぶんを、太くて暗い筒を重ねて形で作ります。
+	/// halo.radiusScale が0以下の技では触りません（描画も飛ばします）。
+	/// </remarks>
+	std::array<std::unique_ptr<EwanEngine::Primitive>, kMaxBullets> halos_;
+
+	/// <summary>ビームの向きと大きさを弾に合わせます。</summary>
+	void UpdateBeamVisual(size_t index);
+
+	/// <summary>技データでテクスチャを書かなかったときに使う絵</summary>
+	static constexpr const char* kDefaultBeamTexture = "resources/gradationLine.png";
+
+	/// <summary>
+	/// シリンダーの円周の分割数。
+	/// </summary>
+	/// <remarks>
+	/// 芯だけなら細いので8でも分かりませんが、**ハローは半径が数倍になるので
+	/// 多角形の輪郭がはっきり出ます**。ここは太いほうに合わせて決めてください。
+	/// </remarks>
+	static constexpr uint32_t kBeamSegments = 20;
 };

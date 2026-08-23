@@ -7,6 +7,7 @@
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
 #include "Game/Effect/ThrusterEffect.h"
+#include "Game/Effect/SparkEffect.h"
 #include "Game/Effect/ThrusterTable.h"
 #include "Game/AI/AIController.h"
 #include "Game/AI/AIDirector.h"
@@ -96,6 +97,14 @@ private:
 	/// 調整値は `ThrusterTable` が**機体名で**持っていて、同じ機体なら全個体で共有します。
 	/// </remarks>
 	std::vector<std::unique_ptr<ThrusterEffect>> thrusters_;
+
+	/// <summary>
+	/// 被弾の火花と銃口フラッシュ。**全機で1つ**を共有します。
+	/// </summary>
+	/// <remarks>
+	/// 起きる場所がそのつど違うだけで持ち主はいないので、機体ごとに分ける意味がありません。
+	/// </remarks>
+	SparkEffect sparks_;
 
 	/// <summary>機体同士の押し合いの調整値。`Battle Debug → Body Collision`</summary>
 	BodyCollisionParameters bodyCollision_;
