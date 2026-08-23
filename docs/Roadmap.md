@@ -70,6 +70,8 @@ Game/
     BulletSpawner.h     IBulletSpawner / ITargetProvider
   Camera/
     FollowCamera.*      追従カメラ
+  Effect/
+    ThrusterEffect.*    バーニアの噴射（GPUParticle。機体1機につき1つ）
 ```
 
 ### 2軸の接続点
@@ -110,6 +112,7 @@ locomotion_.Update(action_.FilterCommand(...)) 移動の解決
 | ロックオン距離・スコア | `Lock On` |
 | カメラの距離・追従・ロック時の寄せ | `Follow Camera` |
 | 機体同士の押し合い | `Body Collision` |
+| バーニアの噴射 | `Thruster`。全機で共有 |
 | HUDの位置・大きさ・数字の切り出し | `HUD Layout`。**Save Layout で resources/BattleHud/layout.json に保存できます** |
 
 **敵の強さは個体性能ではなくトークン数で調整してください。** 個体を強くする方向に逃げると、
@@ -227,6 +230,48 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 `tests/mesh_dump.cpp` をビルドして使います。
 
 ---
+
+## バーニアの噴射エフェクト
+
+`Game/Effect/ThrusterEffect.{h,cpp}`。**見た目だけのクラス**で、移動層の状態を読むだけです。
+**エフェクトの都合で `Locomotion` に状態を足さないでください**（アニメーションと同じ扱いです）。
+
+- **`GPUParticle` は1インスタンスにつきエミッターが1つ**なので、
+  **ノズルの数だけインスタンス**を持ちます（バックパックの左右で2つ）。
+  さらに**機体1機につき1つ**の `ThrusterEffect` を `GameScene` が持ちます。敵にも同じものを付けてあります
+- 調整値（`ThrusterParameters`）だけは**全機で共有**します。1機だけ設定が違う状態を作らないためです
+- 位置は **`body`（胸）ボーンからのオフセット**です。リグにバーニアのボーンが無いので代用しています。
+  **ボーンの空間ではなく「ボーンの位置」だけを使い、向きは機体のヨーで回しています。**
+  胸は上半身の追従で捻れるので、その空間に置くとノズルまで振られます。
+  Blenderでバックパックにボーンを足したら `Character::kThrusterJoint` を差し替えるだけです
+- 噴射の向きは、**エミッターの初速の「箱」（min〜max）を噴射方向のまわりに置く**ことで出しています。
+  シェーダは触っていません
+- どの状態で焚くかは `ThrusterParameters` の `intensity*` だけで決まります。
+  **オーバーヒート中は焚きません**（ブーストが尽きた状態なので、出すと嘘になります）
+- 呼ぶ順番は「機体の Update（噴射の指示）→ `ThrusterEffect::Update`（パーティクル）→ 描画」。
+  `Update` の中でコンピュートシェーダを積みますが、コマンドリストはフレームをまたいで
+  開いたままなので `GameScene::Update` から呼んで問題ありません
+
+### エンジン側に入れた変更
+
+- **GPUParticleの深度テストをONにしました**（`DepthWriteMask` は `ZERO`）。
+  切っていると機体を突き抜けて手前に出ます。書き込みまでONにすると粒同士が互いを消します
+- **寿命に沿った大きさと色の変化**を `UpdateParticle.CS` に足しました（`GPUParticle::LifeCurve`、b3）。
+  **開始時の値を覚えずに済むよう、毎フレーム「掛ける／寄せる」形**にしてあります。
+  `Particle` 構造体に開始値を足すと、CS2本とVSのレイアウトを揃え直すことになるためです
+- 重力・空気抵抗は入れていません
+
+### テクスチャ
+
+**黒背景に白いぼかし円**。`Particle2D.PS.hlsl` が輝度からアルファを作るので
+（`textureColor.a = min(textureColor.a, luminance)`）、**アルファチャンネルは要りません**。
+
+- **色を焼き込まないこと。** 白で作って `ThrusterParameters` の色で乗せます（状態で色を変えられます）
+- **粒ごとの回転がありません**（VSはビルボードとスケールだけ）。向きのある絵にすると
+  全部の粒が画面上で同じ向きに並びます。**放射対称の丸に徹してください**
+- 加算合成でアルファが輝度から来るので、**画面に乗る量は実質「輝度の2乗」**です。
+  テクスチャ側で強い減衰をかけると芯だけの点になります
+- 今は `resources/circle.png`（縁の硬い白丸）を仮で使っています
 
 ## ダウン中の無敵とハメ防止
 

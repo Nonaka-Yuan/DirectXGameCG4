@@ -84,6 +84,25 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 uvTransform;
 		};
 
+		/// <summary>
+		/// b3(UpdateParticle.CS) : 寿命に沿った大きさと色の変化。
+		/// </summary>
+		/// <remarks>
+		/// **開始時の値を覚えずに済ませるため、毎フレーム掛ける／寄せる形にしています。**
+		/// Particle構造体にstartScaleやstartColorを足すとレイアウトが太り、
+		/// EmitParticle.CS / UpdateParticle.CS / GPUParticle.VS の3つを揃え直すことになります。
+		/// </remarks>
+		struct LifeCurve {
+			/// <summary>寿命の終わりに向かって寄っていく色</summary>
+			MyMath::Vector3 endColor = { 1.0f, 1.0f, 1.0f };
+			/// <summary>1フレームあたり endColor へ寄せる割合。0で色は変わらない</summary>
+			float colorRate = 0.0f;
+			/// <summary>1フレームあたりの大きさの倍率。1で変わらない</summary>
+			float scalePerFrame = 1.0f;
+			float padding[3] = { 0.0f, 0.0f, 0.0f };
+		};
+		static_assert(sizeof(LifeCurve) == 32, "GPUParticle::LifeCurve のレイアウトがHLSL側(cbuffer)と一致していません");
+
 		static constexpr float kDeltaTime = 1.0f / 60.0f;
 
 		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle, uint32_t maxParticleCount = 1024);
@@ -123,6 +142,20 @@ namespace EwanEngine {
 			if (emitterData_) { emitterData_->minColor = minColor; emitterData_->maxColor = maxColor; }
 		}
 
+		/// <summary>
+		/// 寿命に沿った大きさの変化。1フレームあたりの倍率です。
+		/// </summary>
+		/// <remarks>
+		/// 1未満で縮み、1より大きいと広がります。掛け算が積み重なるので、
+		/// 0.9でも寿命0.3秒（18フレーム）なら 0.15倍まで縮みます。
+		/// </remarks>
+		void SetScalePerFrame(float rate) { if (lifeCurveData_) { lifeCurveData_->scalePerFrame = rate; } }
+
+		/// <summary>寿命に沿った色の変化。endColor へ1フレームあたり rate の割合で寄せます。</summary>
+		void SetEndColor(const MyMath::Vector3& endColor, float rate) {
+			if (lifeCurveData_) { lifeCurveData_->endColor = endColor; lifeCurveData_->colorRate = rate; }
+		}
+
 		// ---- 発生モードの制御 ----
 		// trueの間だけfrequency間隔で自動発生し続ける（デフォルトtrue＝これまでの挙動）。
 		// falseにするとfrequencyTimeの蓄積も止まり、発生も止まる。
@@ -149,6 +182,7 @@ namespace EwanEngine {
 		void CreateMaterialResource();
 		void CreateEmitterResource();
 		void CreatePerFrameResource();
+		void CreateLifeCurveResource();
 
 		// 現在何個射出したか（空いているindex）を管理するFreeList関連リソース
 		// (gFreeListIndex: u1 のスタックポインタ, gFreeList: u2 のスタック本体)
@@ -212,6 +246,10 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> perFrameResource_;
 		PerFrame* perFrameData_ = nullptr;
+
+		// 寿命に沿った大きさと色の変化（UpdateParticle.CS の b3）
+		Microsoft::WRL::ComPtr<ID3D12Resource> lifeCurveResource_;
+		LifeCurve* lifeCurveData_ = nullptr;
 
 		// FreeList（死んでいる=未使用のParticleのIndexをスタックとして管理する。
 		// DEFAULTヒープ、UAVのみ、Compute Shaderからしか使わない）

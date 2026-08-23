@@ -32,6 +32,18 @@ struct PerFrame
 };
 ConstantBuffer<PerFrame> gPerFrame : register(b1);
 
+// GPUParticle::LifeCurve と1:1でレイアウトを合わせること（cbufferパッキング）。
+// 寿命に沿って大きさと色を変える設定。開始時の値を覚えておく必要がないように、
+// **毎フレーム掛ける／寄せる**形にしてある（Particleの構造体を太らせないため）。
+struct LifeCurve
+{
+    float3 endColor;    // 寿命の終わりに向かって寄っていく色
+    float colorRate;    // 1フレームあたり endColor へ寄せる割合。0で色は変わらない
+    float scalePerFrame; // 1フレームあたりの大きさの倍率。1で変わらない
+    float3 padding;
+};
+ConstantBuffer<LifeCurve> gLifeCurve : register(b3);
+
 // 1グループ最大1024スレッド。gMaxParticleCountが1024を超える場合は
 // Dispatch側でグループ数を増やして対応する
 [numthreads(1024, 1, 1)]
@@ -46,6 +58,12 @@ void main(uint3 DTid : SV_DispatchThreadID)
             gParticles[particleIndex].currentTime += gPerFrame.deltaTime;
             float alpha = 1.0f - (gParticles[particleIndex].currentTime / gParticles[particleIndex].lifeTime);
             gParticles[particleIndex].color.a = saturate(alpha);
+
+            // 寿命に沿った大きさと色の変化。
+            // 開始時の値を持たずに済ませたいので、毎フレーム掛ける／寄せる形にしている
+            gParticles[particleIndex].scale *= gLifeCurve.scalePerFrame;
+            gParticles[particleIndex].color.rgb = lerp(
+                gParticles[particleIndex].color.rgb, gLifeCurve.endColor, gLifeCurve.colorRate);
 
             // alphaが0になったので、ここはFreeとする
             if (gParticles[particleIndex].color.a == 0)

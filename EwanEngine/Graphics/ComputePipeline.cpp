@@ -185,7 +185,7 @@ namespace EwanEngine {
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
 		D3D12_DESCRIPTOR_RANGE freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[5] = {};
+		D3D12_ROOT_PARAMETER rootParameters[6] = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b1: PerFrame情報 (Update専用構成)
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 1;
@@ -210,6 +210,10 @@ namespace EwanEngine {
 		rootParameters[4].Constants.ShaderRegister = 2;
 		rootParameters[4].Constants.RegisterSpace = 0;
 		rootParameters[4].Constants.Num32BitValues = 1;
+
+		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b3: 寿命に沿った変化
+		rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+		rootParameters[5].Descriptor.ShaderRegister = 3;
 
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
 		rootSigDesc.NumParameters = _countof(rootParameters);

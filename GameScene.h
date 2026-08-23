@@ -6,6 +6,7 @@
 #include "Game/Battle/BulletManager.h"
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
+#include "Game/Effect/ThrusterEffect.h"
 #include "Game/AI/AIController.h"
 #include "Game/AI/AIDirector.h"
 #include "Game/Character/Character.h"
@@ -85,6 +86,16 @@ private:
 
 	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
 	AIDirector aiDirector_;
+
+	/// <summary>
+	/// バーニアの噴射。**機体1機につき1つ**持ちます。
+	/// </summary>
+	/// <remarks>
+	/// GPUParticle は1インスタンスにつきエミッターが1つなので、機体ごとに分ける必要があります。
+	/// 調整値だけは全機で共有します（1機だけ設定が違う状態を作らないため）。
+	/// </remarks>
+	ThrusterParameters thrusterParameters_;
+	std::vector<std::unique_ptr<ThrusterEffect>> thrusters_;
 
 	/// <summary>機体同士の押し合いの調整値。`Battle Debug → Body Collision`</summary>
 	BodyCollisionParameters bodyCollision_;

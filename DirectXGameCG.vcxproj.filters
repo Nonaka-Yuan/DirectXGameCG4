@@ -61,6 +61,9 @@
     <Filter Include="Game\Camera">
       <UniqueIdentifier>{c3f6e432-8d3a-401e-b152-7e9f40ad63c2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Effect">
+      <UniqueIdentifier>{e5b8a761-1c6d-4342-e485-a12c73d096f5}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game\Battle">
       <UniqueIdentifier>{d4a7f543-9e4b-4120-c263-8f0a51be74d3}</UniqueIdentifier>
     </Filter>
@@ -164,6 +167,9 @@
     </ClCompile>
     <ClCompile Include="Game\Camera\FollowCamera.cpp">
       <Filter>Game\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Effect\ThrusterEffect.cpp">
+      <Filter>Game\Effect</Filter>
     </ClCompile>
     <ClCompile Include="Game\Battle\LockOnSystem.cpp">
       <Filter>Game\Battle</Filter>
@@ -364,6 +370,9 @@
     </ClInclude>
     <ClInclude Include="Game\Camera\FollowCamera.h">
       <Filter>Game\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Effect\ThrusterEffect.h">
+      <Filter>Game\Effect</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\LockOnSystem.h">
       <Filter>Game\Battle</Filter>

@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Game/Action/ActionSystem.h"
+#include "Game/Effect/ThrusterEffect.h"
 #include "Game/Battle/HitInfo.h"
 #include "IController.h"
 #include "Locomotion.h"
@@ -90,6 +91,14 @@ public:
 	void SetBulletManager(IBulletSpawner* bullets) { bullets_ = bullets; }
 
 	/// <summary>
+	/// バーニアの噴射エフェクトを差します。設定しない機体は噴きません。
+	/// </summary>
+	/// <remarks>
+	/// 見た目だけのものなので、挙動は何も変わりません。1機につき1つです。
+	/// </remarks>
+	void SetThrusterEffect(ThrusterEffect* thruster) { thruster_ = thruster; }
+
+	/// <summary>
 	/// 格闘の判定対象の一覧を設定します。設定しない機体の格闘は当たりません。
 	/// </summary>
 	/// <remarks>
@@ -168,12 +177,24 @@ private:
 	/// </remarks>
 	void UpdateUpperBodyAim();
 
+	/// <summary>
+	/// バーニアの噴射エフェクトへ、このフレームの状態を渡します。
+	/// </summary>
+	/// <remarks>
+	/// **モデルのポーズが決まった後に呼んでください。** 銃口と違って
+	/// model_->Update の後なので、ノズルの位置は1フレーム遅れません。
+	/// </remarks>
+	void UpdateThruster();
+
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
 	Status status_;
 
 	IBulletSpawner* bullets_ = nullptr;
+
+	/// <summary>バーニアの噴射。差されていなければ噴かない（見た目だけ）</summary>
+	ThrusterEffect* thruster_ = nullptr;
 	const std::vector<IHittable*>* meleeTargets_ = nullptr;
 	const Character* aimTarget_ = nullptr;
 	bool isRedLock_ = false;
@@ -234,4 +255,13 @@ private:
 
 	/// <summary>当たり判定の半径。見た目より少し大きめに取って当たり感を出す</summary>
 	static constexpr float kHitRadius = 3.0f;
+
+	/// <summary>
+	/// バーニアの位置の基準にするボーン。
+	/// </summary>
+	/// <remarks>
+	/// このリグにはバーニアのボーンが無いので、胸（body）からのオフセットで代用しています。
+	/// Blenderでバックパックにボーンを足したら、ここを差し替えるだけで済みます。
+	/// </remarks>
+	static constexpr const char* kThrusterJoint = "body";
 };

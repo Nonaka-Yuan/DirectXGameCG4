@@ -87,6 +87,24 @@ void GameScene::Initialize() {
 		enemy->GetModel()->SetEnvironmentCoefficient(0.8f);
 	}
 
+	// バーニアの噴射。機体1機につき1つ作って差す。
+	// 敵にも同じものを付けているので、AIが飛び始めればそのまま噴きます
+	{
+		uint32_t thrusterTexture = TextureManager::GetInstance()->Load("resources/circle.png");
+
+		auto attach = [this, thrusterTexture](Character* character) {
+			auto effect = std::make_unique<ThrusterEffect>();
+			effect->Initialize(&thrusterParameters_, thrusterTexture);
+			character->SetThrusterEffect(effect.get());
+			thrusters_.push_back(std::move(effect));
+		};
+
+		attach(player_.get());
+		for (auto& enemy : enemies_) {
+			attach(enemy.get());
+		}
+	}
+
 	// ロックオンとHUD
 	lockOn_.Initialize(player_.get());
 	RefreshTargets();
@@ -345,6 +363,9 @@ void GameScene::Update() {
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
 
+		// バーニアの噴射。調整値は全機で共有している
+		thrusterParameters_.DrawImGui();
+
 		// 機体同士の押し合い。重なりを許すとロック方向が反転してカメラが暴れる
 		if (ImGui::CollapsingHeader("Body Collision")) {
 			ImGui::Checkbox("Enabled", &isBodyCollisionEnabled_);
@@ -438,6 +459,13 @@ void GameScene::Update() {
 	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
 	ResolveBodyCollisions();
 
+	// 噴射のパーティクルを進める。機体が噴射の指示を出した後に回す。
+	// 中でコンピュートシェーダを積むが、コマンドリストはフレームをまたいで
+	// 開いたままなので Update から呼んで問題ない
+	for (auto& thruster : thrusters_) {
+		thruster->Update();
+	}
+
 	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
 	bullets_.Update();
 
@@ -509,6 +537,12 @@ void GameScene::Draw() {
 
 	// 3Dモデル描画後処理
 	Model::PostDraw();
+
+	// 噴射は不透明を描いた後。深度テストはONなので機体に隠れ、
+	// 深度は書かないので粒同士は互いを消さない
+	for (auto& thruster : thrusters_) {
+		thruster->Draw(camera_);
+	}
 
 	Sprite::PreDraw();
 	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。

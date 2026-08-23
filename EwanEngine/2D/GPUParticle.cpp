@@ -26,6 +26,7 @@ namespace EwanEngine {
 		CreateMaterialResource();
 		CreateEmitterResource();
 		CreatePerFrameResource();
+		CreateLifeCurveResource();
 		CreateFreeListResources();
 
 		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
@@ -151,6 +152,21 @@ namespace EwanEngine {
 		perFrameData_->time = 0.0f;
 		perFrameData_->deltaTime = kDeltaTime;
 		perFrameData_->emitCount = 0;
+	}
+
+	void GPUParticle::CreateLifeCurveResource() {
+		auto* dxCommon = DirectXCommon::GetInstance();
+		lifeCurveResource_ = dxCommon->CreateBufferResource(sizeof(LifeCurve));
+		lifeCurveResource_->Map(0, nullptr, reinterpret_cast<void**>(&lifeCurveData_));
+
+		// Mapしたポインタへの書き込みではコンストラクタが走らないので、
+		// 「何も起きない」値を明示的に入れておく（EmitterSphereと同じ理由）
+		lifeCurveData_->endColor = { 1.0f, 1.0f, 1.0f };
+		lifeCurveData_->colorRate = 0.0f;
+		lifeCurveData_->scalePerFrame = 1.0f;
+		lifeCurveData_->padding[0] = 0.0f;
+		lifeCurveData_->padding[1] = 0.0f;
+		lifeCurveData_->padding[2] = 0.0f;
 	}
 
 	void GPUParticle::CreateFreeListResources() {
@@ -341,6 +357,7 @@ namespace EwanEngine {
 		commandList->SetComputeRootDescriptorTable(2, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(3, freeListUavHandleGPU_);      // u2
 		commandList->SetComputeRoot32BitConstant(4, maxParticleCount_, 0);         // b2
+		commandList->SetComputeRootConstantBufferView(5, lifeCurveResource_->GetGPUVirtualAddress()); // b3
 
 		// numthreads(1024, 1, 1)なので、1024を超えるmaxParticleCount_にも対応できるよう
 		// グループ数を切り上げで計算する

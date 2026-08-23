@@ -173,6 +173,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Game\Battle\HudLayout.cpp" />
     <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
     <ClCompile Include="Game\Camera\FollowCamera.cpp" />
+    <ClCompile Include="Game\Effect\ThrusterEffect.cpp" />
     <ClCompile Include="Game\Character\Character.cpp" />
     <ClCompile Include="Game\AI\AIBehaviorTable.cpp" />
     <ClCompile Include="Game\AI\AIController.cpp" />
@@ -244,6 +245,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Battle\BulletManager.h" />
     <ClInclude Include="Game\Battle\LockOnSystem.h" />
     <ClInclude Include="Game\Camera\FollowCamera.h" />
+    <ClInclude Include="Game\Effect\ThrusterEffect.h" />
     <ClInclude Include="Game\Character\Character.h" />
     <ClInclude Include="Game\AI\AIBehaviorTable.h" />
     <ClInclude Include="Game\AI\AIController.h" />

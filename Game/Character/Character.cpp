@@ -173,7 +173,33 @@ void Character::Update(const Camera& camera) {
 		UpdateUpperBodyAim();
 		UpdateAnimation();
 		model_->Update(worldTransform_, camera);
+
+		// 噴射はポーズが決まった後。銃口と違って1フレーム遅れずに済む
+		UpdateThruster();
 	}
+}
+
+void Character::UpdateThruster() {
+	if (!thruster_) {
+		return;
+	}
+
+	ThrusterEffect::EmitContext context;
+	context.facingYaw = locomotion_.GetFacingYaw();
+	context.state = locomotion_.GetState();
+	context.stateFrame = locomotion_.GetStateFrame();
+
+	// 格闘の突進中は移動状態が地上や落下のままでも浮いているので、技側にも聞く
+	MyMath::Vector3 advance;
+	context.isActionHovering = action_.GetAdvanceVelocity(advance);
+
+	MyMath::Matrix4x4 jointMatrix;
+	if (model_->TryGetJointMatrix(kThrusterJoint, jointMatrix)) {
+		context.hasJoint = true;
+		context.jointWorldMatrix = jointMatrix * worldTransform_.matWorld_;
+	}
+
+	thruster_->Emit(context);
 }
 
 void Character::Draw(const Camera& camera) {

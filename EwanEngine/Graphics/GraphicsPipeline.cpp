@@ -848,7 +848,16 @@ namespace EwanEngine {
 
 		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
 		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		psoDesc.DepthStencilState.DepthEnable = FALSE;
+
+		// 深度テストはON、深度の書き込みはOFF。
+		// テストを切ると、機体の後ろで焚いた噴射が胴体を突き抜けて手前に見えます。
+		// 逆に書き込みまでONにすると、半透明の粒同士が互いを消し合って抜けます
+		// （加算合成の定番の組み合わせで、Skyboxのパイプラインと同じです）。
+		psoDesc.DepthStencilState.DepthEnable = TRUE;
+		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+
 		psoDesc.NumRenderTargets = 1;
 		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
 		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
