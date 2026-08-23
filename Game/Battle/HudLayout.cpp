@@ -146,6 +146,9 @@ bool HudLayout::Load(HudLayout& out, const std::string& filePath) {
 	ReadVector2(root, "ammoRowOffset", out.ammoRowOffset);
 	ReadInt(root, "ammoDigits", out.ammoDigits);
 
+	ReadFloat(root, "hpCountRate", out.hpCountRate);
+	ReadFloat(root, "hpCountMinSpeed", out.hpCountMinSpeed);
+
 	ReadFloat(root, "enemyHpHeight", out.enemyHpHeight);
 	ReadFloat(root, "enemyHpSubScale", out.enemyHpSubScale);
 	ReadVector2(root, "enemyHpOffset", out.enemyHpOffset);
@@ -206,6 +209,9 @@ bool HudLayout::Save(const HudLayout& layout, const std::string& filePath) {
 	root["ammoBar"] = WriteBar(layout.ammoBar);
 	root["ammoRowOffset"] = WriteVector2(layout.ammoRowOffset);
 	root["ammoDigits"] = layout.ammoDigits;
+
+	root["hpCountRate"] = layout.hpCountRate;
+	root["hpCountMinSpeed"] = layout.hpCountMinSpeed;
 
 	root["enemyHpHeight"] = layout.enemyHpHeight;
 	root["enemyHpSubScale"] = layout.enemyHpSubScale;
@@ -331,6 +337,14 @@ void HudLayout::DrawImGui() {
 		}
 
 		editText("Player HP (right aligned)", hpNumber);
+
+		// HPの数字だけ、目標値へ少しずつ寄せる。弾数は即時のまま
+		ImGui::SeparatorText("HP Count Down");
+		ImGui::SliderFloat("Count Rate", &hpCountRate, 0.01f, 1.0f);
+		ImGui::SameLine();
+		ImGui::TextDisabled("(1.0 = instant)");
+		ImGui::DragFloat("Count Min Speed", &hpCountMinSpeed, 0.1f, 0.0f, 200.0f);
+
 		ImGui::TreePop();
 	}
 

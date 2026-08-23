@@ -133,6 +133,9 @@ namespace {
 		return static_cast<int>(std::ceil((std::max)(hp, 0.0f)));
 	}
 
+	/// <summary>この差まで詰めたら目標値に合わせる。いつまでも端数が残らないように</summary>
+	constexpr float kCountSnapEpsilon = 0.01f;
+
 	/// <summary>この割合を切ったらHPの表示を赤に寄せる</summary>
 	constexpr float kHpDangerRate = 0.3f;
 
@@ -273,9 +276,12 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 			++lockMarkerCount_;
 
 			// 枠の右上に相手のHP。1v多数では「どれが落とせるか」が読めないと詰めどころが分からない
-			UpdateEnemyHp(markerCenter, markerSize, candidate->GetStatus().GetHp(), isTarget);
+			UpdateEnemyHp(*candidate, markerCenter, markerSize, isTarget);
 		}
 	}
+
+	// 出番が無かった相手の表示値を捨てる。相手の描画を全部済ませた後で呼ぶこと
+	ReleaseUnusedHpCounts();
 }
 
 void BattleHud::UpdateMinimap(const Camera& camera, const LockOnSystem& lockOn, const Character& player) {
@@ -402,8 +408,16 @@ void BattleHud::UpdatePlayerGauges(const Character& player) {
 	// ダウン値。溜まるほど強制ダウンが近い
 	shapes->DrawGauge(ToQuad(layout_.downBar), status.GetDownValueRate(), kDownColor, kGaugeBackColor);
 
-	// HPは数字が主役。ゲージは残りの見当をつけるための添え物
-	PushNumberRight(ToDisplayHp(status.GetHp()), layout_.hpNumber.position, layout_.hpNumber, hpColor);
+	// HPは数字が主役。ゲージは残りの見当をつけるための添え物。
+	// 数字だけは実際のHPに遅れて追いつく（色と帯は本当の値のまま。
+	// 減り切るのを待たずに「危ない」ことが分かるように）
+	if (!hasPlayerHpCount_) {
+		playerHpCount_ = status.GetHp();
+		hasPlayerHpCount_ = true;
+	} else {
+		playerHpCount_ = AdvanceCount(playerHpCount_, status.GetHp());
+	}
+	PushNumberRight(ToDisplayHp(playerHpCount_), layout_.hpNumber.position, layout_.hpNumber, hpColor);
 }
 
 void BattleHud::UpdatePlayerAmmo(const Character& player) {
@@ -443,7 +457,7 @@ void BattleHud::UpdatePlayerAmmo(const Character& player) {
 	}
 }
 
-void BattleHud::UpdateEnemyHp(const Vector2& markerCenter, float markerSize, float hp, bool isTarget) {
+void BattleHud::UpdateEnemyHp(const Character& enemy, const Vector2& markerCenter, float markerSize, bool isTarget) {
 	HudText style;
 	style.height = layout_.enemyHpHeight * (isTarget ? 1.0f : layout_.enemyHpSubScale);
 	style.aspect = layout_.hpNumber.aspect;
@@ -457,7 +471,56 @@ void BattleHud::UpdateEnemyHp(const Vector2& markerCenter, float markerSize, flo
 		markerCenter.y - half - style.height + layout_.enemyHpOffset.y,
 	};
 
-	PushNumber(ToDisplayHp(hp), leftTop, style, isTarget ? kAmmoColor : kEnemyHpSubColor);
+	float displayed = AdvanceEnemyHpCount(enemy, enemy.GetStatus().GetHp());
+	PushNumber(ToDisplayHp(displayed), leftTop, style, isTarget ? kAmmoColor : kEnemyHpSubColor);
+}
+
+float BattleHud::AdvanceCount(float current, float target) const {
+	float diff = target - current;
+	if (std::abs(diff) < kCountSnapEpsilon) {
+		return target;
+	}
+
+	float step = (std::max)(layout_.hpCountMinSpeed, std::abs(diff) * layout_.hpCountRate);
+	if (step >= std::abs(diff)) {
+		return target;
+	}
+	return current + ((diff > 0.0f) ? step : -step);
+}
+
+float BattleHud::AdvanceEnemyHpCount(const Character& enemy, float target) {
+	for (EnemyHpCount& count : enemyHpCounts_) {
+		if (count.owner == &enemy) {
+			count.value = AdvanceCount(count.value, target);
+			count.isUsed = true;
+			return count.value;
+		}
+	}
+
+	// 空いている枠へ。初めて見た相手は本当の値から始める
+	for (EnemyHpCount& count : enemyHpCounts_) {
+		if (!count.owner) {
+			count.owner = &enemy;
+			count.value = target;
+			count.isUsed = true;
+			return target;
+		}
+	}
+
+	// 枠が足りなければ演出を諦める。表示が止まるよりは即時のほうがまし
+	return target;
+}
+
+void BattleHud::ReleaseUnusedHpCounts() {
+	// 画面から外れた相手・倒された相手の枠を返す。
+	// 持ち続けると、同じ場所に別の機体が作られたときに前の値から減り始める
+	for (EnemyHpCount& count : enemyHpCounts_) {
+		if (!count.isUsed) {
+			count.owner = nullptr;
+			count.value = 0.0f;
+		}
+		count.isUsed = false;
+	}
 }
 
 void BattleHud::ApplyRect(Sprite* sprite, const HudRect& rect) {

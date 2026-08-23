@@ -81,7 +81,28 @@ private:
 	void UpdatePlayerAmmo(const Character& player);
 
 	/// <summary>ロックオン枠の右上に相手のHPを積みます。</summary>
-	void UpdateEnemyHp(const MyMath::Vector2& markerCenter, float markerSize, float hp, bool isTarget);
+	void UpdateEnemyHp(const Character& enemy, const MyMath::Vector2& markerCenter, float markerSize, bool isTarget);
+
+	/// <summary>
+	/// 表示中の数字を目標値へ1フレームぶん寄せます。
+	/// </summary>
+	/// <remarks>
+	/// 割合で詰めつつ、最低速度も持たせています。割合だけだと残り数点で
+	/// 止まって見え、最低速度だけだと大きな被弾がいつまでも減り続けます。
+	/// </remarks>
+	float AdvanceCount(float current, float target) const;
+
+	/// <summary>
+	/// 相手ごとの表示値を進めます。初めて見た相手はいきなり本当の値から始めます。
+	/// </summary>
+	/// <remarks>
+	/// 画面に映っていない間に受けたダメージまで演出すると、視界に入った瞬間に
+	/// 減り始めて「今その相手を殴った」ように見えてしまいます。
+	/// </remarks>
+	float AdvanceEnemyHpCount(const Character& enemy, float target);
+
+	/// <summary>このフレームに出番が無かった相手の表示値を捨てます。</summary>
+	void ReleaseUnusedHpCounts();
 
 	/// <summary>
 	/// 画面左上のミニマップを積みます。
@@ -187,6 +208,22 @@ private:
 
 	/// <summary>このフレームに並べた弾数表示の行数。デバッグ表示用</summary>
 	int ammoRowCount_ = 0;
+
+	// --- HPの数字を少しずつ減らすための持ち回り ---
+
+	/// <summary>自機のHPの表示値。実際のHPに遅れて追いつきます</summary>
+	float playerHpCount_ = 0.0f;
+	/// <summary>初回は演出せずに本当の値から始めるための目印</summary>
+	bool hasPlayerHpCount_ = false;
+
+	/// <summary>相手1体ぶんの表示値</summary>
+	struct EnemyHpCount {
+		const Character* owner = nullptr;
+		float value = 0.0f;
+		/// <summary>このフレームに使われたか。使われなくなった枠は解放する</summary>
+		bool isUsed = false;
+	};
+	std::array<EnemyHpCount, 8> enemyHpCounts_{};
 
 	static constexpr int kMaxMarkers = 8;
 	/// <summary>弾数表示の行数の上限。武装が増えても画面からはみ出させないための歯止め</summary>

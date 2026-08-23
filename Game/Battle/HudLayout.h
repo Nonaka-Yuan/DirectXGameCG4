@@ -149,6 +149,27 @@ struct HudLayout {
 	/// <summary>弾数を何桁で出すか。桁を固定しないと並びが落ち着きません</summary>
 	int ammoDigits = 2;
 
+	// --- HPの数字の減り方 ---
+	/// <summary>
+	/// 1フレームで詰める割合。差が大きいほど速く動きます。
+	/// </summary>
+	/// <remarks>
+	/// **HPの数字だけに効きます。** 弾数は撃った瞬間に減っていないと数え間違えるので、
+	/// こちらは即時のままです。
+	///
+	/// 1.0 にすると一気に変わります（演出なし）。
+	/// </remarks>
+	float hpCountRate = 0.18f;
+
+	/// <summary>
+	/// 1フレームに最低これだけは詰めます。
+	/// </summary>
+	/// <remarks>
+	/// 割合だけだと残り数点のところで動きが止まって見えるので、下限を置いています。
+	/// 単位はHPです。
+	/// </remarks>
+	float hpCountMinSpeed = 1.0f;
+
 	// --- 相手のHP ---
 	/// <summary>ロック中の相手のHPの字の高さ</summary>
 	float enemyHpHeight = 30.0f;
