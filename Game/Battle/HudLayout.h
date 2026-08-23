@@ -79,10 +79,41 @@ struct HudLayout {
 	/// （枠の右上に置いているため）。
 	/// </remarks>
 	MyMath::Vector2 lockMarkerOffset{ 0.0f, 0.0f };
-	/// <summary>画面外マーカーの一辺</summary>
-	float edgeMarkerSize = 46.0f;
-	/// <summary>画面外マーカーを置く、画面端からの余白</summary>
-	float edgeInset = 70.0f;
+	// --- ミニマップ（レーダー） ---
+	/// <summary>レーダーの外形。中心はこの矩形の中央です</summary>
+	HudRect minimap{ { 40.0f, 40.0f }, { 280.0f, 280.0f } };
+	/// <summary>
+	/// レーダーの半径が表すワールド距離。
+	/// </summary>
+	/// <remarks>
+	/// ここを縮めると身のまわりが細かく見え、広げると全体の配置が見えます。
+	/// **1v多数では「背後に何体いるか」が読めることが最優先**なので、
+	/// 戦場全体が収まる程度にしておいてください。
+	/// </remarks>
+	float minimapRange = 250.0f;
+	/// <summary>縁からの余白。マーカーが枠にめり込まないように内側へ詰めます</summary>
+	float minimapInset = 14.0f;
+	/// <summary>自機マーカー（中心の三角形）の一辺</summary>
+	float minimapSelfSize = 20.0f;
+	/// <summary>敵マーカーの一辺</summary>
+	float minimapEnemySize = 14.0f;
+	/// <summary>
+	/// 範囲外の相手を縁に貼り付けるか。
+	/// </summary>
+	/// <remarks>
+	/// false にすると範囲外の相手は消えます。**消すと「どっちから来ているか」が
+	/// 分からなくなる**ので、既定は貼り付けです（画面外マーカーが担っていた役割）。
+	/// </remarks>
+	bool minimapClampOutside = true;
+	/// <summary>
+	/// レーダーの上をカメラの向きに合わせるか。false なら機体の向き。
+	/// </summary>
+	/// <remarks>
+	/// 既定がカメラなのは、**機体の向きが進行方向で決まる**ためです。
+	/// 機体基準にするとBDやステップのたびにレーダーが回って読めなくなります。
+	/// カメラ基準なら「画面の奥＝レーダーの上」で一致します。
+	/// </remarks>
+	bool minimapUseCameraYaw = true;
 
 	// --- 自機の枠（絵） ---
 	// 既定値は絵の中の枠・溝の位置を実測して合わせてあります（1080x600等の素材を0.55倍）。

@@ -14,8 +14,18 @@ namespace {
 
 	const Vector4 kMarkerTint = { 1.0f, 1.0f, 1.0f, 1.0f };
 	const Vector4 kSubMarkerTint = { 1.0f, 1.0f, 1.0f, 0.75f };
-	const Vector4 kEdgeTargetColor = { 1.0f, 0.25f, 0.25f, 0.9f };
-	const Vector4 kEdgeSubColor = { 1.0f, 0.85f, 0.3f, 0.75f };
+
+	// --- ミニマップ ---
+	const Vector4 kMinimapBackColor = { 0.02f, 0.05f, 0.10f, 0.55f };
+	const Vector4 kMinimapFrameColor = { 0.55f, 0.75f, 1.0f, 0.7f };
+	const Vector4 kMinimapCrossColor = { 1.0f, 1.0f, 1.0f, 0.12f };
+	const Vector4 kMinimapSelfColor = { 0.5f, 1.0f, 0.9f, 0.95f };
+	const Vector4 kMinimapTargetColor = { 1.0f, 0.3f, 0.3f, 0.95f };
+	const Vector4 kMinimapEnemyColor = { 1.0f, 0.85f, 0.3f, 0.9f };
+	/// <summary>枠線の太さ</summary>
+	constexpr float kMinimapFrameThickness = 2.0f;
+	/// <summary>範囲外で縁に貼り付けた相手は少し小さくして、距離が違うことを示す</summary>
+	constexpr float kMinimapClampedScale = 0.75f;
 
 	// ------------------------------------------------------------------
 	// 数字シートが無いときの逃げ道（7セグメント）
@@ -146,13 +156,17 @@ namespace {
 	Quad ToQuad(const HudBar& bar) {
 		return Quad::FromSkewedRect(bar.position, bar.size, bar.skew);
 	}
+
+	/// <summary>中心とサイズから軸並行の四角形を作ります。</summary>
+	Quad CenteredQuad(const Vector2& center, float width, float height) {
+		return Quad::FromRect({ center.x - width * 0.5f, center.y - height * 0.5f }, { width, height });
+	}
 }
 
 void BattleHud::Initialize() {
 	auto* textures = TextureManager::GetInstance();
 
 	whiteHandle_ = textures->Load("resources/white1x1.png");
-	edgeMarkerHandle_ = textures->Load(kEdgeMarkerTexturePath);
 
 	std::string directory = kTextureDirectory;
 	lockRedHandle_ = textures->Load(directory + "lockOn_red.png");
@@ -180,11 +194,12 @@ void BattleHud::Initialize() {
 		lockMarkers_[i] = Sprite::Create(lockRedHandle_, { 0.0f, 0.0f });
 		lockMarkers_[i]->SetAnchorPoint({ 0.5f, 0.5f });
 		lockMarkerTextures_[i] = lockRedHandle_;
-
-		// 四角スプライト。矢印の見た目はテクスチャ側で用意して、ここは回すだけにする
-		edgeMarkers_[i] = Sprite::Create(edgeMarkerHandle_, { 0.0f, 0.0f });
-		edgeMarkers_[i]->SetAnchorPoint({ 0.5f, 0.5f });
 	}
+
+	// ミニマップの自機。三角形スプライトは上が頂点なので、置くだけで上向きになる
+	minimapSelf_ = Sprite::CreateTriangle(whiteHandle_, { 0.0f, 0.0f });
+	minimapSelf_->SetAnchorPoint({ 0.5f, 0.5f });
+	minimapSelf_->SetColor(kMinimapSelfColor);
 
 	// --- 数字 ---
 	// 1文字1枚。どの数字を出すかは毎フレーム切り出し位置を変えるだけで済む
@@ -196,7 +211,7 @@ void BattleHud::Initialize() {
 
 void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const Character* player) {
 	lockMarkerCount_ = 0;
-	edgeMarkerCount_ = 0;
+	minimapMarkerCount_ = 0;
 	digitSpriteCount_ = 0;
 	ammoRowCount_ = 0;
 
@@ -208,6 +223,7 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 	if (player) {
 		UpdatePlayerGauges(*player);
 		UpdatePlayerAmmo(*player);
+		UpdateMinimap(camera, lockOn, *player);
 	}
 
 	const Character* target = lockOn.GetTarget();
@@ -218,6 +234,7 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 			continue;
 		}
 
+		// 画面内の相手にだけ枠を重ねる。画面外にいる相手はミニマップが受け持つ
 		bool isTarget = (candidate == target);
 		ScreenPoint point = WorldToScreen(candidate->GetCenterPosition(), camera);
 
@@ -248,26 +265,117 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 
 			// 枠の右上に相手のHP。1v多数では「どれが落とせるか」が読めないと詰めどころが分からない
 			UpdateEnemyHp(markerCenter, markerSize, candidate->GetStatus().GetHp(), isTarget);
-			continue;
 		}
-
-		// --- 画面外 ---
-		if (edgeMarkerCount_ >= kMaxMarkers) {
-			continue;
-		}
-		float angle = 0.0f;
-		Vector2 edgePosition = ClampToScreenEdge(point.direction, angle);
-
-		Sprite* marker = edgeMarkers_[edgeMarkerCount_].get();
-		marker->SetPosition(edgePosition);
-		marker->SetRotation(angle);
-		marker->SetSize({ layout_.edgeMarkerSize, layout_.edgeMarkerSize });
-		marker->SetScale(isTarget ? Vector2{ 1.0f, 1.0f } : Vector2{ 0.7f, 0.7f });
-		marker->SetColor(isTarget ? kEdgeTargetColor : kEdgeSubColor);
-		marker->Update();
-		edgeAngles_[edgeMarkerCount_] = angle;
-		++edgeMarkerCount_;
 	}
+}
+
+void BattleHud::UpdateMinimap(const Camera& camera, const LockOnSystem& lockOn, const Character& player) {
+	auto* shapes = ShapeDrawer::GetInstance();
+
+	const HudRect& frame = layout_.minimap;
+	Vector2 center = {
+		frame.position.x + frame.size.x * 0.5f,
+		frame.position.y + frame.size.y * 0.5f,
+	};
+
+	// --- 下地と枠 ---
+	shapes->DrawQuad(Quad::FromRect(frame.position, frame.size), kMinimapBackColor);
+
+	// 4辺を細い四角で。中を塗りつぶさないので、下地の色を1枚で決められる
+	shapes->DrawQuad(Quad::FromRect(frame.position, { frame.size.x, kMinimapFrameThickness }), kMinimapFrameColor);
+	shapes->DrawQuad(Quad::FromRect({ frame.position.x, frame.position.y + frame.size.y - kMinimapFrameThickness },
+		{ frame.size.x, kMinimapFrameThickness }), kMinimapFrameColor);
+	shapes->DrawQuad(Quad::FromRect(frame.position, { kMinimapFrameThickness, frame.size.y }), kMinimapFrameColor);
+	shapes->DrawQuad(Quad::FromRect({ frame.position.x + frame.size.x - kMinimapFrameThickness, frame.position.y },
+		{ kMinimapFrameThickness, frame.size.y }), kMinimapFrameColor);
+
+	// 中心の十字。前後左右の見当がつかないと、点の位置だけでは距離感が読めない
+	shapes->DrawQuad(CenteredQuad(center, frame.size.x, 1.0f), kMinimapCrossColor);
+	shapes->DrawQuad(CenteredQuad(center, 1.0f, frame.size.y), kMinimapCrossColor);
+
+	// --- 相手 ---
+	float yaw = GetMinimapYaw(camera, player);
+	Vector3 playerPosition = player.GetWorldPosition();
+	const Character* target = lockOn.GetTarget();
+
+	for (Character* candidate : lockOn.GetCandidates()) {
+		if (!candidate) {
+			continue;
+		}
+
+		Vector2 point{};
+		bool isClamped = false;
+		if (!WorldToMinimap(candidate->GetWorldPosition(), playerPosition, yaw, point, isClamped)) {
+			continue;
+		}
+
+		bool isTarget = (candidate == target);
+		float size = layout_.minimapEnemySize * (isClamped ? kMinimapClampedScale : 1.0f);
+		shapes->DrawQuad(CenteredQuad(point, size, size), isTarget ? kMinimapTargetColor : kMinimapEnemyColor);
+		++minimapMarkerCount_;
+	}
+
+	// --- 自機 ---
+	// 中心・上向きで固定。動かすのはまわりのほう
+	minimapSelf_->SetPosition(center);
+	minimapSelf_->SetSize({ layout_.minimapSelfSize, layout_.minimapSelfSize });
+	minimapSelf_->SetColor(kMinimapSelfColor);
+	minimapSelf_->Update();
+}
+
+float BattleHud::GetMinimapYaw(const Camera& camera, const Character& player) const {
+	if (!layout_.minimapUseCameraYaw) {
+		return player.GetLocomotion().GetFacingYaw();
+	}
+
+	// ビュー行列は「カメラのワールド行列の逆」なので、回転部分は転置になっている。
+	// カメラの前方（ワールド行列の3行目）は、ビュー行列では3列目に入っている
+	float forwardX = camera.matView.m[0][2];
+	float forwardZ = camera.matView.m[2][2];
+	return std::atan2(forwardX, forwardZ);
+}
+
+bool BattleHud::WorldToMinimap(const Vector3& world, const Vector3& playerPosition,
+	float yaw, Vector2& out, bool& outIsClamped) const {
+	outIsClamped = false;
+
+	// 高さは捨てて真上から見る。EXVSのレーダーと同じで、上下は枠の外の情報
+	float relativeX = world.x - playerPosition.x;
+	float relativeZ = world.z - playerPosition.z;
+
+	// レーダーの「上」を yaw の方向に合わせる（ワールド → 自機まわりのローカル）
+	float sinYaw = std::sin(yaw);
+	float cosYaw = std::cos(yaw);
+	float localX = relativeX * cosYaw - relativeZ * sinYaw;
+	float localZ = relativeX * sinYaw + relativeZ * cosYaw;
+
+	const HudRect& frame = layout_.minimap;
+	float radius = (std::min)(frame.size.x, frame.size.y) * 0.5f - layout_.minimapInset;
+	radius = (std::max)(radius, 1.0f);
+
+	float range = (layout_.minimapRange > 0.001f) ? layout_.minimapRange : 1.0f;
+	float scale = radius / range;
+
+	// 前が上になるように、奥行きの符号を反転する（スクリーンのYは下向き）
+	Vector2 offset = { localX * scale, -localZ * scale };
+
+	float length = std::sqrt(offset.x * offset.x + offset.y * offset.y);
+	if (length > radius) {
+		if (!layout_.minimapClampOutside) {
+			return false;
+		}
+		// 縁に貼り付ける。消してしまうと「どっちから来ているか」が分からなくなる
+		float inverse = radius / length;
+		offset.x *= inverse;
+		offset.y *= inverse;
+		outIsClamped = true;
+	}
+
+	out = {
+		frame.position.x + frame.size.x * 0.5f + offset.x,
+		frame.position.y + frame.size.y * 0.5f + offset.y,
+	};
+	return true;
 }
 
 void BattleHud::UpdatePlayerGauges(const Character& player) {
@@ -445,9 +553,8 @@ void BattleHud::Draw() {
 	for (int i = 0; i < lockMarkerCount_; ++i) {
 		lockMarkers_[i]->Draw(lockMarkerTextures_[i]);
 	}
-	for (int i = 0; i < edgeMarkerCount_; ++i) {
-		edgeMarkers_[i]->Draw(edgeMarkerHandle_);
-	}
+	// 自機は相手の点より上。中心で重なったときに埋もれないように
+	minimapSelf_->Draw(whiteHandle_);
 	for (int i = 0; i < digitSpriteCount_; ++i) {
 		digitSprites_[i]->Draw(numbersHandle_);
 	}
@@ -455,7 +562,7 @@ void BattleHud::Draw() {
 
 void BattleHud::DrawImGui() {
 #ifdef _DEBUG
-	ImGui::Text("HUD markers: on-screen %d / off-screen %d", lockMarkerCount_, edgeMarkerCount_);
+	ImGui::Text("HUD markers: on-screen %d / minimap %d", lockMarkerCount_, minimapMarkerCount_);
 	ImGui::Text("HUD ammo rows: %d  digits: %d/%d", ammoRowCount_, digitSpriteCount_, kMaxDigitSprites);
 
 	if (ImGui::CollapsingHeader("HUD Layout")) {
@@ -481,36 +588,12 @@ void BattleHud::DrawImGui() {
 BattleHud::ScreenPoint BattleHud::WorldToScreen(const Vector3& world, const Camera& camera) {
 	ScreenPoint result{};
 
-	// --- 方向はビュー空間から作る ---
-	// ビュー空間は w 除算が無いので、カメラの真横（クリップ空間の w がほぼ0）にいる相手でも
-	// 値が跳ねない。透視投影の座標で向きを出すと、この位置でマーカーが暴れる
+	// カメラの後ろにいるかはビュー空間で判定する。
+	// クリップ空間の w がほぼ0になる位置（カメラの真横）で透視除算の結果が暴れるので、
+	// 投影する前に弾いておく
 	Vector3 viewPosition = TransformVectorByMatrix(world, camera.matView);
 	bool isInFront = viewPosition.z > 0.0f;
 
-	// ビューのYは上向き、スクリーンのYは下向きなので反転する
-	Vector2 direction = { viewPosition.x, -viewPosition.y };
-
-	if (!isInFront) {
-		// 背面の相手は必ず左右の端へ出す。
-		// 上下の端に出ると「後ろにいる」ことが読み取れず、振り向く方向も分からない
-		float horizontal = std::abs(direction.x);
-		float vertical = std::abs(direction.y);
-		if (vertical > horizontal) {
-			direction.x = (direction.x >= 0.0f ? 1.0f : -1.0f) * vertical;
-		}
-	}
-
-	float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
-	if (length < 0.0001f) {
-		// 真後ろ・真上など向きが決まらない場合は下に逃がす
-		direction = { 0.0f, 1.0f };
-	} else {
-		direction.x /= length;
-		direction.y /= length;
-	}
-	result.direction = direction;
-
-	// --- 画面内の位置は通常の透視投影で求める ---
 	if (!isInFront) {
 		result.position = { kScreenWidth * 0.5f, kScreenHeight * 0.5f };
 		result.isVisible = false;
@@ -541,21 +624,4 @@ BattleHud::ScreenPoint BattleHud::WorldToScreen(const Vector3& world, const Came
 	};
 	result.isVisible = std::abs(ndcX) <= 1.0f && std::abs(ndcY) <= 1.0f;
 	return result;
-}
-
-Vector2 BattleHud::ClampToScreenEdge(const Vector2& direction, float& outAngle) const {
-	const Vector2 center = { kScreenWidth * 0.5f, kScreenHeight * 0.5f };
-
-	// 中心から伸ばした半直線が、内側に詰めた矩形のどの辺に当たるかを求める
-	float halfWidth = center.x - layout_.edgeInset;
-	float halfHeight = center.y - layout_.edgeInset;
-
-	float scaleX = (std::abs(direction.x) > 0.0001f) ? halfWidth / std::abs(direction.x) : FLT_MAX;
-	float scaleY = (std::abs(direction.y) > 0.0001f) ? halfHeight / std::abs(direction.y) : FLT_MAX;
-	float scale = (std::min)(scaleX, scaleY);
-
-	// 三角形は上向き(0,-1)に作られているので、そこからの時計回りの回転量を返す
-	outAngle = std::atan2(direction.x, -direction.y);
-
-	return { center.x + direction.x * scale, center.y + direction.y * scale };
 }

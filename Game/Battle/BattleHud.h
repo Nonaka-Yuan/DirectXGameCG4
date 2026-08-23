@@ -11,13 +11,15 @@ class Character;
 /// バトル中の画面表示をまとめて持つクラス。
 /// </summary>
 /// <remarks>
-/// ロックオン枠・画面外マーカーに加えて、自機のHP／ブースト／ダウン値／弾数と
+/// ロックオン枠・ミニマップに加えて、自機のHP／ブースト／ダウン値／弾数と
 /// 相手のHPまでここで面倒を見ます。**UIは全部このクラスに置いてください。**
 /// レイアウトを詰めるときに複数のファイルを行き来しないで済むようにするためです。
 ///
 /// 1v多数では画面外からの攻撃が理不尽になりやすいため、
-/// 画面外マーカーは装飾ではなく必須の情報表示です。
-/// EXVSのレーダーに相当する役割を、画面端の矢印で担わせています。
+/// **画面左上のミニマップは装飾ではなく必須の情報表示です**（EXVSのレーダー）。
+/// 以前は画面端に矢印を出していましたが、囲まれている状況が読み取れないので
+/// レーダーに置き換えました。**範囲外の相手を消さないでください**
+/// （`HudLayout::minimapClampOutside`）。どちらから来ているか分からなくなります。
 ///
 /// **絵は `resources/BattleHud/` に置いてあります。**（ロックオン3種・HP枠・ブースト枠・
 /// 武装枠・数字シート）。置き場所と大きさは `HudLayout` に集めてあり、
@@ -45,7 +47,7 @@ public:
 	/// <summary>ゲージの中身より下に敷く枠の絵。Sprite::PreDraw と PostDraw の間で呼びます。</summary>
 	void DrawConsoles();
 
-	/// <summary>ロックオン枠・画面外マーカー・数字。ゲージの中身より後に呼びます。</summary>
+	/// <summary>ロックオン枠・ミニマップの自機・数字。ゲージの中身より後に呼びます。</summary>
 	void Draw();
 
 	void DrawImGui();
@@ -53,24 +55,19 @@ public:
 	/// <summary>ワールド座標をスクリーン座標へ変換した結果</summary>
 	struct ScreenPoint {
 		MyMath::Vector2 position;  ///< スクリーン座標（画面内のときだけ意味を持つ）
-		MyMath::Vector2 direction; ///< 画面中心から見た方向（正規化済み・常に有効）
 		bool isVisible;            ///< 画面内に映っているか
 	};
 
 	/// <summary>
-	/// ワールド座標をスクリーン座標と「画面中心から見た方向」へ変換します。
+	/// ワールド座標をスクリーン座標へ変換します。
 	/// </summary>
 	/// <remarks>
-	/// 画面内の位置は透視投影で求めますが、画面外マーカーの向きだけはビュー空間から作ります。
-	/// カメラの真横にいる相手は w がほぼ 0 になり、透視除算の結果が毎フレーム暴れるためです
-	/// （マーカーが high-speed で回転してしまう）。ビュー空間なら除算が無いので安定します。
+	/// カメラの後ろにいる相手は透視除算が暴れるので、投影する前に弾いて
+	/// isVisible=false を返します。敵の頭上に何かを出すときはここを使ってください。
 	/// </remarks>
 	static ScreenPoint WorldToScreen(const MyMath::Vector3& world, const EwanEngine::Camera& camera);
 
 private:
-	/// <summary>方向ベクトルから画面端の位置と、矢印を向けるための角度を求めます。</summary>
-	MyMath::Vector2 ClampToScreenEdge(const MyMath::Vector2& direction, float& outAngle) const;
-
 	/// <summary>自機のHP・ブースト・ダウン値を積みます。</summary>
 	void UpdatePlayerGauges(const Character& player);
 
@@ -85,6 +82,28 @@ private:
 
 	/// <summary>ロックオン枠の右上に相手のHPを積みます。</summary>
 	void UpdateEnemyHp(const MyMath::Vector2& markerCenter, float markerSize, float hp, bool isTarget);
+
+	/// <summary>
+	/// 画面左上のミニマップを積みます。
+	/// </summary>
+	/// <remarks>
+	/// 自機は中心・上向きで固定し、まわりの相手のほうを回します。
+	/// **自機を動かさないのは、レーダーを見る目的が「相手がどっちにいるか」だからです。**
+	/// </remarks>
+	void UpdateMinimap(const EwanEngine::Camera& camera, const LockOnSystem& lockOn, const Character& player);
+
+	/// <summary>
+	/// レーダーの「上」をどの向きに合わせるかを返します（ラジアン）。
+	/// </summary>
+	float GetMinimapYaw(const EwanEngine::Camera& camera, const Character& player) const;
+
+	/// <summary>
+	/// ワールド座標をレーダー上のスクリーン座標へ落とします。
+	/// </summary>
+	/// <param name="outIsClamped">範囲外で縁に貼り付けたら true</param>
+	/// <returns>置いてよければ true。範囲外かつ貼り付けない設定なら false</returns>
+	bool WorldToMinimap(const MyMath::Vector3& world, const MyMath::Vector3& playerPosition,
+		float yaw, MyMath::Vector2& out, bool& outIsClamped) const;
 
 	/// <summary>枠の絵1枚の位置と大きさを反映します。</summary>
 	static void ApplyRect(EwanEngine::Sprite* sprite, const HudRect& rect);
@@ -120,7 +139,6 @@ private:
 	float NumberWidth(const int* digits, int count, const HudText& style) const;
 
 	uint32_t whiteHandle_ = 0;
-	uint32_t edgeMarkerHandle_ = 0;
 
 	// --- 絵 ---
 	uint32_t lockRedHandle_ = 0;
@@ -151,12 +169,15 @@ private:
 	int lockMarkerCount_ = 0;
 
 	/// <summary>
-	/// 画面外の相手を指すマーカー。四角スプライトを Sprite のスクリーン座標モードで回します。
-	/// 矢印の形はテクスチャ側で用意する前提です。
+	/// ミニマップの自機マーカー。三角形スプライトで、常に中心・上向きに置きます。
 	/// </summary>
-	std::array<std::unique_ptr<EwanEngine::Sprite>, 8> edgeMarkers_;
-	std::array<float, 8> edgeAngles_{};
-	int edgeMarkerCount_ = 0;
+	/// <remarks>
+	/// 向きを固定しているので回しません。回すのはまわりの相手のほうです。
+	/// </remarks>
+	std::unique_ptr<EwanEngine::Sprite> minimapSelf_;
+
+	/// <summary>このフレームにミニマップへ出した相手の数。デバッグ表示用</summary>
+	int minimapMarkerCount_ = 0;
 
 	/// <summary>
 	/// 数字シートから切り出す1文字ぶんのスプライト。全表示ぶんを1つのプールで使い回します。
@@ -176,9 +197,4 @@ private:
 	static constexpr const char* kTextureDirectory = "resources/BattleHud/";
 	/// <summary>調整した位置の保存先。無ければコードの既定値で動きます</summary>
 	static constexpr const char* kLayoutPath = "resources/BattleHud/layout.json";
-
-	/// <summary>
-	/// 画面外マーカーのテクスチャ。矢印の絵を用意したらここを差し替えるだけで済みます。
-	/// </summary>
-	static constexpr const char* kEdgeMarkerTexturePath = "resources/white1x1.png";
 };

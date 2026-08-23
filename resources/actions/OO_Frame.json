@@ -43,7 +43,7 @@
       "advance": {
         "speed": 0.85,
         "frames": 70,
-        "maxRange": 35.0,
+        "maxRange": 70.0,
         "stopDistance": 3.0,
         "clip": "MeleeRush"
       },

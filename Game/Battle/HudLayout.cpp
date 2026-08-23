@@ -124,8 +124,13 @@ bool HudLayout::Load(HudLayout& out, const std::string& filePath) {
 	ReadFloat(root, "lockTargetSize", out.lockTargetSize);
 	ReadFloat(root, "lockSubSize", out.lockSubSize);
 	ReadVector2(root, "lockMarkerOffset", out.lockMarkerOffset);
-	ReadFloat(root, "edgeMarkerSize", out.edgeMarkerSize);
-	ReadFloat(root, "edgeInset", out.edgeInset);
+	ReadRect(root, "minimap", out.minimap);
+	ReadFloat(root, "minimapRange", out.minimapRange);
+	ReadFloat(root, "minimapInset", out.minimapInset);
+	ReadFloat(root, "minimapSelfSize", out.minimapSelfSize);
+	ReadFloat(root, "minimapEnemySize", out.minimapEnemySize);
+	ReadBool(root, "minimapClampOutside", out.minimapClampOutside);
+	ReadBool(root, "minimapUseCameraYaw", out.minimapUseCameraYaw);
 
 	ReadRect(root, "hpConsole", out.hpConsole);
 	ReadRect(root, "boostConsole", out.boostConsole);
@@ -180,8 +185,13 @@ bool HudLayout::Save(const HudLayout& layout, const std::string& filePath) {
 	root["lockTargetSize"] = layout.lockTargetSize;
 	root["lockSubSize"] = layout.lockSubSize;
 	root["lockMarkerOffset"] = WriteVector2(layout.lockMarkerOffset);
-	root["edgeMarkerSize"] = layout.edgeMarkerSize;
-	root["edgeInset"] = layout.edgeInset;
+	root["minimap"] = WriteRect(layout.minimap);
+	root["minimapRange"] = layout.minimapRange;
+	root["minimapInset"] = layout.minimapInset;
+	root["minimapSelfSize"] = layout.minimapSelfSize;
+	root["minimapEnemySize"] = layout.minimapEnemySize;
+	root["minimapClampOutside"] = layout.minimapClampOutside;
+	root["minimapUseCameraYaw"] = layout.minimapUseCameraYaw;
 
 	root["hpConsole"] = WriteRect(layout.hpConsole);
 	root["boostConsole"] = WriteRect(layout.boostConsole);
@@ -255,8 +265,20 @@ void HudLayout::DrawImGui() {
 		ImGui::DragFloat("Target Size", &lockTargetSize, 1.0f, 8.0f, 800.0f);
 		ImGui::DragFloat("Sub Size", &lockSubSize, 1.0f, 8.0f, 800.0f);
 		ImGui::DragFloat2("Marker Offset", &lockMarkerOffset.x, 0.5f);
-		ImGui::DragFloat("Edge Marker Size", &edgeMarkerSize, 1.0f, 8.0f, 400.0f);
-		ImGui::DragFloat("Edge Inset", &edgeInset, 1.0f, 0.0f, 500.0f);
+		ImGui::TreePop();
+	}
+
+	if (ImGui::TreeNode("Minimap")) {
+		editRect("Frame", minimap);
+		ImGui::SeparatorText("Radar");
+		ImGui::DragFloat("Range (world)", &minimapRange, 1.0f, 10.0f, 5000.0f);
+		ImGui::DragFloat("Inset", &minimapInset, 0.5f, 0.0f, 200.0f);
+		ImGui::DragFloat("Self Size", &minimapSelfSize, 0.5f, 2.0f, 200.0f);
+		ImGui::DragFloat("Enemy Size", &minimapEnemySize, 0.5f, 2.0f, 200.0f);
+		ImGui::Checkbox("Clamp Outside To Rim", &minimapClampOutside);
+		ImGui::Checkbox("Rotate By Camera", &minimapUseCameraYaw);
+		ImGui::SameLine();
+		ImGui::TextDisabled("(off = machine facing)");
 		ImGui::TreePop();
 	}
 
