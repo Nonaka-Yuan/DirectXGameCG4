@@ -1,0 +1,40 @@
+{
+  "texture": "resources/thrusterParticle.png",
+  "nozzles": [
+    {
+      "offset": [0.45, 1.12, -0.5],
+      "mirror": true,
+      "scale": 1.0
+    }
+  ],
+  "jet": {
+    "direction": [-0.04, -1.0, -1.0],
+    "speed": 0.22,
+    "spread": 0.23,
+    "radius": 0.12
+  },
+  "emit": {
+    "count": 56,
+    "frequency": 0.001,
+    "stepBurst": 24
+  },
+  "particle": {
+    "lifeTime": [0.12, 0.26],
+    "scale": [0.7, 1.2],
+    "scalePerFrame": 0.9
+  },
+  "color": {
+    "startMin": [0.55, 0.75, 1.0],
+    "startMax": [1.0, 1.0, 1.0],
+    "end": [0.15, 0.3, 0.9],
+    "endRate": 0.12
+  },
+  "intensity": {
+    "rise": 1.0,
+    "boostDash": 1.6,
+    "step": 1.0,
+    "action": 0.8,
+    "ground": 0.0,
+    "fall": 0.0
+  }
+}

@@ -68,6 +68,7 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	assert(controller);
 
 	controller_ = controller;
+	modelName_ = modelName;
 
 	// 1体につき1インスタンス。共有するとアニメーション時刻まで共有されてしまう
 	model_ = Model::CreateFromGLTF(modelName);

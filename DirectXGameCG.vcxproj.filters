@@ -171,6 +171,9 @@
     <ClCompile Include="Game\Effect\ThrusterEffect.cpp">
       <Filter>Game\Effect</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Effect\ThrusterTable.cpp">
+      <Filter>Game\Effect</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Battle\LockOnSystem.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -372,6 +375,9 @@
       <Filter>Game\Camera</Filter>
     </ClInclude>
     <ClInclude Include="Game\Effect\ThrusterEffect.h">
+      <Filter>Game\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Effect\ThrusterTable.h">
       <Filter>Game\Effect</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\LockOnSystem.h">

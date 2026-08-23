@@ -76,6 +76,11 @@ public:
 	/// </remarks>
 	void Revive();
 
+	/// <summary>
+	/// この機体のモデル名。技表・AI表・噴射の設定を引くキーです。
+	/// </summary>
+	const std::string& GetModelName() const { return modelName_; }
+
 	/// <summary>マテリアル設定などのためにモデルを取り出します。</summary>
 	EwanEngine::Model* GetModel() { return model_.get(); }
 
@@ -214,6 +219,9 @@ private:
 #endif
 	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>
 	std::string currentWeapon_;
+
+	/// <summary>この機体のモデル名。各種テーブルを引くキーとして持っておく</summary>
+	std::string modelName_;
 
 	/// <summary>アニメーションを読むファイル。PlayAnimation へ毎フレーム渡す</summary>
 	std::string animationDirectory_;

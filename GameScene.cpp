@@ -88,13 +88,11 @@ void GameScene::Initialize() {
 	}
 
 	// バーニアの噴射。機体1機につき1つ作って差す。
-	// 敵にも同じものを付けているので、AIが飛び始めればそのまま噴きます
+	// 設定は機体名で引くので、敵が別の機体になってもここは変えなくて済む
 	{
-		uint32_t thrusterTexture = TextureManager::GetInstance()->Load("resources/circle.png");
-
-		auto attach = [this, thrusterTexture](Character* character) {
+		auto attach = [this](Character* character) {
 			auto effect = std::make_unique<ThrusterEffect>();
-			effect->Initialize(&thrusterParameters_, thrusterTexture);
+			effect->Initialize(character->GetModelName());
 			character->SetThrusterEffect(effect.get());
 			thrusters_.push_back(std::move(effect));
 		};
@@ -363,8 +361,8 @@ void GameScene::Update() {
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
 
-		// バーニアの噴射。調整値は全機で共有している
-		thrusterParameters_.DrawImGui();
+		// バーニアの噴射。読み込み済みの機体ごとに並ぶ
+		ThrusterTable::DrawImGui();
 
 		// 機体同士の押し合い。重なりを許すとロック方向が反転してカメラが暴れる
 		if (ImGui::CollapsingHeader("Body Collision")) {

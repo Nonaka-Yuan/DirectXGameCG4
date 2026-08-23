@@ -72,6 +72,7 @@ Game/
     FollowCamera.*      追従カメラ
   Effect/
     ThrusterEffect.*    バーニアの噴射（GPUParticle。機体1機につき1つ）
+    ThrusterTable.*     機体名 → 噴射の設定（resources/effects/<機体名>.json）
 ```
 
 ### 2軸の接続点
@@ -112,7 +113,7 @@ locomotion_.Update(action_.FilterCommand(...)) 移動の解決
 | ロックオン距離・スコア | `Lock On` |
 | カメラの距離・追従・ロック時の寄せ | `Follow Camera` |
 | 機体同士の押し合い | `Body Collision` |
-| バーニアの噴射 | `Thruster`。全機で共有 |
+| バーニアの噴射 | `Thruster` → 機体ごと。**Save で resources/effects/<機体名>.json に保存できます** |
 | HUDの位置・大きさ・数字の切り出し | `HUD Layout`。**Save Layout で resources/BattleHud/layout.json に保存できます** |
 
 **敵の強さは個体性能ではなくトークン数で調整してください。** 個体を強くする方向に逃げると、
@@ -236,10 +237,25 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 `Game/Effect/ThrusterEffect.{h,cpp}`。**見た目だけのクラス**で、移動層の状態を読むだけです。
 **エフェクトの都合で `Locomotion` に状態を足さないでください**（アニメーションと同じ扱いです）。
 
+**設定は機体ごとに `resources/effects/<機体名>.json` から読みます**（`ThrusterTable`）。
+技表・AI表と同じ `Acquire` の形で、**同じ機体なら全個体で1つを共有**します。
+機体を増やしてもJSONを置くだけで、コードは変わりません。
+
+| | 技表 | AI表 | 噴射 |
+|---|---|---|---|
+| 置き場所 | `resources/actions/<機体名>.json` | `resources/ai/<機体名>.json` | `resources/effects/<機体名>.json` |
+| 反映 | 再起動 | 再起動 | **実行中に触って `Save` できる** |
+
+噴射だけ実行中に書き戻せるのは、**見ながら詰めるものだから**です（HUDのレイアウトと同じ）。
+`ThrusterTable::Acquire` が**書き換え可能な参照**を返すのはそのためで、
+**触ると同じ機体の全個体に効きます**。
+
 - **`GPUParticle` は1インスタンスにつきエミッターが1つ**なので、
-  **ノズルの数だけインスタンス**を持ちます（バックパックの左右で2つ）。
+  **ノズルの数だけインスタンス**を持ちます。
   さらに**機体1機につき1つ**の `ThrusterEffect` を `GameScene` が持ちます。敵にも同じものを付けてあります
-- 調整値（`ThrusterParameters`）だけは**全機で共有**します。1機だけ設定が違う状態を作らないためです
+- **ノズルはJSONで何基でも置けます**（`nozzles`）。`mirror` を立てるとXを反転した対を自動で作るので、
+  左右対称なバックパックは1基書けば済みます。`scale` でノズルごとに強弱を付けられます
+- 上限は `ThrusterEffect::kMaxEmitters`（16）。増やすとディスパッチも増えるための歯止めです
 - 位置は **`body`（胸）ボーンからのオフセット**です。リグにバーニアのボーンが無いので代用しています。
   **ボーンの空間ではなく「ボーンの位置」だけを使い、向きは機体のヨーで回しています。**
   胸は上半身の追従で捻れるので、その空間に置くとノズルまで振られます。

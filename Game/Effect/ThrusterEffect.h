@@ -1,8 +1,9 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Game/Character/Locomotion.h"
-#include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 /// <summary>
 /// バーニアの噴射エフェクト（機体1機ぶん）。
@@ -13,26 +14,52 @@
 /// Locomotion に状態を足さないでください。**
 ///
 /// GPUParticle は **1インスタンスにつきエミッターが1つ**なので、
-/// ノズルの数だけインスタンスを持ちます（バックパックの左右で2つ）。
-/// 機体ごとに1つ作る前提なので、敵に付けるときは `GameScene` で機体ぶん生やすだけです。
+/// ノズルの数だけインスタンスを持ちます。
 ///
-/// 調整値は `ThrusterParameters` に切り出して**全機で共有**します。
-/// 1機だけ設定が違う、という状態を作れないようにするためです。
+/// 調整値は**機体ごと**に `resources/effects/&lt;機体名&gt;.json` から読みます
+/// （`ThrusterTable`）。技表・AI表と同じ形で、同じ機体なら全個体で1つを共有します。
 /// </remarks>
 
-/// <summary>噴射の調整値。全機で共有します。</summary>
-struct ThrusterParameters {
-	// --- ノズルの位置 ---
+/// <summary>ノズル1基ぶんの置き場所</summary>
+struct ThrusterNozzle {
+	/// <summary>基準ボーンから見た位置（x:右 y:上 z:前）</summary>
+	MyMath::Vector3 offset{ 0.45f, 1.12f, -0.50f };
+
 	/// <summary>
-	/// `body` ボーンから見たノズルの位置（x:右 y:上 z:前）。
+	/// Xを反転したもう1基を対で作るか。
 	/// </summary>
 	/// <remarks>
-	/// **左のノズルはxを反転して置きます。** バックパックは左右対称なので、
-	/// 片側だけ動かせば両方そろうほうが詰めやすいためです。
-	/// リグにバーニアのボーンが無いので、胸（`body`）からのオフセットで代用しています。
-	/// ボーンを足したら、ここは 0 に近づいて `ThrusterEffect` の参照ボーン名だけ変わります。
+	/// バックパックのように左右対称な位置は、片方だけ書いて対にするほうが詰めやすいです。
+	/// 中央に1基だけ置きたいときは false にしてください。
 	/// </remarks>
-	MyMath::Vector3 nozzleOffset{ 0.45f, 1.120f, -0.50f };
+	bool mirror = true;
+
+	/// <summary>このノズルだけ噴射を強める／弱める倍率</summary>
+	float scale = 1.0f;
+};
+
+/// <summary>
+/// 噴射の調整値。機体1種類につき1つです。
+/// </summary>
+struct ThrusterParameters {
+	/// <summary>
+	/// 噴射の絵。
+	/// </summary>
+	/// <remarks>
+	/// **黒背景の白いぼかし円**を想定しています。`Particle2D.PS.hlsl` が輝度から
+	/// アルファを作るので、アルファチャンネルは要りません（黒が透明になります）。
+	/// 色は付けずに白で作ってください。色はこの構造体の側で乗せます。
+	/// </remarks>
+	std::string texturePath = "resources/thrusterParticle.png";
+
+	/// <summary>
+	/// ノズルの一覧。
+	/// </summary>
+	/// <remarks>
+	/// **機体ごとに数が違う前提です**（バックパックだけの機体、脚部にも持つ機体…）。
+	/// 1基につき GPUParticle が1つ増えるので、増やしすぎるとディスパッチも増えます。
+	/// </remarks>
+	std::vector<ThrusterNozzle> nozzles{ ThrusterNozzle{} };
 
 	// --- 噴き方 ---
 	/// <summary>機体から見た噴射の向き（正規化しなくてよい。x:右 y:上 z:前）</summary>
@@ -80,6 +107,15 @@ struct ThrusterParameters {
 	float intensityGround = 0.0f;
 	float intensityFall = 0.0f;
 
+	/// <summary>実際に必要なエミッターの数（mirror は2基ぶん）。</summary>
+	int CountEmitters() const;
+
+	/// <summary>JSONから読み込みます。ファイルが無ければ false（既定値のまま）。</summary>
+	static bool Load(ThrusterParameters& out, const std::string& filePath);
+
+	/// <summary>今の値をJSONへ書き出します。</summary>
+	static bool Save(const ThrusterParameters& parameters, const std::string& filePath);
+
 	/// <summary>ImGuiに調整UIを出します。</summary>
 	void DrawImGui();
 };
@@ -109,8 +145,16 @@ public:
 		bool isActionHovering = false;
 	};
 
-	/// <param name="parameters">全機で共有する調整値。実体の寿命はこのクラスより長いこと</param>
-	void Initialize(const ThrusterParameters* parameters, uint32_t textureHandle);
+	/// <summary>
+	/// 機体名から設定を引いて初期化します。
+	/// </summary>
+	/// <param name="modelName">`resources/effects/&lt;機体名&gt;.json` を読みます</param>
+	/// <remarks>
+	/// 設定は `ThrusterTable` が機体名でキャッシュしているので、同じ機体が何体いても
+	/// 読み込みは1回です。**個体ごとに設定を変えられないのは意図です**
+	/// （同じ機体なのに1体だけ噴き方が違う、を作れないようにするため）。
+	/// </remarks>
+	void Initialize(const std::string& modelName);
 
 	/// <summary>噴射するかを決めて、エミッターへ流し込みます。</summary>
 	void Emit(const EmitContext& context);
@@ -128,28 +172,35 @@ public:
 	void Draw(const EwanEngine::Camera& camera);
 
 private:
-	/// <summary>ノズル1つ分の設定をエミッターへ書き込みます。</summary>
+	/// <summary>
+	/// ノズルの数とテクスチャを設定に合わせ直します。
+	/// </summary>
+	/// <remarks>
+	/// ImGuiでノズルを増減できるようにしてあるので、毎フレーム見比べて追従します。
+	/// 変化が無いフレームは何もしません。
+	/// </remarks>
+	void SyncEmitters();
+
+	/// <summary>ノズル1基ぶんの設定をエミッターへ書き込みます。</summary>
 	void ApplyNozzle(EwanEngine::GPUParticle& particle, const EmitContext& context,
-		float sideSign, float intensity);
+		const ThrusterNozzle& nozzle, float sideSign, float intensity);
 
 	/// <summary>状態から噴射の強さを引きます。0なら焚きません。</summary>
 	float GetIntensity(const EmitContext& context) const;
 
-	const ThrusterParameters* parameters_ = nullptr;
+	/// <summary>機体名で引いた設定。実体は ThrusterTable が持ちます</summary>
+	ThrusterParameters* parameters_ = nullptr;
 
-	/// <summary>左右のノズル。GPUParticleは1つにつきエミッターが1つなので分けています</summary>
-	std::array<std::unique_ptr<EwanEngine::GPUParticle>, 2> nozzles_;
+	/// <summary>ノズルぶんのエミッター。GPUParticleは1つにつきエミッターが1つ</summary>
+	std::vector<std::unique_ptr<EwanEngine::GPUParticle>> emitters_;
 
-	/// <summary>1ノズルが同時に抱えられる粒の数。寿命が短いのでこれで足ります</summary>
-	static constexpr uint32_t kMaxParticlesPerNozzle = 256;
+	/// <summary>今読み込んであるテクスチャ。設定で差し替えられたら読み直す</summary>
+	std::string loadedTexturePath_;
+	uint32_t textureHandle_ = 0;
 
-	/// <summary>
-	/// 噴射の絵。
-	/// </summary>
-	/// <remarks>
-	/// **黒背景の白いぼかし円**を想定しています。`Particle2D.PS.hlsl` が輝度から
-	/// アルファを作るので、アルファチャンネルは要りません（黒が透明になります）。
-	/// 色は付けずに白で作ってください。色は `ThrusterParameters` 側で乗せます。
-	/// </remarks>
-	static constexpr const char* kTexturePath = "resources/circle.png";
+	/// <summary>1ノズルが同時に抱えられる粒の数</summary>
+	static constexpr uint32_t kMaxParticlesPerNozzle = 512;
+
+	/// <summary>ノズルの数の上限。増やしすぎてディスパッチが膨らむのを止める歯止め</summary>
+	static constexpr int kMaxEmitters = 16;
 };
