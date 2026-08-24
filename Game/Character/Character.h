@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include "Game/Action/ActionSystem.h"
+#include "Game/Effect/ExplosionEffect.h"
 #include "Game/Effect/SparkEffect.h"
 #include "Game/Effect/ThrusterEffect.h"
 #include "Game/Battle/HitInfo.h"
@@ -118,6 +119,23 @@ public:
 	void SetSparkEffect(SparkEffect* spark) { spark_ = spark; }
 
 	/// <summary>
+	/// 撃破の爆発を出す先を差します。差されていなければ爆発しません（見た目だけ）。
+	/// </summary>
+	/// <remarks>
+	/// **全機で1つを共有します。** 火花と同じく、起きる場所がそのつど違うだけで持ち主はいません。
+	/// </remarks>
+	void SetExplosionEffect(ExplosionEffect* explosion) { explosion_ = explosion; }
+
+	/// <summary>
+	/// 描画してよいか。撃破の爆発と同時に false になります。
+	/// </summary>
+	/// <remarks>
+	/// 当たり判定やロック候補から外すのは `IsHittable` / `IsDefeated` の担当で、
+	/// これは**絵を出すかどうかだけ**です。両者を混ぜないでください。
+	/// </remarks>
+	bool IsVisible() const { return isVisible_; }
+
+	/// <summary>
 	/// 格闘の判定対象の一覧を設定します。設定しない機体の格闘は当たりません。
 	/// </summary>
 	/// <remarks>
@@ -222,6 +240,12 @@ private:
 
 	/// <summary>被弾の火花。差されていなければ出ない（見た目だけ）</summary>
 	SparkEffect* spark_ = nullptr;
+
+	/// <summary>撃破の爆発。差されていなければ爆発しない（見た目だけ）</summary>
+	ExplosionEffect* explosion_ = nullptr;
+
+	/// <summary>絵を出すか。撃破の爆発と同時に false になる</summary>
+	bool isVisible_ = true;
 	const std::vector<IHittable*>* meleeTargets_ = nullptr;
 	const Character* aimTarget_ = nullptr;
 	bool isRedLock_ = false;

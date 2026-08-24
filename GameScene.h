@@ -9,6 +9,7 @@
 #include "Game/Battle/LockOnSystem.h"
 #include "Game/Camera/FollowCamera.h"
 #include "Game/Effect/ThrusterEffect.h"
+#include "Game/Effect/ExplosionEffect.h"
 #include "Game/Effect/SparkEffect.h"
 #include "Game/Effect/ThrusterTable.h"
 #include "Game/AI/AIController.h"
@@ -118,6 +119,25 @@ private:
 	/// 起きる場所がそのつど違うだけで持ち主はいないので、機体ごとに分ける意味がありません。
 	/// </remarks>
 	SparkEffect sparks_;
+
+	/// <summary>
+	/// 撃破の爆発。**全機で1つ**を共有します。
+	/// </summary>
+	/// <remarks>
+	/// 火花と同じで、起きる場所がそのつど違うだけで持ち主はいません。
+	/// 大きさだけは機体ごと（`MachineSpec::explosionScale`）です。
+	/// </remarks>
+	ExplosionEffect explosions_;
+
+	// --- 爆発の見た目を詰めるための一時的な調整値 -------------------------
+	// TEMP: 調整が終わったらここと GameScene.cpp の "Explosion Test" ブロックを消してください。
+	//
+	/// <summary>自機からカメラ側へどれだけ手前に出すか（＝自機の少し後ろ）</summary>
+	float explosionTestBack_ = 6.0f;
+	/// <summary>自機の中心からの高さのずらし</summary>
+	float explosionTestHeight_ = 0.0f;
+	/// <summary>発生させる大きさ。機体の explosionScale とは無関係にここで決める</summary>
+	float explosionTestScale_ = 1.0f;
 
 	/// <summary>機体同士の押し合いの調整値。`Battle Debug → Body Collision`</summary>
 	BodyCollisionParameters bodyCollision_;

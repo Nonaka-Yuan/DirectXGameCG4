@@ -51,6 +51,7 @@ namespace {
 		ReadTo(root, "modelOffsetY", spec.modelOffsetY);
 		ReadTo(root, "modelYawOffset", spec.modelYawOffset);
 		ReadTo(root, "maxHp", spec.maxHp);
+		ReadTo(root, "explosionScale", spec.explosionScale);
 		ReadTo(root, "faceAimWhileActing", spec.faceAimWhileActing);
 		ReadTo(root, "thrusterJoint", spec.thrusterJoint);
 	}

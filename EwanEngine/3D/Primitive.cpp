@@ -38,6 +38,19 @@ namespace EwanEngine {
 		InitializeCommon(textureHandle);
 	}
 
+	std::unique_ptr<Primitive> Primitive::CreateSphere(const SphereDesc& desc, uint32_t textureHandle) {
+		auto primitive = std::make_unique<Primitive>();
+		primitive->Initialize(desc, textureHandle);
+		return primitive;
+	}
+
+	// 球形状として初期化処理を行います
+	void Primitive::Initialize(const SphereDesc& desc, uint32_t textureHandle) {
+		shapeType_ = ShapeType::kSphere;
+		sphereDesc_ = desc;
+		InitializeCommon(textureHandle);
+	}
+
 	// 各形状に共通する初期化プロセスのまとめ
 	void Primitive::InitializeCommon(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
@@ -63,7 +76,71 @@ namespace EwanEngine {
 		case ShapeType::kCylinder:
 			GenerateCylinderMesh();
 			break;
+		case ShapeType::kSphere:
+			GenerateSphereMesh();
+			break;
 		}
+	}
+
+	// 球形状用のメッシュを計算し、配列に展開
+	void Primitive::GenerateSphereMesh() {
+		vertices_.clear();
+		indices_.clear();
+
+		const uint32_t segments = (std::max)(3u, sphereDesc_.segments);  // 経度方向
+		const uint32_t rings = (std::max)(2u, sphereDesc_.rings);        // 緯度方向
+		const float radius = sphereDesc_.radius;
+		const float pi = std::numbers::pi_v<float>;
+
+		vertices_.reserve(static_cast<size_t>(segments + 1) * (rings + 1));
+
+		// 極を含めて緯度を rings 段に割る。極の行も頂点を並べておくと、
+		// UVが経度ごとに違う値を持てるので、極の周りでテクスチャが捻れない
+		for (uint32_t y = 0; y <= rings; ++y) {
+			float v = static_cast<float>(y) / static_cast<float>(rings);
+			float polar = v * pi;              // 0（上の極）〜π（下の極）
+			float sinPolar = std::sin(polar);
+			float cosPolar = std::cos(polar);
+
+			for (uint32_t x = 0; x <= segments; ++x) {
+				float u = static_cast<float>(x) / static_cast<float>(segments);
+				float azimuth = u * pi * 2.0f;
+
+				VertexData vertex{};
+				vertex.position = {
+					radius * sinPolar * std::cos(azimuth),
+					radius * cosPolar,
+					radius * sinPolar * std::sin(azimuth),
+					1.0f
+				};
+				// U:経度（1周で0→1） V:上の極(0)〜下の極(1)
+				vertex.texcoord = { u, v };
+				vertices_.push_back(vertex);
+			}
+		}
+
+		const uint32_t stride = segments + 1;
+		for (uint32_t y = 0; y < rings; ++y) {
+			for (uint32_t x = 0; x < segments; ++x) {
+				uint32_t topLeft = y * stride + x;
+				uint32_t topRight = topLeft + 1;
+				uint32_t bottomLeft = (y + 1) * stride + x;
+				uint32_t bottomRight = bottomLeft + 1;
+
+				// 極の行は片側が潰れて面積0の三角形になるが、
+				// 分岐して省くほどの数ではないのでそのまま積む
+				indices_.push_back(topLeft);
+				indices_.push_back(bottomLeft);
+				indices_.push_back(topRight);
+
+				indices_.push_back(topRight);
+				indices_.push_back(bottomLeft);
+				indices_.push_back(bottomRight);
+			}
+		}
+
+		vertexCount_ = static_cast<uint32_t>(vertices_.size());
+		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
 	// リング形状用のメッシュを計算し、配列に展開

@@ -220,6 +220,12 @@ void Character::UpdateThruster() {
 }
 
 void Character::Draw(const Camera& camera) {
+	// 撃破の爆発と同時に消える。当たり判定やロック候補から外すのは別の担当なので、
+	// ここで見ているのは「絵を出すか」だけ
+	if (!isVisible_) {
+		return;
+	}
+
 	if (model_) {
 		model_->Draw(worldTransform_, camera);
 	}
@@ -249,6 +255,8 @@ Vector3 Character::GetWorldPosition() const {
 void Character::Revive() {
 	status_.Initialize();
 	locomotion_.Revive();
+	// 爆発で消していた絵を戻す。ここを忘れると復帰しても姿が見えません
+	isVisible_ = true;
 }
 
 bool Character::IsHittable() const {
@@ -288,6 +296,20 @@ void Character::ApplyHit(const HitInfo& hit) {
 		result.causedDown ? HitReaction::Down : HitReaction::Stagger,
 		hit.direction,
 		result.causedDefeat);
+
+	// 撃破の爆発。**攻撃の種類を問いません**（弾も格闘もここへ合流するため、
+	// 火花と同じく武装を増やしても書き足す場所はありません）。
+	//
+	// 中心は GetCenterPosition。centerHeight と floatHeight がすでに効いているので、
+	// 浮いている機体は空中で、地上機は胸の高さで爆発します
+	if (result.causedDefeat) {
+		if (explosion_) {
+			explosion_->Spawn(GetCenterPosition(), spec_->explosionScale);
+		}
+		// 爆発と同時に機体を消します。閃光に隠れるのでパッと消えても不自然になりません。
+		// 当たり判定とロック候補は Status/Locomotion 側が既に外しているので、ここは絵だけ
+		isVisible_ = false;
+	}
 }
 
 void Character::CollectWeaponNames(const ActionTable& table) {

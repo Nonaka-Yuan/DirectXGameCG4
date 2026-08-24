@@ -46,6 +46,7 @@ namespace EwanEngine {
 		enum class ShapeType {
 			kRing,     /// <summary>リング（円環）形状</summary>
 			kCylinder, /// <summary>シリンダー（円柱）形状</summary>
+			kSphere,   /// <summary>球（爆発の膨張など）</summary>
 		};
 
 		/// <summary>
@@ -78,6 +79,24 @@ namespace EwanEngine {
 		};
 
 		/// <summary>
+		/// 球形状の生成に必要なパラメータ構造体。
+		/// </summary>
+		/// <remarks>
+		/// UVは緯度経度です。**U が経度（1周で0→1）、V が上の極(0)〜下の極(1)**。
+		/// 極では横方向が一点に潰れるので、V=0 と V=1 の付近に細かい模様を置かないでください
+		/// （地球儀の北極・南極でメルカトル図法が破綻するのと同じことが起きます）。
+		///
+		/// 加算合成・カリング無し・深度書き込み無しで描くと、表と裏が同じだけ重なるので
+		/// **明るさが均一になり、テクスチャが無地だと平らな円と区別がつきません。**
+		/// 球に見せるための立体感は、テクスチャの緯度経度方向の模様が担います。
+		/// </remarks>
+		struct SphereDesc {
+			float radius = 1.0f;        /// <summary>半径</summary>
+			uint32_t segments = 24;     /// <summary>経度方向の分割数</summary>
+			uint32_t rings = 12;        /// <summary>緯度方向の分割数（極から極まで）</summary>
+		};
+
+		/// <summary>
 		/// リング形状のPrimitiveインスタンスを生成します。
 		/// </summary>
 		/// <param name="desc">リングの形状設定パラメータ</param>
@@ -94,6 +113,13 @@ namespace EwanEngine {
 		static std::unique_ptr<Primitive> CreateCylinder(const CylinderDesc& desc, uint32_t textureHandle);
 
 		/// <summary>
+		/// 球形状の Primitive インスタンスを生成します。
+		/// </summary>
+		/// <param name="desc">球の形状設定パラメータ</param>
+		/// <param name="textureHandle">適用するテクスチャのハンドル</param>
+		static std::unique_ptr<Primitive> CreateSphere(const SphereDesc& desc, uint32_t textureHandle);
+
+		/// <summary>
 		/// リング形状として初期化処理を行います。
 		/// </summary>
 		/// <param name="desc">リングの形状設定パラメータ</param>
@@ -106,6 +132,9 @@ namespace EwanEngine {
 		/// <param name="desc">シリンダーの形状設定パラメータ</param>
 		/// <param name="textureHandle">適用するテクスチャのハンドル</param>
 		void Initialize(const CylinderDesc& desc, uint32_t textureHandle);
+
+		/// <summary>球形状として初期化処理を行います。</summary>
+		void Initialize(const SphereDesc& desc, uint32_t textureHandle);
 
 		/// <summary>
 		/// 毎フレームの更新処理を行います。
@@ -271,6 +300,9 @@ namespace EwanEngine {
 		/// </summary>
 		void GenerateCylinderMesh();
 
+		/// <summary>球形状用のメッシュを生成します。</summary>
+		void GenerateSphereMesh();
+
 		/// <summary>
 		/// 頂点バッファリソースを作成し、頂点データをGPUへ転送（コピ―）します。
 		/// </summary>
@@ -330,6 +362,7 @@ namespace EwanEngine {
 		ShapeType shapeType_ = ShapeType::kRing;
 		RingDesc ringDesc_;
 		CylinderDesc cylinderDesc_;
+		SphereDesc sphereDesc_;
 
 		uint32_t textureHandle_ = 0;
 

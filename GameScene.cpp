@@ -143,6 +143,14 @@ void GameScene::Initialize() {
 		enemy->SetSparkEffect(&sparks_);
 	}
 
+	// 撃破の爆発。火花と同じく全機で1つを共有する。
+	// 大きさだけは機体ごと（MachineSpec::explosionScale）なので、ここでは差すだけ
+	explosions_.Initialize();
+	player_->SetExplosionEffect(&explosions_);
+	for (auto& enemy : enemies_) {
+		enemy->SetExplosionEffect(&explosions_);
+	}
+
 	// ロックオンとHUD
 	lockOn_.Initialize(player_.get());
 	RefreshTargets();
@@ -453,6 +461,44 @@ void GameScene::Update() {
 		// バーニアの噴射。読み込み済みの機体ごとに並ぶ
 		ThrusterTable::DrawImGui();
 		sparks_.DrawImGui();
+		explosions_.DrawImGui();
+
+		// --- 爆発の見た目を詰めるための一時的な発生ボタン ---------------------
+		//
+		// TEMP: 調整が終わったらこのブロックごと消してください。
+		//       ゲームの挙動には一切関わりません（Spawn を叩くだけ）。
+		//
+		// 位置は**カメラ基準**です。自機の向きを基準にすると、自機が振り向いた瞬間に
+		// 爆発が画面外へ回り込んで見失います。カメラ基準なら常に画面の同じ場所に出ます。
+		{
+			ImGui::SeparatorText("Explosion Test (temporary)");
+
+			if (ImGui::Button("Spawn Explosion")) {
+				// カメラの向きの逆＝「自機の手前（カメラ側）」。
+				// 自機の向きを基準にすると、自機が振り向いた瞬間に爆発が回り込んで見失う
+				float yaw = followCamera_.GetYaw();
+				Vector3 forward = { std::sin(yaw), 0.0f, std::cos(yaw) };
+
+				Vector3 position = player_->GetCenterPosition();
+				position -= forward * explosionTestBack_;
+				position.y += explosionTestHeight_;
+
+				explosions_.Spawn(position, explosionTestScale_);
+			}
+			// **DragFloat3 は使いません。** このImGuiウィンドウは画面幅より広く、右側が
+			// 画面外へはみ出しているので、3つ並べると3つ目が見えなくなります。
+			// 1フィールドずつなら幅に依存せず必ず見えます。
+			ImGui::TextDisabled("behind the player, toward the camera");
+
+			// このImGuiウィンドウは画面幅より広く、右側が画面外へはみ出しています。
+			// ImGui はラベルを項目の**右**に描くので、既定の幅のままだとラベルが読めません。
+			// 幅を狭めてラベルを画面内へ引き戻します
+			ImGui::PushItemWidth(150.0f);
+			ImGui::DragFloat("Back Distance", &explosionTestBack_, 0.1f, -40.0f, 40.0f);
+			ImGui::DragFloat("Height", &explosionTestHeight_, 0.1f, -20.0f, 40.0f);
+			ImGui::DragFloat("Scale", &explosionTestScale_, 0.01f, 0.05f, 4.0f);
+			ImGui::PopItemWidth();
+		}
 
 		// 機体同士の押し合い。重なりを許すとロック方向が反転してカメラが暴れる
 		if (ImGui::CollapsingHeader("Body Collision")) {
@@ -577,6 +623,8 @@ void GameScene::Update() {
 
 	// 火花は当たったフレームに積まれるので、弾と機体を動かした後に進める
 	sparks_.Update();
+	// 爆発は時間差で出るものを持つので、撃破されたフレームの後も進め続ける必要がある
+	explosions_.Update();
 
 	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
 	bullets_.Update();
@@ -666,6 +714,7 @@ void GameScene::Draw() {
 	}
 	bullets_.DrawBeams(camera_);
 	sparks_.Draw(camera_);
+	explosions_.Draw(camera_);
 
 	Sprite::PreDraw();
 	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。

@@ -755,6 +755,129 @@ namespace {
 		return CompressAndSave(image, DXGI_FORMAT_BC7_UNORM_SRGB, (directory + L"fieldLimit.dds").c_str());
 	}
 
+	// ============================================================ 爆発のテクスチャ
+	//
+	// `Primitive` のリングに貼るので、**描くのは「円」ではなく「帯」**です。
+	//     U = 円周方向（1周で 0→1）
+	//     V = 0 が外周、1 が内周
+	// ExplosionEffect は内径0でリングを作るので、V=1 が中心の一点に集まります。
+	// つまり **帯の下端が中心、上端が外周** の放射プロファイルになります。
+	// 円の絵を描くと円周方向に引き伸ばされて、渦のように見えます。
+	//
+	// 加算合成で `Particle2D.PS` が輝度からアルファを作るので、**黒＝透明**です。
+	// アルファチャンネルは要りません。
+
+	constexpr int kExplosionTextureWidth = 256;   // U（円周方向）
+	constexpr int kExplosionTextureHeight = 128;  // V（外周→中心）
+
+	/// 火球。中心が白熱して外へ向かって橙→暗赤へ落ち、縁がちぎれる。
+	Vec3 FireballLinear(double u, double v) {
+		// v=1 が中心なので、中心からの距離は 1-v
+		double radius = 1.0 - v;
+
+		// --- 縁のちぎれ ---
+		// 真円のまま減衰させると、綺麗すぎて「膨らむ球」にしか見えません。
+		// 円周方向のノイズで外周を凸凹させると炎に見えます。
+		// u に整数周期のノイズを使うので、1周して必ず繋がります
+		double edge = Fbm(u, 0.5, 4, 6, 4517U);
+		double edgeNoise = (edge - 0.5) * 0.34;
+		double shaped = radius * (1.0 + edgeNoise);
+
+		// --- 放射方向の減衰 ---
+		double core = 1.0 - SmoothStep(0.00, 0.42, shaped);   // 白熱した芯
+		double body = 1.0 - SmoothStep(0.18, 0.86, shaped);   // 橙の本体
+		double rim = 1.0 - SmoothStep(0.62, 1.00, shaped);    // 暗い縁
+
+		// --- 内部の濃淡 ---
+		// 一様に光らせると平らな円盤に見えるので、塊感を足す
+		double clumps = Fbm(u, v, 4, 5, 8629U);
+		double density = 0.72 + clumps * 0.56;
+
+		Vec3 color{};
+		color = color + SrgbColor(255, 246, 214) * (core * core * 1.15);
+		color = color + SrgbColor(255, 138, 34) * (body * density * 0.95);
+		color = color + SrgbColor(148, 34, 10) * (rim * density * 0.55);
+		return color;
+	}
+
+	/// 衝撃波。細い明るい輪が1本あるだけ。中心側は空ける。
+	Vec3 ShockLinear(double u, double v) {
+		double radius = 1.0 - v;
+
+		// 外周のすぐ内側に細い線を1本。中心は完全に空けて、
+		// 火球と重なったときに真ん中が飽和しないようにする
+		double ring = 1.0 - SmoothStep(0.0, 0.16, std::fabs(radius - 0.86));
+
+		// 円周方向にわずかな濃淡。均一だと定規で引いた輪に見える
+		double variation = 0.75 + Fbm(u, 0.5, 3, 8, 2711U) * 0.5;
+
+		// 輪のすぐ内側へ引く尾。
+		// **中心へ向かって弱くする**こと。逆にすると中身が塗り潰されて、
+		// 衝撃波ではなく「縁のある円盤」になります
+		double tail = SmoothStep(0.34, 0.86, radius) * (1.0 - SmoothStep(0.86, 1.00, radius)) * 0.10;
+
+		Vec3 color{};
+		color = color + SrgbColor(255, 236, 200) * (ring * ring * variation);
+		color = color + SrgbColor(255, 150, 60) * tail;
+		return color;
+	}
+
+	/// 膨張する球の表面。
+	///
+	/// **リングの「帯」とは張り方が違います。** 球のUVは緯度経度で、
+	/// U が経度（1周で0→1）、V が上の極(0)〜下の極(1) の世界地図です。
+	/// 極では横が一点に潰れるので、V=0 と V=1 の付近に細かい模様を置きません。
+	///
+	/// 加算・カリング無し・深度書き込み無しだと表と裏が同じだけ重なって明るさが均一になるので、
+	/// **無地だと平らな円と区別がつきません。** 立体感はここの模様が担います。
+	Vec3 BlastLinear(double u, double v) {
+		// 経度方向は1周で必ず繋がる必要がある。u に整数周期のノイズを使う
+		double cells = Fbm(u, v, 5, 6, 3319U);
+		double fine = Fbm(u, v, 4, 14, 7127U);
+
+		// 火のかたまり。しきい値で切ると縁が立って、炎の塊が並んで見える
+		double clump = SmoothStep(0.42, 0.68, cells);
+		double detail = SmoothStep(0.40, 0.72, fine);
+
+		// 極の縮退を隠す。上下の端は横方向に潰れるので、模様を薄くして逃がす
+		double poleFade = SmoothStep(0.0, 0.16, v) * (1.0 - SmoothStep(0.84, 1.0, v));
+
+		// 塊の隙間を黒く残すのが肝。全面を光らせると、ただの明るい球になって
+		// 回転もスケールも読めなくなる
+		double body = clump * (0.55 + detail * 0.65) * (0.35 + poleFade * 0.65);
+		double hot = clump * detail * poleFade;
+
+		Vec3 color{};
+		color = color + SrgbColor(255, 226, 170) * (hot * 0.85);
+		color = color + SrgbColor(255, 122, 28) * (body * 0.90);
+		color = color + SrgbColor(120, 26, 8) * (detail * poleFade * 0.30);
+		return color;
+	}
+
+	void FillExplosionImage(const Image& img, Vec3(*shader)(double, double), int sampleCount) {
+		const double invSamples = 1.0 / static_cast<double>(sampleCount * sampleCount);
+		ParallelForRows(static_cast<int>(img.height), [&](int y) {
+			uint8_t* row = img.pixels + static_cast<size_t>(y) * img.rowPitch;
+			for (int x = 0; x < static_cast<int>(img.width); ++x) {
+				Vec3 acc{};
+				for (int sy = 0; sy < sampleCount; ++sy) {
+					for (int sx = 0; sx < sampleCount; ++sx) {
+						double u = (x + (sx + 0.5) / sampleCount) / static_cast<double>(img.width);
+						double v = (y + (sy + 0.5) / sampleCount) / static_cast<double>(img.height);
+						acc = acc + shader(u, v);
+					}
+				}
+				// 無照明・加算合成なので、地面や空と同じ打ち消しをかける
+				acc = ApplyOutputCompensation(acc * invSamples, kUnlitLightFactor, true);
+				row[x * 4 + 0] = ToSrgb8(acc.x);
+				row[x * 4 + 1] = ToSrgb8(acc.y);
+				row[x * 4 + 2] = ToSrgb8(acc.z);
+				// 黒いところが「何も足さない」を表すので、アルファは常に不透明
+				row[x * 4 + 3] = 255;
+			}
+			});
+	}
+
 	// ============================================================ 確認用プレビュー
 	//
 	// DDS は目で確認しづらいので、同じ生成関数から PNG を書き出せるようにしておきます。
@@ -785,6 +908,139 @@ namespace {
 		ScratchImage image;
 		if (FAILED(image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, size, size, 1, 1))) { return false; }
 		FillGroundImage(*image.GetImage(0, 0, 0), 2, false);
+		return SavePreviewPng(image, outPath);
+	}
+
+	/// 爆発のテクスチャを PNG で書き出します。
+	/// DDS ではなく PNG なのは、**上書きして描き直せるようにする**ためです
+	/// （他のエフェクト素材 sparkStreak.png / thrusterParticle.png と同じ扱い）。
+	bool BuildExplosionTexture(const wchar_t* outPath, Vec3(*shader)(double, double)) {
+		// **既にあるファイルは絶対に上書きしません。**
+		// 爆発の絵は手で描き直す前提のものなので、地面や空を焼き直したいだけで
+		// このツールを回したときに、描いた絵が消えると取り返しがつきません。
+		// 作り直したいときは、対象のPNGを消してからもう一度実行してください。
+		{
+			std::ifstream existing(outPath);
+			if (existing.good()) {
+				std::wprintf(L"  -- skip (already exists, keeping your painted one): %s\n", outPath);
+				return true;
+			}
+		}
+
+		ScratchImage image;
+		if (FAILED(image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+			kExplosionTextureWidth, kExplosionTextureHeight, 1, 1))) {
+			return false;
+		}
+		FillExplosionImage(*image.GetImage(0, 0, 0), shader, 3);
+		return SavePreviewPng(image, outPath);
+	}
+
+	/// <summary>
+	/// 「帯 → リング」の対応が分かる見本を1枚に並べます。
+	/// </summary>
+	/// <remarks>
+	/// 左に描いた帯、右にそれをリングへ貼った結果。
+	/// 帯の**下端が中心・上端が外周**になることが、並べて見れば一目で分かります。
+	/// </remarks>
+	bool BuildExplosionReference(const wchar_t* outPath) {
+		constexpr int kCell = 256;      // リング側の一辺
+		constexpr int kStripW = 256;    // 帯の幅
+		constexpr int kStripH = 128;    // 帯の高さ
+		constexpr int kPad = 16;
+		constexpr int kWidth = kPad * 3 + kStripW + kCell;
+		constexpr int kHeight = kPad * 4 + kCell * 3;
+		constexpr double kPi = 3.14159265358979323846;
+
+		ScratchImage image;
+		if (FAILED(image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, kWidth, kHeight, 1, 1))) {
+			return false;
+		}
+
+		const Image* img = image.GetImage(0, 0, 0);
+		// 上2つはリング（帯）、3つ目は球（緯度経度）。張り方が違うので描き分ける
+		Vec3(*shaders[3])(double, double) = { FireballLinear, ShockLinear, BlastLinear };
+		constexpr int kSphereSlot = 2;
+
+		ParallelForRows(kHeight, [&](int y) {
+			uint8_t* row = img->pixels + static_cast<size_t>(y) * img->rowPitch;
+			for (int x = 0; x < kWidth; ++x) {
+				// 背景。真っ黒だと「黒＝透明」が伝わらないので、うっすら市松を敷く
+				bool checker = (((x / 16) + (y / 16)) % 2) == 0;
+				Vec3 color = checker ? SrgbColor(26, 26, 30) : SrgbColor(20, 20, 24);
+
+				for (int slot = 0; slot < 3; ++slot) {
+					int top = kPad + slot * (kCell + kPad);
+
+					// --- 左: 帯そのもの ---
+					int stripTop = top + (kCell - kStripH) / 2;
+					if (x >= kPad && x < kPad + kStripW && y >= stripTop && y < stripTop + kStripH) {
+						double u = (x - kPad + 0.5) / kStripW;
+						double v = (y - stripTop + 0.5) / kStripH;
+						color = shaders[slot](u, v);
+					}
+
+					// 絵のどちら側が何になるかを色で示す。文字が置けないぶんここで伝える。
+					// リング（帯）  : マゼンタ = 外周（V=0 / 上端）、シアン = 中心（V=1 / 下端）
+					// 球（緯度経度）: マゼンタ = 上の極（V=0）、シアン = 下の極（V=1）
+					constexpr int kMarker = 5;
+					if (x >= kPad - kMarker && x < kPad + kStripW + kMarker) {
+						if (y >= stripTop - kMarker && y < stripTop) {
+							color = SrgbColor(255, 60, 200);
+						} else if (y >= stripTop + kStripH && y < stripTop + kStripH + kMarker) {
+							color = SrgbColor(60, 230, 255);
+						}
+					}
+
+					// --- 右: リングへ貼った結果 ---
+					int ringLeft = kPad * 2 + kStripW;
+					if (x >= ringLeft && x < ringLeft + kCell && y >= top && y < top + kCell) {
+						double px = ((x - ringLeft + 0.5) / kCell) * 2.0 - 1.0;
+						double py = ((y - top + 0.5) / kCell) * 2.0 - 1.0;
+						double radius = std::sqrt(px * px + py * py);
+
+						if (slot == kSphereSlot) {
+							// 球は「真横から見た絵」を作る。画面の (px, py) を球面へ戻して
+							// 緯度経度を引くと、極が上下に来る本物の見え方になる
+							if (radius <= 1.0) {
+								double pz = std::sqrt((std::max)(0.0, 1.0 - radius * radius));
+								double polar = std::acos(-py);                    // 0=上の極, π=下の極
+								double azimuth = std::atan2(pz, px) / (2.0 * kPi); // 手前側の半球
+								double v = polar / kPi;
+								color = shaders[slot](azimuth - std::floor(azimuth), v);
+							}
+							// 極の印。上がマゼンタ、下がシアン
+							if (radius <= 1.0 && py < -0.94) {
+								color = SrgbColor(255, 60, 200);
+							} else if (radius <= 1.0 && py > 0.94) {
+								color = SrgbColor(60, 230, 255);
+							}
+						} else {
+							if (radius <= 1.0) {
+								// 内径0のリングなので、中心からの距離がそのまま 1-V
+								double v = 1.0 - radius;
+								double turn = std::atan2(py, px) / (2.0 * kPi) + 0.5;
+								color = shaders[slot](turn, v);
+							}
+
+							// 帯の印と対応させる。マゼンタの輪 = 外周、シアンの点 = 中心
+							if (radius > 0.965 && radius <= 1.0) {
+								color = SrgbColor(255, 60, 200);
+							} else if (radius < 0.035) {
+								color = SrgbColor(60, 230, 255);
+							}
+						}
+					}
+				}
+
+				color = ApplyOutputCompensation(color, kUnlitLightFactor, false);
+				row[x * 4 + 0] = ToSrgb8(color.x);
+				row[x * 4 + 1] = ToSrgb8(color.y);
+				row[x * 4 + 2] = ToSrgb8(color.z);
+				row[x * 4 + 3] = 255;
+			}
+			});
+
 		return SavePreviewPng(image, outPath);
 	}
 
@@ -897,6 +1153,7 @@ int wmain(int argc, wchar_t** argv) {
 		bool ok = PreviewGround((previewDir + L"preview_ground.png").c_str(), 1024);
 		ok = PreviewSky((previewDir + L"preview_sky.png").c_str(), 1600) && ok;
 		ok = PreviewFieldRing((previewDir + L"preview_ring.png").c_str(), 1024) && ok;
+		ok = BuildExplosionReference((previewDir + L"explosion_reference.png").c_str()) && ok;
 		std::wprintf(ok ? L"done.\n" : L"FAILED\n");
 		return ok ? 0 : 1;
 	}
@@ -907,6 +1164,12 @@ int wmain(int argc, wchar_t** argv) {
 	ok = BuildGround((root + L"ground\\ground_concrete.dds").c_str()) && ok;
 	ok = BuildSky((root + L"skybox\\sky_city.dds").c_str()) && ok;
 	ok = BuildFieldRing(root + L"fieldLimit\\") && ok;
+
+	// 爆発は PNG。上書きして描き直せるようにしておく（他のエフェクト素材と同じ扱い）
+	std::wprintf(L"[explosion] generating png ...\n");
+	ok = BuildExplosionTexture((root + L"effects\\explosionFireball.png").c_str(), FireballLinear) && ok;
+	ok = BuildExplosionTexture((root + L"effects\\explosionShock.png").c_str(), ShockLinear) && ok;
+	ok = BuildExplosionTexture((root + L"effects\\explosionBlast.png").c_str(), BlastLinear) && ok;
 
 	if (!ok) {
 		std::wprintf(L"FAILED\n");

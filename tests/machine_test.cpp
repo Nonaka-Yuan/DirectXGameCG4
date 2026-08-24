@@ -28,6 +28,7 @@ int main() {
 			Check(Near(unknown->hitRadius, 3.0f), "既定の hitRadius は 3.0");
 			Check(Near(unknown->floatHeight, 0.0f), "既定は地上機（floatHeight 0）");
 			Check(Near(unknown->modelOffsetY, 0.0f), "既定は原点補正なし");
+			Check(Near(unknown->explosionScale, 1.0f), "既定の爆発の大きさは 1.0");
 			Check(!unknown->faceAimWhileActing, "既定は上半身で狙う（機体ごと向かない）");
 		}
 	}
@@ -51,6 +52,7 @@ int main() {
 		Check(!spec->thrusterJoint.empty(), "OO_Frame はバーニアのボーンを指している");
 		Check(!spec->faceAimWhileActing, "OO_Frame は上半身で狙う（機体は進行方向を向く）");
 		Check(spec->maxHp > 0.0f, "耐久が入っている");
+		Check(Near(spec->explosionScale, 1.0f), "OO_Frame の爆発が大きさの基準（1.0）");
 	}
 
 	// --- 4. Mark.09（浮遊機体） ---
@@ -59,6 +61,7 @@ int main() {
 		std::printf("\nMark.09  : center %.2f  hit %.2f  float %.2f  offset %.2f  hp %.0f  faceAim %d  thruster \"%s\"\n\n",
 			spec->centerHeight, spec->hitRadius, spec->floatHeight, spec->modelOffsetY,
 			spec->maxHp, spec->faceAimWhileActing ? 1 : 0, spec->thrusterJoint.c_str());
+		std::printf("           explosionScale %.2f\n\n", spec->explosionScale);
 
 		// ここが既定値のままなら、JSONが読めていないかキー名を間違えている
 		Check(spec->floatHeight > 0.0f, "浮遊している（floatHeight が0でない）");
@@ -66,6 +69,8 @@ int main() {
 		Check(spec->thrusterJoint.empty(), "バーニアを持たない（噴射を付けない）");
 		Check(Near(spec->maxHp, 320.0f), "耐久 320 が読めている");
 		Check(spec->maxHp < 620.0f, "自機より柔らかい");
+		Check(spec->explosionScale > 0.0f && spec->explosionScale < 1.0f,
+			"爆発は自機より小さい（全高の比。既定値の1.0のままなら読めていない）");
 
 		// 原点が底面にあるモデルなので補正は不要。
 		// ここが0でないなら、モデルを直したのにJSONを戻し忘れている

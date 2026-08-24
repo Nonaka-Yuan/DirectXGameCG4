@@ -178,6 +178,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Game\Effect\ThrusterEffect.cpp" />
     <ClCompile Include="Game\Effect\ThrusterTable.cpp" />
     <ClCompile Include="Game\Effect\SparkEffect.cpp" />
+    <ClCompile Include="Game\Effect\ExplosionEffect.cpp" />
     <ClCompile Include="Game\Character\Character.cpp" />
     <ClCompile Include="Game\AI\AIBehaviorTable.cpp" />
     <ClCompile Include="Game\AI\AIController.cpp" />
@@ -255,6 +256,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Effect\ThrusterEffect.h" />
     <ClInclude Include="Game\Effect\ThrusterTable.h" />
     <ClInclude Include="Game\Effect\SparkEffect.h" />
+    <ClInclude Include="Game\Effect\ExplosionEffect.h" />
     <ClInclude Include="Game\Character\Character.h" />
     <ClInclude Include="Game\AI\AIBehaviorTable.h" />
     <ClInclude Include="Game\AI\AIController.h" />

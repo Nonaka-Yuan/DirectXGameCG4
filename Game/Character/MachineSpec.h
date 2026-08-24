@@ -78,6 +78,16 @@ struct MachineSpec {
 	float maxHp = 620.0f;
 
 	/// <summary>
+	/// 撃破の爆発の大きさの比。
+	/// </summary>
+	/// <remarks>
+	/// 爆発の**仕組み**は全機共通（`ExplosionEffect` を1つ共有）ですが、大きさまで同じにすると
+	/// 小さい機体の爆発が本体の何倍にもなります。全高の比を目安にしてください
+	/// （OO_Frame の全高6.2を1.0とすると、全高2.0の Mark.09 は0.5前後）。
+	/// </remarks>
+	float explosionScale = 1.0f;
+
+	/// <summary>
 	/// バーニアの位置の基準にするボーン名。
 	/// </summary>
 	/// <remarks>
