@@ -375,3 +375,4 @@ tests/bin/
 
 # テクスチャ生成ツールのビルド成果物
 tools/TexGen/build/
+tools/capture/out/
