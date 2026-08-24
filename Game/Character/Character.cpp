@@ -70,6 +70,10 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	controller_ = controller;
 	modelName_ = modelName;
 
+	// 体の寸法。技表と同じく機体名で引いて全個体で共有する。
+	// ファイルが無くても既定値（OO_Frameの値）の実体が返るので null にはならない
+	spec_ = MachineTable::Acquire(modelName);
+
 	// 1体につき1インスタンス。共有するとアニメーション時刻まで共有されてしまう
 	model_ = Model::CreateFromGLTF(modelName);
 	assert(model_);
@@ -77,7 +81,16 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
 
-	locomotion_.Initialize(position);
+	// 浮遊機体は「地面の高さ」そのものを上げて表現する。
+	// 見た目だけずらすのではなく座標が上がるので、ロックオンも被弾判定も弾の狙い先も
+	// 何も足さずについてくる。着地硬直やジャンプの基準もこの高さになる
+	locomotion_.GetParameters().groundY = spec_->floatHeight;
+
+	Vector3 spawn = position;
+	spawn.y = (std::max)(spawn.y, spec_->floatHeight);
+	locomotion_.Initialize(spawn);
+
+	status_.GetParameters().maxHp = spec_->maxHp;
 	status_.Initialize();
 
 	// 技表は機体ごとに1つをキャッシュから借りる。フレームデータは体数によらず同一
@@ -149,7 +162,7 @@ void Character::Update(const Camera& camera) {
 	// ステップの方向分けは踏み出す前の向きを基準にするので、
 	// Locomotion を回して向き直りが始まる前に控えておく。
 	// 振り向き撃ちの要求もここで出す（向きと速度を触るため）
-	UpdateTurnaroundShot();
+	UpdateActionFacing();
 
 	previousFacingYaw_ = locomotion_.GetFacingYaw();
 	locomotion_.Update(action_.FilterCommand(command));
@@ -165,8 +178,11 @@ void Character::Update(const Camera& camera) {
 		status_.OnStandUp();
 	}
 
+	// 見た目だけ modelOffsetY ぶんずらす。原点が底面に無いモデルのための補正で、
+	// 浮かせるためのものではない（浮遊は floatHeight で座標そのものを上げている）
 	worldTransform_.translation_ = locomotion_.GetPosition();
-	worldTransform_.rotation_.y = locomotion_.GetFacingYaw() + kModelYawOffset;
+	worldTransform_.translation_.y += spec_->modelOffsetY;
+	worldTransform_.rotation_.y = locomotion_.GetFacingYaw() + spec_->modelYawOffset;
 	worldTransform_.UpdateMatrix();
 	worldTransform_.TransferMatrix();
 
@@ -195,7 +211,7 @@ void Character::UpdateThruster() {
 	context.isActionHovering = action_.GetAdvanceVelocity(advance);
 
 	MyMath::Matrix4x4 jointMatrix;
-	if (model_->TryGetJointMatrix(kThrusterJoint, jointMatrix)) {
+	if (!spec_->thrusterJoint.empty() && model_->TryGetJointMatrix(spec_->thrusterJoint, jointMatrix)) {
 		context.hasJoint = true;
 		context.jointWorldMatrix = jointMatrix * worldTransform_.matWorld_;
 	}
@@ -221,11 +237,13 @@ void Character::Draw(const Camera& camera) {
 }
 
 Vector3 Character::GetWorldPosition() const {
-	return {
-		worldTransform_.matWorld_.m[3][0],
-		worldTransform_.matWorld_.m[3][1],
-		worldTransform_.matWorld_.m[3][2]
-	};
+	// 描画行列ではなく移動層の座標を返します。
+	//
+	// 行列には modelOffsetY（アセットの原点ズレを埋める見た目だけの補正）が入っているので、
+	// そちらを返すと**原点が底面に無いモデルだけロックオンもカメラも高さがズレます**。
+	// modelOffsetY が 0 のモデルでは行列の平行移動と完全に同じ値なので、
+	// 既存機体の見え方は変わりません。
+	return locomotion_.GetPosition();
 }
 
 void Character::Revive() {
@@ -316,7 +334,7 @@ void Character::ApplyWeapon(const std::string& weapon) {
 
 Vector3 Character::GetCenterPosition() const {
 	Vector3 position = GetWorldPosition();
-	position.y += kCenterHeight;
+	position.y += spec_->centerHeight;
 	return position;
 }
 
@@ -340,24 +358,36 @@ bool Character::HasClip(const std::string& clipName) const {
 	return false;
 }
 
-void Character::UpdateTurnaroundShot() {
+void Character::UpdateActionFacing() {
 	const ActionData* current = action_.GetCurrentAction();
-	if (!current || !current->faceTarget || !aimTarget_) {
+	if (!current || !aimTarget_) {
 		isTurnaroundShot_ = false;
 		return;
 	}
 
-	// 出した瞬間の向きで決まる。相手に背を向けていたら振り向き撃ち。
-	// 毎フレーム測り直すと、振り向いている途中で条件が外れて中途半端に止まる
-	if (action_.GetActionFrame() <= 1) {
-		Vector3 toTarget = aimTarget_->GetCenterPosition() - GetCenterPosition();
-		float delta = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
-		isTurnaroundShot_ = std::abs(delta) > kTurnaroundYaw;
+	if (current->faceTarget) {
+		// 出した瞬間の向きで決まる。相手に背を向けていたら振り向き撃ち。
+		// 毎フレーム測り直すと、振り向いている途中で条件が外れて中途半端に止まる
+		if (action_.GetActionFrame() <= 1) {
+			Vector3 toTarget = aimTarget_->GetCenterPosition() - GetCenterPosition();
+			float delta = WrapPi(std::atan2(toTarget.x, toTarget.z) - locomotion_.GetFacingYaw());
+			isTurnaroundShot_ = std::abs(delta) > kTurnaroundYaw;
+		}
+	} else {
+		isTurnaroundShot_ = false;
 	}
 
 	if (isTurnaroundShot_) {
 		// 技のあいだ、ロック方向へ向き直りつつ水平の勢いを殺す
 		locomotion_.RequestTurnToLock();
+		return;
+	}
+
+	// 上半身を捻れないリグは、技のあいだ機体ごと狙い先を向く。
+	// 勢いは殺さないので、撃ちながら横へ流れる動きはそのまま残る。
+	// 振り向き撃ちが成立しているフレームはそちらが強いので、ここへは来ない
+	if (spec_->faceAimWhileActing) {
+		locomotion_.RequestFaceLock();
 	}
 }
 

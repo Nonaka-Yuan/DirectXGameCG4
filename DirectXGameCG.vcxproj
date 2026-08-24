@@ -183,6 +183,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Game\AI\AIController.cpp" />
     <ClCompile Include="Game\AI\AIDirector.cpp" />
     <ClCompile Include="Game\Character\Locomotion.cpp" />
+    <ClCompile Include="Game\Character\MachineSpec.cpp" />
     <ClCompile Include="Game\Character\PlayerController.cpp" />
     <ClCompile Include="Game\Character\Status.cpp" />
     <ClCompile Include="GameScene.cpp" />
@@ -261,6 +262,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Character\IController.h" />
     <ClInclude Include="Game\Character\InputCommand.h" />
     <ClInclude Include="Game\Character\Locomotion.h" />
+    <ClInclude Include="Game\Character\MachineSpec.h" />
     <ClInclude Include="Game\Character\StepClip.h" />
     <ClInclude Include="Game\Character\PlayerController.h" />
     <ClInclude Include="GameScene.h" />

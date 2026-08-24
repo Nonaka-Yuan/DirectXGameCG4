@@ -205,6 +205,11 @@ private:
 	/// <summary>実行中の技の添字。-1 なら技中でない</summary>
 	int currentIndex_ = -1;
 
+	/// <summary>連射の残り発数。1発目は発生フレームで撃つので、そこで burstCount-1 が入る</summary>
+	int burstRemaining_ = 0;
+	/// <summary>次の1発までの残りフレーム</summary>
+	int burstTimer_ = 0;
+
 	/// <summary>技ごとの残弾。table_ の添字と対応</summary>
 	std::vector<int> ammo_;
 	/// <summary>技ごとのリロード経過フレーム</summary>

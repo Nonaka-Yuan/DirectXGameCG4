@@ -6,6 +6,7 @@
 #include "Game/Battle/HitInfo.h"
 #include "IController.h"
 #include "Locomotion.h"
+#include "MachineSpec.h"
 #include "Status.h"
 #include <memory>
 #include <string>
@@ -46,7 +47,7 @@ public:
 	MyMath::Vector3 GetCenterPosition() const override;
 
 	// --- IHittable ---
-	float GetHitRadius() const override { return kHitRadius; }
+	float GetHitRadius() const override { return spec_->hitRadius; }
 	bool IsHittable() const override;
 	void ApplyHit(const HitInfo& hit) override;
 
@@ -81,6 +82,9 @@ public:
 	/// この機体のモデル名。技表・AI表・噴射の設定を引くキーです。
 	/// </summary>
 	const std::string& GetModelName() const { return modelName_; }
+
+	/// <summary>この機体の寸法。resources/machines/(機体名).json 由来</summary>
+	const MachineSpec& GetSpec() const { return *spec_; }
 
 	/// <summary>マテリアル設定などのためにモデルを取り出します。</summary>
 	EwanEngine::Model* GetModel() { return model_.get(); }
@@ -172,14 +176,19 @@ private:
 	void UpdateStepClip();
 
 	/// <summary>
-	/// 振り向き撃ちの判定と要求を出します（Locomotion を回す前に呼ぶ）。
+	/// 技を出しているあいだの機体の向きを決めます（Locomotion を回す前に呼ぶ）。
 	/// </summary>
 	/// <remarks>
-	/// 相手に背を向けたまま撃つと、機体をロック方向へ向け直して水平の勢いを殺します。
-	/// 向きと速度を触るので、これは見た目ではなく挙動です。技データの faceTarget が根拠で、
-	/// 判定するのは「技を出した瞬間の向き」だけです。
+	/// **見た目ではなく挙動です。** 向きは弾の発射方向にも格闘の判定にも効きます。
+	/// 根拠が2つあり、強いほうが勝ちます。
+	///
+	/// 1. **振り向き撃ち**（技データの `faceTarget`）。相手に背を向けたまま出したときだけ、
+	///    ロック方向へ向け直して**水平の勢いを殺します**。
+	///    判定するのは「技を出した瞬間の向き」だけで、途中で測り直しません。
+	/// 2. **機体ごと狙う**（`MachineSpec::faceAimWhileActing`）。上半身を捻れないリグ向けで、
+	///    技のあいだロック方向を向き続けます。**勢いは殺しません。**
 	/// </remarks>
-	void UpdateTurnaroundShot();
+	void UpdateActionFacing();
 
 	/// <summary>
 	/// 上半身だけを狙い先へ向けます（EXVS風の追従）。
@@ -233,6 +242,15 @@ private:
 	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>
 	std::string currentWeapon_;
 
+	/// <summary>
+	/// この機体の寸法。MachineTable のキャッシュを指すので、寿命はアプリと同じ。
+	/// </summary>
+	/// <remarks>
+	/// Acquire は nullptr を返さない（ファイルが無ければ既定値の実体を作る）ので、
+	/// 参照する側で null チェックは要りません。
+	/// </remarks>
+	const MachineSpec* spec_ = nullptr;
+
 	/// <summary>この機体のモデル名。各種テーブルを引くキーとして持っておく</summary>
 	std::string modelName_;
 
@@ -265,24 +283,7 @@ private:
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform worldTransform_;
 
-	/// <summary>
-	/// モデルの正面と yaw=0 のズレを吸収するオフセット。
-	/// 現在のモデルは +Z を正面としているため0です。
-	/// </summary>
-	static constexpr float kModelYawOffset = 0.0f;
-
-	/// <summary>機体中心の高さ（ロックオンマーカーの表示位置）</summary>
-	static constexpr float kCenterHeight = 5.0f;
-
-	/// <summary>当たり判定の半径。見た目より少し大きめに取って当たり感を出す</summary>
-	static constexpr float kHitRadius = 3.0f;
-
-	/// <summary>
-	/// バーニアの位置の基準にするボーン。
-	/// </summary>
-	/// <remarks>
-	/// このリグにはバーニアのボーンが無いので、胸（body）からのオフセットで代用しています。
-	/// Blenderでバックパックにボーンを足したら、ここを差し替えるだけで済みます。
-	/// </remarks>
-	static constexpr const char* kThrusterJoint = "body";
+	// 機体の寸法（中心の高さ・当たり半径・向きのオフセット・浮遊高度・噴射ボーン）は
+	// すべて MachineSpec に移しました。機体ごとに違って当然のものだったためです。
+	// resources/machines/<機体名>.json で指定します。
 };

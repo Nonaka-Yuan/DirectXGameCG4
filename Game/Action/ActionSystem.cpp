@@ -141,6 +141,9 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 				ResolveMeleeHit(context);
 			} else {
 				FireBullet(context);
+				// 2発目以降を持続の間に配る。1発目の意味（発生フレームちょうど）は変えない
+				burstRemaining_ = (std::max)(0, action.bullet.burstCount - 1);
+				burstTimer_ = action.bullet.burstInterval;
 			}
 		}
 		break;
@@ -150,6 +153,13 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 		// この形にしておくと判定の出ているフレームがちょうど active 個になる
 		if (phaseFrame_ < action.active) {
 			ResolveMeleeHit(context);
+
+			// 連射。持続が短くて撃ち切れない設定は ActionTable が読み込み時に警告する
+			if (burstRemaining_ > 0 && --burstTimer_ <= 0) {
+				FireBullet(context);
+				--burstRemaining_;
+				burstTimer_ = action.bullet.burstInterval;
+			}
 		} else {
 			ChangePhase(Phase::Recovery);
 		}
@@ -207,6 +217,11 @@ void ActionSystem::StartAction(int index) {
 	hasHitThisAction_ = false;
 	// 使い切った先行入力を次の段へ持ち越さない
 	pendingDerive_ = false;
+
+	// 前の技の撃ち残しを持ち越さない。キャンセルや被弾で途中で止めたときに、
+	// 次の技の持続中へ紛れ込んで勝手に1発出るのを防ぐ
+	burstRemaining_ = 0;
+	burstTimer_ = 0;
 
 	// 突進する技は、相手に届くまで伸びてから斬りかかる。
 	// 突進の長さは距離で変わるので、発生も受付も突進が終わってから数え始める

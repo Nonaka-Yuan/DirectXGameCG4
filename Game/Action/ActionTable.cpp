@@ -178,6 +178,19 @@ void ActionTable::Load(const std::string& filePath) {
 			ReadTo(*bulletNode, "radius", action.bullet.radius);
 			ReadTo(*bulletNode, "homing", action.bullet.homing);
 			ReadVector3To(*bulletNode, "muzzleOffset", action.bullet.muzzleOffset);
+			ReadTo(*bulletNode, "burstCount", action.bullet.burstCount);
+			ReadTo(*bulletNode, "burstInterval", action.bullet.burstInterval);
+
+			// 連射は持続（active）の間だけ配られます。持続が足りないと黙って撃ち残すので、
+			// 「3発と書いたのに2発しか出ない」で悩まないようここで気づけるようにする
+			if (action.bullet.burstCount > 1) {
+				int needed = (action.bullet.burstCount - 1) * action.bullet.burstInterval;
+				if (action.active < needed) {
+					Warn("\"" + action.name + "\": active " + std::to_string(action.active)
+						+ " is too short for burstCount " + std::to_string(action.bullet.burstCount)
+						+ " (needs " + std::to_string(needed) + "), later shots will not fire: " + filePath);
+				}
+			}
 
 			// 見た目。書かなければ length が0のままなので従来の球で描かれる
 			auto beamNode = bulletNode->find("beam");

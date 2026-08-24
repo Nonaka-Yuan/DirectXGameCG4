@@ -25,6 +25,7 @@ namespace {
 		if (text == "Strafe") { out = AIAction::Strafe; return true; }
 		if (text == "Step") { out = AIAction::Step; return true; }
 		if (text == "BoostDash") { out = AIAction::BoostDash; return true; }
+		if (text == "Melee") { out = AIAction::Melee; return true; }
 		if (text == "Shot") { out = AIAction::Shot; return true; }
 		return false;
 	}

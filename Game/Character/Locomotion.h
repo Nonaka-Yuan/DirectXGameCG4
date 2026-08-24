@@ -294,6 +294,22 @@ public:
 	void RequestTurnToLock();
 
 	/// <summary>
+	/// この1フレーム、ロック対象を向きます。**勢いは殺しません。**
+	/// </summary>
+	/// <remarks>
+	/// `RequestTurnToLock` との違いは水平の速度を触らないことだけです。
+	/// 「撃ちながら横へ流れる」機体はこちらを使ってください。
+	/// 向き直りは `turnRate` ぶんずつなので、こちらも滑らかに回ります。
+	///
+	/// 効くのは次の Update 1回だけです。続けたいなら毎フレーム呼び直してください。
+	/// SetLockYaw でロック方向を渡していない場合は何も起きません。
+	///
+	/// 同じフレームに `RequestTurnToLock` も要求されていたら、そちらが優先されます
+	/// （勢いを殺す側のほうが強い指示なので）。
+	/// </remarks>
+	void RequestFaceLock();
+
+	/// <summary>
 	/// 次の1フレームの速度を外部から上書きします（格闘の突進に使います）。
 	/// </summary>
 	/// <remarks>
@@ -405,6 +421,8 @@ private:
 
 	/// <summary>このフレームに振り向き撃ちの要求が来ているか</summary>
 	bool turnToLockRequested_ = false;
+	/// <summary>向きだけロック方向へ（勢いは殺さない）。RequestFaceLock で立つ</summary>
+	bool faceLockRequested_ = false;
 
 
 	/// <summary>この Update で速度を上書きするか。使ったら倒す（1フレーム限りの契約）</summary>

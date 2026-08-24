@@ -357,15 +357,24 @@ void Locomotion::Update(const InputCommand& command) {
 	// --- 振り向き撃ち ---
 	// ロック対象を向いて水平の勢いを殺す。落下は止めないので、空中で撃てば降りていく。
 	// 「なぜ向くのか」は呼ぶ側の都合なので、ここでは理由を持たない
-	bool turningToLock = false;
+	// このフレームの向きをロック方向に固定したか。
+	// 立っていると、後段の「進行方向を向く」がここを上書きしない
+	bool facingLockedToTarget = false;
 	if (turnToLockRequested_ && hasLockYaw_) {
 		velocity_.x = 0.0f;
 		velocity_.z = 0.0f;
 		facingDirection = { std::sin(lockYaw_), 0.0f, std::cos(lockYaw_) };
 		facingMode = FacingMode::Movement;
-		turningToLock = true;
+		facingLockedToTarget = true;
+	} else if (faceLockRequested_ && hasLockYaw_) {
+		// 向きだけロック方向へ。勢いは触らないので、撃ちながら横へ流れられる。
+		// 上半身を捻れないリグ（背骨のボーンが無い機体）は、機体ごとこれで狙いを向く
+		facingDirection = { std::sin(lockYaw_), 0.0f, std::cos(lockYaw_) };
+		facingMode = FacingMode::Movement;
+		facingLockedToTarget = true;
 	}
 	turnToLockRequested_ = false;
+	faceLockRequested_ = false;
 
 	// --- 位置の更新 ---
 	const float previousY = position_.y;
@@ -416,8 +425,10 @@ void Locomotion::Update(const InputCommand& command) {
 	// 入力ではなく速度で見ているので、慣性ジャンプのように入力を切って飛んでいる間も
 	// 勢いの向きを向き続ける。減速して止まれば、その向きのまま固まる。
 	// 移動入力の基準は対象のままなので、操作感は変わらず見た目の向きだけが変わる
-	// 振り向き撃ち中はそちらが優先。ここで進行方向に上書きすると振り向けない
-	if (!turningToLock && (state_ == State::Ground || state_ == State::Rise || state_ == State::Fall)) {
+	// ロック方向へ向かされているフレームはそちらが優先。
+	// ここで進行方向に上書きすると、振り向き撃ちは振り向けず、
+	// 撃ちながら横へ流れる機体は流れた方向を向いてしまう
+	if (!facingLockedToTarget && (state_ == State::Ground || state_ == State::Rise || state_ == State::Fall)) {
 		Vector3 horizontal = { velocity_.x, 0.0f, velocity_.z };
 		if (Length(horizontal) > parameters_.movementFacingSpeed) {
 			facingDirection = horizontal;
@@ -569,6 +580,10 @@ bool Locomotion::ConsumeBoost(float amount) {
 
 void Locomotion::RequestTurnToLock() {
 	turnToLockRequested_ = true;
+}
+
+void Locomotion::RequestFaceLock() {
+	faceLockRequested_ = true;
 }
 
 void Locomotion::SetLockYaw(bool hasLock, float yaw) {

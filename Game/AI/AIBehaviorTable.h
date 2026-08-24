@@ -19,6 +19,7 @@ enum class AIAction {
 	Step,      ///< ステップ（方向つき）
 	BoostDash, ///< ブーストダッシュ（方向つき）
 	Shot,      ///< メイン射撃
+	Melee,     ///< 格闘（突進して斬りかかる）
 };
 
 /// <summary>行動テーブルの1項目</summary>

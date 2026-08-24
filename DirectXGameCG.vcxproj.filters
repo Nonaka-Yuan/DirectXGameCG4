@@ -153,6 +153,9 @@
     <ClCompile Include="Game\Character\Locomotion.cpp">
       <Filter>Game\Character</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Character\MachineSpec.cpp">
+      <Filter>Game\Character</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Character\PlayerController.cpp">
       <Filter>Game\Character</Filter>
     </ClCompile>
@@ -363,6 +366,9 @@
       <Filter>Game\Character</Filter>
     </ClInclude>
     <ClInclude Include="Game\Character\Locomotion.h">
+      <Filter>Game\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Character\MachineSpec.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
     <ClInclude Include="Game\Character\StepClip.h">

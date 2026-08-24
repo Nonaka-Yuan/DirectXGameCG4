@@ -1062,6 +1062,94 @@ int main() {
 		Check(locomotion.GetBoostGauge() == gauge, "地上では浮かしの消費が発生しない");
 	}
 
+	// --- 33.5 RequestFaceLock は向きだけ変えて勢いを残す ---
+	// 上半身を捻れないリグが「撃ちながら横へ流れる」ために使う
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		// まず右へ走って、右を向いた状態を作る
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "（前提）右を向いて走っている");
+		float speedBefore = locomotion.GetVelocity().x;
+		Check(std::abs(speedBefore) > 0.1f, "（前提）右へ動いている");
+
+		// 対象は +Z。向きだけ要求する
+		locomotion.SetLockYaw(true, 0.0f);
+		locomotion.RequestFaceLock();
+		locomotion.Update(walk);
+		Check(std::abs(locomotion.GetVelocity().x) > 0.1f, "勢いは殺されない（撃ちながら流れる）");
+
+		// 要求を出し続けているあいだに向き直る
+		for (int i = 0; i < 20; ++i) {
+			locomotion.RequestFaceLock();
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw()) < 0.1f, "ロック方向を向く");
+		Check(std::abs(locomotion.GetVelocity().x) > 0.1f, "向いても右へ流れ続けている");
+	}
+
+	// --- 33.6 要求をやめれば進行方向の向きに戻る ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		locomotion.SetLockYaw(true, 0.0f);
+
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+
+		// 右へ動きながら +Z を向かせる
+		for (int i = 0; i < 40; ++i) {
+			locomotion.RequestFaceLock();
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw()) < 0.1f, "（前提）ロック方向を向いている");
+
+		// 要求をやめると進行方向（右）へ戻る
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "要求をやめれば進行方向を向き直す");
+	}
+
+	// --- 33.7 ロック方向を渡していなければ何も起きない ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 40; ++i) {
+			locomotion.RequestFaceLock(); // SetLockYaw していない
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetFacingYaw() - 1.5708f) < 0.3f, "ロックが無ければ進行方向のまま");
+	}
+
+	// --- 33.8 振り向き撃ちのほうが強い（勢いを殺す側が優先） ---
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		locomotion.SetLockYaw(true, 0.0f);
+
+		InputCommand walk;
+		walk.move = { 1.0f, 0.0f };
+		for (int i = 0; i < 30; ++i) {
+			locomotion.Update(walk);
+		}
+		Check(std::abs(locomotion.GetVelocity().x) > 0.1f, "（前提）右へ動いている");
+
+		// 同じフレームに両方要求する
+		locomotion.RequestFaceLock();
+		locomotion.RequestTurnToLock();
+		locomotion.Update(walk);
+		Check(std::abs(locomotion.GetVelocity().x) < 0.001f, "両方要求されたら勢いを殺す側が勝つ");
+	}
+
 	// --- 34. SlideVelocity は面にめり込む向きの速度だけを消す ---
 	// フィールド制限で壁に押し付けられたときに、外を向いたまま横滑りしないようにするための処理
 	{

@@ -154,6 +154,18 @@ private:
 	/// </remarks>
 	std::vector<IHittable*> hittables_;
 
+	/// <summary>
+	/// 敵の格闘が殴れる相手。**自機だけ**が入ります。
+	/// </summary>
+	/// <remarks>
+	/// `hittables_`（全員入り）を敵に渡すと敵同士が殴り合います。
+	/// 敵は自機へ収束してくるので、突進格闘の判定球の中に別の敵がいる状態が普通に起きるためです。
+	///
+	/// チームの概念が入ったら（M6）、これは `IHittable` 側の陣営で判定する形へ畳めます。
+	/// 弾のほうは owner しか見ていないので、同じ穴がまだ残っています。
+	/// </remarks>
+	std::vector<IHittable*> enemyMeleeTargets_;
+
 	// スカイドーム
 	std::unique_ptr<SkyDome> skyDome_;
 	std::unique_ptr<EwanEngine::Model> skyDomeModel_; // スカイドーム用のモデル
@@ -169,6 +181,8 @@ private:
 
 	/// <summary>使用する機体モデル名</summary>
 	static constexpr const char* kMobileSuitModelName = "OO_Frame";
+	/// <summary>浮遊型の雑魚。突進格闘と3点バーストを持つ</summary>
+	static constexpr const char* kDroneModelName = "Mark.09";
 	/// <summary>M1の検証用に置く敵の数</summary>
 	static constexpr int kEnemyCount = 3;
 };

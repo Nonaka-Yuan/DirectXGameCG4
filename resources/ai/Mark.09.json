@@ -1,0 +1,34 @@
+{
+  "name": "Mark.09",
+
+  "_comment": "浮遊型の雑魚。近づいたら突進、中距離で撃つ。ブーストを使う行動(Step/BoostDash)は持たせていない",
+
+  "zones": [
+    {
+      "name": "Close",
+      "maxDistance": 45,
+      "actions": [
+        { "action": "Melee",   "weight": 45, "durationFrames": 60, "requireToken": "melee" },
+        { "action": "Retreat", "weight": 30, "durationFrames": 40 },
+        { "action": "Strafe",  "weight": 25, "durationFrames": 40 }
+      ]
+    },
+    {
+      "name": "Mid",
+      "maxDistance": 110,
+      "actions": [
+        { "action": "Shot",     "weight": 45, "durationFrames": 70, "requireToken": "ranged" },
+        { "action": "Strafe",   "weight": 30, "durationFrames": 50 },
+        { "action": "Approach", "weight": 25, "durationFrames": 45 }
+      ]
+    },
+    {
+      "name": "Far",
+      "maxDistance": 100000,
+      "actions": [
+        { "action": "Approach", "weight": 75, "durationFrames": 60 },
+        { "action": "Wait",     "weight": 25, "durationFrames": 30 }
+      ]
+    }
+  ]
+}

@@ -141,6 +141,28 @@ struct BulletSpec {
 	/// <summary>1フレームあたり進行方向を目標へ寄せる率。0で完全な直進</summary>
 	float homing = 0.02f;
 
+	/// <summary>
+	/// 1回の技で撃つ発数。1なら発生フレームに1発だけ。
+	/// </summary>
+	/// <remarks>
+	/// 2以上にすると `burstInterval` フレーム間隔で連射します。1発目は今までどおり
+	/// 発生（startup）フレームちょうどです。
+	///
+	/// **弾数（ammo）は技1回につき1消費のままです。** 「3点バーストを8回撃てる」が
+	/// 素直な読み方で、連射のたびに減らすと弾数と発数の2つを睨む必要が出てきます。
+	/// </remarks>
+	int burstCount = 1;
+
+	/// <summary>
+	/// 連射の間隔フレーム。`burstCount` が2以上のときだけ意味を持ちます。
+	/// </summary>
+	/// <remarks>
+	/// **持続（active）フレームが連射を撃ち切る長さより短いと、残りは出ません。**
+	/// 必要な長さは `(burstCount - 1) * burstInterval` です。
+	/// ActionTable が読み込み時に足りているか検査して警告を出します。
+	/// </remarks>
+	int burstInterval = 6;
+
 	/// <summary>見た目（ビーム）。length が0以下なら従来の球で描きます</summary>
 	BeamSpec beam;
 };

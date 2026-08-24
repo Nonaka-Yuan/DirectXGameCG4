@@ -857,6 +857,225 @@ int main() {
 			"ボーンが無ければ機体からのオフセットに戻る");
 	}
 
+	// ============================================================ 連射（Mark.09 の3点バースト）
+	{
+		const ActionTable* droneTable = ActionTable::Acquire("Mark.09");
+		const ActionData* burst = droneTable->Find(ActionInput::Shot);
+		if (!burst) {
+			Check(false, "Mark.09 の射撃が技表に無い");
+		} else {
+			std::printf("\nloaded: %s burstCount=%d burstInterval=%d startup=%d active=%d\n\n",
+				burst->name.c_str(), burst->bullet.burstCount, burst->bullet.burstInterval,
+				burst->startup, burst->active);
+
+			// Rush は一段の突進格闘。OO_Frame の連撃と同じ関係が守られているか見る
+			const ActionData* rush = droneTable->Find(ActionInput::Melee);
+			if (!rush) {
+				Check(false, "Mark.09 の格闘が技表に無い");
+			} else {
+				const float targetRadius = 3.0f; // HitRecorder の当たり判定半径
+				Check(rush->melee.enabled, "Rush は近接判定を持つ");
+				Check(rush->advance.stopDistance < rush->melee.radius + targetRadius,
+					"Rush は突進が止まる位置で判定が届く");
+				Check(!rush->causesDown, "Rush はよろけ止まり（ダウンさせない）");
+				Check(rush->next.empty(), "Rush は一段のみ（派生先を持たない）");
+
+				// --- 突進して実際に当たるところまで通す ---
+				// 浮遊機体なので、機体の足元(=底面)が floatHeight の高さにいる状態を作る。
+				// melee.offset はその底面基準なので、高さの取り合わせがズレていればここで落ちる
+				const float droneFloatHeight = 4.0f;  // resources/machines/Mark.09.json
+				const float playerCenterHeight = 5.0f;
+
+				HitRecorder victim;
+				victim.position = { 0.0f, playerCenterHeight, 40.0f }; // 突進の射程内
+				std::vector<IHittable*> victims = { &victim };
+
+				ActionSystem::Context droneContext;
+				droneContext.bullets = &spawner;
+				droneContext.hittables = &victims;
+				droneContext.target = &victim;
+				droneContext.isRedLock = true;
+				droneContext.position = { 0.0f, droneFloatHeight, 0.0f };
+				droneContext.facingYaw = 0.0f;
+
+				ActionSystem action;
+				action.Initialize(droneTable);
+				action.Update(pressMelee, droneContext);
+
+				// 突進のあいだ、技が指示する速度で機体を動かす（Locomotion の代わり）。
+				// 浮遊機体は floatHeight より下へ行けないので、そこは clamp して再現する
+				int guard = 0;
+				while (action.IsBusy() && victim.hits.empty() && guard++ < 600) {
+					MyMath::Vector3 advance;
+					if (action.GetAdvanceVelocity(advance)) {
+						droneContext.position = droneContext.position + advance;
+						if (droneContext.position.y < droneFloatHeight) {
+							droneContext.position.y = droneFloatHeight;
+						}
+					}
+					action.Update(idle, droneContext);
+				}
+
+				Check(!victim.hits.empty(), "Rush が突進して実際に当たる");
+				if (!victim.hits.empty()) {
+					Check(victim.hits[0].reaction == HitReaction::Stagger,
+						"Rush の被弾はよろけ（ダウンではない）");
+					Check(victim.hits[0].damage == rush->damage, "技のダメージが渡る");
+					Check(victim.hits.size() == 1, "一段なので1回しか当たらない");
+				}
+
+				// 判定対象を渡していない機体（これが今回のバグの形）は当たらない
+				{
+					HitRecorder untouched;
+					untouched.position = { 0.0f, playerCenterHeight, 40.0f };
+
+					ActionSystem::Context noTargets = droneContext;
+					noTargets.position = { 0.0f, droneFloatHeight, 0.0f };
+					noTargets.hittables = nullptr; // SetMeleeTargets を渡し忘れた状態
+					noTargets.target = &untouched;
+
+					ActionSystem blind;
+					blind.Initialize(droneTable);
+					blind.Update(pressMelee, noTargets);
+
+					int blindGuard = 0;
+					while (blind.IsBusy() && blindGuard++ < 600) {
+						MyMath::Vector3 advance;
+						if (blind.GetAdvanceVelocity(advance)) {
+							noTargets.position = noTargets.position + advance;
+							if (noTargets.position.y < droneFloatHeight) {
+								noTargets.position.y = droneFloatHeight;
+							}
+						}
+						blind.Update(idle, noTargets);
+					}
+					Check(untouched.hits.empty(), "判定対象を渡していなければ当たらない（配線忘れの形）");
+				}
+			}
+
+			Check(burst->bullet.burstCount == 3, "JSONから連射数が読めている");
+			Check(burst->active >= (burst->bullet.burstCount - 1) * burst->bullet.burstInterval,
+				"持続が連射を撃ち切る長さある（足りないと後続が黙って消える）");
+
+			// --- 1発目は今までどおり発生フレームちょうど ---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				action.Update(pressShot, context);
+				while (action.GetActionFrame() < burst->startup) {
+					action.Update(idle, context);
+				}
+				Check(spawner.shots.size() == 1, "1発目は発生フレームちょうど（連射でも意味が変わらない）");
+			}
+
+			// --- 持続の間に burstCount 発ぶん出る ---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				action.Update(pressShot, context);
+				for (int i = 0; i < burst->TotalFrames(); ++i) {
+					action.Update(idle, context);
+				}
+				Check(spawner.shots.size() == static_cast<size_t>(burst->bullet.burstCount),
+					"技1回で burstCount 発ちょうど出る");
+			}
+
+			// --- 間隔が burstInterval フレームぶん空いている ---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				std::vector<int> firedFrames;
+				size_t seen = 0;
+				action.Update(pressShot, context);
+				if (spawner.shots.size() > seen) { firedFrames.push_back(action.GetActionFrame()); seen = spawner.shots.size(); }
+				for (int i = 0; i < burst->TotalFrames(); ++i) {
+					action.Update(idle, context);
+					if (spawner.shots.size() > seen) {
+						firedFrames.push_back(action.GetActionFrame());
+						seen = spawner.shots.size();
+					}
+				}
+
+				bool spacingOk = firedFrames.size() == static_cast<size_t>(burst->bullet.burstCount);
+				for (size_t i = 1; spacingOk && i < firedFrames.size(); ++i) {
+					spacingOk = (firedFrames[i] - firedFrames[i - 1]) == burst->bullet.burstInterval;
+				}
+				Check(spacingOk, "burstInterval フレーム間隔で並ぶ");
+			}
+
+			// --- 弾数は技1回につき1消費（発数ぶん減らない）---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				int before = action.GetAmmo(ActionInput::Shot);
+				action.Update(pressShot, context);
+				for (int i = 0; i < burst->TotalFrames(); ++i) {
+					action.Update(idle, context);
+				}
+				Check(action.GetAmmo(ActionInput::Shot) == before - 1,
+					"連射しても弾数は技1回につき1しか減らない");
+			}
+
+			// --- 撃ち切る前に途切れたら残りは出ない ---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				action.Update(pressShot, context);
+				// 1発目が出るまで進める
+				while (spawner.shots.empty()) {
+					action.Update(idle, context);
+				}
+				Check(spawner.shots.size() == 1, "（前提）1発目だけ出ている");
+
+				// 被弾で技が畳まれる状況を作る
+				ActionSystem::Context locked = context;
+				locked.isActionLocked = true;
+				for (int i = 0; i < 60; ++i) {
+					action.Update(idle, locked);
+				}
+				Check(spawner.shots.size() == 1, "途中で中断されたら残りの連射は出ない");
+			}
+
+			// --- 次の技へ撃ち残しが持ち越されない ---
+			{
+				spawner.shots.clear();
+				ActionSystem action;
+				action.Initialize(droneTable);
+
+				action.Update(pressShot, context);
+				while (spawner.shots.empty()) {
+					action.Update(idle, context);
+				}
+
+				// 中断して、格闘（弾を撃たない技）を出す
+				ActionSystem::Context locked = context;
+				locked.isActionLocked = true;
+				action.Update(idle, locked);
+
+				size_t afterInterrupt = spawner.shots.size();
+				action.Update(pressMelee, context);
+				const ActionData* meleeAction = droneTable->Find(ActionInput::Melee);
+				if (meleeAction) {
+					for (int i = 0; i < meleeAction->TotalFrames() + meleeAction->advance.frames; ++i) {
+						action.Update(idle, context);
+					}
+				}
+				Check(spawner.shots.size() == afterInterrupt,
+					"中断した射撃の残弾が、次の格闘の持続中に紛れ込まない");
+			}
+		}
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

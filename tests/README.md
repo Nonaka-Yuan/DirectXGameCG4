@@ -32,11 +32,17 @@ powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
 | `sweep_test.cpp` | 弾のすり抜け対策（線分判定）の妥当性 |
 | `body_test.cpp` | 機体同士の押し合い（円柱判定、完全な重なり、片方が不動、団子の解消） |
 | `field_test.cpp` | フィールド制限（押し戻し量、警告帯の立ち上がり、中心での0除算、弾の消滅判定） |
+| `machine_test.cpp` | 機体ごとの寸法の読み込み（浮遊高度、原点補正、狙いの向き方、キャッシュ） |
 | `anim_test.cpp` | クリップ読み込み、ループ／1回再生、壊れたファイルへの耐性 |
+
+`action_test.cpp` は OO_Frame と Mark.09 の両方の技表を読みます（連射と一段格闘の検証）。
 
 ## 補助ツール
 
 `mesh_dump.cpp` はテストではなく、`.glb` の中身を一覧するツールです。
+**バインドポーズのバウンディングボックス**も出すので、`MachineSpec` の
+`centerHeight` / `modelOffsetY` を決めるときはこれを見てください
+（「最下点の高さ」が0なら原点が底面にある正しい状態です）。
 エンジンと同じ読み込みフラグを使うので、ゲームから見た姿がそのまま出ます。
 
 ```powershell

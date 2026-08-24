@@ -3,9 +3,11 @@
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
+#include <algorithm>
 #include <cstdio>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 int main(int argc, char** argv) {
@@ -71,6 +73,54 @@ int main(int argc, char** argv) {
 	std::printf("\nbones: %zu  (頂点あたりの最大影響数 %u / 上限4)\n", allBones.size(), maxInfluences);
 	for (const std::string& bone : allBones) {
 		std::printf("  %s\n", bone.c_str());
+	}
+
+	// ノード階層をたどって、シーン全体をワールド空間のAABBで測る。
+	// 「機体の全高」が分からないと、ロックオン中心の高さも浮かせる量も当てずっぽうになる。
+	{
+		aiVector3D boundsMin(1e30f, 1e30f, 1e30f);
+		aiVector3D boundsMax(-1e30f, -1e30f, -1e30f);
+		bool hasAny = false;
+
+		// 再帰の代わりに (ノード, 親からの累積行列) を積んで回す
+		std::vector<std::pair<const aiNode*, aiMatrix4x4>> stack;
+		stack.push_back({ scene->mRootNode, aiMatrix4x4() });
+
+		while (!stack.empty()) {
+			auto [node, parentTransform] = stack.back();
+			stack.pop_back();
+
+			aiMatrix4x4 transform = parentTransform * node->mTransformation;
+
+			for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
+				const aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
+				for (unsigned int v = 0; v < mesh->mNumVertices; ++v) {
+					aiVector3D p = transform * mesh->mVertices[v];
+					boundsMin.x = (std::min)(boundsMin.x, p.x);
+					boundsMin.y = (std::min)(boundsMin.y, p.y);
+					boundsMin.z = (std::min)(boundsMin.z, p.z);
+					boundsMax.x = (std::max)(boundsMax.x, p.x);
+					boundsMax.y = (std::max)(boundsMax.y, p.y);
+					boundsMax.z = (std::max)(boundsMax.z, p.z);
+					hasAny = true;
+				}
+			}
+
+			for (unsigned int c = 0; c < node->mNumChildren; ++c) {
+				stack.push_back({ node->mChildren[c], transform });
+			}
+		}
+
+		if (hasAny) {
+			std::printf("\nbounds (バインドポーズ, ワールド空間):\n");
+			std::printf("  min  %.3f, %.3f, %.3f\n", boundsMin.x, boundsMin.y, boundsMin.z);
+			std::printf("  max  %.3f, %.3f, %.3f\n", boundsMax.x, boundsMax.y, boundsMax.z);
+			std::printf("  size %.3f x %.3f x %.3f  (幅 x 高さ x 奥行き)\n",
+				boundsMax.x - boundsMin.x, boundsMax.y - boundsMin.y, boundsMax.z - boundsMin.z);
+			std::printf("  中心の高さ %.3f  ... Character の centerHeight の目安\n",
+				(boundsMin.y + boundsMax.y) * 0.5f);
+			std::printf("  最下点の高さ %.3f  ... 0でなければ root が地面から離れている\n", boundsMin.y);
+		}
 	}
 
 	std::printf("\nanimations: %u\n", scene->mNumAnimations);

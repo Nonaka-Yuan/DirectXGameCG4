@@ -1,0 +1,78 @@
+{
+  "name": "Mark.09",
+
+  "_weapon": "武器のサブメッシュが無いモデルなので持ち替えはしない（空文字）",
+  "defaultWeapon": "",
+
+  "_muzzle": "このリグが持つボーンは root / L_arm / L_hand / R_arm / R_hand の5本だけ",
+  "muzzleJoint": "R_hand",
+
+  "actions": [
+    {
+      "_comment": "弱い弾を3発。1発ずつは軽いが、当たり続けるとダウンする",
+      "name": "Shot",
+      "input": "shot",
+      "startup": 18,
+      "_active": "連射に必要なのは (burstCount-1) * burstInterval = 16。足りないと後続が出ない",
+      "active": 20,
+      "recovery": 28,
+      "canMove": true,
+      "faceTarget": true,
+      "ammo": { "max": 6, "reloadFrames": 240, "type": "constant" },
+      "cancelFrom": 40,
+      "cancelInto": ["Step"],
+      "bullet": {
+        "burstCount": 3,
+        "burstInterval": 8,
+        "speed": 2.6,
+        "lifeFrames": 110,
+        "radius": 0.5,
+        "_muzzleOffset": "R_hand ボーンの空間で解釈される",
+        "muzzleOffset": [0.0, 0.0, 0.6],
+        "homing": 0.018,
+        "beam": {
+          "length": 9.0,
+          "radius": 0.16,
+          "color": [1.00, 0.72, 0.30],
+          "scrollSpeed": -8.0,
+          "texture": "resources/beamSample.png",
+          "halo": {
+            "radiusScale": 2.8,
+            "color": [0.95, 0.35, 0.05],
+            "texture": "resources/beamHaloSample.png"
+          }
+        }
+      },
+      "_damage": "3発当たって66。自機のメイン1発(75)より軽い",
+      "damage": 22,
+      "downValue": 0.4
+    },
+
+    {
+      "_comment": "一段のみの突進格闘。派生しないので next も deriveFrom も持たない",
+      "name": "Rush",
+      "input": "melee",
+      "startup": 10,
+      "active": 8,
+      "recovery": 34,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 30,
+      "cancelInto": ["Step"],
+      "_melee": "offset は機体の底面基準。本体(高さ2.047)の中心に合わせる。centerHeight と揃えておくと当たり感がズレない",
+      "melee": { "radius": 3.2, "offset": [0.0, 1.2, 3.4] },
+      "advance": {
+        "speed": 1.0,
+        "frames": 60,
+        "maxRange": 80.0,
+        "stopDistance": 4.0,
+        "_clip": "突進中に流すクリップ。技名と同じ Rush を使い回す",
+        "clip": "Rush"
+      },
+      "damage": 60,
+      "downValue": 1.2,
+      "_causesDown": "false なので、ダウン値が上限に達していない限りよろけで済む",
+      "causesDown": false
+    }
+  ]
+}

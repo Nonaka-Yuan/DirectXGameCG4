@@ -149,6 +149,15 @@ InputCommand AIController::BuildCommand() const {
 		command.shotTrigger = true;
 		command.shot = true;
 		break;
+
+	case AIAction::Melee:
+		// 前進しながら振る。突進の誘導は技側（ActionData::advance）が持っているので、
+		// ここは「格闘ボタンを押す」以上のことをしない。
+		// 移動入力を止めないのは、技が canMove でない場合に ActionSystem が伏せてくれるため
+		command.move = { 0.0f, 1.0f };
+		command.meleeTrigger = true;
+		command.melee = true;
+		break;
 	}
 
 	return command;
@@ -200,6 +209,7 @@ const char* AIController::GetActionName(AIAction action) {
 	case AIAction::Step:      return "Step";
 	case AIAction::BoostDash: return "BoostDash";
 	case AIAction::Shot:      return "Shot";
+	case AIAction::Melee:     return "Melee";
 	}
 	return "Unknown";
 }

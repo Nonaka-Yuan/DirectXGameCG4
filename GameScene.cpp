@@ -82,9 +82,18 @@ void GameScene::Initialize() {
 	bullets_.SetFieldBounds(&fieldBounds_);
 	player_->SetBulletManager(&bullets_);
 
-	// 格闘の判定対象。中身は毎フレーム詰め直すが、入れ物は動かないので一度渡せば足りる。
-	// 敵にはまだ渡していない（M5では格闘は自機だけ）
+	// 格闘の判定対象。入れ物は動かないので一度渡せば足りる。
+	// 自機は全員を殴れる（撃破済みは IsHittable が false を返すので素通りする）
 	player_->SetMeleeTargets(&hittables_);
+
+	// 敵が殴る相手は自機だけにします。
+	//
+	// 全員入りの hittables_ を渡すと、**敵同士が殴り合います**。
+	// 敵は自機へ収束してくるので、突進格闘の判定球（前方3.4・半径3.2）の中に
+	// 別の敵がいる状態が普通に起きるためです。
+	// 弾のほうは owner しか見ていないので同じ穴が残っていますが、そちらは既存の挙動です。
+	enemyMeleeTargets_.clear();
+	enemyMeleeTargets_.push_back(player_.get());
 
 	aiDirector_.Initialize();
 
@@ -97,12 +106,22 @@ void GameScene::Initialize() {
 	for (auto& enemy : enemies_) {
 		enemy->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
 		enemy->GetModel()->SetEnvironmentCoefficient(kEnvironmentCoefficient);
+
+		// これを渡さないと ResolveMeleeHit が即 return するので、
+		// 敵の格闘は**一度も当たりません**（Mark.09 の Rush がそうなっていました）
+		enemy->SetMeleeTargets(&enemyMeleeTargets_);
 	}
 
 	// バーニアの噴射。機体1機につき1つ作って差す。
 	// 設定は機体名で引くので、敵が別の機体になってもここは変えなくて済む
 	{
 		auto attach = [this](Character* character) {
+			// バーニアを持たない機体（浮遊型など）は thrusterJoint が空。
+			// GPUParticle は1つにつきエミッターを1本確保するので、出さないなら作らない
+			if (character->GetSpec().thrusterJoint.empty()) {
+				return;
+			}
+
 			auto effect = std::make_unique<ThrusterEffect>();
 			effect->Initialize(character->GetModelName());
 			character->SetThrusterEffect(effect.get());
@@ -161,26 +180,35 @@ void GameScene::Initialize() {
 }
 
 void GameScene::SpawnEnemies() {
+	// 機体は1体ずつ指定します。技表もAI表も寸法も**すべて機体名で引く**ので、
+	// 敵の種類を混ぜてもここ以外に手を入れる場所はありません。
+	//
 	// M1はロックオンとカメラの検証が目的なので、囲まれる配置にして
-	// 「画面外の敵をどう把握するか」を確認できるようにする
-	const Vector3 kSpawnPositions[kEnemyCount] = {
-		{  35.0f, 0.0f,  45.0f },
-		{ -50.0f, 0.0f,  20.0f },
-		{  10.0f, 0.0f, -60.0f },
+	// 「画面外の敵をどう把握するか」を確認できるようにしています
+	struct EnemySpawn {
+		const char* modelName;
+		Vector3 position;
+	};
+
+	const EnemySpawn kSpawns[kEnemyCount] = {
+		{ kMobileSuitModelName, {  35.0f, 0.0f,  45.0f } },
+		{ kDroneModelName,      { -50.0f, 0.0f,  20.0f } },
+		{ kDroneModelName,      {  10.0f, 0.0f, -60.0f } },
 	};
 
 	enemies_.reserve(kEnemyCount);
 	enemyControllers_.reserve(kEnemyCount);
 
-	const AIBehaviorTable* behaviorTable = AIBehaviorTable::Acquire(kMobileSuitModelName);
-
 	for (int i = 0; i < kEnemyCount; ++i) {
+		const EnemySpawn& spawn = kSpawns[i];
+
 		auto controller = std::make_unique<AIController>();
 		// 種を変えて、同じ抽選結果で全員が揃って動かないようにする
-		controller->Initialize(&aiDirector_, behaviorTable, 1234u + static_cast<uint32_t>(i) * 977u);
+		controller->Initialize(&aiDirector_, AIBehaviorTable::Acquire(spawn.modelName),
+			1234u + static_cast<uint32_t>(i) * 977u);
 
 		auto enemy = std::make_unique<Character>();
-		enemy->Initialize(kMobileSuitModelName, controller.get(), kSpawnPositions[i]);
+		enemy->Initialize(spawn.modelName, controller.get(), spawn.position);
 		enemy->SetBulletManager(&bullets_);
 
 		enemyControllers_.push_back(std::move(controller));
