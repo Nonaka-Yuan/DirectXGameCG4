@@ -12,6 +12,10 @@ static void Check(bool ok, const char* what) {
 	if (!ok) { ++g_failed; }
 }
 
+static bool Near(float a, float b, float tolerance = 0.001f) {
+	return std::fabs(a - b) <= tolerance;
+}
+
 /// 前方入力つきのコマンドを作る
 static InputCommand MakeCommand(bool jumpHeld, bool jumpTrigger, bool boostDash, bool hasMove) {
 	InputCommand command;
@@ -367,6 +371,60 @@ int main() {
 			++guard;
 		}
 		Check(stoodUp, "撃破ではないダウンなら起き上がる（撃破フラグが残っていない）");
+	}
+
+	// --- 12.5 位置を指定した再出撃（ウェーブでプールから出し直す入口） ---
+	{
+		// 地上機。倒れた場所とは別の座標へ出し直せること
+		{
+			Locomotion locomotion;
+			locomotion.Initialize({ 10.0f, 0.0f, 10.0f });
+			locomotion.Update(InputCommand{});
+
+			locomotion.ApplyHitReaction(HitReaction::Down, { 0.0f, 0.0f, 1.0f }, true);
+			int guard = 0;
+			while (locomotion.GetState() != Locomotion::State::Defeated && guard < 100000) {
+				locomotion.Update(InputCommand{});
+				++guard;
+			}
+			Check(locomotion.IsDefeated(), "（前提）撃破されている");
+
+			const MyMath::Vector3 spawn = { -80.0f, 0.0f, 60.0f };
+			locomotion.Revive(spawn);
+
+			Check(!locomotion.IsDefeated(), "位置指定の Revive でも撃破が解ける");
+			Check(locomotion.GetState() == Locomotion::State::Ground, "指定先の地上に立つ");
+			Check(Near(locomotion.GetPosition().x, spawn.x), "指定した位置へ移っている(x)");
+			Check(Near(locomotion.GetPosition().z, spawn.z), "指定した位置へ移っている(z)");
+			Check(!locomotion.IsActionLocked(), "再出撃後は行動できる");
+			Check(Near(MyMath::Length(locomotion.GetVelocity()), 0.0f), "勢いは持ち越さない");
+		}
+
+		// 浮遊機体。空中の座標を渡しても浮遊高度に着く（高さは指定を無視する）
+		{
+			Locomotion locomotion;
+			locomotion.GetParameters().groundY = 4.0f; // Mark.09 の floatHeight
+			locomotion.Initialize({ 0.0f, 4.0f, 0.0f });
+			locomotion.Update(InputCommand{});
+
+			// 撃破せずに呼んでも動く（プールから出すときは必ずこの形になる）
+			locomotion.Revive({ 30.0f, 999.0f, -30.0f });
+
+			Check(Near(locomotion.GetPosition().y, 4.0f),
+				"高さは指定を無視して浮遊高度になる（空中に置き去りにしない）");
+			Check(locomotion.GetState() == Locomotion::State::Ground, "浮遊機体でも Ground 扱い");
+		}
+
+		// 引数なしの Revive は今までどおり「その場」
+		{
+			Locomotion locomotion;
+			locomotion.Initialize({ 25.0f, 0.0f, -15.0f });
+			locomotion.Update(InputCommand{});
+			locomotion.Revive();
+
+			Check(Near(locomotion.GetPosition().x, 25.0f), "引数なしなら位置は動かない(x)");
+			Check(Near(locomotion.GetPosition().z, -15.0f), "引数なしなら位置は動かない(z)");
+		}
 	}
 
 	// --- 13. 慣性ジャンプは落下に移っても勢いが残る ---

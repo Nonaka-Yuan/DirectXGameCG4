@@ -4,6 +4,8 @@
 #include "Game/Battle/BattleHud.h"
 #include "Game/Battle/BodyCollision.h"
 #include "Game/Battle/BulletManager.h"
+#include "Game/Battle/EnemySpawner.h"
+#include "Game/Battle/WaveDirector.h"
 #include "Game/Battle/FieldBounds.h"
 #include "Game/Battle/FieldLimitRing.h"
 #include "Game/Battle/LockOnSystem.h"
@@ -33,11 +35,15 @@ public:
 	void Draw();
 
 private:
-	/// <summary>敵を生成して配置します。</summary>
-	void SpawnEnemies();
-
-	/// <summary>敵に周囲の状況を渡し、移動基準と向きを自機へ合わせます。</summary>
-	void UpdateEnemyAI();
+	/// <summary>
+	/// ウェーブを1フレーム進め、出た指示ぶんの敵を場に出します。
+	/// </summary>
+	/// <remarks>
+	/// **各機の Update より先に呼んでください。** 湧いた敵をそのフレームのうちに
+	/// 動かさないと、1フレームだけ棒立ちの姿が出ます。
+	/// 出入りがあったフレームでは `RefreshTargets` も呼び直します。
+	/// </remarks>
+	void UpdateWave();
 
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
@@ -96,21 +102,38 @@ private:
 	uint32_t uvCheckerHandle_ = 0;
 
 	// --- 敵機 ---
-	// Character は自機と共通。人間かCPUかは差し込む IController だけで決まる
-	std::vector<std::unique_ptr<Character>> enemies_;
-	std::vector<std::unique_ptr<AIController>> enemyControllers_;
+	// Character は自機と共通。人間かCPUかは差し込む IController だけで決まる。
+	//
+	// 機体・AI・噴射の一組は EnemySpawner がプールとして持ちます。
+	// **戦闘中に作りません**（.glb の読み込みとGPUリソースの確保が湧くたびに走るため）
+	EnemySpawner enemies_;
+
+	/// <summary>ウェーブの進行役。何をどこに出すか、勝ったか負けたかを決める</summary>
+	WaveDirector waves_;
+
+	/// <summary>ウェーブ表を渡す入れ物。毎フレーム詰め直すので使い回す</summary>
+	WaveSituation waveSituation_;
+
+	/// <summary>
+	/// 攻撃権を最後に流し込んだウェーブ。**毎フレーム上書きしないための番人です。**
+	/// </summary>
+	/// <remarks>
+	/// 毎フレーム書き戻すと、ImGui でトークン数を動かしても次のフレームで消えます。
+	/// 難易度の調整はトークン数でやる以上、そこが触れないのは困ります。
+	/// </remarks>
+	int appliedTokenWave_ = -1;
 
 	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
 	AIDirector aiDirector_;
 
 	/// <summary>
-	/// バーニアの噴射。**機体1機につき1つ**持ちます。
+	/// 自機の噴射。敵のぶんは `EnemySpawner` が機体と一組で持っています。
 	/// </summary>
 	/// <remarks>
 	/// GPUParticle は1インスタンスにつきエミッターが1つなので、機体ごとに分ける必要があります。
 	/// 調整値は `ThrusterTable` が**機体名で**持っていて、同じ機体なら全個体で共有します。
 	/// </remarks>
-	std::vector<std::unique_ptr<ThrusterEffect>> thrusters_;
+	std::unique_ptr<ThrusterEffect> playerThruster_;
 
 	/// <summary>
 	/// 被弾の火花と銃口フラッシュ。**全機で1つ**を共有します。
@@ -171,20 +194,12 @@ private:
 	/// 格闘は判定を撃った側が自分で解決するので、Character がここを参照します。
 	/// 中身は毎フレーム詰め直しますが、入れ物自体を作り直さないでください
 	/// （参照を渡してあるので、別の vector に差し替えると宙に浮きます）。
+	///
+	/// **陣営で分けないでください。全員をここへ入れます。** 誰を殴れるかは
+	/// `IHittable::GetTeam()` が決めます。一覧を分ける方式に戻すと、
+	/// 攻撃の種類が増えるたびに「弾だけ味方に当たる」形の穴が開きます。
 	/// </remarks>
 	std::vector<IHittable*> hittables_;
-
-	/// <summary>
-	/// 敵の格闘が殴れる相手。**自機だけ**が入ります。
-	/// </summary>
-	/// <remarks>
-	/// `hittables_`（全員入り）を敵に渡すと敵同士が殴り合います。
-	/// 敵は自機へ収束してくるので、突進格闘の判定球の中に別の敵がいる状態が普通に起きるためです。
-	///
-	/// チームの概念が入ったら（M6）、これは `IHittable` 側の陣営で判定する形へ畳めます。
-	/// 弾のほうは owner しか見ていないので、同じ穴がまだ残っています。
-	/// </remarks>
-	std::vector<IHittable*> enemyMeleeTargets_;
 
 	// スカイドーム
 	std::unique_ptr<SkyDome> skyDome_;
@@ -199,10 +214,15 @@ private:
 	// キーボード入力
 	EwanEngine::Input* input_ = nullptr;
 
-	/// <summary>使用する機体モデル名</summary>
+	/// <summary>自機の機体ID</summary>
 	static constexpr const char* kMobileSuitModelName = "OO_Frame";
-	/// <summary>浮遊型の雑魚。突進格闘と3点バーストを持つ</summary>
-	static constexpr const char* kDroneModelName = "Mark.09";
-	/// <summary>M1の検証用に置く敵の数</summary>
-	static constexpr int kEnemyCount = 3;
+
+	/// <summary>
+	/// ウェーブ表。**敵の顔ぶれはここではなくJSONで決まります。**
+	/// </summary>
+	/// <remarks>
+	/// 機体を増やすときにこのファイルへ手を入れる必要はありません。
+	/// `resources/machines/` にJSONを置いて、ウェーブ表に機体IDを書けば出ます。
+	/// </remarks>
+	static constexpr const char* kWaveTablePath = "resources/waves/stage01.json";
 };

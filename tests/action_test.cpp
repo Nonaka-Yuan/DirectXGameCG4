@@ -29,6 +29,8 @@ public:
 	MyMath::Vector3 GetCenterPosition() const override { return position; }
 	float GetHitRadius() const override { return 3.0f; }
 	bool IsHittable() const override { return true; }
+	// 殴る側（melee.owner）として使うので自機側。HitRecorder が敵側になる
+	Team GetTeam() const override { return Team::Player; }
 	void ApplyHit(const HitInfo&) override {}
 };
 
@@ -37,11 +39,14 @@ class HitRecorder : public IHittable {
 public:
 	MyMath::Vector3 position{ 0.0f, 5.0f, 7.0f };
 	bool hittable = true;
+	/// 味方判定の検証で切り替える。既定は「殴る側（Player）から見た敵」
+	Team team = Team::Enemy;
 	std::vector<HitInfo> hits;
 
 	MyMath::Vector3 GetCenterPosition() const override { return position; }
 	float GetHitRadius() const override { return 3.0f; }
 	bool IsHittable() const override { return hittable; }
+	Team GetTeam() const override { return team; }
 	void ApplyHit(const HitInfo& hit) override { hits.push_back(hit); }
 };
 
@@ -1073,6 +1078,67 @@ int main() {
 				Check(spawner.shots.size() == afterInterrupt,
 					"中断した射撃の残弾が、次の格闘の持続中に紛れ込まない");
 			}
+		}
+	}
+
+	// ============================================================ 陣営（味方には当たらない）
+	//
+	// 以前は「敵が殴れる相手」の一覧を別に作って自機だけ入れていました。
+	// 一覧で分ける方式は攻撃の種類ごとに配線が要るので、実際に弾のほうは穴が残っていました。
+	// ここでは、**同じ一覧を全員に渡しても味方を殴らない**ことを見ます。
+	{
+		std::printf("\n");
+
+		// --- IsHostile の真理値表 ---
+		{
+			FixedTarget playerSide;   // Team::Player
+			HitRecorder enemySide;    // Team::Enemy
+			HitRecorder anotherEnemy;
+
+			Check(IsHostile(&playerSide, &enemySide), "陣営が違えば攻撃できる");
+			Check(!IsHostile(&enemySide, &anotherEnemy), "同じ陣営どうしは攻撃できない");
+			Check(!IsHostile(&enemySide, &enemySide), "自分自身は攻撃できない");
+			Check(!IsHostile(&playerSide, nullptr), "相手がいなければ攻撃できない");
+			Check(IsHostile(nullptr, &enemySide), "持ち主不明の攻撃は誰にでも当たる");
+		}
+
+		// --- 敵が敵を殴らない（全員入りの一覧を渡しても） ---
+		{
+			// 殴る側は敵。判定の中に「別の敵」と「自機」を両方置く。
+			// 敵は自機へ収束してくるので、この配置は実際の戦闘で普通に起きる
+			HitRecorder attackerBody;          // Team::Enemy（殴る本人）
+			HitRecorder ally;                  // Team::Enemy（巻き込まれる味方）
+			HitRecorder playerVictim;          // Team::Player（本来の標的）
+			playerVictim.team = Team::Player;
+
+			// 味方を**標的と同じ位置に重ねて**、判定の中で味方だけが抜けることを見る。
+			// 距離は刀身が届く既定の位置（突進を挟まない距離）に合わせてある
+			ally.position = playerVictim.position;
+
+			// 味方を先に並べる。ここで弾けなければ、味方に当たって技が終わる
+			std::vector<IHittable*> everyone = { &ally, &playerVictim };
+
+			ActionSystem::Context shared = context;
+			shared.hittables = &everyone; // **陣営で分けていない。全員入り**
+			shared.target = &playerVictim;
+			shared.owner = &attackerBody;
+
+			ActionSystem action;
+			action.Initialize(table);
+			action.Update(pressMelee, shared);
+
+			int guard = 0;
+			while (action.IsBusy() && guard++ < 600) {
+				MyMath::Vector3 advance;
+				if (action.GetAdvanceVelocity(advance)) {
+					shared.position = shared.position + advance;
+				}
+				action.Update(idle, shared);
+			}
+
+			Check(ally.hits.empty(), "敵の格闘は味方の敵に当たらない");
+			Check(!playerVictim.hits.empty(), "同じ一覧に入っている自機にはちゃんと当たる");
+			Check(playerVictim.hits.size() == 1, "味方を弾いても1段1ヒットの数は変わらない");
 		}
 	}
 

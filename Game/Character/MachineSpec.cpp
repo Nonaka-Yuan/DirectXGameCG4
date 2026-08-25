@@ -45,6 +45,8 @@ namespace {
 			return;
 		}
 
+		ReadTo(root, "actions", spec.actions);
+		ReadTo(root, "effects", spec.effects);
 		ReadTo(root, "centerHeight", spec.centerHeight);
 		ReadTo(root, "hitRadius", spec.hitRadius);
 		ReadTo(root, "floatHeight", spec.floatHeight);
@@ -66,6 +68,15 @@ const MachineSpec* MachineTable::Acquire(const std::string& modelName) {
 
 	auto spec = std::make_unique<MachineSpec>();
 	Load(*spec, "resources/machines/" + modelName + ".json");
+
+	// 参照キーが空なら機体IDで埋める。ここで潰しておけば、
+	// 技表や噴射を引く側が毎回フォールバックを書かずに済む
+	if (spec->actions.empty()) {
+		spec->actions = modelName;
+	}
+	if (spec->effects.empty()) {
+		spec->effects = modelName;
+	}
 
 	const MachineSpec* result = spec.get();
 	cache.emplace(modelName, std::move(spec));

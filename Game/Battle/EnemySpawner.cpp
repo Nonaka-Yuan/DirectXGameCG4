@@ -1,0 +1,308 @@
+#include "EnemySpawner.h"
+
+#include "Game/AI/AIBehaviorTable.h"
+#include "Game/AI/AIDirector.h"
+#include "Game/Battle/BulletManager.h"
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <unordered_map>
+
+#ifdef _DEBUG
+#include "Debug/ImGuiManager.h"
+#endif
+
+using namespace EwanEngine;
+using namespace MyMath;
+
+std::vector<EnemySpawner::PoolEntry> EnemySpawner::BuildPoolFromWaves(const WaveDirector& director) {
+	// 機体IDごとに「いちばん多く必要になるウェーブ」の数を取ります。
+	// ウェーブをまたいで足し上げる必要はありません。前のウェーブの機体は
+	// 片付いた時点でプールへ戻っているためです
+	std::unordered_map<std::string, int> peak;
+
+	for (const WaveDefinition& wave : director.GetWaves()) {
+		std::unordered_map<std::string, int> inThisWave;
+		for (const WaveEntry& entry : wave.entries) {
+			inThisWave[entry.machineId] += entry.count;
+		}
+
+		for (const auto& [machineId, count] : inThisWave) {
+			// 同時数の上限で頭打ちになるので、それ以上は用意しても寝たままです。
+			// ただし1種類しか出ないウェーブでは count のほうが小さいこともあります
+			const int needed = (std::min)(count, wave.maxConcurrent);
+			int& stored = peak[machineId];
+			stored = (std::max)(stored, needed);
+		}
+	}
+
+	std::vector<PoolEntry> pool;
+	pool.reserve(peak.size());
+	for (const auto& [machineId, count] : peak) {
+		pool.push_back({ machineId, (std::max)(count, 1) });
+	}
+
+	// unordered_map の並びは実行ごとに変わり得ます。プールの並びは
+	// AIの乱数の種の割り当てに効くので、揃えておかないと再現できません
+	std::sort(pool.begin(), pool.end(), [](const PoolEntry& a, const PoolEntry& b) {
+		return a.machineId < b.machineId;
+	});
+
+	return pool;
+}
+
+void EnemySpawner::Initialize(const std::vector<PoolEntry>& pool, const Wiring& wiring) {
+	wiring_ = wiring;
+
+	slots_.clear();
+	active_.clear();
+
+	size_t total = 0;
+	for (const PoolEntry& entry : pool) {
+		total += static_cast<size_t>((std::max)(entry.capacity, 0));
+	}
+
+	// **確保し直さないでください。** Character の実体は unique_ptr の先なので
+	// vector が伸びても動きませんが、伸ばさない前提のほうが読み違えが起きません
+	slots_.reserve(total);
+
+	for (const PoolEntry& entry : pool) {
+		for (int i = 0; i < entry.capacity; ++i) {
+			Slot slot;
+			slot.machineId = entry.machineId;
+
+			slot.controller = std::make_unique<AIController>();
+			// 種を1体ずつずらす。同じにすると全員が同じ抽選結果で揃って動きます
+			slot.controller->Initialize(wiring_.aiDirector,
+				AIBehaviorTable::Acquire(entry.machineId), nextSeed_);
+			nextSeed_ += 977u;
+
+			slot.character = std::make_unique<Character>();
+			// 寝かせておく位置。場に出ていないので当たり判定にも描画にも入りません
+			slot.character->Initialize(entry.machineId, slot.controller.get(), Team::Enemy,
+				{ 0.0f, 0.0f, 0.0f });
+
+			slot.character->SetBulletManager(wiring_.bullets);
+			slot.character->SetSparkEffect(wiring_.sparks);
+			slot.character->SetExplosionEffect(wiring_.explosions);
+			slot.character->SetMeleeTargets(wiring_.meleeTargets);
+
+			if (EwanEngine::Model* model = slot.character->GetModel()) {
+				model->SetEnvironmentTexture(wiring_.environmentTexture);
+				model->SetEnvironmentCoefficient(wiring_.environmentCoefficient);
+			}
+
+			// 噴射は機体1機につき1つ。GPUParticle が1つにつきエミッターを1本
+			// 確保するので、**バーニアを持たない機体には作りません**
+			if (!slot.character->GetSpec().thrusterJoint.empty()) {
+				slot.thruster = std::make_unique<ThrusterEffect>();
+				slot.thruster->Initialize(slot.character->GetSpec().effects);
+				slot.character->SetThrusterEffect(slot.thruster.get());
+			}
+
+			slots_.push_back(std::move(slot));
+		}
+	}
+}
+
+bool EnemySpawner::Spawn(const SpawnRequest& request) {
+	for (Slot& slot : slots_) {
+		if (slot.active || slot.machineId != request.machineId) {
+			continue;
+		}
+
+		// HP・ダウン値・弾数・リロード・出しかけの技まで全部戻ります。
+		// 高さは機体の floatHeight へ着け直されるので、指示は水平位置だけで足ります
+		slot.character->Revive(request.position);
+		slot.active = true;
+		slot.defeatedFrames = 0;
+
+		RebuildActive();
+		return true;
+	}
+
+	// 空きが無い。**ウェーブ表よりプールが小さい**のが原因です。
+	// 出撃指示を落とすと、湧かないまま「敵0体」でウェーブが片付きます
+	return false;
+}
+
+void EnemySpawner::DespawnAll() {
+	for (Slot& slot : slots_) {
+		if (!slot.active) {
+			continue;
+		}
+		if (wiring_.bullets) {
+			wiring_.bullets->ClearHomingTarget(slot.character.get());
+		}
+		slot.active = false;
+		slot.defeatedFrames = 0;
+	}
+	RebuildActive();
+}
+
+void EnemySpawner::UpdateAI(Character* player, float redLockDistance) {
+	if (!player) {
+		return;
+	}
+
+	const Vector3 playerCenter = player->GetCenterPosition();
+	const bool playerAlive = !player->IsDefeated();
+
+	for (Slot& slot : slots_) {
+		if (!slot.active) {
+			continue;
+		}
+
+		Character* enemy = slot.character.get();
+
+		// 移動基準を自機の方向に合わせる。これで AIController の move.y が
+		// 「自機へ寄る」、move.x が「自機を中心に回り込む」になる。
+		// 自機のロックオン相対移動と同じ仕組みで、Locomotion 側は何も変わらない
+		Vector3 toPlayer = playerCenter - enemy->GetWorldPosition();
+		const float yaw = std::atan2(toPlayer.x, toPlayer.z);
+		enemy->SetMoveBasisYaw(yaw);
+		// ステップの向き直り用。自機の方向を教えておく
+		enemy->GetLocomotion().SetLockYaw(true, yaw);
+
+		// 射撃の狙い先。赤ロック距離の外では誘導が切れるのは自機と同じ条件
+		toPlayer.y = 0.0f;
+		const bool isRedLock = Length(toPlayer) <= redLockDistance;
+		enemy->SetAimTarget(playerAlive ? player : nullptr, isRedLock);
+
+		AISituation situation;
+		situation.selfPosition = enemy->GetWorldPosition();
+		situation.targetPosition = playerCenter;
+		situation.hasTarget = playerAlive;
+		situation.boostRate = enemy->GetLocomotion().GetBoostRate();
+		situation.isActionLocked = enemy->GetLocomotion().IsActionLocked();
+		situation.isDefeated = enemy->IsDefeated();
+		slot.controller->SetSituation(situation);
+	}
+}
+
+void EnemySpawner::Update(const Camera& camera) {
+	for (Slot& slot : slots_) {
+		if (!slot.active) {
+			continue;
+		}
+		slot.character->Update(camera);
+
+		if (slot.character->IsDefeated()) {
+			++slot.defeatedFrames;
+		}
+	}
+}
+
+void EnemySpawner::UpdateThrusters() {
+	for (Slot& slot : slots_) {
+		// 寝ている機体の噴射は進めません。出ていないところで煙が出ます
+		if (!slot.active || !slot.thruster) {
+			continue;
+		}
+		slot.thruster->Update();
+	}
+}
+
+void EnemySpawner::Draw(const Camera& camera) {
+	for (Slot& slot : slots_) {
+		if (!slot.active) {
+			continue;
+		}
+		// 撃破済みは Character::Draw 側が IsVisible で弾きます
+		slot.character->Draw(camera);
+	}
+}
+
+void EnemySpawner::DrawThrusters(const Camera& camera) {
+	for (Slot& slot : slots_) {
+		if (!slot.active || !slot.thruster) {
+			continue;
+		}
+		slot.thruster->Draw(camera);
+	}
+}
+
+int EnemySpawner::RecycleDefeated() {
+	int recycled = 0;
+
+	for (Slot& slot : slots_) {
+		if (!slot.active || !slot.character->IsDefeated()) {
+			continue;
+		}
+		if (slot.defeatedFrames < recycleDelayFrames_) {
+			continue;
+		}
+
+		// **枠を返す前に必ず切ります。** 枠は使い回されるので、誘導先の生ポインタを
+		// 残したままにすると、次に湧いた別の敵へ弾が吸い込まれます
+		if (wiring_.bullets) {
+			wiring_.bullets->ClearHomingTarget(slot.character.get());
+		}
+
+		slot.active = false;
+		slot.defeatedFrames = 0;
+		++recycled;
+	}
+
+	if (recycled > 0) {
+		RebuildActive();
+	}
+	return recycled;
+}
+
+void EnemySpawner::RebuildActive() {
+	active_.clear();
+	active_.reserve(slots_.size());
+	for (Slot& slot : slots_) {
+		if (slot.active) {
+			active_.push_back(slot.character.get());
+		}
+	}
+}
+
+int EnemySpawner::GetAliveCount() const {
+	int alive = 0;
+	for (const Character* character : active_) {
+		if (character && !character->IsDefeated()) {
+			++alive;
+		}
+	}
+	return alive;
+}
+
+void EnemySpawner::CollectPositions(std::vector<Vector3>& out) const {
+	for (const Character* character : active_) {
+		if (character && !character->IsDefeated()) {
+			out.push_back(character->GetWorldPosition());
+		}
+	}
+}
+
+void EnemySpawner::DrawImGui() {
+#ifdef _DEBUG
+	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+	if (ImGui::CollapsingHeader("Enemy Pool")) {
+		ImGui::Text("Active %d / %d  (alive %d)",
+			static_cast<int>(active_.size()), static_cast<int>(slots_.size()), GetAliveCount());
+		ImGui::DragInt("Recycle Delay (F)", &recycleDelayFrames_, 1, 0, 300);
+
+		for (size_t i = 0; i < slots_.size(); ++i) {
+			const Slot& slot = slots_[i];
+			const char* state = !slot.active ? "idle"
+				: (slot.character->IsDefeated() ? "dying" : "fighting");
+			ImGui::Text("%2d  %-16s %s", static_cast<int>(i), slot.machineId.c_str(), state);
+		}
+	}
+
+	// 個体ごとの中身。AIは「今どの帯にいて何を選んだか」が見えないと調整できない
+	int shown = 0;
+	for (Slot& slot : slots_) {
+		if (!slot.active) {
+			continue;
+		}
+		const std::string label = "Enemy " + std::to_string(shown++);
+		slot.controller->DrawImGui((label + " AI").c_str());
+		slot.character->DrawImGui(label.c_str());
+	}
+#endif
+}

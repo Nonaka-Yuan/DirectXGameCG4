@@ -64,11 +64,13 @@ namespace {
 	}
 }
 
-void Character::Initialize(const std::string& modelName, IController* controller, const Vector3& position) {
+void Character::Initialize(const std::string& modelName, IController* controller, Team team,
+	const Vector3& position) {
 	assert(controller);
 
 	controller_ = controller;
 	modelName_ = modelName;
+	team_ = team;
 
 	// 体の寸法。技表と同じく機体名で引いて全個体で共有する。
 	// ファイルが無くても既定値（OO_Frameの値）の実体が返るので null にはならない
@@ -93,8 +95,12 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	status_.GetParameters().maxHp = spec_->maxHp;
 	status_.Initialize();
 
-	// 技表は機体ごとに1つをキャッシュから借りる。フレームデータは体数によらず同一
-	const ActionTable* table = ActionTable::Acquire(modelName);
+	// 技表は機体ごとに1つをキャッシュから借りる。フレームデータは体数によらず同一。
+	//
+	// 引くキーは機体IDではなく spec_->actions です。既定では機体IDと同じ値が入っていますが、
+	// 「同じ技でモデルだけ違う」機体が元の技表を借りられるようにしてあります。
+	// ここを modelName に戻すと、色違いの敵のぶんだけフレームデータが複製されます
+	const ActionTable* table = ActionTable::Acquire(spec_->actions);
 	action_.Initialize(table);
 
 	// 技表に出てくる武器のうち、このモデルが実際に持っているものだけ覚える。
@@ -253,10 +259,23 @@ Vector3 Character::GetWorldPosition() const {
 }
 
 void Character::Revive() {
+	Revive(locomotion_.GetPosition());
+}
+
+void Character::Revive(const Vector3& position) {
 	status_.Initialize();
-	locomotion_.Revive();
+	locomotion_.Revive(position);
+
+	// 技の状態も戻す。**プールで使い回すので、前の個体の弾数とリロードを持ち越させません。**
+	// 出しかけの技も畳まれます（撃破時に行動不能で畳まれてはいますが、ここでも確実にしておく）。
+	// 技表はキャッシュから借りるだけなので、読み直しは起きません
+	action_.Initialize(ActionTable::Acquire(spec_->actions));
+
 	// 爆発で消していた絵を戻す。ここを忘れると復帰しても姿が見えません
 	isVisible_ = true;
+
+	// 向きの追従が前の位置から補間されないようにしておく
+	previousFacingYaw_ = locomotion_.GetFacingYaw();
 }
 
 bool Character::IsHittable() const {

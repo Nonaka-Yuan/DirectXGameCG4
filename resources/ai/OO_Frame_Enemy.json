@@ -1,0 +1,41 @@
+{
+  "_comment": "自機と同じ性能の機体を、雑魚として動かすための抽選表。OO_Frame(自機仕様)より攻撃頻度を落としてあります",
+
+  "_why": "ウェーブで複数体まとめて出るので、1体あたりの手数はむしろ下げます。難易度を上げたくなったら AIDirector のトークン数を増やしてください。個体を強くする方向は、1体でも複数体でも破綻します",
+
+  "name": "OO_Frame_Enemy",
+  "zones": [
+    {
+      "_comment": "近距離。格闘を持っている機体なので、離れるだけでなく仕掛けてくる",
+      "name": "Close",
+      "maxDistance": 40,
+      "actions": [
+        { "action": "Melee",   "weight": 25, "durationFrames": 50, "requireToken": "melee" },
+        { "action": "Retreat", "weight": 35, "durationFrames": 40 },
+        { "action": "Step",    "weight": 25, "durationFrames": 20 },
+        { "action": "Shot",    "weight": 15, "durationFrames": 45, "requireToken": "ranged" }
+      ]
+    },
+    {
+      "_comment": "中距離。射撃の比重は自機仕様(40)より低い。複数体ぶんが重なると避けきれなくなる",
+      "name": "Mid",
+      "maxDistance": 120,
+      "actions": [
+        { "action": "Shot",     "weight": 30, "durationFrames": 45, "requireToken": "ranged" },
+        { "action": "Strafe",   "weight": 35, "durationFrames": 50 },
+        { "action": "Step",     "weight": 15, "durationFrames": 20 },
+        { "action": "Approach", "weight": 20, "durationFrames": 40 }
+      ]
+    },
+    {
+      "_comment": "遠距離。湧いた直後はここに入るので、寄る比重を高くして戦線へ合流させる",
+      "name": "Far",
+      "maxDistance": 100000,
+      "actions": [
+        { "action": "Approach",  "weight": 55, "durationFrames": 50 },
+        { "action": "BoostDash", "weight": 35, "durationFrames": 60 },
+        { "action": "Wait",      "weight": 10, "durationFrames": 30 }
+      ]
+    }
+  ]
+}

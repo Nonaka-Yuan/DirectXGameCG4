@@ -1,0 +1,68 @@
+{
+  "_comment": "ステージ1のウェーブ表。時間は全部60fps基準の整数フレームです（秒は使いません）",
+
+  "_difficulty": "難易度は rangedTokens / meleeTokens で上げてください。同時に攻撃してよい敵の数です。個体を強くする方向（HPや火力）に逃げると、1体でも複数体でも同じように破綻します",
+
+  "_prepare": "ウェーブが始まるまでの待ち。90F = 1.5秒。湧く前に体勢を立て直す間",
+  "prepareFrames": 90,
+
+  "_cleared": "片付けてから次が始まるまでの間。120F = 2秒",
+  "clearedFrames": 120,
+
+  "placement": {
+    "_comment": "湧く位置。フィールドの値は FieldBoundsParameters と揃えてください",
+
+    "_distance": "自機からの距離。赤ロック(約100)の外から出して、出た瞬間に殴られないようにする",
+    "minDistance": 70.0,
+    "maxDistance": 130.0,
+
+    "_field": "半径220のリングの、さらに15内側に収める。制限ぎりぎりに湧かせると押し戻しが働いて挙動が乱れる",
+    "fieldRadius": 220.0,
+    "fieldMargin": 15.0,
+
+    "_separation": "既にいる機体からこれ以上離す。機体の太さ3.0の数倍。重なって湧くと押し合いが2体まとめて弾き飛ばす",
+    "separation": 14.0,
+
+    "_tries": "角度をこの回数だけ均等に回して空きを探す。引き直しではないので、種を固定すれば同じ配置が出る",
+    "placementTries": 12
+  },
+
+  "waves": [
+    {
+      "_comment": "1波目。浮遊型だけ。ロックの切り替えと囲まれる感覚に慣れる",
+      "name": "Drones",
+      "entries": [
+        { "machineId": "Mark.09", "count": 3, "delayFrames": 0, "intervalFrames": 30 }
+      ],
+      "maxConcurrent": 3,
+      "clearRemaining": 0,
+      "rangedTokens": 1,
+      "meleeTokens": 1
+    },
+    {
+      "_comment": "2波目。自機と同じ性能の機体が1体混ざる。浮遊型と地上機で間合いが違うことを見せる",
+      "name": "Mixed",
+      "entries": [
+        { "machineId": "Mark.09",        "count": 3, "delayFrames": 0,   "intervalFrames": 30 },
+        { "machineId": "OO_Frame_Enemy", "count": 1, "delayFrames": 120, "intervalFrames": 30 }
+      ],
+      "maxConcurrent": 4,
+      "clearRemaining": 0,
+      "rangedTokens": 2,
+      "meleeTokens": 1
+    },
+    {
+      "_comment": "3波目。同型機が主力。射撃も格闘も枠を増やして詰めてくる",
+      "_clearRemaining": "1にして、最後の1体を探して走り回る時間を省く。取り残した機体は次へ持ち越されるが、これが最終波なので単に早く終わる",
+      "name": "Assault",
+      "entries": [
+        { "machineId": "OO_Frame_Enemy", "count": 3, "delayFrames": 0,  "intervalFrames": 45 },
+        { "machineId": "Mark.09",        "count": 2, "delayFrames": 90, "intervalFrames": 30 }
+      ],
+      "maxConcurrent": 4,
+      "clearRemaining": 0,
+      "rangedTokens": 3,
+      "meleeTokens": 2
+    }
+  ]
+}

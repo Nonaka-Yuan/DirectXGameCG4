@@ -82,6 +82,40 @@ int main() {
 		Check(spec->hitRadius > 0.0f && spec->hitRadius < 3.0f, "当たり判定は自機より小さい");
 	}
 
+	// --- 5. テーブルの参照キー（actions / effects） ---
+	//
+	// 「同じ技でモデルだけ違う」機体が、元の機体の技表を借りられるかを見ます。
+	// ここが機体IDのままだと、色違いの敵のぶんだけフレームデータが複製されます。
+	{
+		// 指定していない機体は自分のIDに解決される。
+		// **空文字のまま返ると ActionTable::Acquire が "resources/actions/.json" を掴みます。**
+		// 読み込みは黙って失敗して技が全部消えるので、必ず埋まっていることを確かめます
+		const MachineSpec* base = MachineTable::Acquire("OO_Frame");
+		Check(base->actions == "OO_Frame", "指定が無ければ actions は機体IDに解決される");
+		Check(base->effects == "OO_Frame", "指定が無ければ effects は機体IDに解決される");
+
+		const MachineSpec* mark = MachineTable::Acquire("Mark.09");
+		Check(mark->actions == "Mark.09", "Mark.09 も自分の技表を引く");
+		Check(mark->effects == "Mark.09", "Mark.09 も自分の設定を引く");
+
+		// JSONが無い機体でも空にはならない
+		const MachineSpec* unknown = MachineTable::Acquire("__no_such_model_for_test__");
+		Check(!unknown->actions.empty(), "JSONが無くても actions は空にならない");
+		Check(!unknown->effects.empty(), "JSONが無くても effects は空にならない");
+
+		// 色違いの敵。モデルは別なのに技表と噴射は自機のものを借りる
+		const MachineSpec* variant = MachineTable::Acquire("OO_Frame_Enemy");
+		std::printf("\nOO_Frame_Enemy : actions \"%s\"  effects \"%s\"  hp %.0f\n\n",
+			variant->actions.c_str(), variant->effects.c_str(), variant->maxHp);
+
+		Check(variant->actions == "OO_Frame", "色違いの敵は自機の技表を借りる");
+		Check(variant->effects == "OO_Frame", "色違いの敵は自機の噴射設定を借りる");
+		Check(variant != base, "借りるのは技表だけで、寸法は別の実体");
+		Check(Near(variant->maxHp, 420.0f), "耐久だけは自分の値（420）");
+		Check(variant->maxHp < 620.0f, "自機より柔らかい");
+		Check(!variant->thrusterJoint.empty(), "自機と同じリグなのでバーニアのボーンを持つ");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed == 0 ? 0 : 1;
 }

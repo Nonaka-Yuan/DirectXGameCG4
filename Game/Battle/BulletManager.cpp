@@ -113,6 +113,24 @@ void BulletManager::SetTargets(const std::vector<IHittable*>& targets) {
 	targets_ = targets;
 }
 
+void BulletManager::ClearHomingTarget(const ITargetProvider* gone) {
+	if (!gone) {
+		return;
+	}
+
+	for (Bullet& bullet : bullets_) {
+		if (!bullet.alive) {
+			continue;
+		}
+
+		// 誘導先。切っても弾は消さない。そのまま直進する
+		if (bullet.target == gone) {
+			bullet.target = nullptr;
+			bullet.homing = 0.0f;
+		}
+	}
+}
+
 bool BulletManager::Fire(const FireRequest& request) {
 	float length = Length(request.direction);
 	if (length <= kDirectionEpsilon) {
@@ -250,8 +268,10 @@ float BulletManager::DistanceSquaredToSegment(const Vector3& point,
 
 bool BulletManager::ResolveHit(const Bullet& bullet) {
 	for (IHittable* target : targets_) {
-		if (!target || target == bullet.owner) {
-			continue; // 自分の弾では当たらない
+		// 自分の弾と味方は素通し。格闘と同じ関数を通しているので、
+		// 陣営のルールを足しても両方に効きます
+		if (!IsHostile(bullet.owner, target)) {
+			continue;
 		}
 		if (!target->IsHittable()) {
 			continue; // 無敵中・撃破済み・同フレームのヒット上限

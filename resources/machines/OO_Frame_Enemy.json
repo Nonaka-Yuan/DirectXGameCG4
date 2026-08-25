@@ -1,0 +1,28 @@
+{
+  "_comment": "自機と同じ骨格・同じ技を使う敵機。UVだけ差し替えたモデルを当てる想定です",
+
+  "_placeholder": "resources/OO_Frame_Enemy/OO_Frame_Enemy.glb は今 OO_Frame.glb のコピーです。色を塗ったモデルが出来たら、そのファイルを上書きするだけで差し替わります。JSONもコードも触る必要はありません",
+
+  "_actions": "技表は自機と共有します。コピーを置くとフレームデータが2箇所になり、片方だけ調整して片方を忘れます。この機体だけ技を変えたくなったら、ここを消して resources/actions/OO_Frame_Enemy.json を置いてください",
+  "actions": "OO_Frame",
+
+  "_effects": "リグが同じなのでノズルの位置も同じ。噴射の設定も自機と共有します",
+  "effects": "OO_Frame",
+
+  "_ai": "AI表だけは共有しません。resources/ai/OO_Frame_Enemy.json が本来の差分です（雑魚としての距離帯と頻度）",
+
+  "_hp": "自機(620)より柔らかい。ウェーブで複数出すので、1体あたりは落としやすくしています。難易度は AIDirector のトークン数で上げること",
+  "maxHp": 420.0,
+
+  "_shape": "骨格が同じなので寸法は自機と同じ値。既定値がそのまま OO_Frame の値なので書かなくても同じですが、モデルを差し替えたときに見直す場所として明示しておきます",
+  "centerHeight": 5.0,
+  "hitRadius": 3.0,
+  "floatHeight": 0.0,
+  "modelOffsetY": 0.0,
+
+  "_faceAim": "背骨(waist/body/head)があるので上半身だけで狙えます。機体ごと向ける必要はありません",
+  "faceAimWhileActing": false,
+
+  "explosionScale": 1.0,
+  "thrusterJoint": "body"
+}

@@ -34,7 +34,21 @@ public:
 	/// glTFのパース結果は Model 側でキャッシュされるので、生成コストはテクスチャと
 	/// 頂点バッファの確保だけです。
 	/// </remarks>
-	void Initialize(const std::string& modelName, IController* controller, const MyMath::Vector3& position);
+	/// <summary>
+	/// 機体を組み立てます。
+	/// </summary>
+	/// <param name="modelName">
+	/// 機体ID。モデル（`resources/&lt;機体ID&gt;/&lt;機体ID&gt;.glb`）と寸法JSONを引くキーです。
+	/// 技表と噴射だけは `MachineSpec` の参照キー経由なので、別の機体のものを借りられます
+	/// </param>
+	/// <param name="controller">人間かCPUか。**ここだけが自機と敵機の違いです**</param>
+	/// <param name="team">
+	/// 陣営。誰を殴れて誰の弾が当たるかがこれで決まります。
+	/// **既定値は置いていません。** 敵を追加したときに設定を忘れると、
+	/// 敵同士が殴り合う・敵の弾が敵に当たる、が静かに起きるためです
+	/// </param>
+	void Initialize(const std::string& modelName, IController* controller, Team team,
+		const MyMath::Vector3& position);
 
 	void Update(const EwanEngine::Camera& camera);
 	void Draw(const EwanEngine::Camera& camera);
@@ -50,6 +64,7 @@ public:
 	// --- IHittable ---
 	float GetHitRadius() const override { return spec_->hitRadius; }
 	bool IsHittable() const override;
+	Team GetTeam() const override { return team_; }
 	void ApplyHit(const HitInfo& hit) override;
 
 	/// <summary>
@@ -75,9 +90,23 @@ public:
 	/// </summary>
 	/// <remarks>
 	/// HPとダウン値を戻すだけでは Locomotion が Defeated のままで動けません。
-	/// 復帰は必ずこちらを通してください。M6の再出撃でも使う想定です。
+	/// 復帰は必ずこちらを通してください。
 	/// </remarks>
 	void Revive();
+
+	/// <summary>
+	/// 指定した位置へ再出撃させます。
+	/// </summary>
+	/// <remarks>
+	/// **機体をプールから使い回すときの入口です。** HP・ダウン値・弾数・リロード・
+	/// 出しかけの技まで全部を初期状態へ戻すので、前の個体の状態は残りません。
+	///
+	/// 高さは無視され、機体の `floatHeight` に着けられます（`Locomotion::Revive`）。
+	///
+	/// **陣営とモデルは変わりません。** 別の機体として出したいなら `Initialize` からやり直しです。
+	/// プールを機体IDごとに分けているのはこのためです。
+	/// </remarks>
+	void Revive(const MyMath::Vector3& position);
 
 	/// <summary>
 	/// この機体のモデル名。技表・AI表・噴射の設定を引くキーです。
@@ -277,6 +306,15 @@ private:
 
 	/// <summary>この機体のモデル名。各種テーブルを引くキーとして持っておく</summary>
 	std::string modelName_;
+
+	/// <summary>
+	/// 陣営。`Initialize` で必ず受け取るので、既定値は意味を持ちません。
+	/// </summary>
+	/// <remarks>
+	/// 撃破しても再出撃しても変わりません。プールから使い回すときも
+	/// 組み立て直さないかぎり据え置きです。
+	/// </remarks>
+	Team team_ = Team::Enemy;
 
 	/// <summary>アニメーションを読むファイル。PlayAnimation へ毎フレーム渡す</summary>
 	std::string animationDirectory_;

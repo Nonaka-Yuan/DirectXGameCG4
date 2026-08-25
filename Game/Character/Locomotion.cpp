@@ -497,6 +497,11 @@ bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& i
 }
 
 void Locomotion::Revive() {
+	// その場での復帰。高さだけは下の Revive が地面へ着け直す
+	Revive(position_);
+}
+
+void Locomotion::Revive(const Vector3& position) {
 	isDefeated_ = false;
 	hasLandedWhileDown_ = false;
 	hasJustStoodUp_ = false;
@@ -506,7 +511,9 @@ void Locomotion::Revive() {
 	velocity_ = { 0.0f, 0.0f, 0.0f };
 	boostGauge_ = parameters_.boostMax;
 
-	// 空中で復帰させると Ground のまま浮いたままになるので、足を地面に着ける
+	position_ = position;
+	// 空中で復帰させると Ground のまま浮いたままになるので、足を地面に着ける。
+	// 浮遊機体は groundY 自体が浮遊高度なので、これで正しい高さに出る
 	position_.y = parameters_.groundY;
 	ChangeState(State::Ground);
 }

@@ -435,7 +435,9 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 	Vector3 center = ToWorld(context.position, context.facingYaw, action.melee.offset);
 
 	for (IHittable* target : *context.hittables) {
-		if (!target || target == context.owner || !target->IsHittable()) {
+		// 味方は素通し。弾と同じ関数を通すので、敵同士が殴り合う穴は
+		// 対象の一覧を分けなくても塞がります
+		if (!IsHostile(context.owner, target) || !target->IsHittable()) {
 			continue;
 		}
 

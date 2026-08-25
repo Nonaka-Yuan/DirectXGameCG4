@@ -10,10 +10,37 @@
 /// `resources/machines/<機体名>.json` を読み、無ければ既定値のまま動きます。
 /// 既定値は OO_Frame の値そのものなので、JSONを置かない機体は今までどおりの見え方になります。
 ///
-/// ここに置くのは「体の形」だけです。速度やブーストは `Locomotion::Parameters`、
-/// フレームデータは技表の担当で、そちらへ混ぜないでください。
+/// ここに置くのは「体の形」と「どのテーブルを引くか」だけです。速度やブーストは
+/// `Locomotion::Parameters`、フレームデータは技表の担当で、そちらへ混ぜないでください。
 /// </remarks>
 struct MachineSpec {
+	/// <summary>
+	/// 技表（`ActionTable`）を引くキー。
+	/// </summary>
+	/// <remarks>
+	/// **既定は機体IDそのものです。** 別の機体の技表を借りたいときだけJSONで指定します。
+	///
+	/// 「同じ骨格・同じ技で、モデルだけ違う」機体（色違いの敵など）のための逃げ道です。
+	/// 技表をコピーして持たせると、**片方だけ調整して片方を忘れます。**
+	/// 検証テストが見に行くのも片方だけなので、ズレても気づけません。
+	///
+	/// `MachineTable::Acquire` が空なら機体IDで埋めるので、
+	/// **読む側は常に有効な名前として扱えます**（フォールバックを書く必要はありません）。
+	/// </remarks>
+	std::string actions;
+
+	/// <summary>
+	/// 噴射の設定（`ThrusterTable`）を引くキー。
+	/// </summary>
+	/// <remarks>
+	/// 考え方は `actions` と同じです。リグが同じならノズルの位置も同じなので、
+	/// モデルだけ違う機体は元の機体を指すだけで済みます。
+	///
+	/// **どのボーンに付けるかは `thrusterJoint` の担当です。** ここは設定ファイルのキーでしかなく、
+	/// `thrusterJoint` が空なら、こちらに何を書いても噴射そのものが付きません。
+	/// </remarks>
+	std::string effects;
+
 	/// <summary>
 	/// 機体中心の高さ（ロックオンマーカーと被弾判定の中心）。
 	/// </summary>
@@ -105,8 +132,11 @@ public:
 	/// <summary>
 	/// 機体の寸法を取得します。同じ機体名なら2回目以降はキャッシュを返します。
 	/// </summary>
-	/// <param name="modelName">機体名。resources/machines/&lt;modelName&gt;.json を読みます</param>
-	/// <returns>寸法。ファイルが無い場合は組み込みの既定値が入ったものを返します（nullptrは返しません）</returns>
+	/// <param name="modelName">機体ID。resources/machines/&lt;modelName&gt;.json を読みます</param>
+	/// <returns>
+	/// 寸法。ファイルが無い場合は組み込みの既定値が入ったものを返します（nullptrは返しません）。
+	/// `actions` / `effects` は空のままでは返りません。必ず有効なキーが入っています。
+	/// </returns>
 	static const MachineSpec* Acquire(const std::string& modelName);
 
 	/// <summary>キャッシュを破棄します（アプリ終了時に1度）。</summary>

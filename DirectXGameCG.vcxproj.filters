@@ -195,6 +195,12 @@
     <ClCompile Include="Game\Battle\BodyCollision.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Battle\EnemySpawner.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Battle\WaveDirector.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Battle\FieldBounds.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -414,6 +420,12 @@
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\BodyCollision.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\EnemySpawner.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Battle\WaveDirector.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\FieldBounds.h">

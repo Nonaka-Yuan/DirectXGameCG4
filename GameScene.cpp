@@ -72,7 +72,7 @@ void GameScene::Initialize() {
 	// 自機の生成と初期化。モデルは Character が1体ずつ所有する
 	playerController_.Initialize(0);
 	player_ = std::make_unique<Character>();
-	player_->Initialize(kMobileSuitModelName, &playerController_, { 0.0f, 0.0f, 0.0f });
+	player_->Initialize(kMobileSuitModelName, &playerController_, Team::Player, { 0.0f, 0.0f, 0.0f });
 	player_->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
 	player_->GetModel()->SetEnvironmentCoefficient(kEnvironmentCoefficient);
 
@@ -83,17 +83,12 @@ void GameScene::Initialize() {
 	player_->SetBulletManager(&bullets_);
 
 	// 格闘の判定対象。入れ物は動かないので一度渡せば足りる。
-	// 自機は全員を殴れる（撃破済みは IsHittable が false を返すので素通りする）
-	player_->SetMeleeTargets(&hittables_);
-
-	// 敵が殴る相手は自機だけにします。
 	//
-	// 全員入りの hittables_ を渡すと、**敵同士が殴り合います**。
-	// 敵は自機へ収束してくるので、突進格闘の判定球（前方3.4・半径3.2）の中に
-	// 別の敵がいる状態が普通に起きるためです。
-	// 弾のほうは owner しか見ていないので同じ穴が残っていますが、そちらは既存の挙動です。
-	enemyMeleeTargets_.clear();
-	enemyMeleeTargets_.push_back(player_.get());
+	// **全機に同じ hittables_ を渡します。** 誰を殴れるかは Team が決めるので、
+	// 陣営ごとに一覧を分ける必要はありません（以前は敵専用の一覧を別に作っていましたが、
+	// 弾のほうが同じ穴を持ったままになるので畳みました）。
+	// 撃破済みは IsHittable が false を返すので、ここから外さなくても素通りします。
+	player_->SetMeleeTargets(&hittables_);
 
 	aiDirector_.Initialize();
 
@@ -101,54 +96,49 @@ void GameScene::Initialize() {
 	// 戦闘を確かめたくなったら Battle Debug の "Resume Enemy AI" を押す
 	aiDirector_.SetPaused(true);
 
-	// 敵の生成
-	SpawnEnemies();
-	for (auto& enemy : enemies_) {
-		enemy->GetModel()->SetEnvironmentTexture(defaultEnvHandle);
-		enemy->GetModel()->SetEnvironmentCoefficient(kEnvironmentCoefficient);
-
-		// これを渡さないと ResolveMeleeHit が即 return するので、
-		// 敵の格闘は**一度も当たりません**（Mark.09 の Rush がそうなっていました）
-		enemy->SetMeleeTargets(&enemyMeleeTargets_);
-	}
-
-	// バーニアの噴射。機体1機につき1つ作って差す。
-	// 設定は機体名で引くので、敵が別の機体になってもここは変えなくて済む
-	{
-		auto attach = [this](Character* character) {
-			// バーニアを持たない機体（浮遊型など）は thrusterJoint が空。
-			// GPUParticle は1つにつきエミッターを1本確保するので、出さないなら作らない
-			if (character->GetSpec().thrusterJoint.empty()) {
-				return;
-			}
-
-			auto effect = std::make_unique<ThrusterEffect>();
-			effect->Initialize(character->GetModelName());
-			character->SetThrusterEffect(effect.get());
-			thrusters_.push_back(std::move(effect));
-		};
-
-		attach(player_.get());
-		for (auto& enemy : enemies_) {
-			attach(enemy.get());
-		}
-	}
-
 	// 被弾の火花と銃口フラッシュ。弾も格闘も Character::ApplyHit に合流するので、
 	// 全機に同じものを差しておけば攻撃の種類を問わず出る
 	sparks_.Initialize();
 	bullets_.SetSparkEffect(&sparks_);
 	player_->SetSparkEffect(&sparks_);
-	for (auto& enemy : enemies_) {
-		enemy->SetSparkEffect(&sparks_);
-	}
 
 	// 撃破の爆発。火花と同じく全機で1つを共有する。
 	// 大きさだけは機体ごと（MachineSpec::explosionScale）なので、ここでは差すだけ
 	explosions_.Initialize();
 	player_->SetExplosionEffect(&explosions_);
-	for (auto& enemy : enemies_) {
-		enemy->SetExplosionEffect(&explosions_);
+
+	// 自機のバーニア。敵のぶんは EnemySpawner が機体と一組で作ります。
+	// バーニアを持たない機体（浮遊型など）は thrusterJoint が空なので、その場合は作りません
+	if (!player_->GetSpec().thrusterJoint.empty()) {
+		playerThruster_ = std::make_unique<ThrusterEffect>();
+		// 技表と同じく参照キーで引く。既定は機体IDと同じなので既存機体の見え方は変わらない
+		playerThruster_->Initialize(player_->GetSpec().effects);
+		player_->SetThrusterEffect(playerThruster_.get());
+	}
+
+	// ウェーブ表。読めなくても組み込みの既定表で進むので、ここで止まりません
+	waves_.Load(kWaveTablePath);
+	waves_.Initialize();
+
+	// 湧く範囲をフィールドに合わせる。**ここを揃え忘れると制限の外に湧きます**
+	waves_.GetPlacement().fieldCenter = fieldBounds_.center;
+	waves_.GetPlacement().fieldRadius = fieldBounds_.radius;
+
+	// 敵のプール。**ウェーブ表から必要数を数えるので、表を書き換えても直す場所はありません。**
+	// ここで .glb の読み込みとGPUリソースの確保が全部終わり、戦闘中には走りません
+	{
+		EnemySpawner::Wiring wiring;
+		wiring.aiDirector = &aiDirector_;
+		wiring.bullets = &bullets_;
+		wiring.sparks = &sparks_;
+		wiring.explosions = &explosions_;
+		// 陣営で分けず全員入りを渡す。味方を殴らないのは Team が保証します。
+		// これを渡さないと ResolveMeleeHit が即 return して、敵の格闘は一度も当たりません
+		wiring.meleeTargets = &hittables_;
+		wiring.environmentTexture = defaultEnvHandle;
+		wiring.environmentCoefficient = kEnvironmentCoefficient;
+
+		enemies_.Initialize(EnemySpawner::BuildPoolFromWaves(waves_), wiring);
 	}
 
 	// ロックオンとHUD
@@ -187,83 +177,59 @@ void GameScene::Initialize() {
 	DirectXCommon::GetInstance()->WaitForGPU();
 }
 
-void GameScene::SpawnEnemies() {
-	// 機体は1体ずつ指定します。技表もAI表も寸法も**すべて機体名で引く**ので、
-	// 敵の種類を混ぜてもここ以外に手を入れる場所はありません。
+void GameScene::UpdateWave() {
+	// ウェーブへ渡す状況。入れ物は使い回して、中身だけ詰め直す
+	waveSituation_.aliveEnemies = enemies_.GetAliveCount();
+	waveSituation_.isPlayerAlive = !player_->IsDefeated();
+	waveSituation_.playerPosition = player_->GetWorldPosition();
+
+	// 湧く場所を重ねないための「今いる場所」。自機も入れる
+	waveSituation_.occupied.clear();
+	waveSituation_.occupied.push_back(player_->GetWorldPosition());
+	enemies_.CollectPositions(waveSituation_.occupied);
+
+	waves_.Update(waveSituation_);
+
+	// ウェーブごとの攻撃権。**難易度はここで動きます**（個体の性能ではなく）。
 	//
-	// M1はロックオンとカメラの検証が目的なので、囲まれる配置にして
-	// 「画面外の敵をどう把握するか」を確認できるようにしています
-	struct EnemySpawn {
-		const char* modelName;
-		Vector3 position;
-	};
-
-	const EnemySpawn kSpawns[kEnemyCount] = {
-		{ kMobileSuitModelName, {  35.0f, 0.0f,  45.0f } },
-		{ kDroneModelName,      { -50.0f, 0.0f,  20.0f } },
-		{ kDroneModelName,      {  10.0f, 0.0f, -60.0f } },
-	};
-
-	enemies_.reserve(kEnemyCount);
-	enemyControllers_.reserve(kEnemyCount);
-
-	for (int i = 0; i < kEnemyCount; ++i) {
-		const EnemySpawn& spawn = kSpawns[i];
-
-		auto controller = std::make_unique<AIController>();
-		// 種を変えて、同じ抽選結果で全員が揃って動かないようにする
-		controller->Initialize(&aiDirector_, AIBehaviorTable::Acquire(spawn.modelName),
-			1234u + static_cast<uint32_t>(i) * 977u);
-
-		auto enemy = std::make_unique<Character>();
-		enemy->Initialize(spawn.modelName, controller.get(), spawn.position);
-		enemy->SetBulletManager(&bullets_);
-
-		enemyControllers_.push_back(std::move(controller));
-		enemies_.push_back(std::move(enemy));
+	// **ウェーブが変わったときだけ流し込みます。** 毎フレーム上書きすると、
+	// ImGui でトークン数を動かしても次のフレームに書き戻されて調整できません
+	if (appliedTokenWave_ != waves_.GetWaveIndex()) {
+		appliedTokenWave_ = waves_.GetWaveIndex();
+		aiDirector_.GetParameters().rangedTokens = waves_.GetRangedTokens();
+		aiDirector_.GetParameters().meleeTokens = waves_.GetMeleeTokens();
 	}
-}
 
-void GameScene::UpdateEnemyAI() {
-	const Vector3 playerCenter = player_->GetCenterPosition();
-	const bool playerAlive = !player_->IsDefeated();
+	bool changed = false;
 
-	for (size_t i = 0; i < enemies_.size(); ++i) {
-		Character* enemy = enemies_[i].get();
-		AIController* controller = enemyControllers_[i].get();
+	// 出撃。プールが足りないと false が返り、湧かないまま「敵0体」で
+	// ウェーブが片付きます。数はウェーブ表から数えているので普通は起きません
+	for (const SpawnRequest& request : waves_.GetSpawnRequests()) {
+		if (enemies_.Spawn(request)) {
+			changed = true;
+		}
+	}
 
-		// 移動基準を自機の方向に合わせる。これで AIController の move.y が
-		// 「自機へ寄る」、move.x が「自機を中心に回り込む」になる。
-		// 自機のロックオン相対移動と同じ仕組みで、Locomotion 側は何も変わらない
-		Vector3 toPlayer = playerCenter - enemy->GetWorldPosition();
-		float yaw = std::atan2(toPlayer.x, toPlayer.z);
-		enemy->SetMoveBasisYaw(yaw);
-		// ステップの向き直り用。自機の方向を教えておく
-		enemy->GetLocomotion().SetLockYaw(true, yaw);
+	// 撃破された敵をプールへ返す。中で弾の誘導先から外しています
+	if (enemies_.RecycleDefeated() > 0) {
+		changed = true;
+	}
 
-		// 射撃の狙い先。赤ロック距離の外では誘導が切れるのは自機と同じ条件
-		toPlayer.y = 0.0f;
-		bool isRedLock = Length(toPlayer) <= lockOn_.GetParameters().redLockDistance;
-		enemy->SetAimTarget(playerAlive ? player_.get() : nullptr, isRedLock);
-
-		AISituation situation;
-		situation.selfPosition = enemy->GetWorldPosition();
-		situation.targetPosition = playerCenter;
-		situation.hasTarget = playerAlive;
-		situation.boostRate = enemy->GetLocomotion().GetBoostRate();
-		situation.isActionLocked = enemy->GetLocomotion().IsActionLocked();
-		situation.isDefeated = enemy->IsDefeated();
-		controller->SetSituation(situation);
+	// 出入りがあったら対象一覧を作り直す。**生ポインタを配っているので必須です**
+	if (changed) {
+		RefreshTargets();
 	}
 }
 
 void GameScene::RefreshTargets() {
+	const std::vector<Character*>& active = enemies_.GetActive();
+
 	// ロックオンは「生きている敵」だけを候補にする
 	std::vector<Character*> candidates;
-	candidates.reserve(enemies_.size());
-	for (auto& enemy : enemies_) {
+	candidates.reserve(active.size());
+	for (Character* enemy : active) {
 		if (!enemy->IsDefeated()) {
-			candidates.push_back(enemy.get());
+			candidates.push_back(enemy);
 		}
 	}
 	lockOn_.SetCandidates(candidates);
@@ -271,10 +237,10 @@ void GameScene::RefreshTargets() {
 	// 当たり判定は自機も含める。撃破済みは IsHittable が false を返すので、
 	// ここから外さなくても弾は素通りする
 	hittables_.clear();
-	hittables_.reserve(enemies_.size() + 1);
+	hittables_.reserve(active.size() + 1);
 	hittables_.push_back(player_.get());
-	for (auto& enemy : enemies_) {
-		hittables_.push_back(enemy.get());
+	for (Character* enemy : active) {
+		hittables_.push_back(enemy);
 	}
 	bullets_.SetTargets(hittables_);
 }
@@ -303,8 +269,8 @@ void GameScene::ResolveBodyCollisions() {
 	};
 
 	add(player_.get());
-	for (auto& enemy : enemies_) {
-		add(enemy.get());
+	for (Character* enemy : enemies_.GetActive()) {
+		add(enemy);
 	}
 
 	ResolveBodyOverlaps(bodyEntries_, bodyCollision_);
@@ -346,8 +312,8 @@ void GameScene::ApplyFieldBounds() {
 		};
 
 	apply(player_.get(), true);
-	for (auto& enemy : enemies_) {
-		apply(enemy.get(), false);
+	for (Character* enemy : enemies_.GetActive()) {
+		apply(enemy, false);
 	}
 }
 
@@ -564,12 +530,10 @@ void GameScene::Update() {
 
 	player_->DrawImGui("Player");
 
-	// 敵のAIは「今どの帯にいて何を選んだか」が見えないと調整できない
-	for (size_t i = 0; i < enemies_.size(); ++i) {
-		std::string label = "Enemy " + std::to_string(i);
-		enemyControllers_[i]->DrawImGui((label + " AI").c_str());
-		enemies_[i]->DrawImGui(label.c_str());
-	}
+	// ウェーブの進行とプールの中身。個体ごとのAIもこの中に並ぶ
+	waves_.DrawImGui();
+	enemies_.DrawImGui();
+
 	lockOn_.DrawImGui();
 	followCamera_.DrawImGui();
 	ImGui::End();
@@ -597,14 +561,17 @@ void GameScene::Update() {
 	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
 	player_->Update(camera_);
 
+	// ウェーブを進めて、出撃と撃破後の片付けをする。
+	// **敵を動かす前に呼びます。** 湧いた敵をそのフレームのうちに動かさないと、
+	// 1フレームだけ棒立ちの姿が出ます
+	UpdateWave();
+
 	// 期限切れの攻撃権を回収してから、敵に状況を配る
 	aiDirector_.Update();
-	UpdateEnemyAI();
+	enemies_.UpdateAI(player_.get(), lockOn_.GetParameters().redLockDistance);
 
 	// 敵の更新
-	for (auto& enemy : enemies_) {
-		enemy->Update(camera_);
-	}
+	enemies_.Update(camera_);
 
 	// 重なりを押し離すのは全機が動いた後。カメラより前でないと、
 	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
@@ -617,9 +584,10 @@ void GameScene::Update() {
 	// 噴射のパーティクルを進める。機体が噴射の指示を出した後に回す。
 	// 中でコンピュートシェーダを積むが、コマンドリストはフレームをまたいで
 	// 開いたままなので Update から呼んで問題ない
-	for (auto& thruster : thrusters_) {
-		thruster->Update();
+	if (playerThruster_) {
+		playerThruster_->Update();
 	}
+	enemies_.UpdateThrusters();
 
 	// 火花は当たったフレームに積まれるので、弾と機体を動かした後に進める
 	sparks_.Update();
@@ -687,9 +655,7 @@ void GameScene::Draw() {
 	player_->Draw(camera_);
 
 	// 敵描画
-	for (auto& enemy : enemies_) {
-		enemy->Draw(camera_);
-	}
+	enemies_.Draw(camera_);
 
 	// 弾
 	bullets_.Draw(camera_);
@@ -709,9 +675,10 @@ void GameScene::Draw() {
 
 	// 加算合成のものは不透明を描いた後にまとめて。深度テストはONなので機体に隠れ、
 	// 深度は書かないので互いを消さない
-	for (auto& thruster : thrusters_) {
-		thruster->Draw(camera_);
+	if (playerThruster_) {
+		playerThruster_->Draw(camera_);
 	}
+	enemies_.DrawThrusters(camera_);
 	bullets_.DrawBeams(camera_);
 	sparks_.Draw(camera_);
 	explosions_.Draw(camera_);
