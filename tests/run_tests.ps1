@@ -26,7 +26,10 @@ $tests = @()
 $tests += @{ Name = "locomotion_test"; Sources = "Game\Character\Locomotion.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "status_test";     Sources = "Game\Character\Status.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "action_test";     Sources = "Game\Action\ActionSystem.cpp Game\Action\ActionTable.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
-$tests += @{ Name = "ai_test";         Sources = "Game\AI\AIController.cpp Game\AI\AIBehaviorTable.cpp Game\AI\AIDirector.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
+# ai_test compiles ActionTable too: the AI table and the action table are loaded
+# separately, so "does the AI pick a move it can actually reach" can only be
+# checked with both in hand (ValidateAIAgainstActions).
+$tests += @{ Name = "ai_test";         Sources = "Game\AI\AIController.cpp Game\AI\AIBehaviorTable.cpp Game\AI\AIDirector.cpp Game\Action\ActionTable.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "sweep_test";      Sources = "EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "body_test";       Sources = "Game\Battle\BodyCollision.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }
 $tests += @{ Name = "field_test";      Sources = "Game\Battle\FieldBounds.cpp EwanEngine\Math\MyMath.cpp"; Libs = "" }

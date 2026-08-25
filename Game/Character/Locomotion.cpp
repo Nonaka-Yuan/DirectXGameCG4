@@ -525,6 +525,15 @@ void Locomotion::ApplyHitReaction(HitReaction reaction, const Vector3& direction
 
 	isDefeated_ = isDefeated_ || isDefeated;
 
+	// --- のけぞらない被弾（マシンガンなどの刻む弾） ---
+	// ダメージとダウン値は Status 側で既に通っているので、ここでやめても削れます。
+	// **1発ごとによろけを取ると、当て続けているあいだ相手が永久に動けなくなります**
+	// （よろけに入り直すたびに硬直が延びるため）。
+	// ダウン値が上限に達した時点で Status が Down へ昇格させるので、無力化はそちらの担当です。
+	if (reaction == HitReaction::None && !isDefeated) {
+		return;
+	}
+
 	// --- すでにダウンしているなら、ダウンをやり直さない ---
 	// 入れ直すと hasLandedWhileDown_ が false に戻って浮き直すので、当て続けるだけで
 	// 相手が永久に着地できなくなります（空中でのお手玉）。

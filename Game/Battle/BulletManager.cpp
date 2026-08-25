@@ -171,7 +171,7 @@ bool BulletManager::Fire(const FireRequest& request) {
 		bullet.owner = request.owner;
 		bullet.damage = request.damage;
 		bullet.downValue = request.downValue;
-		bullet.reaction = request.causesDown ? HitReaction::Down : HitReaction::Stagger;
+		bullet.reaction = request.reaction;
 
 		// 銃口フラッシュ。撃った瞬間にしか無い情報（銃口の位置と向き）はここにしかない
 		if (spark_) {

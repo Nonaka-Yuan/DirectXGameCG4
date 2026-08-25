@@ -3,6 +3,8 @@
 #include "Game/Action/ActionSystem.h"
 #include <cmath>
 #include <cstdio>
+#include <map>
+#include <string>
 #include <vector>
 
 static int g_failed = 0;
@@ -32,6 +34,31 @@ public:
 	// 殴る側（melee.owner）として使うので自機側。HitRecorder が敵側になる
 	Team GetTeam() const override { return Team::Player; }
 	void ApplyHit(const HitInfo&) override {}
+};
+
+/// ボーンの位置を決め打ちで返すだけのダミー。
+/// ActionSystem は Model を知らないので、検証にはこれで足りる
+class FakeJoints : public IJointMatrixProvider {
+public:
+	void Add(const std::string& name, float x, float y, float z) {
+		MyMath::Matrix4x4 matrix = MyMath::MakeIdentity4x4();
+		matrix.m[3][0] = x;
+		matrix.m[3][1] = y;
+		matrix.m[3][2] = z;
+		entries_[name] = matrix;
+	}
+
+	bool TryGetJointWorldMatrix(const std::string& name, MyMath::Matrix4x4& out) const override {
+		auto found = entries_.find(name);
+		if (found == entries_.end()) {
+			return false;
+		}
+		out = found->second;
+		return true;
+	}
+
+private:
+	std::map<std::string, MyMath::Matrix4x4> entries_;
 };
 
 /// 殴られたことを記録するだけのダミー
@@ -318,7 +345,7 @@ int main() {
 		Check(spawner.shots.back().owner == &self, "撃った本人が弾に記録される");
 		Check(spawner.shots.back().damage == shot->damage, "技のダメージが弾へ渡る");
 		Check(spawner.shots.back().downValue == shot->downValue, "技のダウン値が弾へ渡る");
-		Check(spawner.shots.back().causesDown == shot->causesDown, "技のダウン指定が弾へ渡る");
+		Check(spawner.shots.back().reaction == shot->GetReaction(), "技の被弾反応が弾へ渡る");
 	}
 
 	// ============================================================
@@ -727,6 +754,51 @@ int main() {
 		Check(late.GetActionFrame() == 0, "斬りかかりのフレームは突進が終わってから数える");
 	}
 
+	// --- 23.5 メイン射撃の硬直をサブ射撃（バルカン）でキャンセルできる ---
+	{
+		const ActionData* vulcanAction = byName("Vulcan");
+		if (!vulcanAction) {
+			Check(false, "Vulcan が技表に無い");
+		} else {
+			InputCommand pressSub;
+			pressSub.subTrigger = true;
+			pressSub.sub = true;
+
+			// 撃ち終わる前は通らない。cancelFrom(14) は持続(13F)の直後なので、
+			// ここが通ると「撃つ前にキャンセルできる」ことになる
+			ActionSystem early;
+			early.Initialize(table);
+			early.Update(pressShot, context);
+			while (early.GetActionFrame() < shot->cancelFrom - 2) {
+				early.Update(idle, context);
+			}
+			early.Update(pressSub, context);
+			Check(early.GetCurrentAction() == shot, "cancelFrom より前はサブへキャンセルできない");
+
+			// 硬直に入ったらキャンセルできる
+			spawner.shots.clear();
+			ActionSystem late;
+			late.Initialize(table);
+			late.Update(pressShot, context);
+			while (late.GetActionFrame() < shot->cancelFrom - 1) {
+				late.Update(idle, context);
+			}
+			Check(spawner.shots.size() == 1, "（前提）メイン射撃は撃ち終わっている");
+			Check(late.GetPhase() == ActionSystem::Phase::Recovery, "（前提）硬直に入っている");
+
+			late.Update(pressSub, context);
+			Check(late.GetCurrentAction() == vulcanAction, "硬直をバルカンでキャンセルできる");
+			Check(late.GetActionFrame() == 1, "キャンセル先は1フレーム目から数え直す");
+
+			// 硬直を待たずに出せている＝短縮になっている
+			Check(shot->cancelFrom < shot->TotalFrames(), "硬直の途中で出せている（時間の短縮になる）");
+
+			// 弾もちゃんと消費される（撃てない技へは逃げられない）
+			Check(late.GetAmmo(ActionInput::Sub) == vulcanAction->ammoMax - 1,
+				"キャンセルで出したぶんの弾数が減る");
+		}
+	}
+
 	// --- 24. 動けない技はステップのトリガーも伏せる ---
 	{
 		InputCommand stepInput;
@@ -821,14 +893,13 @@ int main() {
 		ActionSystem action;
 		action.Initialize(table);
 
-		// 機体からかけ離れた場所にボーンがある、という極端な行列を渡す。
+		// 機体からかけ離れた場所にボーンがある、という極端な行列を返す。
 		// 機体ローカルのオフセット方式なら絶対に届かない位置
+		FakeJoints joints;
+		joints.Add("R_hand", 100.0f, 50.0f, -30.0f);
+
 		ActionSystem::Context boned = context;
-		boned.hasMuzzleJoint = true;
-		boned.muzzleJointMatrix = MyMath::MakeIdentity4x4();
-		boned.muzzleJointMatrix.m[3][0] = 100.0f;
-		boned.muzzleJointMatrix.m[3][1] = 50.0f;
-		boned.muzzleJointMatrix.m[3][2] = -30.0f;
+		boned.joints = &joints;
 
 		action.Update(pressShot, boned);
 		while (action.GetPhase() == ActionSystem::Phase::Startup) {
@@ -849,7 +920,7 @@ int main() {
 		ActionSystem action;
 		action.Initialize(table);
 
-		action.Update(pressShot, context); // hasMuzzleJoint は false のまま
+		action.Update(pressShot, context); // joints を渡していない状態
 		while (action.GetPhase() == ActionSystem::Phase::Startup) {
 			action.Update(idle, context);
 		}
@@ -1140,6 +1211,328 @@ int main() {
 			Check(!playerVictim.hits.empty(), "同じ一覧に入っている自機にはちゃんと当たる");
 			Check(playerVictim.hits.size() == 1, "味方を弾いても1段1ヒットの数は変わらない");
 		}
+	}
+
+	// ============================================================ 押しっぱなし撃ち（Glaze のマシンガン）
+	//
+	// ここで捕まえたいのは、実機だと数えるのが難しい壊れ方です:
+	//   - 押しても伸びない／離しても止まらない
+	//   - 弾倉が空になっても撃ち続ける
+	//   - 1発ごとによろけを取ってハメになる
+	{
+		const ActionTable* glazeTable = ActionTable::Acquire("Glaze");
+		const ActionData* mg = glazeTable->Find(ActionInput::Shot);
+		if (!mg) {
+			Check(false, "Glaze の射撃が技表に無い");
+		} else {
+			std::printf("\nloaded: %s startup=%d active=%d holdFrames=%d interval=%d ammo=%d perBullet=%d\n\n",
+				mg->name.c_str(), mg->startup, mg->active, mg->bullet.holdFrames,
+				mg->bullet.burstInterval, mg->ammoMax, mg->ammoPerBullet ? 1 : 0);
+
+			Check(mg->bullet.holdFrames > 0, "押しっぱなし撃ちの指定がある");
+			Check(mg->bullet.holdFrames > mg->active, "上限は最低保証より長い（押せば伸びる）");
+			Check(mg->ammoPerBullet, "1発ごとに弾倉を食う");
+			Check(!mg->causesStagger, "のけぞらせない（1発ごとによろけを取らない）");
+			Check(mg->GetReaction() == HitReaction::None, "被弾反応は None に畳まれる");
+
+			// 押した長さごとの発数を数える小物。
+			// holdFrames を過ぎても押し続け、いつ打ち切られるかまで見る
+			auto CountShots = [&](int holdUntilFrame) {
+				RecordingSpawner mgSpawner;
+				FixedTarget mgTarget;
+
+				ActionSystem::Context mgContext;
+				mgContext.bullets = &mgSpawner;
+				mgContext.target = &mgTarget;
+				mgContext.isRedLock = true;
+				mgContext.position = { 0.0f, 0.0f, 0.0f };
+				mgContext.facingYaw = 0.0f;
+
+				InputCommand hold;
+				hold.shot = true;
+				hold.shotTrigger = true;
+
+				InputCommand keep;
+				keep.shot = true; // 押しっぱなし（トリガーは立てない）
+
+				ActionSystem mgAction;
+				mgAction.Initialize(glazeTable);
+				mgAction.Update(hold, mgContext);
+
+				int frame = 1;
+				int guard = 0;
+				while (mgAction.IsBusy() && guard++ < 600) {
+					++frame;
+					mgAction.Update(frame <= holdUntilFrame ? keep : idle, mgContext);
+				}
+				return mgSpawner.shots.size();
+			};
+
+			// 単発（すぐ離す）。active が最低保証なので、1発では終わらない
+			const size_t tapShots = CountShots(1);
+			// フルに押し続ける。holdFrames で打ち切られる
+			const size_t heldShots = CountShots(600);
+
+			std::printf("tap -> %d shots / hold -> %d shots\n\n",
+				static_cast<int>(tapShots), static_cast<int>(heldShots));
+
+			Check(tapShots >= 1, "単発でも1発は出る");
+			Check(heldShots > tapShots, "押し続けたほうが多く出る");
+
+			// 発生フレームで1発、以降 burstInterval おき。持続は active〜holdFrames
+			const size_t expectedHeld = static_cast<size_t>(
+				1 + (mg->bullet.holdFrames - 1) / mg->bullet.burstInterval);
+			Check(heldShots == expectedHeld, "フルバーストの発数が holdFrames と間隔から決まる");
+
+			const size_t expectedTap = static_cast<size_t>(
+				1 + (mg->active - 1) / mg->bullet.burstInterval);
+			Check(tapShots == expectedTap, "単発の発数は active（最低保証）で決まる");
+
+			// 途中で離したら、そこで止まる（上限まで撃ち切らない）
+			const size_t halfShots = CountShots(mg->startup + mg->bullet.holdFrames / 2);
+			Check(halfShots > tapShots, "途中まで押せば単発より多い");
+			Check(halfShots < heldShots, "途中で離せば上限まで撃たない");
+
+			// 弾倉。撃ち続ければいつか空になり、空になったら押していても止まる
+			{
+				RecordingSpawner drySpawner;
+				FixedTarget dryTarget;
+
+				ActionSystem::Context dryContext;
+				dryContext.bullets = &drySpawner;
+				dryContext.target = &dryTarget;
+				dryContext.isRedLock = true;
+
+				InputCommand hold;
+				hold.shot = true;
+				hold.shotTrigger = true;
+
+				ActionSystem dryAction;
+				dryAction.Initialize(glazeTable);
+
+				// ボタンを押しっぱなしにしたまま、技が終わるたびに撃ち直す
+				int guard = 0;
+				while (guard++ < 3000 && dryAction.GetAmmo(ActionInput::Shot) > 0) {
+					dryAction.Update(hold, dryContext);
+				}
+
+				std::printf("magazine : %d shots fired from %d rounds\n\n",
+					static_cast<int>(drySpawner.shots.size()), mg->ammoMax);
+
+				Check(dryAction.GetAmmo(ActionInput::Shot) == 0, "撃ち続ければ弾倉が空になる");
+				// 1発1消費なので、出た弾数は弾倉の数を超えない
+				Check(drySpawner.shots.size() <= static_cast<size_t>(mg->ammoMax),
+					"弾倉の数より多く撃てない（1発ごとに減っている）");
+
+				// 空のまま押し続けても増えない
+				const size_t afterEmpty = drySpawner.shots.size();
+				for (int i = 0; i < 120; ++i) {
+					dryAction.Update(hold, dryContext);
+				}
+				Check(drySpawner.shots.size() == afterEmpty,
+					"弾倉が空なら押し続けても出ない（リロードで1発戻るたびに再開しない）");
+			}
+		}
+	}
+
+	// ============================================================ 頭部バルカン（サブ射撃）
+	//
+	// 「手に持った銃とは別のボーンから」「左右交互に」「相手を狙わず向いているほうへ」
+	// の3つが同時に成立していないと、この武装は成立しません。
+	{
+		const ActionData* vulcan = table->Find(ActionInput::Sub);
+		if (!vulcan) {
+			Check(false, "OO_Frame のサブ射撃が技表に無い");
+		} else {
+			std::printf("\nloaded: %s startup=%d active=%d holdFrames=%d interval=%d joint=\"%s\"\n\n",
+				vulcan->name.c_str(), vulcan->startup, vulcan->active,
+				vulcan->bullet.holdFrames, vulcan->bullet.burstInterval,
+				vulcan->bullet.muzzleJoint.c_str());
+
+			Check(vulcan->bullet.muzzleJoint == "head", "頭から撃つ（技表の既定 R_hand ではない）");
+			Check(vulcan->bullet.mirrorMuzzle, "左右の砲門から交互に撃つ");
+			Check(vulcan->bullet.aimAlongUpperBody, "狙い先ではなく上半身の向きへ撃つ");
+			Check(!vulcan->faceTarget, "振り向き撃ちを持たない");
+			// 腕で狙わせると、下ろしたままの腕が最大100度ねじれて肩から下が曲がる
+			Check(!vulcan->aimWithArm, "腕で狙わない（頭で撃つ武装なので）");
+			Check(vulcan->upperBody, "上半身のモーションは使う（腕の話とは別）");
+			// 軽い引き寄せは構いませんが、追尾と呼べる強さにすると
+			// 「向いているほうにしか当たらない」という弱点が消えます（自機のビームは0.045）
+			Check(vulcan->bullet.homing < 0.02f,
+				"誘導は弱いまま（強くすると撒く武装の性格が消える）");
+			Check(!vulcan->causesStagger, "刻む武装なのでのけぞらせない");
+			Check(vulcan->bullet.holdFrames > 0, "押しっぱなしで撃ち続けられる");
+
+			// 頭と手を別の場所に置く。手から出ていたらここで落ちる
+			FakeJoints joints;
+			joints.Add("head", 0.0f, 20.0f, 0.0f);
+			joints.Add("R_hand", 500.0f, 0.0f, 0.0f);
+
+			InputCommand holdSub;
+			holdSub.sub = true;
+			holdSub.subTrigger = true;
+			InputCommand keepSub;
+			keepSub.sub = true;
+
+			RecordingSpawner vulcanSpawner;
+			ActionSystem::Context vulcanContext = context;
+			vulcanContext.bullets = &vulcanSpawner;
+			vulcanContext.joints = &joints;
+			// 上半身は真横（+X）を向いている。狙い先（+Z の彼方）とはまったく別の方向
+			vulcanContext.upperBodyForward = { 1.0f, 0.0f, 0.0f };
+
+			ActionSystem action;
+			action.Initialize(table);
+			action.Update(holdSub, vulcanContext);
+
+			int guard = 0;
+			while (action.IsBusy() && guard++ < 600) {
+				action.Update(keepSub, vulcanContext);
+			}
+
+			Check(vulcanSpawner.shots.size() > 1, "押し続けると複数発出る");
+
+			// --- 出どころ ---
+			bool allFromHead = true;
+			for (const FireRequest& fired : vulcanSpawner.shots) {
+				// head は y=20 に置いた。R_hand(x=500) から出ていたら遠く外れる
+				if (std::fabs(fired.position.y - (20.0f + vulcan->bullet.muzzleOffset.y)) > 0.001f) {
+					allFromHead = false;
+					break;
+				}
+			}
+			Check(allFromHead, "全弾が頭のボーンから出る");
+
+			// --- 左右交互 ---
+			bool sawLeft = false;
+			bool sawRight = false;
+			for (const FireRequest& fired : vulcanSpawner.shots) {
+				if (fired.position.x > 0.001f) { sawRight = true; }
+				if (fired.position.x < -0.001f) { sawLeft = true; }
+			}
+			Check(sawLeft && sawRight, "左右どちらの砲門からも出ている");
+			Check(std::fabs(vulcanSpawner.shots[0].position.x
+				+ vulcanSpawner.shots[1].position.x) < 0.001f,
+				"隣り合う2発はちょうど左右対称の位置から出る");
+
+			// --- 向き ---
+			bool allForward = true;
+			for (const FireRequest& fired : vulcanSpawner.shots) {
+				if (std::fabs(fired.direction.x - 1.0f) > 0.001f) {
+					allForward = false;
+					break;
+				}
+			}
+			Check(allForward, "上半身の向き（真横）へ飛ぶ。狙い先へは曲がらない");
+			Check(vulcanSpawner.shots[0].spec.homing == vulcan->bullet.homing,
+				"技表の誘導がそのまま弾へ渡る");
+
+			// メイン射撃は今までどおり相手を狙う。バルカンの都合を巻き込んでいないか
+			{
+				RecordingSpawner mainSpawner;
+				ActionSystem::Context mainContext = vulcanContext;
+				mainContext.bullets = &mainSpawner;
+
+				ActionSystem mainAction;
+				mainAction.Initialize(table);
+				mainAction.Update(pressShot, mainContext);
+				while (mainAction.GetPhase() == ActionSystem::Phase::Startup) {
+					mainAction.Update(idle, mainContext);
+				}
+				Check(mainSpawner.shots.size() == 1, "（前提）メイン射撃も撃てている");
+				Check(std::fabs(mainSpawner.shots.back().position.x - 500.0f) < 1.0f,
+					"メイン射撃は手のボーンから出る");
+
+				// 銃口から相手の中心へ向いているか。上半身が向いている +X とは
+				// まったく別の方向（手を x=500 に置いたので、相手へは -X 側）
+				const FireRequest& fired = mainSpawner.shots.back();
+				MyMath::Vector3 expected =
+					MyMath::Normalize(target.GetCenterPosition() - fired.position);
+				const float alignment = MyMath::Dot(fired.direction, expected);
+				Check(alignment > 0.999f, "メイン射撃は今までどおり相手の中心を狙う");
+				Check(fired.direction.x < 0.0f, "上半身の向き（+X）には引きずられない");
+			}
+		}
+	}
+
+	// ============================================================ 敵版 OO_Frame の技表
+	//
+	// 以前は自機の技表を借りていました。分けた以上、
+	// 「別の実体になっているか」と「敵が使えないデータを持っていないか」を見ます。
+	{
+		const ActionTable* enemyTable = ActionTable::Acquire("OO_Frame_Enemy");
+
+		Check(enemyTable != table, "自機とは別の技表になっている");
+
+		// AIController が出せるのは Shot と Melee だけ。サブを載せても一生撃たれない
+		Check(enemyTable->Find(ActionInput::Sub) == nullptr,
+			"敵版はサブ射撃を持たない（AIが出せないので載せていない）");
+		Check(table->Find(ActionInput::Sub) != nullptr,
+			"自機のほうは持っている（巻き添えで消していない）");
+
+		// 3段格闘は敵も使う。派生が繋がっているか
+		const ActionData* enemyN1 = nullptr;
+		for (size_t i = 0; i < enemyTable->GetCount(); ++i) {
+			if (enemyTable->Get(i).name == "MeleeN1") { enemyN1 = &enemyTable->Get(i); }
+		}
+		Check(enemyN1 != nullptr, "敵版も格闘1段目を持つ");
+		if (enemyN1) {
+			Check(enemyN1->next == "MeleeN2", "2段目へ繋がっている");
+			Check(enemyTable->IndexOfName("MeleeN2") >= 0, "2段目が実在する");
+			Check(enemyTable->IndexOfName("MeleeN3") >= 0, "3段目が実在する");
+		}
+
+		// 存在しない技名をキャンセル先に書くと読み込み時に警告が出る。
+		// 自機からコピーしたときに Vulcan を消し忘れる、がいちばん起きやすい
+		for (size_t i = 0; i < enemyTable->GetCount(); ++i) {
+			const ActionData& action = enemyTable->Get(i);
+			bool allResolve = true;
+			for (const std::string& name : action.cancelActions) {
+				if (enemyTable->IndexOfName(name) < 0) { allResolve = false; }
+			}
+			Check(allResolve, "キャンセル先の技名が全部この表の中にある");
+		}
+
+		// 分けた時点では数値を変えていない。ここが割れたのは「意図して敵を調整した」とき
+		const ActionData* enemyShot = enemyTable->Find(ActionInput::Shot);
+		Check(enemyShot && shot && enemyShot->damage == shot->damage,
+			"分離した時点では威力は自機と同じ（挙動を変えていない）");
+	}
+
+	// ============================================================ のけぞらない被弾
+	{
+		const ActionData* beam = table->Find(ActionInput::Shot);   // OO_Frame のメイン射撃
+		const ActionData* n3 = byName("MeleeN3");
+
+		// 手に持った銃の技は今までどおり腕で狙う。既定を変えていないか
+		Check(beam && beam->aimWithArm, "メイン射撃は腕で狙う（既定のまま）");
+		Check(byName("MeleeN1") && byName("MeleeN1")->aimWithArm,
+			"指定の無い技の既定は true（既存のJSONの意味が変わっていない）");
+
+		Check(beam && beam->GetReaction() == HitReaction::Stagger,
+			"既定はよろけ（既存の技の意味が変わっていない）");
+		Check(n3 && n3->GetReaction() == HitReaction::Down,
+			"ダウン指定はダウンのまま");
+
+		// 刻む武装は全部のけぞらせない。1波目は Mark.09 が3体なので、
+		// 3点バースト x 3体でよろけに入り直し続けて動けなくなる
+		const ActionTable* droneTable = ActionTable::Acquire("Mark.09");
+		const ActionData* burstShot = droneTable->Find(ActionInput::Shot);
+		Check(burstShot && burstShot->GetReaction() == HitReaction::None,
+			"Mark.09 の3点バーストはのけぞらせない");
+		Check(burstShot && burstShot->downValue > 0.0f,
+			"のけぞらせなくてもダウン値は溜まる（当て続ければ転ぶ）");
+
+		// 格闘まで一緒に消さない。突進して斬る技はよろけて当然
+		const ActionData* rushAction = droneTable->Find(ActionInput::Melee);
+		Check(rushAction && rushAction->GetReaction() == HitReaction::Stagger,
+			"Mark.09 の格闘はよろけたまま");
+
+		// causesDown のほうが強い。両方書いてあってもダウンになる
+		ActionData both;
+		both.causesDown = true;
+		both.causesStagger = false;
+		Check(both.GetReaction() == HitReaction::Down, "causesDown は causesStagger より強い");
 	}
 
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");

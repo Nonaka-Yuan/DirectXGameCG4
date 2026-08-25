@@ -177,3 +177,74 @@ const AIZone& AIBehaviorTable::SelectZone(float distance) const {
 	}
 	return zones_.back();
 }
+
+int ValidateAIAgainstActions(const AIBehaviorTable& ai, const ActionTable& actions,
+	const std::string& label) {
+
+	int problems = 0;
+
+	// --- 格闘：突進が届く距離 ---
+	//
+	// 突進は「speed x frames」しか進めず、さらに maxRange の外の相手は追いません。
+	// どちらか小さいほうが実際に届く距離です。
+	// 突進を持たない技（speed 0）は、刃が届く範囲だけが射程になります
+	if (const ActionData* melee = actions.Find(ActionInput::Melee)) {
+		float reach = melee->melee.offset.z + melee->melee.radius;
+		if (melee->advance.speed > 0.0f && melee->advance.frames > 0) {
+			const float travel = melee->advance.speed * static_cast<float>(melee->advance.frames);
+			reach += (std::min)(travel, melee->advance.maxRange);
+		}
+
+		for (size_t i = 0; i < ai.GetZoneCount(); ++i) {
+			const AIZone& zone = ai.GetZone(i);
+
+			bool picksMelee = false;
+			for (const AIActionEntry& entry : zone.actions) {
+				if (entry.action == AIAction::Melee && entry.weight > 0) {
+					picksMelee = true;
+				}
+			}
+			if (!picksMelee) {
+				continue;
+			}
+
+			if (zone.maxDistance > reach) {
+				Warn(label + ": zone \"" + zone.name + "\" picks Melee up to "
+					+ std::to_string(zone.maxDistance) + " but \"" + melee->name
+					+ "\" only reaches " + std::to_string(reach)
+					+ " -- it will lunge into empty space");
+				++problems;
+			}
+		}
+	}
+
+	// --- 射撃：弾が届く距離 ---
+	// 寿命が尽きるまでに進める距離。ここを超えた相手を撃っても、当たる前に消えます
+	if (const ActionData* shot = actions.Find(ActionInput::Shot)) {
+		const float reach = shot->bullet.speed * static_cast<float>(shot->bullet.lifeFrames);
+
+		for (size_t i = 0; i < ai.GetZoneCount(); ++i) {
+			const AIZone& zone = ai.GetZone(i);
+
+			bool picksShot = false;
+			for (const AIActionEntry& entry : zone.actions) {
+				if (entry.action == AIAction::Shot && entry.weight > 0) {
+					picksShot = true;
+				}
+			}
+			if (!picksShot) {
+				continue;
+			}
+
+			if (zone.maxDistance > reach) {
+				Warn(label + ": zone \"" + zone.name + "\" picks Shot up to "
+					+ std::to_string(zone.maxDistance) + " but \"" + shot->name
+					+ "\" bullets only travel " + std::to_string(reach)
+					+ " before expiring");
+				++problems;
+			}
+		}
+	}
+
+	return problems;
+}

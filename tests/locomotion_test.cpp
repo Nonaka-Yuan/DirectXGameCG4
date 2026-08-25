@@ -373,6 +373,67 @@ int main() {
 		Check(stoodUp, "撃破ではないダウンなら起き上がる（撃破フラグが残っていない）");
 	}
 
+	// --- 12.2 ステップの誘導切りは「ステップが続いているあいだ」ずっと ---
+	//
+	// 踏み出した瞬間だけにすると、ステップ中に撃たれた弾がそのまま追ってきます。
+	{
+		Locomotion locomotion;
+		locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+		const Locomotion::Parameters& p = locomotion.GetParameters();
+
+		locomotion.Update(InputCommand{});
+		Check(!locomotion.IsBreakingHoming(), "地上で立っているだけでは切らない");
+
+		InputCommand hold;
+		hold.stepTrigger = true;
+		hold.step = true;
+		hold.move = { 1.0f, 0.0f };
+		locomotion.Update(hold);
+		Check(locomotion.GetState() == Locomotion::State::Step, "（前提）ステップに入る");
+		Check(locomotion.IsBreakingHoming(), "踏み出したフレームから切れている");
+
+		// 押し続けて伸ばしたぶんも切れ続けるか
+		hold.stepTrigger = false;
+		int frames = 1;
+		bool brokeEveryFrame = true;
+		while (locomotion.GetState() == Locomotion::State::Step && frames < 200) {
+			if (!locomotion.IsBreakingHoming()) { brokeEveryFrame = false; }
+			locomotion.Update(hold);
+			++frames;
+		}
+		Check(brokeEveryFrame, "ステップの最初から最後まで切れ続ける");
+		Check(frames == p.stepMaxFrames + 1, "（前提）押し続けて上限まで伸びている");
+		Check(!locomotion.IsBreakingHoming(), "ステップが終わったら切らなくなる");
+
+		// BDでは切らない。飛び回っているだけで当たらなくなると間合いが壊れる
+		{
+			Locomotion boosting;
+			StartBoostDash(boosting);
+			Check(boosting.GetState() == Locomotion::State::BoostDash, "（前提）BDに入っている");
+			Check(!boosting.IsBreakingHoming(), "BDでは誘導を切らない");
+		}
+
+		// 短く離したステップでも、終わるまでは切れている
+		{
+			Locomotion tap;
+			tap.Initialize({ 0.0f, 0.0f, 0.0f });
+			InputCommand press;
+			press.stepTrigger = true;
+			press.move = { 1.0f, 0.0f }; // 押しっぱなしにはしない
+			tap.Update(press);
+
+			int guard = 0;
+			bool keptBreaking = true;
+			while (tap.GetState() == Locomotion::State::Step && guard++ < 200) {
+				if (!tap.IsBreakingHoming()) { keptBreaking = false; }
+				tap.Update(InputCommand{});
+			}
+			Check(keptBreaking, "単押しのステップでも終わるまで切れている");
+			Check(guard == tap.GetParameters().stepFrames,
+				"（前提）押していないので stepFrames で終わっている");
+		}
+	}
+
 	// --- 12.5 位置を指定した再出撃（ウェーブでプールから出し直す入口） ---
 	{
 		// 地上機。倒れた場所とは別の座標へ出し直せること

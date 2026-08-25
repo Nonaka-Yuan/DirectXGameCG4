@@ -80,6 +80,15 @@ private:
 	/// </remarks>
 	void UpdatePlayerAmmo(const Character& player);
 
+	/// <summary>
+	/// 武装の枠の絵を、持っている武装の数だけ敷きます。
+	/// </summary>
+	/// <remarks>
+	/// **`UpdatePlayerAmmo` の後に呼んでください。** 何本並ぶかはあちらが数えます。
+	/// ずれは弾数の行と同じ `ammoRowOffset` を使うので、数字と枠が離れません。
+	/// </remarks>
+	void UpdateWeaponConsoles();
+
 	/// <summary>ロックオン枠の右上に相手のHPを積みます。</summary>
 	void UpdateEnemyHp(const Character& enemy, const MyMath::Vector2& markerCenter, float markerSize, bool isTarget);
 
@@ -176,7 +185,20 @@ private:
 	/// <summary>枠の絵。1枚ずつしか出ないので使い回しません</summary>
 	std::unique_ptr<EwanEngine::Sprite> hpConsole_;
 	std::unique_ptr<EwanEngine::Sprite> boostConsole_;
-	std::unique_ptr<EwanEngine::Sprite> weaponConsole_;
+
+	/// <summary>
+	/// 武装の枠の絵。**武装1つにつき1枚**を、`ammoRowOffset` ぶんずらして敷きます。
+	/// </summary>
+	/// <remarks>
+	/// **1枚を使い回して位置を変えながら何度も描くことはできません。**
+	/// Sprite は位置を自分の定数バッファに持っているので、同じフレームに2回描くと
+	/// 両方が最後に設定した位置へ出ます（ロックオン枠を配列で持っているのと同じ理由）。
+	///
+	/// 実際に描くのは `ammoRowCount_` 枚だけです。武装を持たないぶんは寝かせたままにします。
+	///
+	/// 枚数は `kMaxAmmoRows` と揃えてください（下で宣言しているので数値で書いています）。
+	/// </remarks>
+	std::array<std::unique_ptr<EwanEngine::Sprite>, 4> weaponConsoles_;
 
 	/// <summary>
 	/// 画面内の相手に重ねるロックオン枠。赤／緑／黄で絵を差し替えます。

@@ -189,8 +189,12 @@ void BattleHud::Initialize() {
 	hpConsole_->SetAnchorPoint({ 0.0f, 0.0f });
 	boostConsole_ = Sprite::Create(boostConsoleHandle_, { 0.0f, 0.0f });
 	boostConsole_->SetAnchorPoint({ 0.0f, 0.0f });
-	weaponConsole_ = Sprite::Create(weaponConsoleHandle_, { 0.0f, 0.0f });
-	weaponConsole_->SetAnchorPoint({ 0.0f, 0.0f });
+	// 武装1つにつき1枚。1枚を使い回すと、同じフレームの2回目の描画で
+	// 1枚目まで最後の位置へ動きます（Sprite が位置を自分の定数バッファに持つため）
+	for (auto& console : weaponConsoles_) {
+		console = Sprite::Create(weaponConsoleHandle_, { 0.0f, 0.0f });
+		console->SetAnchorPoint({ 0.0f, 0.0f });
+	}
 
 	for (int i = 0; i < kMaxMarkers; ++i) {
 		// ロックオン枠は相手の中心に重ねるので、アンカーは中央
@@ -221,13 +225,15 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 	// 枠の絵は毎フレーム位置を反映する。ImGuiで動かした結果がその場で見えるように
 	ApplyRect(hpConsole_.get(), layout_.hpConsole);
 	ApplyRect(boostConsole_.get(), layout_.boostConsole);
-	ApplyRect(weaponConsole_.get(), layout_.weaponConsole);
-
 	if (player) {
 		UpdatePlayerGauges(*player);
 		UpdatePlayerAmmo(*player);
 		UpdateMinimap(camera, lockOn, *player);
 	}
+
+	// 武装の枠は、弾数の行が何本あるか分かってからでないと置けない。
+	// **UpdatePlayerAmmo の後に呼んでください**
+	UpdateWeaponConsoles();
 
 	const Character* target = lockOn.GetTarget();
 	bool isRedLock = lockOn.IsRedLock();
@@ -457,6 +463,16 @@ void BattleHud::UpdatePlayerAmmo(const Character& player) {
 	}
 }
 
+void BattleHud::UpdateWeaponConsoles() {
+	// 弾数の行と同じずれで敷く。**数字と枠がずれないよう、ずれの元は1つだけ**
+	for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+		HudRect rect = layout_.weaponConsole;
+		rect.position.x += i * layout_.ammoRowOffset.x;
+		rect.position.y += i * layout_.ammoRowOffset.y;
+		ApplyRect(weaponConsoles_[static_cast<size_t>(i)].get(), rect);
+	}
+}
+
 void BattleHud::UpdateEnemyHp(const Character& enemy, const Vector2& markerCenter, float markerSize, bool isTarget) {
 	HudText style;
 	style.height = layout_.enemyHpHeight * (isTarget ? 1.0f : layout_.enemyHpSubScale);
@@ -618,7 +634,10 @@ void BattleHud::DrawConsoles() {
 	// ゲージの中身より先に敷く。順番を入れ替えると枠が中身を覆います
 	hpConsole_->Draw(hpConsoleHandle_);
 	boostConsole_->Draw(boostConsoleHandle_);
-	weaponConsole_->Draw(weaponConsoleHandle_);
+	// 武装の枠は持っている数だけ。位置は Update で敷いてある
+	for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+		weaponConsoles_[static_cast<size_t>(i)]->Draw(weaponConsoleHandle_);
+	}
 }
 
 void BattleHud::Draw() {

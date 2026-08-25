@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/Action/ActionTable.h"
 #include "AIDirector.h"
 #include <string>
 #include <vector>
@@ -77,3 +78,21 @@ private:
 	/// <summary>近い順に並んだ距離帯</summary>
 	std::vector<AIZone> zones_;
 };
+
+/// <summary>
+/// AI表と技表の噛み合いを検査します。
+/// </summary>
+/// <remarks>
+/// **2つのJSONは別々に読まれるので、片方だけ見ていても矛盾に気づけません。**
+/// 「格闘を選べる距離」と「突進が実際に届く距離」がズレていると、
+/// 遠くから突っ込んで空を斬る敵ができあがります（実際に Glaze がそうなっていました）。
+///
+/// エラーにはしません。**遊べなくなるわけではない**ので、警告を出して起動は通します。
+///
+/// 検査するのは「AI表が選ぶ距離 ＞ 技が届く距離」だけです。
+/// 逆（届くのに選ばない）は調整の意図でありうるので触りません。
+/// </remarks>
+/// <param name="label">警告に出す名前（機体IDを渡す想定）</param>
+/// <returns>見つかった噛み合わない帯の数。0なら問題なし</returns>
+int ValidateAIAgainstActions(const AIBehaviorTable& ai, const ActionTable& actions,
+	const std::string& label);

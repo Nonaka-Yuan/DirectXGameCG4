@@ -2,7 +2,7 @@
   "ammoBar": {
     "position": [
       1382.0,
-      811.0
+      770.0
     ],
     "size": [
       215.0,
@@ -16,13 +16,13 @@
     "height": 72.0,
     "position": [
       1557.0,
-      712.0
+      678.0
     ],
     "spacing": 0.05999999865889549
   },
   "ammoRowOffset": [
-    -215.0,
-    10.0
+    0.0,
+    140.5
   ],
   "boostBar": {
     "position": [
@@ -116,7 +116,7 @@
   "downBar": {
     "position": [
       126.0,
-      844.0
+      838.0
     ],
     "size": [
       371.0,
@@ -124,8 +124,6 @@
     ],
     "skew": 4.0
   },
-  "edgeInset": 70.0,
-  "edgeMarkerSize": 46.0,
   "enemyHpHeight": 49.0,
   "enemyHpOffset": [
     -42.0,
@@ -153,6 +151,8 @@
       330.0
     ]
   },
+  "hpCountMinSpeed": 1.0,
+  "hpCountRate": 0.18000000715255737,
   "hpNumber": {
     "aspect": 0.6000000238418579,
     "height": 96.0,
@@ -168,12 +168,28 @@
   ],
   "lockSubSize": 110.0,
   "lockTargetSize": 190.0,
+  "minimap": {
+    "position": [
+      40.0,
+      40.0
+    ],
+    "size": [
+      280.0,
+      280.0
+    ]
+  },
+  "minimapClampOutside": true,
+  "minimapEnemySize": 14.0,
+  "minimapInset": 14.0,
+  "minimapRange": 250.0,
+  "minimapSelfSize": 20.0,
+  "minimapUseCameraYaw": true,
   "useDigitCells": true,
   "useSpriteDigits": true,
   "weaponConsole": {
     "position": [
       1371.0,
-      568.0
+      529.0
     ],
     "size": [
       594.0,

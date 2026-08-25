@@ -443,6 +443,9 @@
     <ClInclude Include="Game\Battle\HitInfo.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Battle\HitReaction.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Character\Status.h">
       <Filter>Game\Character</Filter>
     </ClInclude>

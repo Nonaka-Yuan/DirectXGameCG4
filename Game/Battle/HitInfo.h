@@ -1,20 +1,7 @@
 #pragma once
 #include "BulletSpawner.h" // ITargetProvider
+#include "HitReaction.h"
 #include "Math/MyMath.h"
-
-/// <summary>
-/// 被弾したときに相手に強制する反応。
-/// </summary>
-/// <remarks>
-/// どれになるかは技のデータで決まりますが、実際にその通りになるとは限りません。
-/// ダウン値が上限に達していれば、よろけ指定の技でも強制ダウンに昇格します。
-/// </remarks>
-enum class HitReaction {
-	/// <summary>よろけ。short な硬直だけで、地上なら立ったまま</summary>
-	Stagger,
-	/// <summary>ダウン。強制的に浮かせて転ばせる</summary>
-	Down,
-};
 
 /// <summary>
 /// 1ヒット分の情報。

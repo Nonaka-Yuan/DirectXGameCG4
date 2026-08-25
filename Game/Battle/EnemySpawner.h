@@ -142,7 +142,17 @@ public:
 	/// <summary>撃破からプールへ戻すまでのフレーム数（調整用）</summary>
 	int& GetRecycleDelayFrames() { return recycleDelayFrames_; }
 
-	void DrawImGui();
+	/// <summary>
+	/// プールの中身と、場に出ている個体の内訳を出します。
+	/// </summary>
+	/// <param name="viewerPosition">
+	/// デバッグ用スポーンの基準になる位置（自機を渡す想定）。
+	/// **ウェーブを待たずに1体出すためのものです。** 銃口やバーニアの位置合わせは
+	/// その機体が目の前にいないと始まらないので、3波目まで進めずに呼び出せるようにしてあります
+	/// </param>
+	/// <param name="viewerYaw">基準の向き。この方向の少し先へ出します</param>
+	/// <returns>デバッグ用スポーンで場に出た数。1以上なら対象一覧を作り直してください</returns>
+	int DrawImGui(const MyMath::Vector3& viewerPosition, float viewerYaw);
 
 private:
 	/// <summary>プールの1枠。機体・AI・噴射を一組で持ちます</summary>
@@ -184,4 +194,7 @@ private:
 
 	/// <summary>種を機体ごとにずらして、同じ抽選で全員が揃って動かないようにする</summary>
 	uint32_t nextSeed_ = 1234u;
+
+	/// <summary>デバッグ用スポーンで、自機の何ユニット前に出すか</summary>
+	float debugSpawnDistance_ = 25.0f;
 };

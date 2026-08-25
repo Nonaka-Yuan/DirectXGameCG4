@@ -4,6 +4,7 @@
 #include "Animation/Skeleton.h"
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 
 using namespace EwanEngine;
 
@@ -45,6 +46,7 @@ int main() {
 	// --- 手持ちの素材に何が入っているかを出す ---
 	const char* files[][2] = {
 		{ kModelDir, kModelFile },
+		{ "resources/Glaze",  "Glaze.glb" },
 		{ "resources/OO",     "OO.glb" },
 	};
 
@@ -164,6 +166,45 @@ int main() {
 		Check(movingNodes > 0, "時間を進めると姿勢が変化する（キー列が実際に動いている）");
 	}
 
+	// --- 機体が「状態→クリップ」の対応表ぶんを全部持っているか ---
+	//
+	// **無いクリップは黙って据え置かれます**（Character::HasClip が弾く）。
+	// エラーも警告も出ないまま、その状態のときだけモーションが止まるので、
+	// 実機で気づくのがいちばん難しい壊れ方です。書き出し漏れをここで捕まえます。
+	{
+		// docs/BlenderExport.md §5 の対応表。名前を変えるときは両方直すこと
+		const char* required[] = {
+			"Idle", "Run", "Boost", "BoostDash", "Fall", "Landing", "Overheat",
+			"Stagger", "Down", "StandUp",
+			"Step_F", "Step_B", "Step_L", "Step_R",
+			"MainShot", "MeleeN1", "MeleeN2", "MeleeN3", "MeleeRush",
+		};
+
+		// 3段格闘と押しっぱなし射撃を持つ機体。技表のフレーム数と尺が噛み合っている必要がある
+		const char* rigged[][2] = {
+			{ kModelDir, kModelFile },
+			{ "resources/Glaze", "Glaze.glb" },
+		};
+
+		for (const auto& model : rigged) {
+			const AnimationSet& set = Animatior::AcquireSet(model[0], model[1]);
+			if (set.empty()) {
+				Check(false, "クリップが1つも読めない機体がある");
+				continue;
+			}
+
+			int missing = 0;
+			for (const char* name : required) {
+				if (Animatior::Acquire(model[0], model[1], name) == nullptr) {
+					std::printf("    ! %s/%s に \"%s\" がありません\n", model[0], model[1], name);
+					++missing;
+				}
+			}
+			std::printf("%s/%s : 対応表 %d 件中 %d 件不足\n",
+				model[0], model[1], static_cast<int>(std::size(required)), missing);
+			Check(missing == 0, "状態→クリップの対応表ぶんが全部そろっている");
+		}
+	}
 	Animatior::Finalize();
 
 

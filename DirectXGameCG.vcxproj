@@ -247,6 +247,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Battle\Bullet.h" />
     <ClInclude Include="Game\Battle\BulletSpawner.h" />
     <ClInclude Include="Game\Battle\HitInfo.h" />
+    <ClInclude Include="Game\Battle\HitReaction.h" />
     <ClInclude Include="Game\Battle\BodyCollision.h" />
     <ClInclude Include="Game\Battle\EnemySpawner.h" />
     <ClInclude Include="Game\Battle\FieldBounds.h" />

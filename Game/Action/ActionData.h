@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/Battle/HitReaction.h"
 #include "Math/MyMath.h"
 #include <string>
 #include <vector>
@@ -163,6 +164,64 @@ struct BulletSpec {
 	/// </remarks>
 	int burstInterval = 6;
 
+	/// <summary>
+	/// 押しっぱなしで撃ち続けられる上限フレーム数。0なら従来どおり（押した回数で決まる）。
+	/// </summary>
+	/// <remarks>
+	/// **マシンガンのような「トリガーを引いている間ずっと出る」武装のための指定です。**
+	/// 1以上にすると持続（active）の意味が変わり、次の形になります。
+	///
+	/// | | 意味 |
+	/// |---|---|
+	/// | `active` | **最低保証。** 単発で押しても、このフレーム数ぶんは撃ちます |
+	/// | `holdFrames` | **上限。** 押し続けてもここで打ち切って硬直へ移ります |
+	/// | `burstInterval` | 発射間隔。この設定では最初から最後まで一定です |
+	///
+	/// ボタンを離したフレームで持続が終わります（`active` まで届いていればその場で、
+	/// まだなら `active` を満たしてから）。**`burstCount` は見ません。**
+	/// 発数は撃った長さと `burstInterval` で決まるためです。
+	///
+	/// 60fps基準なので、0.8秒撃ち続けたいなら 48 です（秒で書かないこと）。
+	/// </remarks>
+	int holdFrames = 0;
+
+	/// <summary>
+	/// この技だけ別のボーンから撃つときの名前。空なら技表の `muzzleJoint`。
+	/// </summary>
+	/// <remarks>
+	/// 頭部バルカンのように、手に持った銃とは別の場所から出る武装のためのものです。
+	/// **`muzzleOffset` はここで指定したボーンの空間で解釈されます。**
+	/// 名前を書いてもモデルにそのボーンが無ければ、機体ローカルのオフセットに落ちます。
+	/// </remarks>
+	std::string muzzleJoint;
+
+	/// <summary>
+	/// 左右の砲門から交互に撃つか。
+	/// </summary>
+	/// <remarks>
+	/// true にすると、`muzzleOffset` の **x を反転した位置と交互に**出ます。
+	/// 頭の左右に砲門がある武装（バルカン）はこれで両方から出ているように見えます。
+	///
+	/// 同時に2発出すのではなく交互です。発数と威力の計算が
+	/// `burstInterval` だけで決まる形を崩さないためで、見た目も実物に近くなります。
+	/// </remarks>
+	bool mirrorMuzzle = false;
+
+	/// <summary>
+	/// 狙い先ではなく、上半身が向いている方向へ撃つか。
+	/// </summary>
+	/// <remarks>
+	/// **バルカンのように「向いているほうへ撒く」武装のための指定です。**
+	/// 既定の false では、対象がいればその中心へ正確に向けて撃ちます。
+	///
+	/// true にすると `Context::upperBodyForward`（背骨が実際に向いた方向）を使うので、
+	/// 背骨の限界（±80度）を超えた相手には**当たりません**。それが狙いです。
+	/// 振り向き撃ちを持たせない（`faceTarget: false`）武装と組み合わせてください。
+	///
+	/// 誘導は別物です。曲げたくないなら `homing` を 0 にしてください。
+	/// </remarks>
+	bool aimAlongUpperBody = false;
+
 	/// <summary>見た目（ビーム）。length が0以下なら従来の球で描きます</summary>
 	BeamSpec beam;
 };
@@ -293,6 +352,23 @@ struct ActionData {
 	bool upperBody = false;
 
 	/// <summary>
+	/// 狙い先へ**腕**を向けるか（右肩の追加回転）。
+	/// </summary>
+	/// <remarks>
+	/// 既定は true で、手に持った銃を構える技はこれで正解です。背骨が捻り切れない角度を
+	/// 腕が補って、相手を指し続けます。
+	///
+	/// **頭部バルカンのように手を使わない武装は false にしてください。**
+	/// true のままだと、下ろしている腕が最大100度ねじれて、
+	/// 横を向いて撃ったときに肩から下が明後日の方向へ曲がります。
+	///
+	/// `upperBody` とは別物です。あちらは「胸から上を技のクリップにするか」で、
+	/// こちらは「腕を狙い先へ向けるか」。同じフラグに畳まないでください
+	/// （頭で撃つ技は、上半身のモーションは要るが腕は動かしたくない）。
+	/// </remarks>
+	bool aimWithArm = true;
+
+	/// <summary>
 	/// 撃つときにロック対象を向くか（振り向き撃ち）。
 	/// </summary>
 	/// <remarks>
@@ -309,6 +385,21 @@ struct ActionData {
 	/// <summary>1発戻るまで（Constant）／全弾戻るまで（Magazine）のフレーム数</summary>
 	int reloadFrames = 180;
 	ReloadType reloadType = ReloadType::Constant;
+
+	/// <summary>
+	/// 1発ごとに弾数を消費するか（JSONでは `ammo.perBullet`）。
+	/// </summary>
+	/// <remarks>
+	/// 既定は false で、**弾数は技1回につき1消費**です（「3点バーストを8回撃てる」）。
+	/// マシンガンでこれをやると「8回ぶん撃ち続けられる」になって数字の意味が消えるので、
+	/// 持続射撃（`BulletSpec::holdFrames`）の武装ではこちらを true にして、
+	/// 弾倉の残弾そのものとして扱います。
+	///
+	/// true のとき、**撃っている途中で弾が尽きたらその場で持続が終わります**。
+	/// 押し続けても再開しません（リロードで1発戻るたびに再開すると、
+	/// 息継ぎしながら無限に撃ち続けて見えます）。
+	/// </remarks>
+	bool ammoPerBullet = false;
 
 	// --- キャンセル ---
 	/// <summary>技開始から数えて、このフレーム以降キャンセル可能になる</summary>
@@ -364,6 +455,35 @@ struct ActionData {
 	/// 判断するのは受け側（Status）なので、ここはあくまで技側の希望です。
 	/// </remarks>
 	bool causesDown = false;
+
+	/// <summary>
+	/// 当てたときに相手をのけぞらせるか（JSONでは `causesStagger`）。
+	/// </summary>
+	/// <remarks>
+	/// **マシンガンのように毎フレーム近く当たる武装だけ false にしてください。**
+	/// 1発ごとによろけを取ると、当て続けているあいだ相手が永久に動けなくなります
+	/// （よろけに入り直すたびに硬直が延び続けるため）。
+	///
+	/// false でも無力化できないわけではありません。ダウン値は普通に溜まるので、
+	/// 上限に達したところで強制ダウンへ昇格します。
+	///
+	/// `causesDown` が true ならこちらは無視されます（ダウンのほうが強い指定です）。
+	/// </remarks>
+	bool causesStagger = true;
+
+	/// <summary>
+	/// この技が相手に要求する反応。`causesDown` / `causesStagger` を1つに畳んだもの。
+	/// </summary>
+	/// <remarks>
+	/// **弾と格闘の両方がここを通します。** 2箇所で bool から組み立てていると、
+	/// 片方だけ新しい指定に追従していない状態が起きます。
+	/// </remarks>
+	HitReaction GetReaction() const {
+		if (causesDown) {
+			return HitReaction::Down;
+		}
+		return causesStagger ? HitReaction::Stagger : HitReaction::None;
+	}
 
 	/// <summary>キャンセルしなかった場合の総フレーム数</summary>
 	int TotalFrames() const { return startup + active + recovery; }

@@ -45,6 +45,8 @@ void ActionSystem::Initialize(const ActionTable* table) {
 	hasAdvance_ = false;
 	advanceReached_ = false;
 	advanceHasTarget_ = false;
+	isAmmoEmpty_ = false;
+	muzzleFlipped_ = false;
 	meleeHitCount_ = 0;
 }
 
@@ -141,29 +143,48 @@ void ActionSystem::Update(const InputCommand& command, const Context& context) {
 				ResolveMeleeHit(context);
 			} else {
 				FireBullet(context);
-				// 2発目以降を持続の間に配る。1発目の意味（発生フレームちょうど）は変えない
-				burstRemaining_ = (std::max)(0, action.bullet.burstCount - 1);
+				// 2発目以降を持続の間に配る。1発目の意味（発生フレームちょうど）は変えない。
+				// 押しっぱなし撃ちは発数が撃った長さで決まるので burstCount を見ない
+				burstRemaining_ = (action.bullet.holdFrames > 0)
+					? 0
+					: (std::max)(0, action.bullet.burstCount - 1);
 				burstTimer_ = action.bullet.burstInterval;
+				isAmmoEmpty_ = false;
 			}
 		}
 		break;
 
-	case Phase::Active:
+	case Phase::Active: {
 		// 持続の初日は Startup からの遷移で解決済みなので、ここは2フレーム目以降。
-		// この形にしておくと判定の出ているフレームがちょうど active 個になる
-		if (phaseFrame_ < action.active) {
+		// この形にしておくと判定の出ているフレームがちょうど active 個になる。
+		//
+		// 押しっぱなし撃ちの技は、ここが「押している間だけ伸びる長さ」に変わります
+		const int activeLimit = ActiveLimit(action, command);
+
+		// 撃っている途中で弾倉が空になったら、押していても打ち切って硬直へ移る
+		if (phaseFrame_ < activeLimit && !isAmmoEmpty_) {
 			ResolveMeleeHit(context);
 
 			// 連射。持続が短くて撃ち切れない設定は ActionTable が読み込み時に警告する
-			if (burstRemaining_ > 0 && --burstTimer_ <= 0) {
-				FireBullet(context);
-				--burstRemaining_;
-				burstTimer_ = action.bullet.burstInterval;
+			const bool sustained = action.bullet.holdFrames > 0;
+			if ((sustained || burstRemaining_ > 0) && --burstTimer_ <= 0) {
+				// 1発ごとに弾を食う武装は、ここで残弾を見る。
+				// **技の開始時に1発ぶんは消費済み**なので、見るのは2発目以降です
+				if (action.ammoPerBullet && !ConsumeAmmo(currentIndex_)) {
+					isAmmoEmpty_ = true;
+				} else {
+					FireBullet(context);
+					if (!sustained) {
+						--burstRemaining_;
+					}
+					burstTimer_ = action.bullet.burstInterval;
+				}
 			}
 		} else {
 			ChangePhase(Phase::Recovery);
 		}
 		break;
+	}
 
 	case Phase::Recovery:
 		if (phaseFrame_ >= action.recovery) {
@@ -222,6 +243,9 @@ void ActionSystem::StartAction(int index) {
 	// 次の技の持続中へ紛れ込んで勝手に1発出るのを防ぐ
 	burstRemaining_ = 0;
 	burstTimer_ = 0;
+	isAmmoEmpty_ = false;
+	// 左右の砲門は必ず同じ側から始める。持ち越すと出だしが撃つたびに変わります
+	muzzleFlipped_ = false;
 
 	// 突進する技は、相手に届くまで伸びてから斬りかかる。
 	// 突進の長さは距離で変わるので、発生も受付も突進が終わってから数え始める
@@ -257,6 +281,31 @@ bool ActionSystem::IsTriggered(ActionInput input, const InputCommand& command) {
 	case ActionInput::Melee:   return command.meleeTrigger;
 	}
 	return false;
+}
+
+bool ActionSystem::IsHeld(ActionInput input, const InputCommand& command) {
+	switch (input) {
+	case ActionInput::Shot:    return command.shot;
+	case ActionInput::Sub:     return command.sub;
+	case ActionInput::Special: return command.special;
+	case ActionInput::Melee:   return command.melee;
+	}
+	return false;
+}
+
+int ActionSystem::ActiveLimit(const ActionData& action, const InputCommand& command) {
+	// 押しっぱなし撃ちでない技は今までどおり active フレームぴったり
+	if (action.bullet.holdFrames <= 0) {
+		return action.active;
+	}
+
+	// 押している間は上限まで伸びる。離したら active（最低保証）まで縮み、
+	// 既に active を過ぎていれば縮んだ時点で持続が終わります。
+	//
+	// **「離した」を状態として覚えていません。** 毎フレームの押下だけで決まるので、
+	// active に届く前に押し直せば持続は続きます（同じトリガーの撃ち直しなので自然な挙動）。
+	// active を過ぎてから離すと、そのフレームで硬直へ移るので押し直しても戻れません。
+	return IsHeld(action.input, command) ? action.bullet.holdFrames : action.active;
 }
 
 bool ActionSystem::TryCancel(const InputCommand& command) {
@@ -369,24 +418,53 @@ void ActionSystem::FireBullet(const Context& context) {
 	const ActionData& action = table_->Get(static_cast<size_t>(currentIndex_));
 	const BulletSpec& spec = action.bullet;
 
-	// 銃口位置。銃口ボーンの行列が渡されていれば、オフセットをそのボーンの空間で解釈する。
-	// こうするとモーションと上半身の追従がそのまま乗り、銃の先から弾が出る
-	float sinYaw = std::sin(context.facingYaw);
-	float cosYaw = std::cos(context.facingYaw);
+	// 左右の砲門から交互に。頭部バルカンのように2門ある武装のためのもので、
+	// 指定が無ければ x はそのまま
+	Vector3 offset = spec.muzzleOffset;
+	if (spec.mirrorMuzzle) {
+		if (muzzleFlipped_) {
+			offset.x = -offset.x;
+		}
+		muzzleFlipped_ = !muzzleFlipped_;
+	}
+
+	// 銃口位置。ボーンが引けたら、オフセットをそのボーンの空間で解釈する。
+	// こうするとモーションと上半身の追従がそのまま乗り、銃の先から弾が出る。
+	//
+	// **どのボーンかは技ごとに変えられます**（手に持った銃と頭部バルカンで違うため）。
+	// 技が指定していなければ、その機体の既定（技表の muzzleJoint）を使う
+	const float sinYaw = std::sin(context.facingYaw);
+	const float cosYaw = std::cos(context.facingYaw);
+
+	const std::string& jointName =
+		spec.muzzleJoint.empty() ? table_->GetMuzzleJoint() : spec.muzzleJoint;
+
+	Matrix4x4 jointMatrix{};
+	const bool hasJoint = !jointName.empty() && context.joints
+		&& context.joints->TryGetJointWorldMatrix(jointName, jointMatrix);
+
 	Vector3 muzzle;
-	if (context.hasMuzzleJoint) {
-		muzzle = TransformVectorByMatrix(spec.muzzleOffset, context.muzzleJointMatrix);
+	if (hasJoint) {
+		muzzle = TransformVectorByMatrix(offset, jointMatrix);
 	} else {
 		// ボーンを持たないモデル。機体ローカルのオフセットを向きで回して足す
 		muzzle = context.position;
-		muzzle.x += spec.muzzleOffset.x * cosYaw + spec.muzzleOffset.z * sinYaw;
-		muzzle.y += spec.muzzleOffset.y;
-		muzzle.z += -spec.muzzleOffset.x * sinYaw + spec.muzzleOffset.z * cosYaw;
+		muzzle.x += offset.x * cosYaw + offset.z * sinYaw;
+		muzzle.y += offset.y;
+		muzzle.z += -offset.x * sinYaw + offset.z * cosYaw;
 	}
 
-	// 撃つ向き。対象がいればそこへ、いなければ機体の正面へ
+	// 撃つ向き。
+	//
+	// 既定は「対象がいればその中心へ、いなければ機体の正面へ」。
+	// バルカンのような撒く武装（aimAlongUpperBody）は相手を狙わず、
+	// **上半身が実際に向いた方向へまっすぐ出ます**。背骨の限界を超えた相手には当たりません
 	Vector3 direction = { sinYaw, 0.0f, cosYaw };
-	if (context.target) {
+	if (spec.aimAlongUpperBody) {
+		if (Length(context.upperBodyForward) > kDirectionEpsilon) {
+			direction = Normalize(context.upperBodyForward);
+		}
+	} else if (context.target) {
 		Vector3 toTarget = context.target->GetCenterPosition() - muzzle;
 		if (Length(toTarget) > 0.0001f) {
 			direction = Normalize(toTarget);
@@ -410,7 +488,7 @@ void ActionSystem::FireBullet(const Context& context) {
 	request.owner = context.owner;
 	request.damage = action.damage;
 	request.downValue = action.downValue;
-	request.causesDown = action.causesDown;
+	request.reaction = action.GetReaction();
 
 	context.bullets->Fire(request);
 }
@@ -449,7 +527,7 @@ void ActionSystem::ResolveMeleeHit(const Context& context) {
 		HitInfo hit;
 		hit.damage = action.damage;
 		hit.downValue = action.downValue;
-		hit.reaction = action.causesDown ? HitReaction::Down : HitReaction::Stagger;
+		hit.reaction = action.GetReaction();
 
 		// 吹き飛ぶ向きは水平にならす。真上や真下へ飛ばすと拾いようがなくなる
 		Vector3 direction = { diff.x, 0.0f, diff.z };

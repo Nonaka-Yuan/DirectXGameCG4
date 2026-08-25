@@ -67,8 +67,12 @@ int main() {
 		Check(spec->floatHeight > 0.0f, "浮遊している（floatHeight が0でない）");
 		Check(spec->faceAimWhileActing, "技のあいだ機体ごと狙い先を向く設定になっている");
 		Check(spec->thrusterJoint.empty(), "バーニアを持たない（噴射を付けない）");
-		Check(Near(spec->maxHp, 320.0f), "耐久 320 が読めている");
-		Check(spec->maxHp < 620.0f, "自機より柔らかい");
+		// 実数で縛らない。調整のたびにテストが落ちると、直すのがテストの側になります。
+		// ここで見たいのは「JSONが読めているか」だけ。620 は MachineSpec の組み込み既定値で、
+		// 自機の現在値とは別物です（自機を620にしたらこの検査は無意味になります）
+		Check(!Near(spec->maxHp, 620.0f), "耐久がJSONから読めている（既定値のままではない）");
+		// 自機の値は調整で動くので、literal ではなく実際に引いて比べる
+		Check(spec->maxHp < MachineTable::Acquire("OO_Frame")->maxHp, "自機より柔らかい");
 		Check(spec->explosionScale > 0.0f && spec->explosionScale < 1.0f,
 			"爆発は自機より小さい（全高の比。既定値の1.0のままなら読めていない）");
 
@@ -108,11 +112,12 @@ int main() {
 		std::printf("\nOO_Frame_Enemy : actions \"%s\"  effects \"%s\"  hp %.0f\n\n",
 			variant->actions.c_str(), variant->effects.c_str(), variant->maxHp);
 
-		Check(variant->actions == "OO_Frame", "色違いの敵は自機の技表を借りる");
-		Check(variant->effects == "OO_Frame", "色違いの敵は自機の噴射設定を借りる");
-		Check(variant != base, "借りるのは技表だけで、寸法は別の実体");
-		Check(Near(variant->maxHp, 420.0f), "耐久だけは自分の値（420）");
-		Check(variant->maxHp < 620.0f, "自機より柔らかい");
+		// 技表は分けました。借りたままだと、自機の手触りを詰めるたびに敵の性能が動きます
+		Check(variant->actions == "OO_Frame_Enemy", "色違いの敵は自分の技表を持つ");
+		Check(variant->effects == "OO_Frame", "噴射の設定だけは自機のものを借りる");
+		Check(variant != base, "寸法は別の実体");
+		Check(!Near(variant->maxHp, 620.0f), "耐久は自分の値（既定値のままではない）");
+		Check(variant->maxHp < base->maxHp, "自機より柔らかい");
 		Check(!variant->thrusterJoint.empty(), "自機と同じリグなのでバーニアのボーンを持つ");
 	}
 

@@ -58,6 +58,16 @@ public:
 	void ClearHomingTarget(const ITargetProvider* gone);
 
 	/// <summary>
+	/// ステップの誘導切り。中身は `ClearHomingTarget` と同じです。
+	/// </summary>
+	/// <remarks>
+	/// **結果は同じでも、呼ぶ理由がまったく違うので名前を分けています。**
+	/// あちらは「場から消える機体の後始末」、こちらは「避けた」。
+	/// 片方を消したくなったときに、もう片方を巻き込まないための線引きです。
+	/// </remarks>
+	void BreakHoming(const ITargetProvider* dodger) override { ClearHomingTarget(dodger); }
+
+	/// <summary>
 	/// 銃口フラッシュを出す先を差します。設定しなければ光りません。
 	/// </summary>
 	void SetSparkEffect(SparkEffect* spark) { spark_ = spark; }

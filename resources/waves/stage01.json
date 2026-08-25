@@ -43,7 +43,7 @@
       "_comment": "2波目。自機と同じ性能の機体が1体混ざる。浮遊型と地上機で間合いが違うことを見せる",
       "name": "Mixed",
       "entries": [
-        { "machineId": "Mark.09",        "count": 3, "delayFrames": 0,   "intervalFrames": 30 },
+        { "machineId": "Mark.09",        "count": 2, "delayFrames": 0,   "intervalFrames": 30 },
         { "machineId": "OO_Frame_Enemy", "count": 1, "delayFrames": 120, "intervalFrames": 30 }
       ],
       "maxConcurrent": 4,
@@ -52,17 +52,17 @@
       "meleeTokens": 1
     },
     {
-      "_comment": "3波目。同型機が主力。射撃も格闘も枠を増やして詰めてくる",
-      "_clearRemaining": "1にして、最後の1体を探して走り回る時間を省く。取り残した機体は次へ持ち越されるが、これが最終波なので単に早く終わる",
+      "_comment": "3波目。同型機と Glaze が主力。射撃も格闘も枠を増やして詰めてくる",
+      "_glaze": "Glaze はマシンガンで刻んでくる機体。よろけを取らない代わりにダウン値が溜まるので、同型機のビームと重なると一気に転ばされます。ここの1体を2体にすると露骨に苦しくなります",
       "name": "Assault",
       "entries": [
-        { "machineId": "OO_Frame_Enemy", "count": 3, "delayFrames": 0,  "intervalFrames": 45 },
-        { "machineId": "Mark.09",        "count": 2, "delayFrames": 90, "intervalFrames": 30 }
+        { "machineId": "OO_Frame_Enemy", "count": 2, "delayFrames": 0,   "intervalFrames": 45 },
+        { "machineId": "Glaze",          "count": 1, "delayFrames": 60,  "intervalFrames": 45 }
       ],
       "maxConcurrent": 4,
       "clearRemaining": 0,
-      "rangedTokens": 3,
-      "meleeTokens": 2
+      "rangedTokens": 2,
+      "meleeTokens": 1
     }
   ]
 }

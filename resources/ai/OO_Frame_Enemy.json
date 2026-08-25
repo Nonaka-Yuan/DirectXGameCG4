@@ -18,13 +18,15 @@
     },
     {
       "_comment": "中距離。射撃の比重は自機仕様(40)より低い。複数体ぶんが重なると避けきれなくなる",
+      "_boost": "**敵が居座るのはこの帯です。** ブーストを使う行動をここに入れないと一生飛びません。以前は BoostDash が Far(>120) にしか無く、敵はほぼ Far に入らないので飛ばずじまいでした",
       "name": "Mid",
       "maxDistance": 120,
       "actions": [
-        { "action": "Shot",     "weight": 30, "durationFrames": 45, "requireToken": "ranged" },
-        { "action": "Strafe",   "weight": 35, "durationFrames": 50 },
-        { "action": "Step",     "weight": 15, "durationFrames": 20 },
-        { "action": "Approach", "weight": 20, "durationFrames": 40 }
+        { "action": "Shot",      "weight": 26, "durationFrames": 45, "requireToken": "ranged" },
+        { "action": "BoostDash", "weight": 24, "durationFrames": 55 },
+        { "action": "Strafe",    "weight": 22, "durationFrames": 50 },
+        { "action": "Step",      "weight": 14, "durationFrames": 20 },
+        { "action": "Approach",  "weight": 14, "durationFrames": 40 }
       ]
     },
     {

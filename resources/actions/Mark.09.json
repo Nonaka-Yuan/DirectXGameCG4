@@ -11,6 +11,9 @@
     {
       "_comment": "弱い弾を3発。1発ずつは軽いが、当たり続けるとダウンする",
       "name": "Shot",
+      "_stagger": "causesStagger false。**1発ごとによろけを取らせません。** 3点バーストが3体ぶん飛んでくると、よろけに入り直すたびに硬直が延びて動けなくなります（1波目が Mark.09 3体なのでそのまま起きます）。削るのはダメージとダウン値だけで、ダウン値が上限(5.0)に達したところで強制ダウンへ昇格します",
+      "_downMath": "downValue 0.4 x 3発 = 1発の斉射で1.2。上限5.0なので、続けて当て続ければ4〜5斉射で転びます（ダウン値は最後の被弾から90F据え置き、その後60Fで抜ける）",
+      "causesStagger": false,
       "input": "shot",
       "startup": 18,
       "_active": "連射に必要なのは (burstCount-1) * burstInterval = 16。足りないと後続が出ない",
@@ -44,7 +47,7 @@
         }
       },
       "_damage": "3発当たって66。自機のメイン1発(75)より軽い",
-      "damage": 22,
+      "damage": 8,
       "downValue": 0.4
     },
 
@@ -69,7 +72,7 @@
         "_clip": "突進中に流すクリップ。技名と同じ Rush を使い回す",
         "clip": "Rush"
       },
-      "damage": 60,
+      "damage": 30,
       "downValue": 1.2,
       "_causesDown": "false なので、ダウン値が上限に達していない限りよろけで済む",
       "causesDown": false

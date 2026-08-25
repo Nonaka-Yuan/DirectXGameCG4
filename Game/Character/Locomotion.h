@@ -191,6 +191,22 @@ public:
 	bool IsGrounded() const { return state_ == State::Ground || state_ == State::Landing; }
 	bool IsOverheat() const { return state_ == State::Overheat; }
 
+	/// <summary>
+	/// 今このフレーム、自分を狙っている弾の誘導を切っているか。
+	/// </summary>
+	/// <remarks>
+	/// **ステップしているあいだずっと切ります。** 踏み出した瞬間だけではありません。
+	/// ステップはボタンを押していると `stepMaxFrames` まで伸びるので、
+	/// 伸ばしたぶんも自動でついてきます。
+	///
+	/// **BDは含みません。** ステップだけが誘導を切る、というのが間合いの根拠です。
+	/// ここにBDを足すと、飛び回っているだけで弾が当たらなくなります。
+	///
+	/// 無敵ではありません。**誘導が切れて直進になるだけ**なので、
+	/// 進路上に居続ければ普通に当たります。
+	/// </remarks>
+	bool IsBreakingHoming() const { return state_ == State::Step; }
+
 	/// <summary>被弾でのけぞっている最中か（よろけ・ダウン・起き上がり）</summary>
 	bool IsHitReacting() const {
 		return state_ == State::Stagger || state_ == State::Down || state_ == State::StandUp;

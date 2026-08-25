@@ -1,4 +1,5 @@
 #pragma once
+#include "HitReaction.h"
 #include "Game/Action/ActionData.h"
 #include "Math/MyMath.h"
 
@@ -40,7 +41,8 @@ struct FireRequest {
 
 	float damage = 0.0f;
 	float downValue = 0.0f;
-	bool causesDown = false; ///< true でダウン、false でよろけ
+	/// <summary>当てたときに強制する反応。ダウン値が上限に達していれば受け側が昇格させます</summary>
+	HitReaction reaction = HitReaction::Stagger;
 };
 
 class IBulletSpawner {
@@ -49,4 +51,19 @@ public:
 
 	/// <summary>弾を1発撃ちます。空きが無かった場合は false。</summary>
 	virtual bool Fire(const FireRequest& request) = 0;
+
+	/// <summary>
+	/// この相手を狙って飛んでいる弾の誘導を切ります（ステップの誘導切り）。
+	/// </summary>
+	/// <remarks>
+	/// **弾を消しません。** 誘導が切れて直進になるだけなので、
+	/// 進路上に居続ければ当たります。避けたことにはなりません。
+	///
+	/// 弾に「相手が今ステップしているか」を毎フレーム聞かせる形にはしていません。
+	/// そうすると `ITargetProvider`（座標を聞くだけの窓口）に機体の内部事情が漏れます。
+	/// 避ける側から押し込むほうが、弾は相手の状態を知らないままで済みます。
+	///
+	/// 既定は空実装です。撃つだけの差し替え（検証用のダミー）が実装しなくてよいようにしてあります。
+	/// </remarks>
+	virtual void BreakHoming(const ITargetProvider* dodger) { (void)dodger; }
 };

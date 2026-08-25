@@ -1,6 +1,7 @@
 // AIDirector（トークン制）と AIController（距離帯抽選）の検証用ハーネス。
 // どちらも描画にも Character にも依存しないのでゲーム抜きで回せる。
 #include "Game/AI/AIController.h"
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -287,7 +288,109 @@ int main() {
 		Check(after["Shot"] > 0, "解除すれば撃ち直す");
 	}
 
+	// --- BDの発動入力は「押した瞬間」だけ ---
+	//
+	// 立てっぱなしにすると、BD中も毎フレーム発動判定が通って初動コスト(12)が
+	// 毎フレーム引かれ、ゲージ100が8フレームで空になります。
+	// **実際にそうなっていて、敵はBDで近づけませんでした。**
+	{
+		AIDirector director;
+		director.Initialize();
+
+		AIController ai;
+		ai.Initialize(&director, table, 13579u);
+		ai.GetParameters().reactionDelayFrames = 0;
+
+		AISituation situation = MakeSituation(500.0f); // Far帯（BoostDash を含む）
+		situation.boostRate = 1.0f;
+
+		int boostFrames = 0;   // BDを選んでいたフレーム数
+		int triggerFrames = 0; // 発動入力が立っていたフレーム数
+		int heldJumpFrames = 0;
+
+		for (int i = 0; i < 3000; ++i) {
+			ai.SetSituation(situation);
+			ai.Update();
+
+			const bool isBoost = std::string(ai.GetActionName()) == "BoostDash";
+			if (isBoost) {
+				++boostFrames;
+				if (ai.GetCommand().boostDashTrigger) { ++triggerFrames; }
+				if (ai.GetCommand().jump) { ++heldJumpFrames; }
+			}
+		}
+
+		std::printf("\nBoostDash: %d frames, trigger on %d of them\n\n", boostFrames, triggerFrames);
+
+		Check(boostFrames > 0, "（前提）BDを選んでいる");
+		Check(triggerFrames > 0, "発動入力は出ている");
+		Check(triggerFrames * 4 < boostFrames,
+			"発動入力は押した瞬間だけ（立てっぱなしになっていない）");
+		Check(heldJumpFrames == boostFrames,
+			"ジャンプは押しっぱなし（これが無いとBDが続かない）");
+	}
+
+	// --- AI表と技表の噛み合い ---
+	//
+	// 2つのJSONは別々に読まれるので、片方だけ見ていても矛盾に気づけません。
+	// 「格闘を選べる距離 ＞ 突進が届く距離」だと、遠くから突っ込んで空を斬る敵になります。
+	// **実際に Glaze がそうなっていました**（Mid帯 ≤120 で突進は59.5しか進まない）。
+	{
+		std::printf("\n");
+		const char* machines[] = { "Mark.09", "OO_Frame_Enemy", "Glaze" };
+
+		for (const char* machine : machines) {
+			const AIBehaviorTable* ai = AIBehaviorTable::Acquire(machine);
+			const ActionTable* actions = ActionTable::Acquire(machine);
+
+			const int problems = ValidateAIAgainstActions(*ai, *actions, machine);
+			std::printf("%-16s : %d problem(s)\n", machine, problems);
+			Check(problems == 0, "AI表と技表が噛み合っている");
+		}
+
+		// 上の検査が「いつも0を返すだけ」になっていないか、データ側からも見ます。
+		//
+		// **わざと壊した表を作って引っかけるほうが確実ですが、それができません。**
+		// AIBehaviorTable は JSON からしか作れず（zones_ は private）、
+		// 壊れた表を resources/ に置くと本番のデータに紛れます。
+		// 代わりに、同じルールを技表の生の数値から独立に組み立てて突き合わせます。
+		// 検査を弱めても、こちらが残っていればデータの誤りには気づけます
+		for (const char* machine : machines) {
+			const AIBehaviorTable* ai = AIBehaviorTable::Acquire(machine);
+			const ActionTable* actions = ActionTable::Acquire(machine);
+
+			const ActionData* melee = actions->Find(ActionInput::Melee);
+			if (!melee) {
+				continue;
+			}
+
+			// 突進が実際に進める距離。maxRange の外は追わないので、小さいほうが効く
+			const float travel = (melee->advance.speed > 0.0f && melee->advance.frames > 0)
+				? (std::min)(melee->advance.speed * static_cast<float>(melee->advance.frames),
+					melee->advance.maxRange)
+				: 0.0f;
+			const float reach = travel + melee->melee.offset.z + melee->melee.radius;
+
+			for (size_t i = 0; i < ai->GetZoneCount(); ++i) {
+				const AIZone& zone = ai->GetZone(i);
+
+				bool picksMelee = false;
+				for (const AIActionEntry& entry : zone.actions) {
+					if (entry.action == AIAction::Melee && entry.weight > 0) { picksMelee = true; }
+				}
+				if (!picksMelee) {
+					continue;
+				}
+
+				std::printf("  %-16s %-8s picks Melee <=%6.1f  (reach %.1f)\n",
+					machine, zone.name.c_str(), zone.maxDistance, reach);
+				Check(zone.maxDistance <= reach, "格闘を選ぶ距離が突進の届く範囲に収まっている");
+			}
+		}
+	}
+
 	AIBehaviorTable::Finalize();
+	ActionTable::Finalize();
 
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;

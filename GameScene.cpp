@@ -424,8 +424,12 @@ void GameScene::Update() {
 		battleHud_.DrawImGui();
 		bullets_.DrawImGui();
 
-		// バーニアの噴射。読み込み済みの機体ごとに並ぶ
+		// バーニアの噴射。読み込み済みの機体ごとに並ぶ（Save でJSONへ書き戻せる）
 		ThrusterTable::DrawImGui();
+
+		// 銃口の位置。**触るとその場で本物の弾に効きます**（技表は全個体で共有）。
+		// 球を見たい機体は Enemy N / Player の "Show Muzzle" を入れてください
+		ActionTable::DrawImGui();
 		sparks_.DrawImGui();
 		explosions_.DrawImGui();
 
@@ -532,7 +536,12 @@ void GameScene::Update() {
 
 	// ウェーブの進行とプールの中身。個体ごとのAIもこの中に並ぶ
 	waves_.DrawImGui();
-	enemies_.DrawImGui();
+
+	// プールの中身。デバッグ用スポーンは自機の正面へ出すので、位置と向きを渡す。
+	// 出入りがあったら対象一覧を作り直す（生ポインタを配っているので必須）
+	if (enemies_.DrawImGui(player_->GetWorldPosition(), followCamera_.GetYaw()) > 0) {
+		RefreshTargets();
+	}
 
 	lockOn_.DrawImGui();
 	followCamera_.DrawImGui();

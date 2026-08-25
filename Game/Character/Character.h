@@ -23,7 +23,7 @@
 /// M2以降ここに ActionSystem（技の発生・硬直・キャンセル）と
 /// Status（HP・ダウン値・覚醒ゲージ）が乗ります。
 /// </remarks>
-class Character : public IHittable {
+class Character : public IHittable, public IJointMatrixProvider {
 public:
 	/// <summary>
 	/// 機体を生成します。モデルは1体につき1インスタンスを所有します。
@@ -66,6 +66,17 @@ public:
 	bool IsHittable() const override;
 	Team GetTeam() const override { return team_; }
 	void ApplyHit(const HitInfo& hit) override;
+
+	// --- IJointMatrixProvider ---
+
+	/// <summary>
+	/// ボーンのワールド行列を引きます。技ごとに違う銃口から撃つために使われます。
+	/// </summary>
+	/// <remarks>
+	/// **前フレームのポーズです。** 技の解決は `model_->Update` より先に回るので、
+	/// 1フレーム遅れます（見た目には出ません）。
+	/// </remarks>
+	bool TryGetJointWorldMatrix(const std::string& name, MyMath::Matrix4x4& out) const override;
 
 	/// <summary>
 	/// 今、攻撃が通らない状態か（表示用）。
@@ -208,6 +219,18 @@ private:
 	bool HasClip(const std::string& clipName) const;
 
 	/// <summary>
+	/// 上半身が実際に向いている方向（ワールドの単位ベクトル）。
+	/// </summary>
+	/// <remarks>
+	/// **ボーンの姿勢からは作りません。** 狙いの角度（`aimYaw_` / `aimPitch_`）を、
+	/// 背骨3本への配分の合計ぶんだけ機体の向きへ足して組み直します。
+	///
+	/// ボーンから取ると「アニメーションを挙動の根拠にしない」という約束が崩れ、
+	/// モーションを差し替えた瞬間に弾の飛ぶ向きが変わります。
+	/// </remarks>
+	MyMath::Vector3 GetUpperBodyForward() const;
+
+	/// <summary>
 	/// 移動状態と技から再生クリップを決めて反映します。
 	/// </summary>
 	/// <remarks>
@@ -288,8 +311,14 @@ private:
 	std::string muzzleJoint_;
 
 #ifdef _DEBUG
-	/// <summary>銃口の位置合わせ用。JSONのメイン射撃の値から起こして、ImGuiで動かす</summary>
-	MyMath::Vector3 debugMuzzleOffset_ = { 0.0f, 0.0f, 0.0f };
+	/// <summary>
+	/// 銃口の位置に球を出すか。
+	/// </summary>
+	/// <remarks>
+	/// **オフセットの値はここに持ちません。** 技表（`ActionTable`）の値を直接読みます。
+	/// コピーを持つと、球だけ動いて弾は元の位置から出る食い違いが起きます。
+	/// 値を動かすのは `Battle Debug → Muzzle` です。
+	/// </remarks>
 	bool drawMuzzle_ = false;
 #endif
 	/// <summary>今出している武器。同じものを毎フレーム出し直さないために覚える</summary>

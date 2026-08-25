@@ -18,7 +18,7 @@ class Status {
 public:
 	/// <summary>調整値</summary>
 	struct Parameters {
-		float maxHp = 620.0f;
+		float maxHp = 1200.0f;
 
 		/// <summary>これに達すると強制ダウン</summary>
 		float downValueLimit = 5.0f;

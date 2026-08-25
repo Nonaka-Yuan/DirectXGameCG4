@@ -1,0 +1,27 @@
+{
+  "_comment": "Glaze - マシンガンと重い3段格闘を持つ敵機",
+
+  "_measured": "下の寸法は tests\\bin\\mesh_dump.exe resources/Glaze/Glaze.glb の実測から入れています（2026-08-26）。bounds min(-3.891, -0.014, -3.183) max(3.470, 5.753, 3.785) / 幅7.361 高さ5.767 奥行6.968。モデルを作り直したら測り直してください",
+
+  "_centerHeight": "実測の中心は 2.870 ですが、ロックオンマーカーは胸〜頭に乗せたいので上へずらします。OO_Frame も同じ考え方で、実測3.156 に対して 5.0（全高の約0.80）を入れています。Glaze は全高5.767 なのでその比で 4.6",
+  "centerHeight": 4.6,
+
+  "_hitRadius": "OO_Frame(3.0)より少しだけ大きい。幅7.361 は腕を広げたぶんが入るので半分では大きすぎます。奥行6.968 の半分あたりが実体に近い。押し合いとフィールド制限の太さは全機共通(3.0)なので、ここを大きくしても機体同士がめり込む見た目にはなりません",
+  "hitRadius": 3.2,
+
+  "_ground": "最下点が -0.014 なので原点は底面にあります（補正不要）。地上機です",
+  "floatHeight": 0.0,
+  "modelOffsetY": 0.0,
+
+  "_explosion": "全高5.767。OO_Frame(6.229)を1.0とした比",
+  "explosionScale": 0.93,
+
+  "_hp": "自機(620)より柔らかく、OO_Frame_Enemy(420)よりは硬い。マシンガンで撃ち合う機体なので少し粘る想定です",
+  "maxHp": 450.0,
+
+  "_faceAim": "waist / body / head の背骨があるので、上半身だけで狙えます（機体ごと回す必要なし）",
+  "faceAimWhileActing": false,
+
+  "_thruster": "body ボーンがモデルにあることを確認済み。ノズルの位置は resources/effects/Glaze.json 側です（OO_Frame からコピーした状態なので、実機を見て詰めてください）",
+  "thrusterJoint": "body"
+}

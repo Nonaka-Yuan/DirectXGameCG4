@@ -1,0 +1,140 @@
+{
+  "_comment": "自機と同じ骨格・同じ武装を持つ敵機の技表。時間は全部60fps基準の整数フレームです",
+
+  "_why": "自機の技表（OO_Frame）を借りるのをやめて分けました。借りたままだと、自機の手触りを詰めるたびに敵の性能まで一緒に動きます。**ここから先は、格闘のフレームを変えるときは2箇所を直してください。**それが分離の代償です",
+
+  "_diff": "分けた時点では自機と同じ数値のままです（挙動を変えていません）。敵として弱くしたい・強くしたいときは、下の damage / homing / recovery あたりから触ってください",
+
+  "_novulcan": "**サブ射撃（バルカン）は載せていません。** AIController が出せるのは Shot と Melee だけで（AIAction に Sub が無い）、書いても一生撃たれないデータになるためです。AI側に Sub を足したくなったら、そのときここへ足してください",
+
+  "name": "OO_Frame_Enemy",
+  "defaultWeapon": "Rifle",
+  "muzzleJoint": "R_hand",
+
+  "actions": [
+    {
+      "_comment": "メイン射撃。ビーム1発",
+      "_tune": "敵として弱くするなら homing を下げる（自機は0.045）。強くするなら recovery を縮める",
+
+      "name": "MainShot",
+      "input": "shot",
+      "weapon": "Rifle",
+      "startup": 12,
+      "active": 1,
+      "recovery": 30,
+      "canMove": true,
+      "upperBody": true,
+      "faceTarget": true,
+      "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
+
+      "_cancelActions": "自機は格闘とバルカンへ抜けられますが、こちらはバルカンを持たないので格闘だけ。**無い技名を書くと読み込み時に警告が出ます**",
+      "cancelFrom": 14,
+      "cancelInto": ["Step", "BoostDash"],
+      "cancelActions": ["MeleeN1"],
+
+      "bullet": {
+        "speed": 4.0,
+        "lifeFrames": 120,
+        "radius": 0.6,
+        "muzzleOffset": [0.19, 2.41, 0.60],
+        "homing": 0.025,
+        "beam": {
+          "length": 30.0,
+          "radius": 0.30,
+          "color": [1.00, 0.92, 1.00],
+          "scrollSpeed": -10.0,
+          "texture": "resources/beamSample.png",
+          "halo": {
+            "radiusScale": 3.2,
+            "color": [0.85, 0.12, 0.55],
+            "texture": "resources/beamHaloSample.png"
+          }
+        }
+      },
+
+      "damage": 75,
+      "downValue": 2.0
+    },
+
+    {
+      "_comment": "格闘1段目。突進して斬りかかる",
+      "name": "MeleeN1",
+      "input": "melee",
+      "weapon": "Saber",
+      "startup": 6,
+      "active": 6,
+      "recovery": 28,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 7,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
+      "advance": {
+        "speed": 0.85,
+        "frames": 70,
+        "maxRange": 70.0,
+        "stopDistance": 3.0,
+        "clip": "MeleeRush"
+      },
+      "next": "MeleeN2",
+      "deriveFrom": 13,
+      "deriveUntil": 34,
+      "damage": 55,
+      "downValue": 0.5
+    },
+
+    {
+      "_comment": "格闘2段目。派生専用",
+      "name": "MeleeN2",
+      "input": "melee",
+      "derivedOnly": true,
+      "weapon": "Saber",
+      "startup": 5,
+      "active": 6,
+      "recovery": 30,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 6,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 3.5, "offset": [0.0, 4.0, 4.5] },
+      "advance": {
+        "speed": 0.60,
+        "frames": 70,
+        "maxRange": 40.0,
+        "stopDistance": 3.0,
+        "clip": "MeleeRush"
+      },
+      "next": "MeleeN3",
+      "deriveFrom": 12,
+      "deriveUntil": 35,
+      "damage": 60,
+      "downValue": 0.5
+    },
+
+    {
+      "_comment": "格闘3段目。ここだけダウンを取る",
+      "name": "MeleeN3",
+      "input": "melee",
+      "derivedOnly": true,
+      "weapon": "Saber",
+      "startup": 7,
+      "active": 8,
+      "recovery": 45,
+      "canMove": false,
+      "ammo": { "max": 0 },
+      "cancelFrom": 8,
+      "cancelInto": ["Step", "BoostDash"],
+      "melee": { "radius": 4.0, "offset": [0.0, 4.0, 5.0] },
+      "advance": {
+        "speed": 0.70,
+        "frames": 60,
+        "maxRange": 40.0,
+        "stopDistance": 3.0,
+        "clip": "MeleeRush"
+      },
+      "damage": 95,
+      "downValue": 3.0,
+      "causesDown": true
+    }
+  ]
+}

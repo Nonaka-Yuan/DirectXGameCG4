@@ -73,8 +73,8 @@ void EnemySpawner::Initialize(const std::vector<PoolEntry>& pool, const Wiring& 
 
 			slot.controller = std::make_unique<AIController>();
 			// 種を1体ずつずらす。同じにすると全員が同じ抽選結果で揃って動きます
-			slot.controller->Initialize(wiring_.aiDirector,
-				AIBehaviorTable::Acquire(entry.machineId), nextSeed_);
+			const AIBehaviorTable* behavior = AIBehaviorTable::Acquire(entry.machineId);
+			slot.controller->Initialize(wiring_.aiDirector, behavior, nextSeed_);
 			nextSeed_ += 977u;
 
 			slot.character = std::make_unique<Character>();
@@ -86,6 +86,15 @@ void EnemySpawner::Initialize(const std::vector<PoolEntry>& pool, const Wiring& 
 			slot.character->SetSparkEffect(wiring_.sparks);
 			slot.character->SetExplosionEffect(wiring_.explosions);
 			slot.character->SetMeleeTargets(wiring_.meleeTargets);
+
+			// AI表と技表の噛み合いを見る。**2つは別々に読まれるので、ここが唯一
+			// 両方を持っている場所です。** 「格闘を選べる距離 ＞ 突進が届く距離」だと、
+			// 遠くから突っ込んで空を斬る敵になります（出力ウィンドウに警告が出ます）。
+			// 1体目だけで足ります。同じ機体IDの枠は全部同じ表を指しています
+			if (i == 0) {
+				ValidateAIAgainstActions(*behavior,
+					*ActionTable::Acquire(slot.character->GetSpec().actions), entry.machineId);
+			}
 
 			if (EwanEngine::Model* model = slot.character->GetModel()) {
 				model->SetEnvironmentTexture(wiring_.environmentTexture);
@@ -278,7 +287,8 @@ void EnemySpawner::CollectPositions(std::vector<Vector3>& out) const {
 	}
 }
 
-void EnemySpawner::DrawImGui() {
+int EnemySpawner::DrawImGui(const Vector3& viewerPosition, float viewerYaw) {
+	int spawned = 0;
 #ifdef _DEBUG
 	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
 	if (ImGui::CollapsingHeader("Enemy Pool")) {
@@ -286,6 +296,40 @@ void EnemySpawner::DrawImGui() {
 			static_cast<int>(active_.size()), static_cast<int>(slots_.size()), GetAliveCount());
 		ImGui::DragInt("Recycle Delay (F)", &recycleDelayFrames_, 1, 0, 300);
 
+		// --- ウェーブを待たずに1体出す ---
+		// 銃口やバーニアの位置合わせは、その機体が目の前にいないと始まりません。
+		// 3波目まで進めなくても呼び出せるようにしてあります
+		ImGui::SeparatorText("Spawn for tuning");
+		ImGui::DragFloat("Distance", &debugSpawnDistance_, 1.0f, 5.0f, 120.0f);
+
+		std::string previous;
+		for (Slot& slot : slots_) {
+			// 同じ機体IDのボタンを枠の数だけ並べても意味がない
+			if (slot.machineId == previous) {
+				continue;
+			}
+			previous = slot.machineId;
+
+			ImGui::PushID(slot.machineId.c_str());
+			if (ImGui::Button(slot.machineId.c_str())) {
+				SpawnRequest request;
+				request.machineId = slot.machineId;
+				// 自機の正面へ置く。高さは Revive が機体の floatHeight へ着け直す
+				request.position = {
+					viewerPosition.x + std::sin(viewerYaw) * debugSpawnDistance_,
+					0.0f,
+					viewerPosition.z + std::cos(viewerYaw) * debugSpawnDistance_,
+				};
+				if (Spawn(request)) {
+					++spawned;
+				}
+			}
+			ImGui::PopID();
+			ImGui::SameLine();
+		}
+		ImGui::NewLine();
+
+		ImGui::SeparatorText("Slots");
 		for (size_t i = 0; i < slots_.size(); ++i) {
 			const Slot& slot = slots_[i];
 			const char* state = !slot.active ? "idle"
@@ -304,5 +348,9 @@ void EnemySpawner::DrawImGui() {
 		slot.controller->DrawImGui((label + " AI").c_str());
 		slot.character->DrawImGui(label.c_str());
 	}
+#else
+	(void)viewerPosition;
+	(void)viewerYaw;
 #endif
+	return spawned;
 }

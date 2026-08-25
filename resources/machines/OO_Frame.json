@@ -10,7 +10,7 @@
   "centerHeight": 5.0,
 
   "hitRadius": 3.0,
-  "maxHp": 620.0,
+  "maxHp": 1000.0,
 
   "_explosion": "全高6.229。爆発の大きさの基準",
   "explosionScale": 1.0,

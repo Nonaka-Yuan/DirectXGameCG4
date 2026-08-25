@@ -180,7 +180,27 @@ bool ThrusterParameters::Load(ThrusterParameters& out, const std::string& filePa
 }
 
 bool ThrusterParameters::Save(const ThrusterParameters& parameters, const std::string& filePath) {
+	// **今あるファイルを読んでから、知っているキーだけを上書きします。**
+	// 白紙から組み立て直すと、JSONに書いた説明（"_comment" など）が保存のたびに消えます。
+	// この表は説明が本体のようなものなので、知らないキーはそのまま残します。
+	//
+	// 並び順は nlohmann がキー名順に整えるので、書いたときの順番は保たれません（中身は残ります）。
 	json root;
+	{
+		std::ifstream existing(filePath);
+		if (existing.is_open()) {
+			try {
+				existing >> root;
+			} catch (const json::exception&) {
+				// 壊れていたら諦めて白紙から。保存できないより上書きするほうがまし
+				root = json::object();
+			}
+		}
+		if (!root.is_object()) {
+			root = json::object();
+		}
+	}
+
 	root["texture"] = parameters.texturePath;
 
 	json nozzles = json::array();

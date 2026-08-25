@@ -30,7 +30,7 @@ namespace {
 	/// <summary>背骨3本への配分。親から子へ積み上がるので合計が頭に届く角度になる</summary>
 	constexpr float kAimWaist = 0.20f;
 	constexpr float kAimBody = 0.35f;
-	constexpr float kAimHead = 0.25f;
+	constexpr float kAimHead = 0.45f;
 
 	/// <summary>上半身が狙い先へ追いつく速さ（0〜1）</summary>
 	constexpr float kAimFollowRate = 0.25f;
@@ -107,11 +107,6 @@ void Character::Initialize(const std::string& modelName, IController* controller
 	// サーベルを書き出していないモデルでは一覧が空になり、持ち替えは何も起きない
 	defaultWeapon_ = table->GetDefaultWeapon();
 	muzzleJoint_ = table->GetMuzzleJoint();
-#ifdef _DEBUG
-	if (const ActionData* shot = table->Find(ActionInput::Shot)) {
-		debugMuzzleOffset_ = shot->bullet.muzzleOffset;
-	}
-#endif
 	CollectWeaponNames(*table);
 
 	// 開幕の見た目を既定の武器に合わせる。currentWeapon_ は空なので必ず一度は通る
@@ -145,14 +140,16 @@ void Character::Update(const Camera& camera) {
 	context.isActionLocked = locomotion_.IsActionLocked();
 	context.owner = this;
 
-	// 銃口ボーンの姿勢を渡す。腕のモーションと上半身の追従がそのまま発射位置に乗る。
+	// 銃口ボーンの姿勢を引く窓口を渡す。腕のモーションと上半身の追従がそのまま発射位置に乗る。
+	// **行列ではなく窓口なのは、技ごとに別のボーンから撃てるようにするため**
+	// （手に持った銃と頭部バルカンでは出どころが違う）。
 	// ポーズもワールド行列も前フレームの結果なので1フレーム遅れるが、
 	// 技の解決を移動より先に回す以上ここは避けられない（見た目には出ない）
-	MyMath::Matrix4x4 muzzleMatrix;
-	if (model_ && !muzzleJoint_.empty() && model_->TryGetJointMatrix(muzzleJoint_, muzzleMatrix)) {
-		context.hasMuzzleJoint = true;
-		context.muzzleJointMatrix = muzzleMatrix * worldTransform_.matWorld_;
-	}
+	context.joints = this;
+
+	// 上半身が実際に向いている方向。バルカンのように「向いているほうへ撒く」武装が使う。
+	// **ボーンの姿勢からは取りません。** そうすると弾の飛ぶ向きがモーション次第になります
+	context.upperBodyForward = GetUpperBodyForward();
 
 	// Action層を先に回す。硬直中の移動禁止もキャンセル成立も、
 	// この後 Locomotion に渡す入力の形だけで表現される
@@ -173,6 +170,16 @@ void Character::Update(const Camera& camera) {
 	previousFacingYaw_ = locomotion_.GetFacingYaw();
 	locomotion_.Update(action_.FilterCommand(command));
 	UpdateStepClip();
+
+	// ステップの誘導切り。**ステップが続いているあいだ毎フレーム**押し込みます。
+	// 踏み出した瞬間だけにすると、ステップ中に撃たれた弾がそのまま追ってきます。
+	//
+	// 弾に「この相手は今ステップ中か」を聞かせる形にしないのは、
+	// ITargetProvider（座標を聞くだけの窓口）に機体の内部事情を漏らさないためです。
+	// 呼ぶ場所が Locomotion を回した後なのは、このフレームの状態で判断するためです
+	if (bullets_ && locomotion_.IsBreakingHoming()) {
+		bullets_->BreakHoming(this);
+	}
 
 	// 技が要求する武器へ持ち替える。技中でなければ既定の武器に戻る
 	const std::string& weapon = action_.GetCurrentWeapon();
@@ -237,12 +244,20 @@ void Character::Draw(const Camera& camera) {
 	}
 
 #ifdef _DEBUG
-	// 銃口の位置を球で出す。muzzleOffset を詰めるときはこれを見ながら合わせる
+	// 銃口の位置を球で出す。`Battle Debug → Muzzle` で値を動かしながらここを見る。
+	//
+	// **値のコピーを持ちません。技表の値をそのまま読みます。**
+	// 別々に持つと、球だけ動いて弾は元の位置から出る、という食い違いが起きます
 	if (drawMuzzle_ && model_ && !muzzleJoint_.empty()) {
 		MyMath::Matrix4x4 jointMatrix;
 		if (model_->TryGetJointMatrix(muzzleJoint_, jointMatrix)) {
-			Vector3 muzzle = TransformVectorByMatrix(debugMuzzleOffset_, jointMatrix * worldTransform_.matWorld_);
-			EwanEngine::PrimitiveDrawer::GetInstance()->DrawSphere(muzzle, 0.25f, { 1.0f, 0.3f, 0.0f, 1.0f });
+			const ActionTable* table = ActionTable::Acquire(spec_->actions);
+			if (const ActionData* shot = table->Find(ActionInput::Shot)) {
+				Vector3 muzzle = TransformVectorByMatrix(
+					shot->bullet.muzzleOffset, jointMatrix * worldTransform_.matWorld_);
+				EwanEngine::PrimitiveDrawer::GetInstance()->DrawSphere(
+					muzzle, 0.25f, { 1.0f, 0.3f, 0.0f, 1.0f });
+			}
 		}
 	}
 #endif
@@ -311,8 +326,10 @@ void Character::ApplyHit(const HitInfo& hit) {
 		spark_->Spawn(hit.position, hit.direction, spark_->GetHitSpec());
 	}
 
+	// ダウンへの昇格だけを受け側が上書きし、それ以外は技の指定をそのまま通す。
+	// **ここを Stagger 決め打ちにすると、のけぞらない指定（マシンガン）が消えます**
 	locomotion_.ApplyHitReaction(
-		result.causedDown ? HitReaction::Down : HitReaction::Stagger,
+		result.causedDown ? HitReaction::Down : hit.reaction,
 		hit.direction,
 		result.causedDefeat);
 
@@ -371,6 +388,37 @@ void Character::ApplyWeapon(const std::string& weapon) {
 	for (const std::string& name : weaponNames_) {
 		model_->SetSubMeshVisible(name, name == weapon);
 	}
+}
+
+bool Character::TryGetJointWorldMatrix(const std::string& name, MyMath::Matrix4x4& out) const {
+	if (!model_ || name.empty()) {
+		return false;
+	}
+	MyMath::Matrix4x4 local;
+	if (!model_->TryGetJointMatrix(name, local)) {
+		return false;
+	}
+	out = local * worldTransform_.matWorld_;
+	return true;
+}
+
+Vector3 Character::GetUpperBodyForward() const {
+	// 背骨は3本に角度を配分しているので、頭が実際に向くのは合計ぶんだけです
+	// （腰0.20 + 胸0.35 + 頭0.25 = 0.80）。ここを aimYaw_ そのままにすると、
+	// **弾だけが見た目より深く曲がって飛びます**
+	constexpr float kSpineTotal = kAimWaist + kAimBody + kAimHead;
+
+	const float yaw = locomotion_.GetFacingYaw() + aimYaw_ * kSpineTotal;
+	const float pitch = aimPitch_ * kSpineTotal;
+
+	// aimPitch_ は atan2(相手の高さ, 水平距離) から作られているので、
+	// 上を向いているほど y が正になる形でそのまま組み直せる
+	const float horizontal = std::cos(pitch);
+	return {
+		std::sin(yaw) * horizontal,
+		std::sin(pitch),
+		std::cos(yaw) * horizontal,
+	};
 }
 
 Vector3 Character::GetCenterPosition() const {
@@ -474,9 +522,20 @@ void Character::UpdateUpperBodyAim() {
 	float torsoYaw = std::clamp(rawYaw, -kMaxAimYaw, kMaxAimYaw);
 	float torsoPitch = std::clamp(rawPitch, -kMaxAimPitch, kMaxAimPitch);
 
-	// 銃を構えているあいだだけ腕で残りを補う。撃っていないのに腕が張り付くと不気味になる
+	// 銃を構えているあいだだけ腕で残りを補う。撃っていないのに腕が張り付くと不気味になる。
+	//
+	// 条件が3つあるのは、**どれか1つでも欠けると下ろしたままの腕をねじることになる**ためです。
+	//   - upperBody   : 上半身を使う技か
+	//   - aimWithArm  : 腕で狙う技か（頭部バルカンのように手を使わない武装は false）
+	//   - HasClip     : 構えのクリップが実際に流れているか
+	//
+	// **クリップの有無まで見ます。** 技のクリップが無いと上半身レイヤーは動かないので
+	// （UpdateAnimation の条件と揃えてあります）、腕だけ回すと待機の姿勢の腕が
+	// 最大100度ねじれて、横を向いて撃ったときに肩から下が明後日の方向へ曲がります
 	const ActionData* current = action_.GetCurrentAction();
-	float armTarget = (current && current->upperBody) ? 1.0f : 0.0f;
+	const bool aimsWithArm = current && current->upperBody && current->aimWithArm
+		&& HasClip(current->name);
+	float armTarget = aimsWithArm ? 1.0f : 0.0f;
 
 	// 急に捻れないように補間する。ロックを切り替えた瞬間に首や腕が飛ばないための保険
 	aimYaw_ = Lerp(aimYaw_, torsoYaw, kAimFollowRate);
@@ -600,9 +659,9 @@ void Character::DrawImGui(const char* label) {
 		ImGui::Text("Shot  : %s", isTurnaroundShot_ ? "turnaround" : "-");
 
 		// 銃口の位置合わせ。チェックを入れると発射位置に球が出る。
-		// 合った値を resources/actions/<機体>.json の muzzleOffset に書き戻す
+		// **値を動かすのは `Battle Debug → Muzzle` です**（技表は全個体で共有しているので、
+		// 個体ごとに持たせず1箇所で編集して、そのまま本物の弾に効かせています）
 		ImGui::Checkbox("Show Muzzle", &drawMuzzle_);
-		ImGui::DragFloat3("Muzzle Offset", &debugMuzzleOffset_.x, 0.01f, -10.0f, 10.0f);
 
 		// 武器の出し分けに使う名前を確認・試行するための一覧。
 		// Blenderのオブジェクト名がそのまま出るので、付け間違いにここで気づける

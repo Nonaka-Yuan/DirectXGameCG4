@@ -1,0 +1,58 @@
+{
+  "_comment": "Glaze の抽選表。マシンガンで中距離を張り、寄られたら重い格闘を振る",
+
+  "_hold": "durationFrames は『そのボタンを押し続けるフレーム数』でもあります。マシンガンは押している間だけ伸びるので、Shot の durationFrames が短いと弾を撃ち切る前に指を離します。技側は startup 10 + holdFrames 48 = 58 フレームなので、それを超える値にしてあります",
+
+  "_meleeRange": "**格闘を選べる帯の上限は、突進が届く距離を超えないこと。** Glaze の突進は speed 0.85 x frames 70 = 59.5 しか進めません。以前は Mid(≤120) にも格闘を入れていたので、遠くから突っ込んで空を斬っていました。NearMid を割って、届く範囲だけで振らせています。起動時に EnemySpawner が突き合わせて警告を出します",
+
+  "name": "Glaze",
+  "zones": [
+    {
+      "_comment": "近距離。重い格闘を持っているので、離れるより振りに行く比重が高い",
+      "name": "Close",
+      "maxDistance": 40,
+      "actions": [
+        { "action": "Melee",   "weight": 35, "durationFrames": 150, "requireToken": "melee" },
+        { "action": "Retreat", "weight": 25, "durationFrames": 40 },
+        { "action": "Step",    "weight": 20, "durationFrames": 20 },
+        { "action": "Shot",    "weight": 20, "durationFrames": 70, "requireToken": "ranged" }
+      ]
+    },
+    {
+      "_comment": "格闘が確実に届く距離。ここだけ中距離から踏み込ませる",
+      "_range": "上限58は突進の到達距離59.5の内側。ここを超えて広げると空振りが出ます",
+      "name": "NearMid",
+      "maxDistance": 58,
+      "actions": [
+        { "action": "Shot",   "weight": 35, "durationFrames": 70, "requireToken": "ranged" },
+        { "action": "Melee",  "weight": 30, "durationFrames": 150, "requireToken": "melee" },
+        { "action": "Strafe", "weight": 20, "durationFrames": 50 },
+        { "action": "Step",   "weight": 15, "durationFrames": 20 }
+      ]
+    },
+    {
+      "_comment": "中距離。ここが主戦場。マシンガンの比重をいちばん高くする",
+      "_nomelee": "**格闘は入れないこと。** 突進が59.5しか進まないので、ここで振ると届きません",
+      "_boost": "敵が居座る帯なので、ブーストを使う行動はここに入れないと一生出ません。以前は Far(>120) にしか BoostDash が無く、敵はほぼ Far に入らないので飛びませんでした",
+      "name": "Mid",
+      "maxDistance": 120,
+      "actions": [
+        { "action": "Shot",      "weight": 34, "durationFrames": 70, "requireToken": "ranged" },
+        { "action": "BoostDash", "weight": 22, "durationFrames": 55 },
+        { "action": "Strafe",    "weight": 16, "durationFrames": 50 },
+        { "action": "Approach",  "weight": 16, "durationFrames": 40 },
+        { "action": "Step",      "weight": 12, "durationFrames": 20 }
+      ]
+    },
+    {
+      "_comment": "遠距離。マシンガンは届かないので寄る。湧いた直後はここに入る",
+      "name": "Far",
+      "maxDistance": 100000,
+      "actions": [
+        { "action": "Approach",  "weight": 55, "durationFrames": 50 },
+        { "action": "BoostDash", "weight": 35, "durationFrames": 60 },
+        { "action": "Wait",      "weight": 10, "durationFrames": 30 }
+      ]
+    }
+  ]
+}

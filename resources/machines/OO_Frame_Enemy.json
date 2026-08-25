@@ -3,8 +3,7 @@
 
   "_placeholder": "resources/OO_Frame_Enemy/OO_Frame_Enemy.glb は今 OO_Frame.glb のコピーです。色を塗ったモデルが出来たら、そのファイルを上書きするだけで差し替わります。JSONもコードも触る必要はありません",
 
-  "_actions": "技表は自機と共有します。コピーを置くとフレームデータが2箇所になり、片方だけ調整して片方を忘れます。この機体だけ技を変えたくなったら、ここを消して resources/actions/OO_Frame_Enemy.json を置いてください",
-  "actions": "OO_Frame",
+  "_actions": "**技表を分けました**（resources/actions/OO_Frame_Enemy.json）。以前は \"actions\": \"OO_Frame\" で自機のものを借りていましたが、借りたままだと自機の手触りを詰めるたびに敵の性能まで動きます。代償として、格闘のフレームを変えるときは2箇所を直す必要があります。指定が無ければ機体IDに解決されるので、ここに行は要りません",
 
   "_effects": "リグが同じなのでノズルの位置も同じ。噴射の設定も自機と共有します",
   "effects": "OO_Frame",
@@ -12,7 +11,7 @@
   "_ai": "AI表だけは共有しません。resources/ai/OO_Frame_Enemy.json が本来の差分です（雑魚としての距離帯と頻度）",
 
   "_hp": "自機(620)より柔らかい。ウェーブで複数出すので、1体あたりは落としやすくしています。難易度は AIDirector のトークン数で上げること",
-  "maxHp": 420.0,
+  "maxHp": 300.0,
 
   "_shape": "骨格が同じなので寸法は自機と同じ値。既定値がそのまま OO_Frame の値なので書かなくても同じですが、モデルを差し替えたときに見直す場所として明示しておきます",
   "centerHeight": 5.0,

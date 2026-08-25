@@ -20,6 +20,7 @@ void AIController::Initialize(AIDirector* director, const AIBehaviorTable* table
 	currentZone_ = nullptr;
 	remainingFrames_ = 0;
 	holdsToken_ = false;
+	isActionFirstFrame_ = false;
 
 	commandHistory_.fill(InputCommand{});
 	historyCursor_ = 0;
@@ -93,6 +94,7 @@ void AIController::PickAction() {
 		if (!director_ || !director_->RequestToken(this, chosen->tokenType)) {
 			currentAction_ = AIAction::Strafe;
 			remainingFrames_ = 30;
+			isActionFirstFrame_ = true;
 			std::uniform_int_distribution<int> coin(0, 1);
 			strafeSign_ = coin(random_) ? 1.0f : -1.0f;
 			return;
@@ -102,6 +104,8 @@ void AIController::PickAction() {
 
 	currentAction_ = chosen->action;
 	remainingFrames_ = (std::max)(1, chosen->durationFrames);
+	// 「押した瞬間」の入力はこのフレームだけ出す（BDの初動が毎フレーム走らないように）
+	isActionFirstFrame_ = true;
 
 	std::uniform_int_distribution<int> coin(0, 1);
 	strafeSign_ = coin(random_) ? 1.0f : -1.0f;
@@ -139,7 +143,12 @@ InputCommand AIController::BuildCommand() const {
 
 	case AIAction::BoostDash:
 		command.move = { 0.0f, 1.0f };
-		command.boostDashTrigger = true;
+		// **発動の入力は最初の1フレームだけ。** 立てっぱなしにすると BD 中も
+		// 毎フレーム発動判定が通り、初動コスト(12)が毎フレーム引かれて
+		// 8フレームでオーバーヒートします（状態も入り直すのでモーションも進みません）。
+		// 人間のコントローラも2度押しを検出したフレームにしか立てません
+		command.boostDashTrigger = isActionFirstFrame_;
+		// 押しっぱなしはこちら。ジャンプを握っているあいだ BD が続きます
 		command.jump = true;
 		break;
 
@@ -176,6 +185,7 @@ void AIController::Update() {
 		}
 		currentAction_ = AIAction::Wait;
 		remainingFrames_ = 0;
+		isActionFirstFrame_ = false;
 
 		// ここで抽選し直すと、返したばかりの攻撃権を同じフレームで取り直してしまう。
 		// 動けるようになったフレームに選び直す
@@ -184,6 +194,8 @@ void AIController::Update() {
 			PickAction();
 		}
 		raw = BuildCommand();
+		// 「押した瞬間」を消化する。次のフレームからは押しっぱなしぶんだけが出る
+		isActionFirstFrame_ = false;
 	}
 
 	// 生成した入力をそのまま出さず、reactionDelayFrames ぶん前のものを出す

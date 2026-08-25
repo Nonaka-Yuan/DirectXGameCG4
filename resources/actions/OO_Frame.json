@@ -16,13 +16,14 @@
       "ammo": { "max": 8, "reloadFrames": 180, "type": "constant" },
       "cancelFrom": 14,
       "cancelInto": ["Step", "BoostDash"],
-      "cancelActions": ["MeleeN1"],
+      "_cancelActions": "硬直をキャンセルして出せる技。cancelFrom 14 は持続(13F)の直後なので、撃った次のフレームから通ります。**書いた順に見るので、同じフレームに格闘とサブが来たら格闘が勝ちます**",
+      "cancelActions": ["MeleeN1", "Vulcan"],
       "bullet": {
         "speed": 4.0,
         "lifeFrames": 120,
         "radius": 0.6,
         "muzzleOffset": [0.19, 2.41, 0.60],
-        "homing": 0.035,
+        "homing": 0.045,
         "beam": {
           "length": 30.0,
           "radius": 0.30,
@@ -38,6 +39,73 @@
       },
       "damage": 75,
       "downValue": 2.0
+    },
+
+    {
+      "_comment": "サブ射撃：頭部バルカン。押しているあいだ、頭の左右の砲門から交互に撒く",
+
+      "_aim": "aimAlongUpperBody true。**相手を狙いません。** 上半身が実際に向いた方向へまっすぐ出ます。背骨の限界(±80度)を超えた相手には当たらないのがこの武装の弱点です。faceTarget も false なので振り向き撃ちも起きません",
+      "_muzzle": "muzzleJoint head で、技表の既定(R_hand)ではなく頭から出します。mirrorMuzzle true で muzzleOffset の x を反転した位置と交互に撃つので、左右の砲門から出ているように見えます",
+      "_offsets": "muzzleOffset は head ボーンの空間。実機で Battle Debug → Muzzle → OO_Frame → Vulcan を見ながら詰めてください。今の値は当て推量です",
+
+      "_hold": "holdFrames 60 = 1.0秒。active 10 は最低保証なので、単押しでも4発は出ます。burstInterval 3 = 20発/秒",
+      "_stagger": "causesStagger false。刻む武装は必ずこれ。1発ごとによろけを取ると当て続けているあいだ相手が動けなくなります",
+      "_damageMath": "damage 6。補正の係数はヒットが増えるほど落ちるので、フルの20発でも合計は控えめです。牽制と削りの武装で、これで落とす想定ではありません",
+
+      "name": "Vulcan",
+      "input": "sub",
+      "startup": 4,
+      "active": 10,
+      "recovery": 16,
+      "canMove": true,
+
+      "_upperBody": "胸から上を技のクリップにする指定。**まだ Vulcan のクリップがモデルに無いので今は効きません**（無いクリップは黙って据え置かれます）。書き出したら自動で効きます",
+      "upperBody": true,
+
+      "_aimWithArm": "**頭で撃つ武装なので false。** true のままだと、下ろしている腕を狙い先へ向けようとして最大100度ねじれ、横を向いて撃つと右肩から下が明後日の方向へ曲がります",
+      "aimWithArm": false,
+
+      "faceTarget": false,
+
+      "ammo": { "max": 80, "reloadFrames": 300, "type": "magazine", "perBullet": true },
+
+      "cancelFrom": 14,
+      "cancelInto": ["Step", "BoostDash"],
+      "cancelActions": ["MainShot", "MeleeN1"],
+
+      "bullet": {
+        "muzzleJoint": "head",
+        "mirrorMuzzle": true,
+        "aimAlongUpperBody": true,
+
+        "_homing": "0固定。撒く武装が相手を追いかけると、狙わないという性格が消えます",
+        "homing": 0.01,
+
+        "speed": 5.0,
+        "lifeFrames": 60,
+        "radius": 0.3,
+        "muzzleOffset": [0.35, 0.30, 0.45],
+        "burstInterval": 3,
+        "holdFrames": 60,
+
+        "_beam": "Mark.09 の3点バーストと同じ形の曳光弾で、色だけ変えたもの（あちらは橙、こちらは青白）",
+        "beam": {
+          "length": 5.0,
+          "radius": 0.14,
+          "color": [0.75, 0.90, 1.00],
+          "scrollSpeed": -8.0,
+          "texture": "resources/beamSample.png",
+          "halo": {
+            "radiusScale": 2.8,
+            "color": [0.20, 0.55, 0.95],
+            "texture": "resources/beamHaloSample.png"
+          }
+        }
+      },
+
+      "damage": 6,
+      "downValue": 0.15,
+      "causesStagger": false
     },
 
     {

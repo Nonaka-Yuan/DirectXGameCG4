@@ -4,7 +4,25 @@
 #include "Game/Battle/HitInfo.h"
 #include "Game/Character/InputCommand.h"
 #include "Math/MyMath.h"
+#include <string>
 #include <vector>
+
+/// <summary>
+/// ボーンのワールド行列を引く窓口。
+/// </summary>
+/// <remarks>
+/// `ITargetProvider` や `IBulletSpawner` と同じ考え方です。アクション層が
+/// Model や描画を知らないまま「そのボーンが今どこにあるか」だけを受け取れるようにします。
+///
+/// 実装は Character です。検証テストでは、決め打ちの行列を返す偽物を差せば足ります。
+/// </remarks>
+class IJointMatrixProvider {
+public:
+	virtual ~IJointMatrixProvider() = default;
+
+	/// <summary>ボーンのワールド行列を引きます。持っていなければ false。</summary>
+	virtual bool TryGetJointWorldMatrix(const std::string& name, MyMath::Matrix4x4& out) const = 0;
+};
 
 /// <summary>
 /// 技の発生・持続・硬直・弾数・キャンセルを司る層。
@@ -51,18 +69,32 @@ public:
 		float facingYaw = 0.0f;
 
 		/// <summary>
-		/// 銃口ボーンのワールド行列。
+		/// 銃口ボーンの姿勢を引く窓口。
 		/// </summary>
 		/// <remarks>
-		/// 渡されている場合、BulletSpec::muzzleOffset を**このボーンの空間**で解釈します。
+		/// 引けた場合、BulletSpec::muzzleOffset を**そのボーンの空間**で解釈します。
 		/// 腕のモーションや上半身の追従がそのまま発射位置に乗るので、銃の先から弾が出ます。
-		/// 渡されていなければ、機体ローカルのオフセットを機体の向きで回す従来の方式に戻ります。
+		/// 引けなければ、機体ローカルのオフセットを機体の向きで回す方式に落ちます。
 		///
-		/// 行列を作るのは Character（描画側）の仕事です。ここは受け取るだけで、
-		/// アクション層はボーンの存在もモデルの構造も知りません。
+		/// **技ごとに別のボーンを指せるように、行列ではなく窓口を渡しています。**
+		/// 手に持った銃と頭部バルカンでは出どころが違うためです。
+		/// 実装するのは Character（描画側）で、アクション層はボーンの存在も
+		/// モデルの構造も知りません。
 		/// </remarks>
-		bool hasMuzzleJoint = false;
-		MyMath::Matrix4x4 muzzleJointMatrix{};
+		const IJointMatrixProvider* joints = nullptr;
+
+		/// <summary>
+		/// 上半身が実際に向いている方向（ワールドの単位ベクトル）。
+		/// </summary>
+		/// <remarks>
+		/// `BulletSpec::aimAlongUpperBody` の技だけが使います。
+		/// **背骨の限界で頭打ちになった後の値**なので、真横より後ろの相手には向きません。
+		///
+		/// ボーンの姿勢ではなく狙いの角度から作ってください。ボーンから取ると
+		/// 「アニメーションを挙動の根拠にしない」という約束が崩れ、
+		/// モーションを差し替えた瞬間に弾の飛ぶ向きが変わります。
+		/// </remarks>
+		MyMath::Vector3 upperBodyForward = { 0.0f, 0.0f, 1.0f };
 
 		/// <summary>弾の発射先。nullptr なら撃てません</summary>
 		IBulletSpawner* bullets = nullptr;
@@ -191,6 +223,14 @@ private:
 	/// <summary>その入力のボタンがこのフレームに押されたか。</summary>
 	static bool IsTriggered(ActionInput input, const InputCommand& command);
 
+	/// <summary>その入力のボタンを押し続けているか。押しっぱなし撃ちの判定に使います。</summary>
+	static bool IsHeld(ActionInput input, const InputCommand& command);
+
+	/// <summary>
+	/// このフレームの持続の上限。押しっぱなし撃ちの技だけ、押下によって伸び縮みします。
+	/// </summary>
+	static int ActiveLimit(const ActionData& action, const InputCommand& command);
+
 	void ChangePhase(Phase next);
 
 	static const char* GetPhaseName(Phase phase);
@@ -209,6 +249,25 @@ private:
 	int burstRemaining_ = 0;
 	/// <summary>次の1発までの残りフレーム</summary>
 	int burstTimer_ = 0;
+
+	/// <summary>
+	/// 撃っている途中で弾倉が空になったか（`ammoPerBullet` の技だけ）。
+	/// </summary>
+	/// <remarks>
+	/// 押し続けていても持続を打ち切って硬直へ移らせるための旗です。
+	/// 残弾そのものを見ないのは、**リロードで1発戻った瞬間に射撃が再開する**のを
+	/// 避けるためです（マシンガンが息継ぎしながら無限に撃ち続けて見えます）。
+	/// </remarks>
+	bool isAmmoEmpty_ = false;
+
+	/// <summary>
+	/// 次に撃つのが左右どちらの砲門か（`mirrorMuzzle` の技だけ）。
+	/// </summary>
+	/// <remarks>
+	/// 技をまたいで持ち越しません（`StartAction` で戻します）。
+	/// 撃つたびに反転するので、押しっぱなしのあいだ左右が交互に出ます。
+	/// </remarks>
+	bool muzzleFlipped_ = false;
 
 	/// <summary>技ごとの残弾。table_ の添字と対応</summary>
 	std::vector<int> ammo_;
