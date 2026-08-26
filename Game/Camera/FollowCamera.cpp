@@ -52,13 +52,10 @@ void FollowCamera::Update(const InputCommand& command) {
 		yaw_ += command.look.x * rotateSpeed_;
 	}
 
-	// 見上げ・見下ろしはロック中でも手動で調整できるままにしておく
-	pitch_ -= command.look.y * rotateSpeed_;
-	pitch_ = std::clamp(pitch_, kPitchMin, kPitchMax);
-
 	// --- カメラ位置 ---
 	// 注視点は「対象側へ寄せた点」で、しかも自機に遅れて追従している。
 	// そのぶんを足し引きして、**自機からカメラまでの距離を一定に保つ**
+	// （引き角より先に出す。見上げの下限がこの距離から決まるため）
 	float backDistance = distance_;
 	if (keepPlayerDistance_ && target_) {
 		Vector3 toFocus = interpolatedTarget_ - target_->GetWorldPosition();
@@ -66,6 +63,11 @@ void FollowCamera::Update(const InputCommand& command) {
 		float forwardOffset = toFocus.x * std::sin(yaw_) + toFocus.z * std::cos(yaw_);
 		backDistance = (std::max)(distance_ + forwardOffset, kMinBackDistance);
 	}
+
+	// 見上げ・見下ろしはロック中でも手動で調整できるままにしておく。
+	// ただし**地面へ潜るところまでは見上げさせない**（潜ると床が視界から消えます）
+	pitch_ -= command.look.y * rotateSpeed_;
+	pitch_ = std::clamp(pitch_, GetMinPitch(backDistance), kPitchMax);
 
 	// rotation_ は Rx * Ry の順で適用されるため、同じ順で後方ベクトルを回す
 	Matrix4x4 rotateMatrix = Multiply(MakeRotateXMatrix(pitch_), MakeRotateYMatrix(yaw_));
@@ -76,6 +78,44 @@ void FollowCamera::Update(const InputCommand& command) {
 
 	camera_->UpdateViewMatrix();
 	camera_->TransferMatrix();
+}
+
+float FollowCamera::GetMinPitch(float backDistance) const {
+	if (backDistance <= 0.001f) {
+		return kPitchMin;
+	}
+
+	// カメラの高さ = 注視点の高さ + backDistance * sin(pitch)。
+	// これが kMinCameraHeight を下回らない sin(pitch) が下限になる
+	float sinLimit = (kMinCameraHeight - interpolatedTarget_.y) / backDistance;
+
+	// 高く飛んでいて、どれだけ見上げても潜らない
+	if (sinLimit <= -1.0f) {
+		return kPitchMin;
+	}
+	// 注視点そのものが低すぎて、見下ろす以外に手が無い
+	if (sinLimit >= 1.0f) {
+		return kPitchMax;
+	}
+
+	return std::clamp(std::asin(sinLimit), kPitchMin, kPitchMax);
+}
+
+void FollowCamera::Reset() {
+	pitch_ = kDefaultPitch;
+	yaw_ = 0.0f;
+
+	// 注視点は補間で追いつくものなので、**前の戦闘の位置から補間させない。**
+	// 自機を戻した後に呼ぶ前提で、今の自機の位置へ直接置く
+	if (target_) {
+		interpolatedTarget_ = target_->GetWorldPosition();
+		interpolatedTarget_.y += heightOffset_;
+	} else {
+		interpolatedTarget_ = { 0.0f, 0.0f, 0.0f };
+	}
+
+	// 対象は Reset の後に配り直される。前回の相手を指したまま1フレーム回さない
+	lockTarget_ = nullptr;
 }
 
 void FollowCamera::DrawImGui() {
@@ -97,7 +137,10 @@ void FollowCamera::DrawImGui() {
 		ImGui::DragFloat("Lock Focus Max", &lockFocusMaxOffset_, 0.5f, 0.0f, 200.0f);
 		ImGui::DragFloat("Lock Yaw Min Distance", &lockYawMinDistance_, 0.1f, 0.0f, 30.0f);
 
-		ImGui::Text("Yaw: %.2f  Pitch: %.2f", yaw_, pitch_);
+		// 見上げの下限は毎フレーム変わる（地面へ潜らせないため）ので出しておく
+		ImGui::Text("Yaw: %.2f  Pitch: %.2f  (min %.2f)", yaw_, pitch_, GetMinPitch(distance_));
+		ImGui::Text("Camera height: %.1f  (floor %.1f)",
+			camera_ ? camera_->translation_.y : 0.0f, kMinCameraHeight);
 		if (target_) {
 			// 実際に自機からどれだけ離れているか。Keep Player Distance の効きを見る用
 			MyMath::Vector3 toCamera = camera_->translation_ - target_->GetWorldPosition();

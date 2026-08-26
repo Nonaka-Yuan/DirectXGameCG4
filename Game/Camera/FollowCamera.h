@@ -24,6 +24,15 @@ public:
 
 	void Update(const InputCommand& command);
 
+	/// <summary>
+	/// 向きと注視点を初期状態へ戻します（やり直し用）。
+	/// </summary>
+	/// <remarks>
+	/// **自機を戻した後に呼んでください。** 注視点は今の自機の位置へ直接置きます。
+	/// 前の戦闘の注視点から補間されると、やり直した直後にカメラが流れて見えます。
+	/// </remarks>
+	void Reset();
+
 	/// <summary>カメラの向き（ラジアン）。ロック中でない時の移動基準に使います。</summary>
 	float GetYaw() const { return yaw_; }
 
@@ -34,8 +43,11 @@ private:
 	const Character* target_ = nullptr;
 	const Character* lockTarget_ = nullptr;
 
+	/// <summary>今の引き距離から、地面へ潜らない見上げ角の下限を出します。</summary>
+	float GetMinPitch(float backDistance) const;
+
 	float yaw_ = 0.0f;
-	float pitch_ = 0.22f;
+	float pitch_ = kDefaultPitch;
 
 	/// <summary>注視点。実際の自機座標に遅れて追従させて画面の揺れを抑える</summary>
 	MyMath::Vector3 interpolatedTarget_ = { 0.0f, 0.0f, 0.0f };
@@ -83,8 +95,23 @@ private:
 	/// </remarks>
 	bool keepPlayerDistance_ = true;
 
+	/// <summary>開始時の見下ろし角。`Reset` でもここへ戻します</summary>
+	static constexpr float kDefaultPitch = 0.22f;
+
 	static constexpr float kPitchMin = -0.5f;
 	static constexpr float kPitchMax = 1.2f;
+
+	/// <summary>
+	/// カメラをこれより低いところへ下ろさない（ワールドY。地面は0）。
+	/// </summary>
+	/// <remarks>
+	/// **見上げ角の下限はここから毎フレーム計算します。** `kPitchMin` を固定値で
+	/// 決め打つと、地上では地面へ潜って床が消え（潜った先から見上げると空しか映りません）、
+	/// 空中では逆に上を向けなくなります。
+	/// 注視点の高さと引き距離から「潜らない角度」を出せば、
+	/// 高く飛んでいるあいだだけ自然に上を向けます。
+	/// </remarks>
+	static constexpr float kMinCameraHeight = 1.5f;
 	/// <summary>補正でカメラが自機にめり込まないための下限</summary>
 	static constexpr float kMinBackDistance = 5.0f;
 };

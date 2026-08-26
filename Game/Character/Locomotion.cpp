@@ -497,11 +497,12 @@ bool Locomotion::TryStartBoostDash(const InputCommand& command, const Vector3& i
 }
 
 void Locomotion::Revive() {
-	// その場での復帰。高さだけは下の Revive が地面へ着け直す
-	Revive(position_);
+	// その場での復帰。高さだけは下の Revive が地面へ着け直す。
+	// 向きは動かさない（位置が変わらないのに振り向くと瞬間移動に見えるため）
+	Revive(position_, facingYaw_);
 }
 
-void Locomotion::Revive(const Vector3& position) {
+void Locomotion::Revive(const Vector3& position, float facingYaw) {
 	isDefeated_ = false;
 	hasLandedWhileDown_ = false;
 	hasJustStoodUp_ = false;
@@ -510,6 +511,20 @@ void Locomotion::Revive(const Vector3& position) {
 
 	velocity_ = { 0.0f, 0.0f, 0.0f };
 	boostGauge_ = parameters_.boostMax;
+
+	// 向きと、向きから作られるものを揃えて戻す。
+	// ここを飛ばすと、やり直した機体が前回の最後の向きのまま立ちます
+	facingYaw_ = facingYaw;
+	lockedDirection_ = { std::sin(facingYaw_), 0.0f, std::cos(facingYaw_) };
+
+	// ロック方向と、まだ消費されていない振り向きの要求も落とす。
+	// 対象は Revive の後に配り直されるので、前の対象を指したまま持ち越さない
+	hasLockYaw_ = false;
+	lockYaw_ = 0.0f;
+	turnToLockRequested_ = false;
+	faceLockRequested_ = false;
+	hasExternalVelocity_ = false;
+	externalVelocity_ = { 0.0f, 0.0f, 0.0f };
 
 	position_ = position;
 	// 空中で復帰させると Ground のまま浮いたままになるので、足を地面に着ける。

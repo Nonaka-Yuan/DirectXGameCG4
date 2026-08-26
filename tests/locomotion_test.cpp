@@ -486,6 +486,34 @@ int main() {
 			Check(Near(locomotion.GetPosition().x, 25.0f), "引数なしなら位置は動かない(x)");
 			Check(Near(locomotion.GetPosition().z, -15.0f), "引数なしなら位置は動かない(z)");
 		}
+
+		// 向きも戻ること。位置だけ戻すと、やり直した機体が前回の向きのまま立つ
+		{
+			Locomotion locomotion;
+			locomotion.Initialize({ 0.0f, 0.0f, 0.0f });
+
+			// 右へ歩かせて、正面から離れた向きを作る
+			InputCommand walk;
+			walk.move = { 1.0f, 0.0f };
+			for (int i = 0; i < 120; ++i) {
+				locomotion.Update(walk);
+			}
+			Check(std::fabs(locomotion.GetFacingYaw()) > 0.5f, "（前提）正面から外れた向きになっている");
+
+			locomotion.Revive({ -80.0f, 0.0f, 60.0f });
+			Check(Near(locomotion.GetFacingYaw(), 0.0f), "位置指定の Revive で正面に戻る");
+
+			// 出す向きを指定できること（出撃の向きを決めたくなったとき用）
+			for (int i = 0; i < 120; ++i) {
+				locomotion.Update(walk);
+			}
+			locomotion.Revive({ 0.0f, 0.0f, 0.0f }, 1.0f);
+			Check(Near(locomotion.GetFacingYaw(), 1.0f), "指定した向きで復帰する");
+
+			// その場の復帰は向きを動かさない（位置が変わらないのに振り向かない）
+			locomotion.Revive();
+			Check(Near(locomotion.GetFacingYaw(), 1.0f), "引数なしなら向きは動かない");
+		}
 	}
 
 	// --- 13. 慣性ジャンプは落下に移っても勢いが残る ---

@@ -277,9 +277,9 @@ void Character::Revive() {
 	Revive(locomotion_.GetPosition());
 }
 
-void Character::Revive(const Vector3& position) {
+void Character::Revive(const Vector3& position, float facingYaw) {
 	status_.Initialize();
-	locomotion_.Revive(position);
+	locomotion_.Revive(position, facingYaw);
 
 	// 技の状態も戻す。**プールで使い回すので、前の個体の弾数とリロードを持ち越させません。**
 	// 出しかけの技も畳まれます（撃破時に行動不能で畳まれてはいますが、ここでも確実にしておく）。
@@ -291,6 +291,15 @@ void Character::Revive(const Vector3& position) {
 
 	// 向きの追従が前の位置から補間されないようにしておく
 	previousFacingYaw_ = locomotion_.GetFacingYaw();
+
+	// 上半身の狙いも戻す。**見た目だけの値ですが、残すと捻じれた姿勢で復帰します。**
+	// 毎フレーム目標へ寄せる作りなので、放っておくと前の相手を狙ったまま出てきます
+	aimYaw_ = 0.0f;
+	aimPitch_ = 0.0f;
+	aimArmYaw_ = 0.0f;
+	aimArmPitch_ = 0.0f;
+	aimArmWeight_ = 0.0f;
+	isTurnaroundShot_ = false;
 }
 
 bool Character::IsHittable() const {

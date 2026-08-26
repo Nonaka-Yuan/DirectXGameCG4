@@ -295,9 +295,17 @@ void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 	result_ = Result::None;
 	practiceReviveFrames_ = 0;
 
-	// 場に出ている敵を全部しまう。中で弾の誘導先からも外れます
+	// 場に出ている敵を全部しまう。中で弾の誘導先からも外れ、噴射の粒も消えます
 	enemies_.DespawnAll();
 	bullets_.Clear();
+
+	// 弾は alive=false で描画からも外れますが、**火花と爆発は自分の寿命まで残ります。**
+	// 消さないと、やり直した直後の画面に前の戦闘の光が浮いたままになります
+	sparks_.Clear();
+	explosions_.Clear();
+	if (playerThruster_) {
+		playerThruster_->Clear();
+	}
 
 	waves_.Initialize(waveSeed);
 
@@ -309,6 +317,9 @@ void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 	// 自機。HP・ダウン値・弾数・出しかけの技まで全部戻ります
 	player_->Revive(kPlayerSpawn);
 	playerController_.SetEnabled(true);
+
+	// カメラも戻す。**自機を戻した後に呼ぶこと**（注視点を今の位置へ置き直すため）
+	followCamera_.Reset();
 
 	// 生ポインタを配り直す。敵を全部しまった後なので必須
 	RefreshTargets();

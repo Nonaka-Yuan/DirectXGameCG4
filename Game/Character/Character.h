@@ -116,8 +116,10 @@ public:
 	///
 	/// **陣営とモデルは変わりません。** 別の機体として出したいなら `Initialize` からやり直しです。
 	/// プールを機体IDごとに分けているのはこのためです。
+	///
+	/// 向きと上半身の狙いも初期化されます（`facingYaw` の既定は正面）。
 	/// </remarks>
-	void Revive(const MyMath::Vector3& position);
+	void Revive(const MyMath::Vector3& position, float facingYaw = 0.0f);
 
 	/// <summary>
 	/// この機体のモデル名。技表・AI表・噴射の設定を引くキーです。

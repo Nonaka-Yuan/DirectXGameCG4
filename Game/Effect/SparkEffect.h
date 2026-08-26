@@ -64,6 +64,16 @@ public:
 	/// <summary>3Dの不透明を描き終えた後に呼びます。</summary>
 	void Draw(const EwanEngine::Camera& camera);
 
+	/// <summary>
+	/// 出ている火花とリングを全部消します（やり直し用）。
+	/// </summary>
+	/// <remarks>
+	/// 弾は `alive=false` で描画からも外れますが、**火花は自分の寿命で消えるまで
+	/// 残ります。** やり直した直後に前の戦闘の光が残っていると、
+	/// 「弾が消えていない」ように見えるのはこれです。
+	/// </remarks>
+	void Clear();
+
 	/// <summary>被弾の火花の既定値。ImGuiで触れるように参照で返します。</summary>
 	Spec& GetHitSpec() { return hitSpec_; }
 	Spec& GetMuzzleSpec() { return muzzleSpec_; }

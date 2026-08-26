@@ -161,6 +161,19 @@ namespace EwanEngine {
 		void Play(float duration, float startScale = 0.5f, float endScale = 2.0f, float startAlpha = 1.0f, float endAlpha = 0.0f);
 
 		/// <summary>
+		/// 再生中のアニメーションを途中で止めます。
+		/// </summary>
+		/// <remarks>
+		/// **やり直し（リセット）用です。** 呼び出し側が `IsPlaying()` で描画を
+		/// 振り分けている前提なので、止めた次のフレームから描かれなくなります。
+		/// </remarks>
+		void Stop() {
+			isPlaying_ = false;
+			finished_ = true;
+			currentTime_ = 0.0f;
+		}
+
+		/// <summary>
 		/// 現在アニメーションが再生中であるかを取得します。
 		/// </summary>
 		/// <returns>再生中ならtrue、停止中ならfalse</returns>

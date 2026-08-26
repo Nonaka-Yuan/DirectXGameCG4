@@ -307,8 +307,14 @@ void ThrusterEffect::Emit(const EmitContext& context) {
 	// ImGuiでノズルを増減できるので、毎フレーム設定に追従させる
 	SyncEmitters();
 
-	// ボーンが取れないフレームは位置が決まらないので焚かない
-	float intensity = context.hasJoint ? GetIntensity(context) : 0.0f;
+	// ボーンが取れないフレームは位置が決まらないので焚かない。
+	// 強さを直接渡された場合は状態から引かない（移動層を持たない置物のため）
+	float intensity = 0.0f;
+	if (context.hasJoint) {
+		intensity = (context.intensityOverride >= 0.0f)
+			? context.intensityOverride
+			: GetIntensity(context);
+	}
 
 	size_t index = 0;
 	for (const ThrusterNozzle& nozzle : parameters_->nozzles) {
@@ -406,6 +412,12 @@ void ThrusterEffect::Update() {
 void ThrusterEffect::Draw(const Camera& camera) {
 	for (auto& emitter : emitters_) {
 		emitter->Draw(camera);
+	}
+}
+
+void ThrusterEffect::Clear() {
+	for (auto& emitter : emitters_) {
+		emitter->Clear();
 	}
 }
 

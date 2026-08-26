@@ -174,6 +174,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Game\Scene\SceneLayout.cpp" />
     <ClCompile Include="Game\Scene\SceneManager.cpp" />
     <ClCompile Include="Game\Scene\SceneUi.cpp" />
+    <ClCompile Include="Game\Scene\TitleStage.cpp" />
     <ClCompile Include="Game\Battle\FieldBounds.cpp" />
     <ClCompile Include="Game\Battle\FieldLimitRing.cpp" />
     <ClCompile Include="Game\Battle\WaveDirector.cpp" />
@@ -256,6 +257,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Game\Scene\SceneLayout.h" />
     <ClInclude Include="Game\Scene\SceneManager.h" />
     <ClInclude Include="Game\Scene\SceneUi.h" />
+    <ClInclude Include="Game\Scene\TitleStage.h" />
     <ClInclude Include="Game\Battle\FieldBounds.h" />
     <ClInclude Include="Game\Battle\FieldLimitRing.h" />
     <ClInclude Include="Game\Battle\WaveDirector.h" />

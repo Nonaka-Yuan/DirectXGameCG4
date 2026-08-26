@@ -38,6 +38,10 @@ void SceneManager::Initialize() {
 
 	SceneLayout::Load(layout_, kLayoutPath);
 
+	// **戦場の後に。** ライトは BattleWorld::Initialize が全モデル共通の既定として
+	// 設定するので、先に読むと真っ暗な機体になります
+	titleStage_.Initialize(layout_.titleStage);
+
 	banner_.Initialize();
 	prompt_.Initialize();
 	veil_.Initialize();
@@ -124,6 +128,7 @@ void SceneManager::Update() {
 }
 
 void SceneManager::UpdateTitleAttract() {
+	titleStage_.Update(layout_.titleStage);
 	banner_.Apply(layout_.titleLogo);
 	prompt_.Apply(layout_.titlePrompt);
 
@@ -135,6 +140,7 @@ void SceneManager::UpdateTitleAttract() {
 }
 
 void SceneManager::UpdateTitleMenu() {
+	titleStage_.Update(layout_.titleStage);
 	banner_.Apply(layout_.titleLogo);
 	ApplyMenu(layout_.titleMenuTextures, kTitleItemCount);
 
@@ -252,6 +258,9 @@ void SceneManager::Draw() {
 	// 戦場を先に。UIはその上へ重ねます
 	if (drawsWorld_) {
 		world_.Draw();
+	} else {
+		// 戦場を描かないのはタイトルの2つだけ。**`.glb` が無ければ何もしません**
+		titleStage_.Draw();
 	}
 
 	Sprite::PreDraw();
@@ -309,6 +318,17 @@ void SceneManager::DrawImGui() {
 	if (ImGui::Button("Battle")) { StartBattle(BattleWorld::Mode::Battle); }
 	ImGui::SameLine();
 	if (ImGui::Button("Practice")) { StartBattle(BattleWorld::Mode::Practice); }
+
+	// 絵を書き出し直した後に、ゲームを終わらせずに読み直せるようにしておく
+	ImGui::SeparatorText("Title Stage");
+	if (ImGui::Button("Reload Title Stage")) { titleStage_.Reload(layout_.titleStage); }
+	ImGui::SameLine();
+	if (titleStage_.IsReady()) {
+		ImGui::TextDisabled("%s", titleStage_.GetLoadedPath().c_str());
+	} else {
+		ImGui::TextDisabled("not loaded (resources/%s/%s.glb)",
+			layout_.titleStage.model.c_str(), layout_.titleStage.model.c_str());
+	}
 
 	if (ImGui::CollapsingHeader("Scene Layout")) {
 		if (ImGui::Button("Save Layout")) { SceneLayout::Save(layout_, kLayoutPath); }

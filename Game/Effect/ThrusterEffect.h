@@ -143,6 +143,18 @@ public:
 		int stateFrame = 0;
 		/// <summary>技が空中で機体を保持しているフレームか（格闘の突進）</summary>
 		bool isActionHovering = false;
+
+		/// <summary>
+		/// 移動状態から引かずに、強さを直接指定する（負の値で無効）。
+		/// </summary>
+		/// <remarks>
+		/// **動いていない機体に焚かせるためのものです**（タイトルの絵など）。
+		/// 移動層を持たない置物には `state` が無いので、状態から強さを引けません。
+		///
+		/// 戦闘中の機体には使わないでください。**焚く条件を状態から切り離すと、
+		/// 「オーバーヒート中なのに噴いている」のような嘘がすぐ出ます。**
+		/// </remarks>
+		float intensityOverride = -1.0f;
 	};
 
 	/// <summary>
@@ -170,6 +182,15 @@ public:
 
 	/// <summary>3Dの描画パスの中で呼びます（`Model::PostDraw` の後）。</summary>
 	void Draw(const EwanEngine::Camera& camera);
+
+	/// <summary>
+	/// 噴き出している粒を全部消します（やり直し・退場用）。
+	/// </summary>
+	/// <remarks>
+	/// 機体を別の場所へ出し直すときに呼びます。粒は出た場所に置き去りになるので、
+	/// 消さないと**前にいた場所に噴射だけが残ります。**
+	/// </remarks>
+	void Clear();
 
 private:
 	/// <summary>

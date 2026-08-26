@@ -1,5 +1,6 @@
 #pragma once
 #include "SceneUi.h"
+#include "TitleStage.h"
 #include <string>
 
 /// <summary>
@@ -14,6 +15,15 @@
 /// </remarks>
 struct SceneLayout {
 	// --- タイトル ---
+	/// <summary>
+	/// タイトルに映す3Dの絵（`.glb`）の置き方と画角。
+	/// </summary>
+	/// <remarks>
+	/// **空は絵の有無に関係なく出ます**（戦闘と同じスカイボックス）。
+	/// `.glb` が無ければ、空だけを背にしてロゴが出ます。
+	/// </remarks>
+	TitleStageParams titleStage;
+
 	/// <summary>タイトルのロゴ</summary>
 	SceneRect titleLogo{ { 460.0f, 220.0f }, { 1000.0f, 240.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 

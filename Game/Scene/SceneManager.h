@@ -90,6 +90,10 @@ private:
 
 	SceneMenu menu_;
 
+	/// <summary>
+	/// タイトルの背景。空（スカイボックス）と、置いてあれば3Dの絵。
+	/// </summary>
+	TitleStage titleStage_;
 	/// <summary>タイトルのロゴ／結果の見出しに使い回す1枚</summary>
 	SceneSprite banner_;
 	/// <summary>ポーズで戦場を覆う幕。メニューを読みやすくするため</summary>

@@ -96,6 +96,21 @@ void SparkEffect::Update() {
 	}
 }
 
+void SparkEffect::Clear() {
+	for (auto& spark : sparks_) {
+		spark->Clear();
+	}
+	for (auto& ring : rings_) {
+		ring->Stop();
+	}
+
+	// 次に使う枠を先頭へ戻す。見た目には出ませんが、
+	// やり直すたびに同じ順で借りるほうがデバッグで追いやすい
+	nextSpark_ = 0;
+	nextRing_ = 0;
+	spawnCount_ = 0;
+}
+
 void SparkEffect::Draw(const Camera& camera) {
 	for (auto& spark : sparks_) {
 		spark->Draw(camera);

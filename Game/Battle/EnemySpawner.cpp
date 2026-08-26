@@ -143,6 +143,11 @@ void EnemySpawner::DespawnAll() {
 		if (wiring_.bullets) {
 			wiring_.bullets->ClearHomingTarget(slot.character.get());
 		}
+		// 噴射の粒は出た場所に置き去りになるので、機体と一緒にしまう。
+		// 消さないと、しまった後もそこに噴射だけが残ります
+		if (slot.thruster) {
+			slot.thruster->Clear();
+		}
 		slot.active = false;
 		slot.defeatedFrames = 0;
 	}

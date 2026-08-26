@@ -117,6 +117,20 @@ namespace EwanEngine {
 
 		void Draw(const Camera& camera);
 
+		/// <summary>
+		/// 出ている粒を全部消します。
+		/// </summary>
+		/// <remarks>
+		/// **やり直し（リセット）用です。** 粒はGPU上にしか無いので、初期化と同じ
+		/// コンピュートシェーダを撃ち直してフリーリストごと巻き戻します。
+		/// 発生タイマーと待機中のバーストもここで落とします
+		/// （消した直後に溜まっていたぶんが出ると、消えていないように見えるため）。
+		///
+		/// メインループの中から呼ぶ前提です（`gParticles` が
+		/// NON_PIXEL_SHADER_RESOURCE で待っている状態を想定しています）。
+		/// </remarks>
+		void Clear();
+
 		void SetTextureHandle(uint32_t textureHandle) { textureHandle_ = textureHandle; }
 		void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
 
@@ -188,9 +202,11 @@ namespace EwanEngine {
 		// (gFreeListIndex: u1 のスタックポインタ, gFreeList: u2 のスタック本体)
 		void CreateFreeListResources();
 
-		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを1回だけ
+		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを
 		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
-		void InitializeParticlesOnGPU();
+		// isFirstTime=false は Clear() からの撃ち直し。リソースの状態が
+		// 生成直後(COMMON)ではなく毎フレームの待ち状態なので、遷移だけが変わる。
+		void InitializeParticlesOnGPU(bool isFirstTime);
 
 		void UpdatePerViewData(const Camera& camera);
 		void UpdateEmitterData();

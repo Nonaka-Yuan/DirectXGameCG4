@@ -109,6 +109,15 @@ public:
 	/// <summary>3Dの不透明を描き終えた後に呼びます。</summary>
 	void Draw(const EwanEngine::Camera& camera);
 
+	/// <summary>
+	/// 出ている爆発を全部消します（やり直し用）。
+	/// </summary>
+	/// <remarks>
+	/// **時間差の予約（`pending_`）も捨てます。** ここを残すと、
+	/// やり直した後の画面に前の戦闘の追い爆発が湧きます。
+	/// </remarks>
+	void Clear();
+
 	void DrawImGui();
 
 	/// <summary>既定値。ImGuiで触れるように参照で返します。</summary>

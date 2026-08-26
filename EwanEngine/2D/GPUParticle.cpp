@@ -31,7 +31,21 @@ namespace EwanEngine {
 
 		// DEFAULTヒープはCPUから直接書き込めないため、GPU上でscale/colorなどの
 		// 初期値を設定する。main loop開始前（Initialize内）で1回だけ実行すればよい。
-		InitializeParticlesOnGPU();
+		InitializeParticlesOnGPU(true);
+	}
+
+	void GPUParticle::Clear() {
+		// 溜まっていた発生タイマーと、まだ出していないバーストを落とす。
+		// 粒だけ消してもここが残っていると、次のUpdate()で出てきてしまう
+		if (emitterData_ != nullptr) {
+			emitterData_->frequencyTime = 0.0f;
+			emitterData_->emit = 0;
+		}
+		pendingBurst_ = false;
+		pendingBurstCount_ = 0;
+
+		// 粒とフリーリストをGPU上で初期状態へ戻す
+		InitializeParticlesOnGPU(false);
 	}
 
 	void GPUParticle::CreateVertexResource() {
@@ -195,16 +209,21 @@ namespace EwanEngine {
 		freeListUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListUavIndex_);
 	}
 
-	void GPUParticle::InitializeParticlesOnGPU() {
+	void GPUParticle::InitializeParticlesOnGPU(bool isFirstTime) {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
-		// COMMON -> UNORDERED_ACCESS（gParticles, gFreeListIndex, gFreeList すべて）
+		// COMMON -> UNORDERED_ACCESS（gParticles, gFreeListIndex, gFreeList すべて）。
+		// Clear() からの撃ち直しでは、gParticles は Draw() が置いていった
+		// NON_PIXEL_SHADER_RESOURCE で待っている。gFreeListIndex/gFreeList は
+		// 生成時から UNORDERED_ACCESS のままなので遷移させない
 		D3D12_RESOURCE_BARRIER barriers[3] = {};
 		barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barriers[0].Transition.pResource = particleResource_.Get();
 		barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+		barriers[0].Transition.StateBefore = isFirstTime
+			? D3D12_RESOURCE_STATE_COMMON
+			: D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
 		barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -218,7 +237,7 @@ namespace EwanEngine {
 		barriers[2].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 		barriers[2].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
 		barriers[2].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		commandList->ResourceBarrier(3, barriers);
+		commandList->ResourceBarrier(isFirstTime ? 3 : 1, barriers);
 
 		commandList->SetComputeRootSignature(
 			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kGPUParticleInit)

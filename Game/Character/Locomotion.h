@@ -270,8 +270,12 @@ public:
 	/// 地上機は地面に立ちます。空中の座標を渡しても浮いたままにはなりません。
 	///
 	/// 撃破されていない機体に呼んでも動きます（瞬間移動になります）。
+	///
+	/// **向きも戻します。** 既定は正面（+Z）です。位置だけ戻して向きを残すと、
+	/// やり直した直後に前回の最後の向きで立っている機体ができます。
 	/// </remarks>
-	void Revive(const MyMath::Vector3& position);
+	/// <param name="facingYaw">復帰時の向き（ラジアン）。省略すると正面</param>
+	void Revive(const MyMath::Vector3& position, float facingYaw = 0.0f);
 
 	/// <summary>
 	/// 移動入力の基準となる向き（ラジアン）を設定します。

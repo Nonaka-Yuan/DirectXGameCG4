@@ -40,6 +40,16 @@ namespace {
 		if (found != node.end() && !found->is_null()) { target = found->get<T>(); }
 	}
 
+	json WriteVector3(const Vector3& value) {
+		return json::array({ value.x, value.y, value.z });
+	}
+
+	void ReadVector3(const json& node, const char* key, Vector3& target) {
+		auto found = node.find(key);
+		if (found == node.end() || !found->is_array() || found->size() < 3) { return; }
+		target = { (*found)[0].get<float>(), (*found)[1].get<float>(), (*found)[2].get<float>() };
+	}
+
 	json WriteRect(const SceneRect& rect) {
 		return json{
 			{ "position", WriteVector2(rect.position) },
@@ -47,6 +57,33 @@ namespace {
 			{ "texture", rect.texture },
 			{ "color", WriteVector4(rect.color) },
 		};
+	}
+
+	json WriteTitleStage(const TitleStageParams& stage) {
+		json node{
+			{ "model", stage.model },
+			{ "position", WriteVector3(stage.position) },
+			{ "rotation", WriteVector3(stage.rotation) },
+			{ "scale", stage.scale },
+			{ "cameraPosition", WriteVector3(stage.cameraPosition) },
+			{ "cameraRotation", WriteVector3(stage.cameraRotation) },
+			{ "fovDegrees", stage.fovDegrees },
+			{ "spinPerFrame", stage.spinPerFrame },
+			{ "veil", WriteRect(stage.veil) },
+		};
+
+		json thrusters = json::array();
+		for (const TitleThruster& thruster : stage.thrusters) {
+			thrusters.push_back(json{
+				{ "machine", thruster.machine },
+				{ "position", WriteVector3(thruster.position) },
+				{ "yaw", thruster.yaw },
+				{ "intensity", thruster.intensity },
+			});
+		}
+		node["thrusters"] = thrusters;
+
+		return node;
 	}
 
 	void ReadRect(const json& node, const char* key, SceneRect& target) {
@@ -73,6 +110,33 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 	} catch (const json::exception& e) {
 		Warn("parse failed (" + std::string(e.what()) + "): " + filePath);
 		return false;
+	}
+
+	auto stage = root.find("titleStage");
+	if (stage != root.end() && stage->is_object()) {
+		ReadTo(*stage, "model", out.titleStage.model);
+		ReadVector3(*stage, "position", out.titleStage.position);
+		ReadVector3(*stage, "rotation", out.titleStage.rotation);
+		ReadTo(*stage, "scale", out.titleStage.scale);
+		ReadVector3(*stage, "cameraPosition", out.titleStage.cameraPosition);
+		ReadVector3(*stage, "cameraRotation", out.titleStage.cameraRotation);
+		ReadTo(*stage, "fovDegrees", out.titleStage.fovDegrees);
+		ReadTo(*stage, "spinPerFrame", out.titleStage.spinPerFrame);
+		ReadRect(*stage, "veil", out.titleStage.veil);
+
+		auto thrusters = stage->find("thrusters");
+		if (thrusters != stage->end() && thrusters->is_array()) {
+			out.titleStage.thrusters.clear();
+			for (const json& entry : *thrusters) {
+				if (!entry.is_object()) { continue; }
+				TitleThruster thruster;
+				ReadTo(entry, "machine", thruster.machine);
+				ReadVector3(entry, "position", thruster.position);
+				ReadTo(entry, "yaw", thruster.yaw);
+				ReadTo(entry, "intensity", thruster.intensity);
+				out.titleStage.thrusters.push_back(thruster);
+			}
+		}
 	}
 
 	ReadRect(root, "titleLogo", out.titleLogo);
@@ -123,6 +187,7 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 		if (!root.is_object()) { root = json::object(); }
 	}
 
+	root["titleStage"] = WriteTitleStage(layout.titleStage);
 	root["titleLogo"] = WriteRect(layout.titleLogo);
 	root["titlePrompt"] = WriteRect(layout.titlePrompt);
 	root["resultClear"] = WriteRect(layout.resultClear);
@@ -184,6 +249,45 @@ void SceneLayout::DrawImGui() {
 	ImGui::TextDisabled("A path that does not exist also falls back to white");
 
 	if (ImGui::TreeNode("Title")) {
+		ImGui::SeparatorText("Stage (3D, resources/<name>/<name>.glb)");
+		editTexture("Model Name", titleStage.model);
+		ImGui::TextDisabled("Empty or missing file = nothing drawn. Reload is in the Scene window");
+		ImGui::DragFloat3("Model Position", &titleStage.position.x, 0.05f);
+		ImGui::DragFloat3("Model Rotation", &titleStage.rotation.x, 0.01f);
+		ImGui::DragFloat("Model Scale", &titleStage.scale, 0.01f, 0.001f, 100.0f);
+		ImGui::DragFloat3("Camera Position", &titleStage.cameraPosition.x, 0.05f);
+		ImGui::DragFloat3("Camera Rotation", &titleStage.cameraRotation.x, 0.01f);
+		ImGui::SliderFloat("FOV (deg)", &titleStage.fovDegrees, 5.0f, 90.0f);
+		ImGui::DragFloat("Spin / frame", &titleStage.spinPerFrame, 0.0001f, -0.05f, 0.05f, "%.4f");
+		ImGui::TextDisabled("Spin turns the posed scene away from the angle you built it at");
+
+		ImGui::SeparatorText("Thrusters");
+		ImGui::TextDisabled("The picture has no bones, so each one is placed by hand");
+		ImGui::TextDisabled("Position is in the model's own space and follows Model Rotation");
+		for (size_t i = 0; i < titleStage.thrusters.size(); ++i) {
+			TitleThruster& thruster = titleStage.thrusters[i];
+			ImGui::PushID(static_cast<int>(i));
+			editTexture("Machine", thruster.machine);
+			ImGui::DragFloat3("Position##thruster", &thruster.position.x, 0.05f);
+			ImGui::SliderFloat("Yaw##thruster", &thruster.yaw, -3.15f, 3.15f);
+			ImGui::SliderFloat("Intensity", &thruster.intensity, 0.0f, 2.0f);
+			ImGui::TextDisabled("0 = off. Jet shape comes from resources/effects/<machine>.json");
+			ImGui::PopID();
+			ImGui::Separator();
+		}
+		if (ImGui::Button("Add Thruster")) {
+			titleStage.thrusters.push_back(
+				titleStage.thrusters.empty() ? TitleThruster{} : titleStage.thrusters.back());
+		}
+		if (!titleStage.thrusters.empty()) {
+			ImGui::SameLine();
+			if (ImGui::Button("Remove Last")) { titleStage.thrusters.pop_back(); }
+		}
+
+		editRect("Sky Veil", titleStage.veil);
+		ImGui::TextDisabled("Sits between the sky and the models: only the sky goes dark");
+		ImGui::TextDisabled("Alpha 0 = off. A texture here can be a gradient or a vignette");
+
 		editRect("Logo", titleLogo);
 		editRect("Press Any Button", titlePrompt);
 		ImGui::SeparatorText("Menu Textures");

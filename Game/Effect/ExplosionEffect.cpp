@@ -196,6 +196,26 @@ void ExplosionEffect::Update() {
 	}
 }
 
+void ExplosionEffect::Clear() {
+	// これから出るはずだった追い爆発を捨てる。粒より先に消しておく
+	pending_.clear();
+
+	for (auto& burst : debris_) {
+		burst->Clear();
+	}
+	for (auto& blast : blasts_) {
+		blast->Stop();
+	}
+	for (auto& ring : rings_) {
+		ring->Stop();
+	}
+
+	nextRing_ = 0;
+	nextBlast_ = 0;
+	nextDebris_ = 0;
+	spawnCount_ = 0;
+}
+
 void ExplosionEffect::Draw(const Camera& camera) {
 	for (auto& burst : debris_) {
 		burst->Draw(camera);
