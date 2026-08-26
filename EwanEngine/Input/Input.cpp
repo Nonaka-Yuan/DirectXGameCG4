@@ -116,6 +116,41 @@ namespace EwanEngine {
         return (key[dikCode] & 0x80) && !(keyPre[dikCode] & 0x80);
     }
 
+    bool Input::IsAnyKeyTriggered() const {
+        // 256個を毎フレーム舐めるだけ。拾うキーを列挙すると必ず漏れる
+        for (int i = 0; i < 256; ++i) {
+            if ((key[i] & 0x80) && !(keyPre[i] & 0x80)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool Input::IsAnyGamepadButtonTriggered(int32_t stickNo) const {
+        XINPUT_STATE current{};
+        XINPUT_STATE previous{};
+        if (!GetJoystickState(stickNo, current) || !GetJoystickStatePrevious(stickNo, previous)) {
+            return false;
+        }
+
+        // 前フレームに立っていなかったビットが立ったか（十字キー・押し込みも含む）
+        if ((current.Gamepad.wButtons & ~previous.Gamepad.wButtons) != 0) {
+            return true;
+        }
+
+        // LT/RTはアナログなので、踏み込んだ瞬間だけ拾う
+        auto crossed = [](BYTE now, BYTE before) {
+            return now > XINPUT_GAMEPAD_TRIGGER_THRESHOLD
+                && before <= XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
+        };
+        return crossed(current.Gamepad.bLeftTrigger, previous.Gamepad.bLeftTrigger)
+            || crossed(current.Gamepad.bRightTrigger, previous.Gamepad.bRightTrigger);
+    }
+
+    bool Input::IsAnyInputTriggered(int32_t stickNo) const {
+        return IsAnyKeyTriggered() || IsAnyGamepadButtonTriggered(stickNo);
+    }
+
     bool Input::ReleaseKey(BYTE dikCode) {
         // 現在押されておらず、かつ前フレームで押されていれば「離された瞬間」
         return !(key[dikCode] & 0x80) && (keyPre[dikCode] & 0x80);

@@ -121,6 +121,7 @@ void ActionTable::Load(const std::string& filePath) {
 
 		ReadTo(node, "derivedOnly", action.derivedOnly);
 		ReadTo(node, "weapon", action.weapon);
+		ReadTo(node, "icon", action.icon);
 
 		ReadTo(node, "startup", action.startup);
 		ReadTo(node, "active", action.active);

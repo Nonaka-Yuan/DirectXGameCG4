@@ -167,6 +167,15 @@ public:
 	int GetAmmoMax(ActionInput input) const;
 
 	/// <summary>
+	/// 指定の入力に対応する技のアイコン。持っていない技と、指定の無い技は空を返します。
+	/// </summary>
+	/// <remarks>
+	/// **HUDが武装欄の絵を引くための口です。** 絵は機体ごとに違うので、
+	/// コードに機体名で分岐を書かずに済むよう、技表から取れるようにしてあります。
+	/// </remarks>
+	const std::string& GetIcon(ActionInput input) const;
+
+	/// <summary>
 	/// 次の1発が戻るまでの進捗（0〜1）。
 	/// </summary>
 	/// <remarks>

@@ -89,6 +89,45 @@ namespace EwanEngine {
 		/// <returns>離された瞬間のみ true</returns>
 		bool ReleaseKey(BYTE dikCode);
 
+		/// <summary>
+		/// どれか1つでもキーが押された瞬間かを取得します。
+		/// </summary>
+		/// <returns>いずれかのキーが押された瞬間のみ true</returns>
+		/// <remarks>
+		/// **「なにか押してください」のための判定です。** どのキーだったかは返しません。
+		///
+		/// 拾いたいキーを並べて書くと**必ず漏れます**。実際、タイトルで
+		/// 「反応しないボタンがある」という形で出ました。全部を1度に見るのが正解です。
+		///
+		/// 押した瞬間だけ通すので、前の画面での押下を持ち越しません。
+		/// </remarks>
+		bool IsAnyKeyTriggered() const;
+
+		/// <summary>
+		/// パッドのボタンがどれか1つでも押された瞬間かを取得します。
+		/// </summary>
+		/// <param name="stickNo">パッドの番号</param>
+		/// <returns>いずれかのボタンが押された瞬間のみ true</returns>
+		/// <remarks>
+		/// 十字キーとスティック押し込みも含みます。LT/RT はアナログなので、
+		/// 踏み込みがしきい値を越えた瞬間だけ拾います。
+		///
+		/// **スティックの傾きは見ません。** 遊びの範囲の傾きや、
+		/// 中央からわずかにずれたままのパッドで勝手に進んでしまうためです。
+		/// </remarks>
+		bool IsAnyGamepadButtonTriggered(int32_t stickNo = 0) const;
+
+		/// <summary>
+		/// キーボードとパッドのどちらでもよいので、何か押された瞬間かを取得します。
+		/// </summary>
+		/// <param name="stickNo">パッドの番号</param>
+		/// <returns>どちらかで押された瞬間のみ true</returns>
+		/// <remarks>
+		/// どちらのデバイスで押したかを知りたい場合は、
+		/// `IsAnyKeyTriggered` と `IsAnyGamepadButtonTriggered` を別々に呼んでください。
+		/// </remarks>
+		bool IsAnyInputTriggered(int32_t stickNo = 0) const;
+
 		// --- マウス入力判定 ---
 
 		/// <summary>

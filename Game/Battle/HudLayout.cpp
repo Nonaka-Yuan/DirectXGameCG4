@@ -148,6 +148,7 @@ bool HudLayout::Load(HudLayout& out, const std::string& filePath) {
 
 	ReadRect(root, "controlGuide", out.controlGuide);
 	ReadRect(root, "weaponPrompt", out.weaponPrompt);
+	ReadRect(root, "weaponIcon", out.weaponIcon);
 	ReadBool(root, "showControlGuide", out.showControlGuide);
 	ReadBool(root, "controlGuideKeepAspect", out.controlGuideKeepAspect);
 
@@ -217,6 +218,7 @@ bool HudLayout::Save(const HudLayout& layout, const std::string& filePath) {
 
 	root["controlGuide"] = WriteRect(layout.controlGuide);
 	root["weaponPrompt"] = WriteRect(layout.weaponPrompt);
+	root["weaponIcon"] = WriteRect(layout.weaponIcon);
 	root["showControlGuide"] = layout.showControlGuide;
 	root["controlGuideKeepAspect"] = layout.controlGuideKeepAspect;
 
@@ -375,6 +377,12 @@ void HudLayout::DrawImGui() {
 		ImGui::Checkbox("Keep Aspect", &controlGuideKeepAspect);
 		ImGui::TextDisabled("On: only Width is used, Height comes from the image");
 		ImGui::TextDisabled("The two guides have different aspects, so one would squash");
+
+		ImGui::SeparatorText("Weapon Icon (first row)");
+		ImGui::TextDisabled("Image path lives in resources/actions/<machine>.json (\"icon\")");
+		ImGui::TextDisabled("Only Width is used - height comes from the image");
+		ImGui::DragFloat2("Position##icon", &weaponIcon.position.x, 1.0f);
+		ImGui::DragFloat2("Size##icon", &weaponIcon.size.x, 1.0f, 1.0f, 4000.0f);
 
 		ImGui::SeparatorText("Weapon Prompt (first row)");
 		ImGui::TextDisabled("Later rows follow \"Row Offset\" above");

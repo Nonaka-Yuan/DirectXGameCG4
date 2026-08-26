@@ -4,6 +4,7 @@
 #include <cfloat>
 #include <cstdint>
 #include <cmath>
+#include <filesystem>
 
 using namespace EwanEngine;
 using namespace MyMath;
@@ -218,6 +219,13 @@ void BattleHud::Initialize() {
 	for (auto& prompt : weaponPrompts_) {
 		prompt = Sprite::Create(promptKeyboardHandles_[0], { 0.0f, 0.0f });
 		prompt->SetAnchorPoint({ 0.0f, 0.0f });
+	}
+
+	// 武装のアイコンも行ごとに1枚。**絵は技表が持っている**ので、
+	// ここでは白のまま作っておいて、パスが分かってから差し替えます
+	for (auto& icon : weaponIcons_) {
+		icon = Sprite::Create(whiteHandle_, { 0.0f, 0.0f });
+		icon->SetAnchorPoint({ 0.0f, 0.0f });
 	}
 
 	for (int i = 0; i < kMaxMarkers; ++i) {
@@ -469,6 +477,27 @@ void BattleHud::UpdatePlayerAmmo(const Character& player) {
 			ammoRowCount_ * layout_.ammoRowOffset.x,
 			ammoRowCount_ * layout_.ammoRowOffset.y,
 		};
+		// この行の武装のアイコン。**絵のパスは技表が持っています**（機体ごとに違うため）。
+		// パスが変わったときだけ読み直します
+		{
+			const size_t row = static_cast<size_t>(ammoRowCount_);
+			std::string iconPath = action.GetIcon(input);
+
+			// **無いパスで落とさない。** TextureManager::Load は読めないと assert します。
+			// 絵より先に技表へパスを書いておけるようにするため、ここで弾きます
+			std::error_code error;
+			if (!iconPath.empty() && !std::filesystem::exists(iconPath, error)) {
+				iconPath.clear();
+			}
+
+			if (iconPath != weaponIconPaths_[row]) {
+				weaponIconPaths_[row] = iconPath;
+				if (!iconPath.empty()) {
+					weaponIconHandles_[row] = TextureManager::GetInstance()->Load(iconPath);
+				}
+			}
+		}
+
 		int ammo = action.GetAmmo(input);
 
 		PushNumberRight(
@@ -532,6 +561,25 @@ void BattleHud::UpdateControlGuide() {
 		rect.position.x += i * layout_.ammoRowOffset.x;
 		rect.position.y += i * layout_.ammoRowOffset.y;
 		ApplyRect(weaponPrompts_[static_cast<size_t>(i)].get(), rect);
+	}
+
+	// 武装のアイコン。ずれの元は同じ。**高さは絵の縦横比から出します**
+	// （枠に合わせて潰すと、描き直すたびに歪みます）
+	for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+		const size_t row = static_cast<size_t>(i);
+		if (weaponIconPaths_[row].empty()) {
+			continue;
+		}
+
+		HudRect rect = layout_.weaponIcon;
+		rect.position.x += i * layout_.ammoRowOffset.x;
+		rect.position.y += i * layout_.ammoRowOffset.y;
+
+		const float aspect = TextureManager::GetInstance()->GetTextureAspect(weaponIconHandles_[row]);
+		if (aspect > 0.0001f) {
+			rect.size.y = rect.size.x / aspect;
+		}
+		ApplyRect(weaponIcons_[row].get(), rect);
 	}
 }
 
@@ -710,6 +758,14 @@ void BattleHud::Draw() {
 	minimapSelf_->Draw(whiteHandle_);
 	for (int i = 0; i < digitSpriteCount_; ++i) {
 		digitSprites_[i]->Draw(numbersHandle_);
+	}
+
+	// 武装のアイコン。枠の絵の上に載せるので、コンソールより後（`DrawConsoles` は先に呼ばれます）
+	for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+		const size_t row = static_cast<size_t>(i);
+		if (!weaponIconPaths_[row].empty()) {
+			weaponIcons_[row]->Draw(weaponIconHandles_[row]);
+		}
 	}
 
 	// 操作説明。**位置は共通で、絵だけ差し替えます**

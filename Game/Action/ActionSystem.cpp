@@ -713,6 +713,14 @@ int ActionSystem::GetAmmoMax(ActionInput input) const {
 	return (index >= 0) ? table_->Get(static_cast<size_t>(index)).ammoMax : 0;
 }
 
+const std::string& ActionSystem::GetIcon(ActionInput input) const {
+	// 技表を持っていない個体もあるので、返す先を1つ用意しておく
+	static const std::string kNone;
+	if (!table_) { return kNone; }
+	int index = table_->IndexOf(input);
+	return (index >= 0) ? table_->Get(static_cast<size_t>(index)).icon : kNone;
+}
+
 float ActionSystem::GetReloadRate(ActionInput input) const {
 	if (!table_) { return 0.0f; }
 	int index = table_->IndexOf(input);

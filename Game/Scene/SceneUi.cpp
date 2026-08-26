@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <filesystem>
 
+#ifdef _DEBUG
+#include "Debug/ImGuiManager.h"
+#endif
+
 using namespace EwanEngine;
 using namespace MyMath;
 
@@ -115,25 +119,25 @@ int SceneMenu::ReadVertical() {
 bool SceneMenu::IsAnyButtonPressed() { // NOLINT: 状態（最後に触ったデバイス）を覚えるので非static
 	Input* input = Input::GetInstance();
 
-	// 方向は含めない。含めると、押しっぱなしのまま次の画面へ抜けてしまう
-	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN)
-		|| input->TriggerKey(DIK_J) || input->TriggerKey(DIK_K)) {
+#ifdef _DEBUG
+	// ImGuiに文字を打っているあいだは拾わない。**レイアウトを詰めている途中で、
+	// 数字を打つたびにメニューへ抜けてしまいます**
+	if (ImGui::GetIO().WantCaptureKeyboard) {
+		return false;
+	}
+#endif
+
+	// **拾うキーを並べません。** 並べると必ず漏れます（実際「反応しないボタンがある」
+	// という形で出ました）。「なにか押してください」なのだから、全部を1度に見るのが正解です。
+	//
+	// 押した瞬間だけ通るので、方向キーを含めても押しっぱなしで次の画面へは抜けません
+	// （メニュー側も `SetItemCount` で入りっぱなしの方向を1度捨てています）。
+	// スティックの傾きだけは除いてあります（中央からずれたパッドで勝手に進むため）
+	if (input->IsAnyKeyTriggered()) {
 		usesGamepad_ = false;
 		return true;
 	}
-
-	XINPUT_STATE current{};
-	XINPUT_STATE previous{};
-	if (!input->GetJoystickState(0, current) || !input->GetJoystickStatePrevious(0, previous)) {
-		return false;
-	}
-
-	constexpr WORD kAnyFaceButton =
-		XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_START;
-
-	const WORD pressedNow = current.Gamepad.wButtons & kAnyFaceButton;
-	const WORD pressedBefore = previous.Gamepad.wButtons & kAnyFaceButton;
-	if (pressedNow != 0 && pressedBefore == 0) {
+	if (input->IsAnyGamepadButtonTriggered()) {
 		usesGamepad_ = true;
 		return true;
 	}

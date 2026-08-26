@@ -318,6 +318,18 @@ struct ActionData {
 	bool derivedOnly = false;
 
 	/// <summary>
+	/// HUDの武装欄に出すアイコンの絵。空なら出しません。
+	/// </summary>
+	/// <remarks>
+	/// **弾数を持つ技（＝HUDに行が出る技）にだけ意味があります。**
+	/// 機体ごとに違うものなので、コードではなくここ（技表）に置いています。
+	///
+	/// 大きさは枠（`HudLayout::weaponIcon`）が決めますが、**縦横比は絵から取ります**。
+	/// 描き直して縦横が変わっても潰れません。
+	/// </remarks>
+	std::string icon;
+
+	/// <summary>
 	/// この技を出している間に持たせる武器のサブメッシュ名。空なら持ち替えない。
 	/// </summary>
 	/// <remarks>

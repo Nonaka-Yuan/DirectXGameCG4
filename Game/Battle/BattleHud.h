@@ -259,6 +259,21 @@ private:
 	std::array<std::unique_ptr<EwanEngine::Sprite>, 4> weaponPrompts_;
 
 	/// <summary>
+	/// 武装のアイコン。**1行につき1枚**（枠と同じ理由で使い回せません）。
+	/// </summary>
+	/// <remarks>
+	/// 絵は行ごとに違う（メイン射撃とサブ射撃）ので、ハンドルも行ぶん持ちます。
+	/// **パスは技表が持っています**（`ActionSystem::GetIcon`）。
+	/// 機体を増やしてもここは変わりません。
+	/// </remarks>
+	std::array<std::unique_ptr<EwanEngine::Sprite>, 4> weaponIcons_;
+
+	/// <summary>行ごとのアイコンのテクスチャ。0なら**その行は描きません**</summary>
+	std::array<uint32_t, 4> weaponIconHandles_{};
+	/// <summary>今読んであるパス。同じものを毎フレーム読み直さないため</summary>
+	std::array<std::string, 4> weaponIconPaths_;
+
+	/// <summary>
 	/// 画面内の相手に重ねるロックオン枠。赤／緑／黄で絵を差し替えます。
 	/// </summary>
 	/// <remarks>
