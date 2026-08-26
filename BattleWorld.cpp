@@ -178,6 +178,13 @@ void BattleWorld::Initialize() {
 }
 
 void BattleWorld::UpdateWave() {
+	// 練習ではウェーブを動かしません。**的は `Reset` で並べたきり**で、
+	// 倒れないので補充も片付けも要りません
+	if (mode_ == Mode::Practice) {
+		UpdateResult();
+		return;
+	}
+
 	// ウェーブへ渡す状況。入れ物は使い回して、中身だけ詰め直す
 	waveSituation_.aliveEnemies = enemies_.GetAliveCount();
 	waveSituation_.isPlayerAlive = !player_->IsDefeated();
@@ -224,8 +231,9 @@ void BattleWorld::UpdateWave() {
 }
 
 void BattleWorld::UpdateResult() {
+	// 練習は終わりません。撃破されても自動で復帰します（的は倒れないので、
+	// ここへ来るのは自分がフィールド外で事故ったときくらいですが、念のため）
 	if (mode_ == Mode::Practice) {
-		// 練習は終わりません。撃破されても自動で復帰し、ウェーブは頭から回り直します
 		if (player_->IsDefeated()) {
 			if (practiceReviveFrames_ <= 0) {
 				// すぐ立たせると爆発の途中で復帰します。見えるぶんだけ待つ
@@ -236,14 +244,6 @@ void BattleWorld::UpdateResult() {
 			}
 		} else {
 			practiceReviveFrames_ = 0;
-		}
-
-		// 全部倒し切ったら表の頭へ戻す。**種を進めるので配置は毎回変わります**
-		if (waves_.GetPhase() == WaveDirector::Phase::AllClear) {
-			waves_.Initialize(++practiceLoopSeed_);
-			enemies_.DespawnAll();
-			appliedTokenWave_ = -1;
-			RefreshTargets();
 		}
 		return;
 	}
@@ -257,11 +257,43 @@ void BattleWorld::UpdateResult() {
 	}
 }
 
+void BattleWorld::SetUpPracticeDummies() {
+	// プールが抱えている機体を1体ずつ。並びはプールの順（機体ID順）なので、
+	// 実行のたびに入れ替わりません
+	const std::vector<std::string> machineIds = enemies_.CollectMachineIds();
+	if (machineIds.empty()) {
+		return;
+	}
+
+	// 自機の正面に横一列。中心を揃えるので、種類が増えても真ん中に並びます
+	const float span = kPracticeDummySpacing * static_cast<float>(machineIds.size() - 1);
+	const float left = kPlayerSpawn.x - span * 0.5f;
+
+	for (size_t i = 0; i < machineIds.size(); ++i) {
+		SpawnRequest request;
+		request.machineId = machineIds[i];
+		request.position = {
+			left + kPracticeDummySpacing * static_cast<float>(i),
+			0.0f,
+			kPlayerSpawn.z + kPracticeDummyDistance,
+		};
+		enemies_.Spawn(request);
+	}
+
+	// **出撃の後に立てること。** `Spawn` は中で `Character::Revive` を通り、
+	// そこから `Status::Initialize()` が走ります。先に立てても消えはしませんが
+	// （Initialize はこの旗を触りません）、順番の意図が読めなくなります
+	for (Character* dummy : enemies_.GetActiveMutable()) {
+		dummy->GetStatus().SetInvulnerable(true);
+	}
+
+	RefreshTargets();
+}
+
 void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 	mode_ = mode;
 	result_ = Result::None;
 	practiceReviveFrames_ = 0;
-	practiceLoopSeed_ = waveSeed;
 
 	// 場に出ている敵を全部しまう。中で弾の誘導先からも外れます
 	enemies_.DespawnAll();
@@ -280,6 +312,11 @@ void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 
 	// 生ポインタを配り直す。敵を全部しまった後なので必須
 	RefreshTargets();
+
+	// 練習は的を並べて終わり。ウェーブは一切動きません
+	if (mode_ == Mode::Practice) {
+		SetUpPracticeDummies();
+	}
 
 	// HUDのHPは目標値へ寄せる補間を持っています。戻さないと、
 	// やり直した直後に前回の残量から回復していくアニメーションが出ます
@@ -406,7 +443,9 @@ void BattleWorld::Update(bool acceptsInput) {
 	// **弾も爆発もパーティクルも動き続けます** — 止めるのは操作と思考だけ。
 	// 自機は空の入力を渡すのではなくコントローラ側で伏せます（技の硬直は進んでほしいため）
 	playerController_.SetEnabled(acceptsInput);
-	aiDirector_.SetSuspended(!acceptsInput);
+	// 練習の的は動きません。**思考を止めるだけ**なので、機体そのものは
+	// 押し合いもフィールド制限も今までどおり効きます
+	aiDirector_.SetSuspended(!acceptsInput || mode_ == Mode::Practice);
 
 
 	// 積み荷を空にするのはフレームの先頭。こうしておくと Update / Draw の

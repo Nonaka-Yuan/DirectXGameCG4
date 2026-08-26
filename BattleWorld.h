@@ -35,11 +35,16 @@ public:
 		/// <summary>ウェーブを進めて勝敗をつける</summary>
 		Battle,
 		/// <summary>
-		/// 練習。勝敗をつけず、撃破されても自動で復帰します。
+		/// 練習。技の確認だけをするモード。
 		/// </summary>
 		/// <remarks>
-		/// ウェーブは表を最後まで進めたら頭から回り直します。**終わりがありません。**
-		/// タイトルへ戻るのはシーン側の仕事です。
+		/// **ウェーブは動きません。** 代わりに全機種を1体ずつ横一列に並べます。
+		///
+		/// 的は動かず（AIを止める）、**HPも減りません**（`Status::SetInvulnerable`）。
+		/// 火花もよろけもダウンも今までどおり出るので、当たり方と連撃の繋がりは確かめられます。
+		/// 倒れないので、並べ直しも要りません。
+		///
+		/// 終わりがありません。タイトルへ戻るのはシーン側の仕事です。
 		/// </remarks>
 		Practice,
 	};
@@ -122,6 +127,14 @@ private:
 	/// 練習では決着をつけず、代わりに自動復帰とウェーブの巻き戻しをここでやります。
 	/// </remarks>
 	void UpdateResult();
+
+	/// <summary>
+	/// 練習の的を並べます（`Reset` から1度だけ）。
+	/// </summary>
+	/// <remarks>
+	/// 全機種を1体ずつ、自機の正面に横一列。**倒れないので並べ直しは要りません。**
+	/// </remarks>
+	void SetUpPracticeDummies();
 
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
@@ -221,8 +234,11 @@ private:
 	/// <summary>練習で撃破されてから復帰するまで（爆発が見える長さ）</summary>
 	static constexpr int kPracticeReviveFrames = 90;
 
-	/// <summary>練習でウェーブを回し直すたびに進める種。同じ配置の繰り返しを避ける</summary>
-	uint32_t practiceLoopSeed_ = 0;
+	/// <summary>練習で的を並べる、自機からの距離</summary>
+	static constexpr float kPracticeDummyDistance = 35.0f;
+
+	/// <summary>練習で的を並べる間隔（機体の太さ3.0の数倍。押し合いが暴れない幅）</summary>
+	static constexpr float kPracticeDummySpacing = 18.0f;
 
 	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
 	AIDirector aiDirector_;

@@ -18,21 +18,33 @@ struct SceneLayout {
 	SceneRect titleLogo{ { 460.0f, 220.0f }, { 1000.0f, 240.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 	/// <summary>「なにか押してください」。メニューを開く前だけ出ます</summary>
-	SceneRect titlePrompt{ { 760.0f, 760.0f }, { 400.0f, 70.0f }, "", { 1.0f, 1.0f, 1.0f, 0.85f } };
+	SceneRect titlePrompt{ { 710.0f, 780.0f }, { 500.0f, 140.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 	// --- 結果 ---
 	/// <summary>クリアの見出し</summary>
-	SceneRect resultClear{ { 560.0f, 200.0f }, { 800.0f, 200.0f }, "", { 0.75f, 1.0f, 0.85f, 1.0f } };
+	SceneRect resultClear{ { 700.0f, 140.0f }, { 520.0f, 322.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 	/// <summary>失敗の見出し</summary>
-	SceneRect resultFailed{ { 560.0f, 200.0f }, { 800.0f, 200.0f }, "", { 1.0f, 0.75f, 0.75f, 1.0f } };
+	SceneRect resultFailed{ { 700.0f, 140.0f }, { 520.0f, 322.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
+
+	// --- ポーズ ---
+	/// <summary>
+	/// 戦場を覆う幕。**メニューを読みやすくするためのものです。**
+	/// </summary>
+	/// <remarks>
+	/// 既定は画面いっぱいの半透明の黒。素材を貼るなら透過付きにしてください。
+	/// </remarks>
+	SceneRect pauseVeil{ { 0.0f, 0.0f }, { 1920.0f, 1080.0f }, "", { 0.0f, 0.0f, 0.05f, 0.6f } };
+
+	/// <summary>ポーズの見出し</summary>
+	SceneRect pauseBanner{ { 720.0f, 240.0f }, { 480.0f, 130.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 	// --- メニュー（タイトルと結果で共通の並べ方） ---
 	/// <summary>1つ目の項目。2つ目以降は `menuRowOffset` ずつずれます</summary>
-	SceneRect menuItem{ { 710.0f, 560.0f }, { 500.0f, 90.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
+	SceneRect menuItem{ { 740.0f, 520.0f }, { 440.0f, 120.0f }, "", { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 	/// <summary>項目ごとのずれ。縦積みなら y だけ入れます</summary>
-	MyMath::Vector2 menuRowOffset{ 0.0f, 110.0f };
+	MyMath::Vector2 menuRowOffset{ 0.0f, 140.0f };
 
 	/// <summary>
 	/// 選ばれている項目の色。
@@ -41,8 +53,8 @@ struct SceneLayout {
 	/// 絵を項目ごとに分けるまでは、**これが唯一の「どれを選んでいるか」の手がかり**です。
 	/// 選んでいないほうを暗くして差を作ります。
 	/// </remarks>
-	MyMath::Vector4 menuSelectedColor{ 1.0f, 0.95f, 0.55f, 1.0f };
-	MyMath::Vector4 menuNormalColor{ 0.55f, 0.58f, 0.70f, 0.85f };
+	MyMath::Vector4 menuSelectedColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+	MyMath::Vector4 menuNormalColor{ 0.45f, 0.52f, 0.62f, 0.75f };
 
 	/// <summary>
 	/// 項目ごとの絵。空なら `menuItem` の絵（＝白い矩形）を使います。
@@ -54,6 +66,9 @@ struct SceneLayout {
 	/// </remarks>
 	std::string titleMenuTextures[3];
 	std::string resultMenuTextures[2];
+
+	/// <summary>ポーズ: 再開 / タイトルへ</summary>
+	std::string pauseMenuTextures[2];
 
 	// --- 間 ---
 	/// <summary>

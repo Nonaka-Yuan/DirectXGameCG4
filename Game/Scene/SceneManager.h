@@ -39,6 +39,14 @@ private:
 		/// <summary>戦闘。決着がつくまで戦場を回す</summary>
 		Battle,
 		/// <summary>
+		/// ポーズ。**戦場は止まっています**（`Update` を呼びません）。
+		/// </summary>
+		/// <remarks>
+		/// 戦闘と練習のどちらからでも入ります。**戻るときに戦場を作り直さない**ので、
+		/// どちらで遊んでいたかは `BattleWorld` 側にそのまま残ります。
+		/// </remarks>
+		Paused,
+		/// <summary>
 		/// 決着の直後。**戦場はまだ動いています**（爆発を見せるため）。
 		/// </summary>
 		ResultSettle,
@@ -51,8 +59,17 @@ private:
 	void UpdateTitleAttract();
 	void UpdateTitleMenu();
 	void UpdateBattle();
+	void UpdatePaused();
 	void UpdateResultSettle();
 	void UpdateResultMenu();
+
+	/// <summary>
+	/// ポーズを開きたい入力があったか（`Esc` / パッドの `Start`）。
+	/// </summary>
+	/// <remarks>
+	/// **押した瞬間だけ拾います。** 押しっぱなしだと開いた瞬間に閉じます。
+	/// </remarks>
+	static bool IsPausePressed();
 
 	/// <summary>メニューの項目を並べます（位置と色だけ。絵は呼ぶ側が渡す）。</summary>
 	void ApplyMenu(const std::string* textures, int count);
@@ -75,6 +92,8 @@ private:
 
 	/// <summary>タイトルのロゴ／結果の見出しに使い回す1枚</summary>
 	SceneSprite banner_;
+	/// <summary>ポーズで戦場を覆う幕。メニューを読みやすくするため</summary>
+	SceneSprite veil_;
 	/// <summary>「なにか押してください」</summary>
 	SceneSprite prompt_;
 	/// <summary>メニューの項目。**1項目につき1枚**（1枚を使い回すと最後の位置に集まります）</summary>

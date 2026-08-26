@@ -149,6 +149,17 @@ void EnemySpawner::DespawnAll() {
 	RebuildActive();
 }
 
+std::vector<std::string> EnemySpawner::CollectMachineIds() const {
+	std::vector<std::string> ids;
+	for (const Slot& slot : slots_) {
+		// プールは機体IDごとにまとまって並んでいるので、直前と違うものだけ拾えば足ります
+		if (ids.empty() || ids.back() != slot.machineId) {
+			ids.push_back(slot.machineId);
+		}
+	}
+	return ids;
+}
+
 void EnemySpawner::UpdateAI(Character* player, float redLockDistance) {
 	if (!player) {
 		return;

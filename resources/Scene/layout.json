@@ -1,60 +1,168 @@
 {
   "_comment": "タイトルと結果の画面のレイアウト。座標は HUD と同じ 1920x1080 決め打ちです",
-
-  "_placeholder": "**texture が空のあいだは白い矩形が出ます。** 素材ができたらここにパスを書くだけで差し替わります（コードもレイアウトも触りません）。存在しないパスを書いても落ちません — 白い矩形に戻るので、素材より先にパスを書いておけます",
-
   "_edit": "Battle Debug の隣に出る Scene ウィンドウ → Scene Layout から、位置・大きさ・色・パスをその場で変えて Save できます。Jump のボタンでタイトル／戦闘／プラクティスへ飛べるので、毎回タイトルから辿る必要はありません",
-
-  "_save": "Save は既存のキーを残しますが、並び順はキー名順に整え直されます（このコメントも残りますが位置は動きます）",
-
-  "titleLogo": {
-    "position": [460.0, 220.0],
-    "size": [1000.0, 240.0],
-    "texture": "",
-    "color": [1.0, 1.0, 1.0, 1.0]
-  },
-
-  "_titlePrompt": "「なにか押してください」。メニューを開く前だけ出ます",
-  "titlePrompt": {
-    "position": [760.0, 760.0],
-    "size": [400.0, 70.0],
-    "texture": "",
-    "color": [1.0, 1.0, 1.0, 0.85]
-  },
-
-  "resultClear": {
-    "position": [560.0, 200.0],
-    "size": [800.0, 200.0],
-    "texture": "",
-    "color": [0.75, 1.0, 0.85, 1.0]
-  },
-
-  "resultFailed": {
-    "position": [560.0, 200.0],
-    "size": [800.0, 200.0],
-    "texture": "",
-    "color": [1.0, 0.75, 0.75, 1.0]
-  },
-
-  "_menu": "メニューの1つ目の項目。2つ目以降は menuRowOffset ずつずれます。項目ごとに別の絵を貼りたいときは titleMenuTextures / resultMenuTextures のほうへ書いてください",
-  "menuItem": {
-    "position": [710.0, 560.0],
-    "size": [500.0, 90.0],
-    "texture": "",
-    "color": [1.0, 1.0, 1.0, 1.0]
-  },
-  "menuRowOffset": [0.0, 110.0],
-
-  "_menuColor": "絵を項目ごとに分けるまでは、**この色だけが「どれを選んでいるか」の手がかり**です。選んでいないほうを暗くして差を作っています",
-  "menuSelectedColor": [1.0, 0.95, 0.55, 1.0],
-  "menuNormalColor": [0.55, 0.58, 0.7, 0.85],
-
-  "_titleMenuTextures": "並びは ゲームスタート / プラクティスモード / やめる。空なら menuItem の絵（白い矩形）のまま",
-  "titleMenuTextures": ["", "", ""],
-
+  "_menu": "メニューの1つ目の項目。2つ目以降は menuRowOffset ずつずれます。項目ごとに別の絵を貼りたいときは titleMenuTextures / resultMenuTextures / pauseMenuTextures のほうへ書いてください",
+  "_menuColor": "色は素材に**掛け算**されます。選択中を白(1,1,1,1)にすると素材の色そのまま、非選択は暗く沈みます。**絵を項目ごとに分けている今も、これが「どれを選んでいるか」の唯一の手がかり**です",
+  "_menuRowOffset": "項目の高さ120より大きくしないと重なります。140で20の隙間",
+  "_menuSize": "**素材の縦横比（250x68 = 3.68:1）に合わせてあります。** ここを崩すと字が伸びます。440 / 3.68 = 120",
+  "_pauseBanner": "素材はメニューと同じ 250x68（3.68:1）。480 / 3.68 = 130",
+  "_pauseMenuTextures": "並びは 再開 / タイトルへ",
+  "_pauseVeil": "ポーズで戦場を覆う幕。メニューを読みやすくするためのものです。素材を貼るなら透過付きにしてください",
+  "_placeholder": "**texture が空のあいだは白い矩形が出ます。** 素材ができたらここにパスを書くだけで差し替わります（コードもレイアウトも触りません）。存在しないパスを書いても落ちません — 白い矩形に戻るので、素材より先にパスを書いておけます",
+  "_resultBanner": "素材が 250x155（1.61:1）で、メニュー(3.68:1)とは比が違います。520 / 1.61 = 322。色は素材が持っているので白のまま（着色すると濁ります）",
   "_resultMenuTextures": "並びは 再プレイ / タイトルへ",
-  "resultMenuTextures": ["", ""],
-
+  "_save": "Save は既存のキーを残しますが、並び順はキー名順に整え直されます（このコメントも残りますが位置は動きます）",
   "_settle": "決着してから操作を受け付けるまでのフレーム数。このあいだは戦場が動き続けます（爆発を見せるため）。過ぎると戦場が止まってメニューが出ます。90F = 1.5秒",
-  "resultSettleFrames": 90
+  "_titleLogo": "素材が 1000x240 で、枠と**原寸で一致**しています（拡大縮小が入らない＝いちばん綺麗に出る状態）。x=460 は 1920 の中央。差し替えるときはこの比を保つか、size を絵に合わせ直してください",
+  "_titleMenuTextures": "並びは ゲームスタート / プラクティスモード / やめる。空なら menuItem の絵（白い矩形）のまま",
+  "_titlePrompt": "「なにか押してください」。メニューを開く前だけ出ます。素材は 500x140 なので、そのままの原寸で置いて中央に寄せています",
+  "menuItem": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      740.0,
+      520.0
+    ],
+    "size": [
+      440.0,
+      120.0
+    ],
+    "texture": ""
+  },
+  "menuNormalColor": [
+    0.44999998807907104,
+    0.5199999809265137,
+    0.6200000047683716,
+    0.75
+  ],
+  "menuRowOffset": [
+    0.0,
+    140.0
+  ],
+  "menuSelectedColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "pauseBanner": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      720.0,
+      240.0
+    ],
+    "size": [
+      480.0,
+      130.0
+    ],
+    "texture": "resources/UI/Pause/PauseBanner.png"
+  },
+  "pauseMenuTextures": [
+    "resources/UI/Pause/Pause_Resume.png",
+    "resources/UI/Pause/Pause_Title.png"
+  ],
+  "pauseVeil": {
+    "color": [
+      0.0,
+      0.0,
+      0.05000000074505806,
+      0.6000000238418579
+    ],
+    "position": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      1920.0,
+      1080.0
+    ],
+    "texture": ""
+  },
+  "resultClear": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      700.0,
+      140.0
+    ],
+    "size": [
+      520.0,
+      322.0
+    ],
+    "texture": "resources/UI/Result/MissionClear.png"
+  },
+  "resultFailed": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      700.0,
+      140.0
+    ],
+    "size": [
+      520.0,
+      322.0
+    ],
+    "texture": "resources/UI/Result/Defeated.png"
+  },
+  "resultMenuTextures": [
+    "resources/UI/Result/Result_Retry.png",
+    "resources/UI/Result/Result_Title.png"
+  ],
+  "resultSettleFrames": 90,
+  "titleLogo": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      460.0,
+      220.0
+    ],
+    "size": [
+      1000.0,
+      240.0
+    ],
+    "texture": "resources/UI/Title/Title_Logo.png"
+  },
+  "titleMenuTextures": [
+    "resources/UI/Title/MissionStart.png",
+    "resources/UI/Title/PracticeMode.png",
+    "resources/UI/Title/Exit.png"
+  ],
+  "titlePrompt": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "position": [
+      710.0,
+      625.0
+    ],
+    "size": [
+      500.0,
+      140.0
+    ],
+    "texture": "resources/UI/Title/Press_Any_Button.png"
+  }
 }

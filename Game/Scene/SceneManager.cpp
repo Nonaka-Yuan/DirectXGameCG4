@@ -22,6 +22,13 @@ namespace {
 		kResultToTitle,
 		kResultItemCount,
 	};
+
+	/// <summary>ポーズの項目</summary>
+	enum PauseItem {
+		kPauseResume = 0,
+		kPauseToTitle,
+		kPauseItemCount,
+	};
 }
 
 void SceneManager::Initialize() {
@@ -33,6 +40,7 @@ void SceneManager::Initialize() {
 
 	banner_.Initialize();
 	prompt_.Initialize();
+	veil_.Initialize();
 	for (SceneSprite& item : menuItems_) {
 		item.Initialize();
 	}
@@ -62,6 +70,12 @@ void SceneManager::ChangePhase(Phase next) {
 		menuItemCount_ = 0;
 		break;
 
+	case Phase::Paused:
+		// 戦場は描くが動かさない。`Update` を呼ばないだけで止まります
+		drawsWorld_ = true;
+		menu_.SetItemCount(kPauseItemCount);
+		break;
+
 	case Phase::ResultSettle:
 		// **まだ止めません。** 爆発と飛んでいる弾を見せるための間です
 		drawsWorld_ = true;
@@ -80,6 +94,22 @@ void SceneManager::StartBattle(BattleWorld::Mode mode) {
 	ChangePhase(Phase::Battle);
 }
 
+bool SceneManager::IsPausePressed() {
+	Input* input = Input::GetInstance();
+	if (input->TriggerKey(DIK_ESCAPE)) {
+		return true;
+	}
+
+	XINPUT_STATE current{};
+	XINPUT_STATE previous{};
+	if (!input->GetJoystickState(0, current) || !input->GetJoystickStatePrevious(0, previous)) {
+		return false;
+	}
+	const bool now = (current.Gamepad.wButtons & XINPUT_GAMEPAD_START) != 0;
+	const bool before = (previous.Gamepad.wButtons & XINPUT_GAMEPAD_START) != 0;
+	return now && !before;
+}
+
 void SceneManager::Update() {
 	++phaseFrame_;
 
@@ -87,6 +117,7 @@ void SceneManager::Update() {
 	case Phase::TitleAttract: UpdateTitleAttract(); break;
 	case Phase::TitleMenu:    UpdateTitleMenu();    break;
 	case Phase::Battle:       UpdateBattle();       break;
+	case Phase::Paused:       UpdatePaused();       break;
 	case Phase::ResultSettle: UpdateResultSettle(); break;
 	case Phase::ResultMenu:   UpdateResultMenu();   break;
 	}
@@ -120,27 +151,44 @@ void SceneManager::UpdateTitleMenu() {
 }
 
 void SceneManager::UpdateBattle() {
-	world_.Update(true);
-
-	// 練習は決着しません（`BattleWorld` が常に None を返します）。
-	// タイトルへ戻るのは Esc / Back
-	if (world_.GetResult() != BattleWorld::Result::None) {
-		ChangePhase(Phase::ResultSettle);
+	// **ポーズを先に見ます。** 後にすると、開いた同じフレームに戦場が1回進みます
+	if (IsPausePressed()) {
+		ChangePhase(Phase::Paused);
 		return;
 	}
 
-	Input* input = Input::GetInstance();
-	bool wantsTitle = input->TriggerKey(DIK_ESCAPE);
+	world_.Update(true);
 
-	XINPUT_STATE current{};
-	XINPUT_STATE previous{};
-	if (input->GetJoystickState(0, current) && input->GetJoystickStatePrevious(0, previous)) {
-		const bool now = (current.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
-		const bool before = (previous.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
-		wantsTitle = wantsTitle || (now && !before);
+	// 練習は決着しません（`BattleWorld` が常に None を返します）
+	if (world_.GetResult() != BattleWorld::Result::None) {
+		ChangePhase(Phase::ResultSettle);
 	}
-	if (wantsTitle) {
+}
+
+void SceneManager::UpdatePaused() {
+	// **戦場は動かしません。** `Update` を呼ばず、描くだけです
+	banner_.Apply(layout_.pauseBanner);
+	veil_.Apply(layout_.pauseVeil);
+	ApplyMenu(layout_.pauseMenuTextures, kPauseItemCount);
+
+	// もう一度押したら閉じる。メニューを開くのと同じボタンで戻れるほうが手が迷いません
+	if (phaseFrame_ > 1 && IsPausePressed()) {
+		ChangePhase(Phase::Battle);
+		return;
+	}
+
+	const int decided = menu_.Update();
+	if (decided < 0) {
+		return;
+	}
+
+	switch (decided) {
+	case kPauseResume:
+		ChangePhase(Phase::Battle);
+		break;
+	case kPauseToTitle:
 		ChangePhase(Phase::TitleAttract);
+		break;
 	}
 }
 
@@ -220,6 +268,12 @@ void SceneManager::Draw() {
 		banner_.Draw();
 		break;
 
+	case Phase::Paused:
+		// 幕が先。見出しとメニューはその上へ
+		veil_.Draw();
+		banner_.Draw();
+		break;
+
 	case Phase::Battle:
 		break;
 	}
@@ -239,6 +293,7 @@ void SceneManager::DrawImGui() {
 	case Phase::TitleAttract: phaseName = "Title (attract)"; break;
 	case Phase::TitleMenu:    phaseName = "Title (menu)";    break;
 	case Phase::Battle:       phaseName = "Battle";          break;
+	case Phase::Paused:       phaseName = "Paused";          break;
 	case Phase::ResultSettle: phaseName = "Result (settle)"; break;
 	case Phase::ResultMenu:   phaseName = "Result (menu)";   break;
 	}

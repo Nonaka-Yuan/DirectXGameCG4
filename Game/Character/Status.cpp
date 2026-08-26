@@ -65,10 +65,15 @@ Status::HitResult Status::ApplyHit(const HitInfo& hit) {
 		parameters_.minDamageCorrection,
 		damageCorrection_ - parameters_.damageCorrectionStep);
 
-	hp_ -= result.appliedDamage;
-	if (hp_ <= 0.0f) {
-		hp_ = 0.0f;
-		result.causedDefeat = true;
+	// 練習用の的はHPだけ減りません。**火花もよろけもダウンも今までどおり出ます** —
+	// 倒してしまわずに、技の当たり方と連撃の繋がりを確かめるためのものです。
+	// `appliedDamage` は計算したまま返すので、表示や検証には使えます
+	if (!isInvulnerable_) {
+		hp_ -= result.appliedDamage;
+		if (hp_ <= 0.0f) {
+			hp_ = 0.0f;
+			result.causedDefeat = true;
+		}
 	}
 
 	downValue_ += hit.downValue;

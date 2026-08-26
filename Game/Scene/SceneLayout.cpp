@@ -79,6 +79,8 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 	ReadRect(root, "titlePrompt", out.titlePrompt);
 	ReadRect(root, "resultClear", out.resultClear);
 	ReadRect(root, "resultFailed", out.resultFailed);
+	ReadRect(root, "pauseVeil", out.pauseVeil);
+	ReadRect(root, "pauseBanner", out.pauseBanner);
 	ReadRect(root, "menuItem", out.menuItem);
 
 	ReadVector2(root, "menuRowOffset", out.menuRowOffset);
@@ -96,6 +98,13 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 	if (resultTextures != root.end() && resultTextures->is_array()) {
 		for (size_t i = 0; i < 2 && i < resultTextures->size(); ++i) {
 			out.resultMenuTextures[i] = (*resultTextures)[i].get<std::string>();
+		}
+	}
+
+	auto pauseTextures = root.find("pauseMenuTextures");
+	if (pauseTextures != root.end() && pauseTextures->is_array()) {
+		for (size_t i = 0; i < 2 && i < pauseTextures->size(); ++i) {
+			out.pauseMenuTextures[i] = (*pauseTextures)[i].get<std::string>();
 		}
 	}
 
@@ -118,6 +127,8 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 	root["titlePrompt"] = WriteRect(layout.titlePrompt);
 	root["resultClear"] = WriteRect(layout.resultClear);
 	root["resultFailed"] = WriteRect(layout.resultFailed);
+	root["pauseVeil"] = WriteRect(layout.pauseVeil);
+	root["pauseBanner"] = WriteRect(layout.pauseBanner);
 	root["menuItem"] = WriteRect(layout.menuItem);
 
 	root["menuRowOffset"] = WriteVector2(layout.menuRowOffset);
@@ -129,6 +140,8 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 		layout.titleMenuTextures[0], layout.titleMenuTextures[1], layout.titleMenuTextures[2] });
 	root["resultMenuTextures"] = json::array({
 		layout.resultMenuTextures[0], layout.resultMenuTextures[1] });
+	root["pauseMenuTextures"] = json::array({
+		layout.pauseMenuTextures[0], layout.pauseMenuTextures[1] });
 
 	std::ofstream file(filePath);
 	if (!file.is_open()) {
@@ -188,6 +201,16 @@ void SceneLayout::DrawImGui() {
 		ImGui::SeparatorText("Menu Textures");
 		editTexture("1 Retry", resultMenuTextures[0]);
 		editTexture("2 Title", resultMenuTextures[1]);
+		ImGui::TreePop();
+	}
+
+	if (ImGui::TreeNode("Pause")) {
+		editRect("Veil", pauseVeil);
+		ImGui::TextDisabled("Covers the frozen battlefield so the menu reads");
+		editRect("Banner", pauseBanner);
+		ImGui::SeparatorText("Menu Textures");
+		editTexture("1 Resume", pauseMenuTextures[0]);
+		editTexture("2 Title", pauseMenuTextures[1]);
 		ImGui::TreePop();
 	}
 

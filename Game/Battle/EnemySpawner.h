@@ -102,6 +102,21 @@ public:
 	void DespawnAll();
 
 	/// <summary>
+	/// プールが抱えている機体IDを、重複なしで返します。
+	/// </summary>
+	/// <remarks>
+	/// 練習で「全種類を1体ずつ並べる」ために使います。
+	/// **並びはプールの並び順**（`BuildPoolFromWaves` が機体ID順に整えています）なので、
+	/// 実行のたびに入れ替わりません。
+	/// </remarks>
+	std::vector<std::string> CollectMachineIds() const;
+
+	/// <summary>
+	/// 場に出ている機体を返します（練習で的にするなど、外から触るため）。
+	/// </summary>
+	const std::vector<Character*>& GetActiveMutable() { return active_; }
+
+	/// <summary>
 	/// 敵に周囲の状況を渡します。**各機の Update より先に呼んでください。**
 	/// </summary>
 	/// <param name="player">狙う相手。撃破されていれば狙いを外します</param>

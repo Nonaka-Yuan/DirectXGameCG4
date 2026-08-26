@@ -75,6 +75,20 @@ public:
 	/// <summary>ダウンから起き上がったことを通知します（無敵を張るため）。</summary>
 	void OnStandUp();
 
+	/// <summary>
+	/// HPが減らなくなります（練習用の的）。
+	/// </summary>
+	/// <remarks>
+	/// **「当たらない」ではありません。** 火花もよろけもダウンも今までどおり出て、
+	/// ダウン値も補正も溜まります。減らないのはHPだけです。
+	/// 技の当たり方や連撃の繋がりを、倒してしまわずに確かめるためのものです。
+	///
+	/// 無敵（`invincibleFrames_`）とは別物なので混ぜないでください。
+	/// あちらは「ヒットそのものを受け付けない」で、こちらは「受け付けるが削れない」です。
+	/// </remarks>
+	void SetInvulnerable(bool invulnerable) { isInvulnerable_ = invulnerable; }
+	bool IsInvulnerable() const { return isInvulnerable_; }
+
 	// --- 状態の取得 ---
 	float GetHp() const { return hp_; }
 	float GetHpRate() const { return hp_ / parameters_.maxHp; }
@@ -105,6 +119,9 @@ private:
 
 	/// <summary>現在のダメージ補正率（1.0で等倍）</summary>
 	float damageCorrection_ = 1.0f;
+
+	/// <summary>HPが減らない的か（練習用）。ヒットそのものは通ります</summary>
+	bool isInvulnerable_ = false;
 
 	int invincibleFrames_ = 0;
 
