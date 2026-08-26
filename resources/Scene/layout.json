@@ -1,18 +1,19 @@
 {
   "_comment": "タイトルと結果の画面のレイアウト。座標は HUD と同じ 1920x1080 決め打ちです",
+  "_decideGuide": "右下に出す「決定」の案内。**メニューのある3画面で共通**です（タイトルのメニュー・ポーズ・結果）。「何か押してください」の画面には出しません — あそこはまだ選ぶものが無いので、決定の案内は嘘になります。**keepAspect が立っているので size は幅だけが効きます**（キーボード 220x100 とパッド 200x100 で比が違うため）。decideTextures は [0] キーボード / [1] パッドで、最後に触ったデバイスで切り替わります",
   "_edit": "Battle Debug の隣に出る Scene ウィンドウ → Scene Layout から、位置・大きさ・色・パスをその場で変えて Save できます。Jump のボタンでタイトル／戦闘／プラクティスへ飛べるので、毎回タイトルから辿る必要はありません",
-  "_menuOpen": "メニューが中心から横に開く演出。menuOpenFrames が1項目ぶんの長さ（0で演出なし、出た瞬間から全開）、menuOpenDelayFrames が項目ごとのずれ（0だと3つ同時に開いて1枚の板に見えます）、menuOpenOvershoot が行き過ぎ量（0でぴったり止まる）、menuOpenHeightRate は高さも一緒に開く割合（0で横だけ）。**位置は動かさず、size と position を書き換えて中心を保っているだけ**なので、スプライトもレイアウトも触っていません。9F + ずれ4F x 2 で、3つ開き切るまで17F（約0.28秒）です",
   "_menu": "メニューの1つ目の項目。2つ目以降は menuRowOffset ずつずれます。項目ごとに別の絵を貼りたいときは titleMenuTextures / resultMenuTextures / pauseMenuTextures のほうへ書いてください",
   "_menuColor": "色は素材に**掛け算**されます。選択中を白(1,1,1,1)にすると素材の色そのまま、非選択は暗く沈みます。**絵を項目ごとに分けている今も、これが「どれを選んでいるか」の唯一の手がかり**です",
+  "_menuOpen": "メニューが中心から横に開く演出。menuOpenFrames が1項目ぶんの長さ（0で演出なし、出た瞬間から全開）、menuOpenDelayFrames が項目ごとのずれ（0だと3つ同時に開いて1枚の板に見えます）、menuOpenOvershoot が行き過ぎ量（0でぴったり止まる）、menuOpenHeightRate は高さも一緒に開く割合（0で横だけ）。**位置は動かさず、size と position を書き換えて中心を保っているだけ**なので、スプライトもレイアウトも触っていません。9F + ずれ4F x 2 で、3つ開き切るまで17F（約0.28秒）です",
   "_menuRowOffset": "項目の高さ120より大きくしないと重なります。140で20の隙間",
   "_menuSize": "**素材の縦横比（250x68 = 3.68:1）に合わせてあります。** ここを崩すと字が伸びます。440 / 3.68 = 120",
   "_pauseBanner": "素材はメニューと同じ 250x68（3.68:1）。480 / 3.68 = 130",
   "_pauseMenuTextures": "並びは 再開 / タイトルへ",
   "_pauseVeil": "ポーズで戦場を覆う幕。メニューを読みやすくするためのものです。素材を貼るなら透過付きにしてください",
   "_placeholder": "**texture が空のあいだは白い矩形が出ます。** 素材ができたらここにパスを書くだけで差し替わります（コードもレイアウトも触りません）。存在しないパスを書いても落ちません — 白い矩形に戻るので、素材より先にパスを書いておけます",
-  "_resultVeil": "決着してからだんだん濃くなる幕。勝ちでも負けでも出ます。**color のアルファが濃さの行き先**で、そこまで resultVeilFrames かけて寄せます（真っ黒にはしません — 何が起きて負けたのか見えなくなるので）。0にすると幕そのものが出ません。戦場とHUDの上、見出しとメニューの下に敷きます。**暗転は ResultSettle で始まって ResultMenu へ跨いで続きます**（決着からのフレームを別に数えているため）。resultSettleFrames と同じにしておくと、メニューが出る瞬間に暗転が終わります",
   "_resultBanner": "素材が 250x155（1.61:1）で、メニュー(3.68:1)とは比が違います。520 / 1.61 = 322。色は素材が持っているので白のまま（着色すると濁ります）",
   "_resultMenuTextures": "並びは 再プレイ / タイトルへ",
+  "_resultVeil": "決着してからだんだん濃くなる幕。勝ちでも負けでも出ます。**color のアルファが濃さの行き先**で、そこまで resultVeilFrames かけて寄せます（真っ黒にはしません — 何が起きて負けたのか見えなくなるので）。0にすると幕そのものが出ません。戦場とHUDの上、見出しとメニューの下に敷きます。**暗転は ResultSettle で始まって ResultMenu へ跨いで続きます**（決着からのフレームを別に数えているため）。resultSettleFrames と同じにしておくと、メニューが出る瞬間に暗転が終わります",
   "_save": "Save は既存のキーを残しますが、並び順はキー名順に整え直されます（このコメントも残りますが位置は動きます）",
   "_settle": "決着してから操作を受け付けるまでのフレーム数。このあいだは戦場が動き続けます（爆発を見せるため）。過ぎると戦場が止まってメニューが出ます。90F = 1.5秒",
   "_titleLogo": "素材が 1000x240 で、枠と**原寸で一致**しています（拡大縮小が入らない＝いちばん綺麗に出る状態）。x=460 は 1920 の中央。差し替えるときはこの比を保つか、size を絵に合わせ直してください",
@@ -21,6 +22,28 @@
   "_titleStage": "タイトルに映す3Dの絵。resources/TitleScene/TitleScene.glb を置けば出ます（機体と同じ resources/<名前>/<名前>.glb の約束）。**ポーズはBlender側で焼いてから書き出してください** — 骨のまま出すと素立ちに戻ります（アニメーションを持たせていないため）。カメラはglbから読みません。position/rotation/camera* をここで詰めて Save Layout してください。書き出し直した後は Scene ウィンドウの Reload Title Stage で読み直せます",
   "_titleStageThrusters": "タイトルの絵に焚くバーニア。**絵は骨を持たない静止メッシュなので、ノズルを吊るすボーンがありません**。position は絵（.glb）の座標系で、モデルの位置・回転を通した場所に出ます（絵を回せば噴射も付いてきます）。噴き方は resources/effects/<machine>.json 、つまり**戦闘とまったく同じもの**です。**タイトルだけ別の噴き方にしたいなら、そのJSONをコピーして別名にし machine をその名前に**してください（同じ名前のまま調整すると戦闘中の同じ機体まで変わります）。intensity は 0 で消えます。Scene Layout → Title → Thrusters で画面を見ながら詰めてください",
   "_titleStageVeil": "titleStage.veil は空を沈める幕です。**空の直後・機体より前**に敷くので、暗くなるのは空だけで機体は明るいまま残ります（ロゴを読ませるため）。color のアルファが濃さで、0にすると描きません。texture にグラデーションやビネットのPNGを指定すれば、上だけ暗く落とすような使い方もできます。画面全体を沈めたいなら、ここではなく SceneManager 側のスプライトとして描いてください",
+  "decideGuide": {
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "keepAspect": true,
+    "position": [
+      166.0,
+      930.0
+    ],
+    "size": [
+      260.0,
+      118.0
+    ],
+    "texture": ""
+  },
+  "decideTextures": [
+    "resources/UI/disition_keyboard.png",
+    "resources/UI/disition_xbox.png"
+  ],
   "menuItem": {
     "color": [
       1.0,
@@ -28,6 +51,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       740.0,
       520.0
@@ -44,6 +68,10 @@
     0.6200000047683716,
     0.75
   ],
+  "menuOpenDelayFrames": 4,
+  "menuOpenFrames": 9,
+  "menuOpenHeightRate": 0.0,
+  "menuOpenOvershoot": 1.100000023841858,
   "menuRowOffset": [
     0.0,
     140.0
@@ -61,6 +89,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       720.0,
       240.0
@@ -82,6 +111,7 @@
       0.05000000074505806,
       0.6000000238418579
     ],
+    "keepAspect": false,
     "position": [
       0.0,
       0.0
@@ -99,6 +129,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       700.0,
       140.0
@@ -116,6 +147,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       700.0,
       140.0
@@ -131,14 +163,14 @@
     "resources/UI/Result/Result_Title.png"
   ],
   "resultSettleFrames": 90,
-  "resultVeilFrames": 90,
   "resultVeil": {
     "color": [
       0.0,
       0.0,
-      0.05,
-      0.55
+      0.05000000074505806,
+      0.550000011920929
     ],
+    "keepAspect": false,
     "position": [
       0.0,
       0.0
@@ -149,10 +181,7 @@
     ],
     "texture": ""
   },
-  "menuOpenFrames": 9,
-  "menuOpenDelayFrames": 4,
-  "menuOpenOvershoot": 1.1,
-  "menuOpenHeightRate": 0.0,
+  "resultVeilFrames": 90,
   "titleLogo": {
     "color": [
       1.0,
@@ -160,6 +189,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       460.0,
       220.0
@@ -182,6 +212,7 @@
       1.0,
       1.0
     ],
+    "keepAspect": false,
     "position": [
       710.0,
       625.0
@@ -246,6 +277,7 @@
         0.05000000074505806,
         0.3499999940395355
       ],
+      "keepAspect": false,
       "position": [
         0.0,
         0.0

@@ -71,7 +71,10 @@ private:
 	/// </remarks>
 	static bool IsPausePressed();
 
-	/// <summary>メニューの項目を並べます（位置と色だけ。絵は呼ぶ側が渡す）。</summary>
+	/// <summary>
+	/// メニューの項目を並べます（位置と色だけ。絵は呼ぶ側が渡す）。
+	/// </summary>
+	/// <remarks>右下の「決定」の案内もここで一緒に置きます（メニューのある画面にだけ出すため）。</remarks>
 	void ApplyMenu(const std::string* textures, int count);
 
 	/// <summary>
@@ -107,6 +110,9 @@ private:
 	/// <summary>このフレームに決着後の幕を描くか。濃さが0のあいだは描きません</summary>
 	bool drawsResultVeil_ = false;
 
+	/// <summary>このフレームに決定の案内を描くか。絵が無ければ描きません</summary>
+	bool drawsDecideGuide_ = false;
+
 	SceneMenu menu_;
 
 	/// <summary>
@@ -119,6 +125,8 @@ private:
 	SceneSprite veil_;
 	/// <summary>「なにか押してください」</summary>
 	SceneSprite prompt_;
+	/// <summary>右下の「決定」の案内。メニューのある3画面で共通</summary>
+	SceneSprite decideGuide_;
 	/// <summary>メニューの項目。**1項目につき1枚**（1枚を使い回すと最後の位置に集まります）</summary>
 	std::array<SceneSprite, 3> menuItems_;
 

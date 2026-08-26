@@ -72,6 +72,7 @@ void SceneManager::Initialize() {
 
 	banner_.Initialize();
 	prompt_.Initialize();
+	decideGuide_.Initialize();
 	veil_.Initialize();
 	for (SceneSprite& item : menuItems_) {
 		item.Initialize();
@@ -164,7 +165,9 @@ void SceneManager::UpdateTitleAttract() {
 
 	// 入った最初のフレームは見送る。決定ボタンで戻ってきたとき、
 	// その押下をそのまま拾って一瞬でメニューが開いてしまう
-	if (phaseFrame_ > 1 && SceneMenu::IsAnyButtonPressed()) {
+	// **メンバ経由で呼びます。** どちらのデバイスで押したかをここで覚えて、
+	// 次の画面の決定ボタンの絵に使います
+	if (phaseFrame_ > 1 && menu_.IsAnyButtonPressed()) {
 		ChangePhase(Phase::TitleMenu);
 	}
 }
@@ -289,6 +292,19 @@ bool SceneManager::ApplyResultVeil() {
 }
 
 void SceneManager::ApplyMenu(const std::string* textures, int count) {
+	// 右下の「決定」。**メニューのある画面にだけ出したい**ので、ここに置いています
+	// （タイトルのメニュー・ポーズ・結果の3画面ともこの関数を通ります）
+	{
+		SceneRect rect = layout_.decideGuide;
+		const std::string& texture = layout_.decideTextures[menu_.UsesGamepad() ? 1 : 0];
+		if (!texture.empty()) {
+			rect.texture = texture;
+		}
+		// 絵が無いなら描かない。**案内が無いのに枠だけ出ていると意味が読めません**
+		drawsDecideGuide_ = !rect.texture.empty();
+		decideGuide_.Apply(rect);
+	}
+
 	menuItemCount_ = (count < static_cast<int>(menuItems_.size()))
 		? count
 		: static_cast<int>(menuItems_.size());
@@ -363,6 +379,11 @@ void SceneManager::Draw() {
 
 	for (int i = 0; i < menuItemCount_; ++i) {
 		menuItems_[static_cast<size_t>(i)].Draw();
+	}
+
+	// 決定の案内。**項目が出ている画面だけ**（`menuItemCount_` が立つのはその3画面です）
+	if (menuItemCount_ > 0 && drawsDecideGuide_) {
+		decideGuide_.Draw();
 	}
 
 	Sprite::PostDraw();

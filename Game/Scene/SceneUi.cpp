@@ -51,8 +51,17 @@ void SceneSprite::Apply(const SceneRect& rect) {
 		loadedTexture_ = resolved;
 	}
 
+	Vector2 size = rect.size;
+	if (rect.keepAspect) {
+		// 幅だけ枠から取り、高さは絵に合わせる。**比の違う絵に差し替えても潰れません**
+		const float aspect = TextureManager::GetInstance()->GetTextureAspect(handle_);
+		if (aspect > 0.0001f) {
+			size.y = size.x / aspect;
+		}
+	}
+
 	sprite_->SetPosition(rect.position);
-	sprite_->SetSize(rect.size);
+	sprite_->SetSize(size);
 	sprite_->SetColor(rect.color);
 	sprite_->Update();
 }
@@ -78,15 +87,22 @@ int SceneMenu::ReadVertical() {
 	if (input->PushKey(DIK_W) || input->PushKey(DIK_UP)) { direction -= 1; }
 	if (input->PushKey(DIK_S) || input->PushKey(DIK_DOWN)) { direction += 1; }
 
+	// キーボードで動かした時点でキーボード扱い。パッド側で上書きされることもある
+	if (direction != 0) { usesGamepad_ = false; }
+
 	XINPUT_STATE pad{};
 	if (input->GetJoystickState(0, pad)) {
-		if ((pad.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) != 0) { direction -= 1; }
-		if ((pad.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0) { direction += 1; }
+		int padDirection = 0;
+		if ((pad.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) != 0) { padDirection -= 1; }
+		if ((pad.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0) { padDirection += 1; }
 
 		// スティックも拾う。深めのしきい値にして、傾けたまま連続で流れないようにする
 		constexpr SHORT kStickThreshold = 16000;
-		if (pad.Gamepad.sThumbLY > kStickThreshold) { direction -= 1; }
-		if (pad.Gamepad.sThumbLY < -kStickThreshold) { direction += 1; }
+		if (pad.Gamepad.sThumbLY > kStickThreshold) { padDirection -= 1; }
+		if (pad.Gamepad.sThumbLY < -kStickThreshold) { padDirection += 1; }
+
+		if (padDirection != 0) { usesGamepad_ = true; }
+		direction += padDirection;
 	}
 
 	// 押した瞬間だけ通す。押しっぱなしで走り抜けるのを防ぐ
@@ -96,12 +112,13 @@ int SceneMenu::ReadVertical() {
 	return (result > 0) ? 1 : ((result < 0) ? -1 : 0);
 }
 
-bool SceneMenu::IsAnyButtonPressed() {
+bool SceneMenu::IsAnyButtonPressed() { // NOLINT: 状態（最後に触ったデバイス）を覚えるので非static
 	Input* input = Input::GetInstance();
 
 	// 方向は含めない。含めると、押しっぱなしのまま次の画面へ抜けてしまう
 	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN)
 		|| input->TriggerKey(DIK_J) || input->TriggerKey(DIK_K)) {
+		usesGamepad_ = false;
 		return true;
 	}
 
@@ -116,7 +133,11 @@ bool SceneMenu::IsAnyButtonPressed() {
 
 	const WORD pressedNow = current.Gamepad.wButtons & kAnyFaceButton;
 	const WORD pressedBefore = previous.Gamepad.wButtons & kAnyFaceButton;
-	return pressedNow != 0 && pressedBefore == 0;
+	if (pressedNow != 0 && pressedBefore == 0) {
+		usesGamepad_ = true;
+		return true;
+	}
+	return false;
 }
 
 int SceneMenu::Update() {
@@ -133,12 +154,14 @@ int SceneMenu::Update() {
 	Input* input = Input::GetInstance();
 
 	bool decided = input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN);
+	if (decided) { usesGamepad_ = false; }
 
 	XINPUT_STATE current{};
 	XINPUT_STATE previous{};
 	if (input->GetJoystickState(0, current) && input->GetJoystickStatePrevious(0, previous)) {
 		const bool now = (current.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
 		const bool before = (previous.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
+		if (now && !before) { usesGamepad_ = true; }
 		decided = decided || (now && !before);
 	}
 

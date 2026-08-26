@@ -149,6 +149,7 @@ bool HudLayout::Load(HudLayout& out, const std::string& filePath) {
 	ReadRect(root, "controlGuide", out.controlGuide);
 	ReadRect(root, "weaponPrompt", out.weaponPrompt);
 	ReadBool(root, "showControlGuide", out.showControlGuide);
+	ReadBool(root, "controlGuideKeepAspect", out.controlGuideKeepAspect);
 
 	ReadFloat(root, "hpCountRate", out.hpCountRate);
 	ReadFloat(root, "hpCountMinSpeed", out.hpCountMinSpeed);
@@ -217,6 +218,7 @@ bool HudLayout::Save(const HudLayout& layout, const std::string& filePath) {
 	root["controlGuide"] = WriteRect(layout.controlGuide);
 	root["weaponPrompt"] = WriteRect(layout.weaponPrompt);
 	root["showControlGuide"] = layout.showControlGuide;
+	root["controlGuideKeepAspect"] = layout.controlGuideKeepAspect;
 
 	root["hpCountRate"] = layout.hpCountRate;
 	root["hpCountMinSpeed"] = layout.hpCountMinSpeed;
@@ -370,6 +372,9 @@ void HudLayout::DrawImGui() {
 		ImGui::TextDisabled("Xbox / keyboard share these rects (only the image swaps)");
 
 		editRect("Top-right Guide", controlGuide);
+		ImGui::Checkbox("Keep Aspect", &controlGuideKeepAspect);
+		ImGui::TextDisabled("On: only Width is used, Height comes from the image");
+		ImGui::TextDisabled("The two guides have different aspects, so one would squash");
 
 		ImGui::SeparatorText("Weapon Prompt (first row)");
 		ImGui::TextDisabled("Later rows follow \"Row Offset\" above");

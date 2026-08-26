@@ -56,6 +56,7 @@ namespace {
 			{ "size", WriteVector2(rect.size) },
 			{ "texture", rect.texture },
 			{ "color", WriteVector4(rect.color) },
+			{ "keepAspect", rect.keepAspect },
 		};
 	}
 
@@ -93,6 +94,7 @@ namespace {
 		ReadVector2(*found, "size", target.size);
 		ReadVector4(*found, "color", target.color);
 		ReadTo(*found, "texture", target.texture);
+		ReadTo(*found, "keepAspect", target.keepAspect);
 	}
 }
 
@@ -172,6 +174,14 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 		}
 	}
 
+	ReadRect(root, "decideGuide", out.decideGuide);
+	auto decideTextures = root.find("decideTextures");
+	if (decideTextures != root.end() && decideTextures->is_array()) {
+		for (size_t i = 0; i < 2 && i < decideTextures->size(); ++i) {
+			out.decideTextures[i] = (*decideTextures)[i].get<std::string>();
+		}
+	}
+
 	auto pauseTextures = root.find("pauseMenuTextures");
 	if (pauseTextures != root.end() && pauseTextures->is_array()) {
 		for (size_t i = 0; i < 2 && i < pauseTextures->size(); ++i) {
@@ -222,6 +232,10 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 	root["pauseMenuTextures"] = json::array({
 		layout.pauseMenuTextures[0], layout.pauseMenuTextures[1] });
 
+	root["decideGuide"] = WriteRect(layout.decideGuide);
+	root["decideTextures"] = json::array({
+		layout.decideTextures[0], layout.decideTextures[1] });
+
 	std::ofstream file(filePath);
 	if (!file.is_open()) {
 		// フォルダが無いと開けない。resources/Scene を作ってから保存すること
@@ -248,6 +262,9 @@ void SceneLayout::DrawImGui() {
 		if (ImGui::InputText("Texture", buffer, sizeof(buffer))) {
 			rect.texture = buffer;
 		}
+		ImGui::Checkbox("Keep Aspect", &rect.keepAspect);
+		ImGui::SameLine();
+		ImGui::TextDisabled("(height comes from the image)");
 		ImGui::PopID();
 	};
 
@@ -336,6 +353,16 @@ void SceneLayout::DrawImGui() {
 		ImGui::SeparatorText("Menu Textures");
 		editTexture("1 Resume", pauseMenuTextures[0]);
 		editTexture("2 Title", pauseMenuTextures[1]);
+		ImGui::TreePop();
+	}
+
+	if (ImGui::TreeNode("Decide Guide")) {
+		ImGui::TextDisabled("Bottom-right. Shown on title menu / pause / result");
+		editRect("Decide", decideGuide);
+		ImGui::SeparatorText("Textures");
+		editTexture("1 Keyboard", decideTextures[0]);
+		editTexture("2 Gamepad", decideTextures[1]);
+		ImGui::TextDisabled("Swaps with the last device the player touched");
 		ImGui::TreePop();
 	}
 

@@ -93,6 +93,7 @@ Title(attract) → Title(menu) ─┬→ Battle ─┬→ Result(settle) → Res
 | 画面 | 素材 |
 |---|---|
 | タイトル | `Title/Title_Logo.png`（1000x240・原寸） / `Press_Any_Button.png` / `MissionStart` / `PracticeMode` / `Exit` |
+| 決定の案内 | `disition_keyboard.png`（220x100） / `disition_xbox.png`（200x100）。**右下・3画面で共通** |
 | タイトルの3Dの絵 | `resources/TitleScene/TitleScene.glb`（**差し込み済み**。2機の対峙。→「タイトルの絵（3D）の置き方」） |
 | 結果 | `Result/MissionClear.png` / `Defeated.png`（250x155）/ `Result_Retry` / `Result_Title` |
 | ポーズ | `Pause/PauseBanner.png` / `Pause_Resume` / `Pause_Title` |
@@ -284,6 +285,29 @@ Title(attract) → Title(menu) ─┬→ Battle ─┬→ Result(settle) → Res
 
 > ポーズの幕（`pauseVeil`）と**スプライトを1枚共有しています**。
 > ポーズと結果が同時に出ることは無いので、毎フレーム当てるほうの矩形で上書きされます。
+
+#### ✅ 右下に決定ボタンの案内が出ます
+
+**メニューのある3画面で共通**です（タイトルのメニュー・ポーズ・結果）。
+`SceneManager::ApplyMenu` に置いてあります — 3画面ともここを通るので、
+出す条件を「項目が並んでいるか」に一本化できます。
+
+**「何か押してください」の画面には出しません。** あそこはまだ選ぶものが無いので、
+決定の案内は嘘になります。
+
+| | |
+|---|---|
+| 素材 | `decideTextures` の **[0] キーボード / [1] パッド** |
+| 切り替え | 最後に触ったデバイス（`SceneMenu::UsesGamepad`） |
+| 置き場所 | `decideGuide`。既定は右下 `(1620, 930)` 幅260（右と下に40の余白） |
+
+**`SceneRect` に `keepAspect` を足しました。** 立てると `size` は幅だけが効いて、
+高さは絵の縦横比から出ます。キーボード（220x100）とパッド（200x100）で比が違うので、
+これが無いと片方が潰れます。**既定はfalseなので、今までの枠は何も変わりません。**
+
+> デバイスの判定は `SceneMenu` が覚えます。**UIには入力の意味を持たせず、
+> 「最後にどちらを触ったか」だけ**を見ています（HUDの操作説明と同じ考え方）。
+> そのために `IsAnyButtonPressed` を static から普通のメンバに変えました。
 
 #### まだ残っていること
 
@@ -1428,11 +1452,26 @@ Xboxとキーボードで**差し替えるのは絵だけ**です。位置も大
 | ロック切替 | `Tab` | `B` |
 | 特殊（未実装） | `L` | — |
 
-#### 素材の縦横比
+#### 素材の縦横比 — 枠は幅しか効きません
 
-`controlGuide_xbox.png` が 350x270、`controlGuide_keyboard.png` が 410x270 です。
-枠は共通なので、**キーボードに合わせるとXboxの絵が横に約17%伸びます。**
-気になるならXbox側に余白を足して比を揃えてください。
+2枚とも **410x300（比 1.367）** に揃えてあります。枠（`controlGuide`）は
+`320x234`（320 / 1.367）で、比が一致しています。
+
+**高さは絵の縦横比から出しています**（`controlGuideKeepAspect`、既定 true）。
+`Scene`ではなく `HUD Layout → Control Guide` にあります。
+**枠の `Size` は幅だけが効きます。**
+
+> 一度潰しました。素材を 410x270（比1.52）から 410x290（比1.41）へ描き直したとき、
+> 枠が 320x211（比1.52）のままだったので**縦が7%潰れました。**
+> 比を絵から取るようにしたので、**揃っていない素材に差し替えても潰れません。**
+> 昔はキーボードとXboxで比が違っていて（410x270 と 350x270）、
+> 枠が1つしか無いので必ずどちらかが伸びる状態でした。
+
+比は `TextureManager::GetTextureAspect(handle)` で取れます（読めていなければ0）。
+**置く大きさは呼ぶ側が決めるものですが、比だけは絵が持っています。**
+
+他のHUD素材は枠と比が合っています（`HP_Console` / `Weapon_Console` が 1080x600 に対して
+枠 594x330、`Boost_Console` が 1080x300 に対して 594x165、ボタンとロックオンは正方形）。
 
 #### 描画は3段に分かれます
 

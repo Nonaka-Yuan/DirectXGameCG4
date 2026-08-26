@@ -510,8 +510,20 @@ void BattleHud::UpdateControlGuide() {
 		return;
 	}
 
-	// 右上のまとまり。位置と大きさは両デバイス共通で、絵だけ差し替える
-	ApplyRect(controlGuide_.get(), layout_.controlGuide);
+	// 右上のまとまり。位置と幅は両デバイス共通で、絵だけ差し替える。
+	//
+	// **高さは絵から出します。** キーボードとXboxで縦横比が違う（410x290 と 350x300）ので、
+	// 1つの大きさを共有すると必ずどちらかが潰れます。描き直しで縦横が変わったときも、
+	// ここが絵に追従するので置き直さずに済みます
+	HudRect rect = layout_.controlGuide;
+	if (layout_.controlGuideKeepAspect) {
+		const uint32_t handle = useGamepadGuide_ ? guideXboxHandle_ : guideKeyboardHandle_;
+		const float aspect = TextureManager::GetInstance()->GetTextureAspect(handle);
+		if (aspect > 0.0001f) {
+			rect.size.y = rect.size.x / aspect;
+		}
+	}
+	ApplyRect(controlGuide_.get(), rect);
 
 	// 武装の行のボタン。**ずれの元は弾数と同じ ammoRowOffset。**
 	// ここで独自の行間を持つと、段の間隔を変えたときにアイコンだけ取り残されます

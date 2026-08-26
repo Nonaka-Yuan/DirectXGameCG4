@@ -63,6 +63,8 @@ namespace EwanEngine {
 		const DirectX::TexMetadata& metadata = mipImages.GetMetadata();
 
 		TextureData textureData;
+		textureData.width = static_cast<uint32_t>(metadata.width);
+		textureData.height = static_cast<uint32_t>(metadata.height);
 		textureData.resource = CreateTextureResource(metadata);
 		textureData.intermediateResource = UploadTextureData(textureData.resource, mipImages);
 
@@ -99,6 +101,18 @@ namespace EwanEngine {
 	D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::GetSrvHandleGPU(uint32_t textureHandle) {
 		assert(textureHandle < textures_.size());
 		return textures_[textureHandle].gpuHandle;
+	}
+
+	float TextureManager::GetTextureAspect(uint32_t textureHandle) const {
+		// 呼ぶ側が「読めていなければ触らない」を選べるように、ここでは止めずに0を返す
+		if (textureHandle >= textures_.size()) {
+			return 0.0f;
+		}
+		const TextureData& data = textures_[textureHandle];
+		if (data.height == 0) {
+			return 0.0f;
+		}
+		return static_cast<float>(data.width) / static_cast<float>(data.height);
 	}
 
 	DirectX::ScratchImage TextureManager::LoadTextureFile(const std::string& filePath) {

@@ -65,6 +65,17 @@ namespace EwanEngine {
 		/// <returns>D3D12_GPU_DESCRIPTOR_HANDLE</returns>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(uint32_t textureHandle);
 
+		/// <summary>
+		/// 読み込んだ絵の縦横比（幅 / 高さ）。読めていなければ0。
+		/// </summary>
+		/// <param name="textureHandle">Load関数から取得したテクスチャハンドル</param>
+		/// <remarks>
+		/// **絵を潰さずに置きたいときに使います。** 置く大きさは呼ぶ側が決めるものですが、
+		/// **比だけは絵が持っています。** 描き直しで縦横が変わっても、
+		/// 比をここから取っていれば置き直さずに済みます。
+		/// </remarks>
+		float GetTextureAspect(uint32_t textureHandle) const;
+
 	private:
 		// シングルトンのため外部からの生成・コピーを禁止
 		TextureManager() = default;
@@ -130,6 +141,10 @@ namespace EwanEngine {
 			D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;
 			/// <summary>GPU側記述子ハンドル（描画コマンド用）</summary>
 			D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle;
+
+			/// <summary>元の絵の大きさ（ピクセル）。縦横比を取るために覚えておく</summary>
+			uint32_t width = 0;
+			uint32_t height = 0;
 		};
 
 		/// <summary>ファイルパスとハンドルを結びつける二重読み込み防止用マップ</summary>

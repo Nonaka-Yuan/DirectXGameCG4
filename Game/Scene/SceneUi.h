@@ -23,6 +23,19 @@ struct SceneRect {
 
 	/// <summary>色。仮の矩形を見分けるのにも使います</summary>
 	MyMath::Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
+
+	/// <summary>
+	/// 高さを絵の縦横比から決めるか。**trueなら `size` は幅だけが効きます。**
+	/// </summary>
+	/// <remarks>
+	/// **絵を差し替えるたびに潰れるのを防ぐためのものです。**
+	/// 置く大きさは呼ぶ側が決めるものですが、比だけは絵が持っています。
+	///
+	/// キーボードとパッドで1枚ずつ用意した素材のように、**同じ枠に比の違う絵を出すとき**に効きます
+	/// （HUDの操作説明でこれを踏みました。詳しくは `HudLayout::controlGuideKeepAspect`）。
+	/// 既定はfalseなので、今までの枠は何も変わりません。
+	/// </remarks>
+	bool keepAspect = false;
 };
 
 /// <summary>
@@ -82,7 +95,17 @@ public:
 	/// <remarks>
 	/// 方向は含みません。方向で始まると、押しっぱなしのまま次の画面へ抜けてしまいます。
 	/// </remarks>
-	static bool IsAnyButtonPressed();
+	bool IsAnyButtonPressed();
+
+	/// <summary>
+	/// 最後に触ったのがパッドか。**決定ボタンの絵を出し分けるのに使います。**
+	/// </summary>
+	/// <remarks>
+	/// 入力を見ている場所がここしか無いので、ここで覚えます。
+	/// **画面をまたいで残ります**（`SetItemCount` でも消しません）。
+	/// キーボードとパッドを持ち替えても、次に何か押した時点で追いつきます。
+	/// </remarks>
+	bool UsesGamepad() const { return usesGamepad_; }
 
 private:
 	/// <summary>方向の押した瞬間を拾います。押しっぱなしでは進みません。</summary>
@@ -93,4 +116,7 @@ private:
 
 	/// <summary>前フレームに方向が入っていたか。押しっぱなしを弾くため</summary>
 	bool wasVerticalHeld_ = false;
+
+	/// <summary>最後に触ったのがパッドか。決定ボタンの絵の出し分けに使う</summary>
+	bool usesGamepad_ = false;
 };
