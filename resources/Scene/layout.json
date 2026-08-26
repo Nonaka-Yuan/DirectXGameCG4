@@ -1,6 +1,7 @@
 {
   "_comment": "タイトルと結果の画面のレイアウト。座標は HUD と同じ 1920x1080 決め打ちです",
   "_edit": "Battle Debug の隣に出る Scene ウィンドウ → Scene Layout から、位置・大きさ・色・パスをその場で変えて Save できます。Jump のボタンでタイトル／戦闘／プラクティスへ飛べるので、毎回タイトルから辿る必要はありません",
+  "_menuOpen": "メニューが中心から横に開く演出。menuOpenFrames が1項目ぶんの長さ（0で演出なし、出た瞬間から全開）、menuOpenDelayFrames が項目ごとのずれ（0だと3つ同時に開いて1枚の板に見えます）、menuOpenOvershoot が行き過ぎ量（0でぴったり止まる）、menuOpenHeightRate は高さも一緒に開く割合（0で横だけ）。**位置は動かさず、size と position を書き換えて中心を保っているだけ**なので、スプライトもレイアウトも触っていません。9F + ずれ4F x 2 で、3つ開き切るまで17F（約0.28秒）です",
   "_menu": "メニューの1つ目の項目。2つ目以降は menuRowOffset ずつずれます。項目ごとに別の絵を貼りたいときは titleMenuTextures / resultMenuTextures / pauseMenuTextures のほうへ書いてください",
   "_menuColor": "色は素材に**掛け算**されます。選択中を白(1,1,1,1)にすると素材の色そのまま、非選択は暗く沈みます。**絵を項目ごとに分けている今も、これが「どれを選んでいるか」の唯一の手がかり**です",
   "_menuRowOffset": "項目の高さ120より大きくしないと重なります。140で20の隙間",
@@ -129,6 +130,10 @@
     "resources/UI/Result/Result_Title.png"
   ],
   "resultSettleFrames": 90,
+  "menuOpenFrames": 9,
+  "menuOpenDelayFrames": 4,
+  "menuOpenOvershoot": 1.1,
+  "menuOpenHeightRate": 0.0,
   "titleLogo": {
     "color": [
       1.0,

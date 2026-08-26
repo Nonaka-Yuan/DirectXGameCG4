@@ -29,6 +29,32 @@ namespace {
 		kPauseToTitle,
 		kPauseItemCount,
 	};
+
+	/// <summary>
+	/// 開き具合（0で閉じ切り、1で全開）。
+	/// </summary>
+	/// <remarks>
+	/// 減速しながら開いて、`overshoot` のぶんだけ一度行き過ぎてから戻ります
+	/// （いわゆる easeOutBack）。**0を渡すと行き過ぎなしの素直な減速**になります。
+	///
+	/// フレームは60fps基準の整数のまま受け取ります。秒に落とすのは
+	/// この中の割り算1回だけです。
+	/// </remarks>
+	float OpenRate(int frame, int frames, float overshoot) {
+		if (frames <= 0) {
+			return 1.0f; // 演出なし。出た瞬間から全開
+		}
+		if (frame <= 0) {
+			return 0.0f;
+		}
+		if (frame >= frames) {
+			return 1.0f;
+		}
+
+		const float t = static_cast<float>(frame) / static_cast<float>(frames);
+		const float u = t - 1.0f;
+		return 1.0f + (overshoot + 1.0f) * u * u * u + overshoot * u * u;
+	}
 }
 
 void SceneManager::Initialize() {
@@ -249,6 +275,19 @@ void SceneManager::ApplyMenu(const std::string* textures, int count) {
 
 		// 絵を項目ごとに分けるまでは、色だけが「どれを選んでいるか」の手がかりです
 		rect.color = menu_.IsSelected(i) ? layout_.menuSelectedColor : layout_.menuNormalColor;
+
+		// 中心を動かさずに広げる。**1つずつ遅らせて、順に開いて見えるようにする**
+		const int openFrame = phaseFrame_ - i * layout_.menuOpenDelayFrames;
+		const float rate = OpenRate(openFrame, layout_.menuOpenFrames, layout_.menuOpenOvershoot);
+
+		// 高さは既定では開かない（字が横長なので、横だけのほうが読み始めが早い）
+		const float heightRate = 1.0f + (rate - 1.0f) * layout_.menuOpenHeightRate;
+
+		const MyMath::Vector2 full = rect.size;
+		rect.size = { full.x * rate, full.y * heightRate };
+		// 縮んだぶんの半分だけ寄せると、中心が動かない
+		rect.position.x += (full.x - rect.size.x) * 0.5f;
+		rect.position.y += (full.y - rect.size.y) * 0.5f;
 
 		menuItems_[static_cast<size_t>(i)].Apply(rect);
 	}

@@ -152,6 +152,11 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 	ReadVector4(root, "menuNormalColor", out.menuNormalColor);
 	ReadTo(root, "resultSettleFrames", out.resultSettleFrames);
 
+	ReadTo(root, "menuOpenFrames", out.menuOpenFrames);
+	ReadTo(root, "menuOpenDelayFrames", out.menuOpenDelayFrames);
+	ReadTo(root, "menuOpenOvershoot", out.menuOpenOvershoot);
+	ReadTo(root, "menuOpenHeightRate", out.menuOpenHeightRate);
+
 	auto titleTextures = root.find("titleMenuTextures");
 	if (titleTextures != root.end() && titleTextures->is_array()) {
 		for (size_t i = 0; i < 3 && i < titleTextures->size(); ++i) {
@@ -200,6 +205,11 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 	root["menuSelectedColor"] = WriteVector4(layout.menuSelectedColor);
 	root["menuNormalColor"] = WriteVector4(layout.menuNormalColor);
 	root["resultSettleFrames"] = layout.resultSettleFrames;
+
+	root["menuOpenFrames"] = layout.menuOpenFrames;
+	root["menuOpenDelayFrames"] = layout.menuOpenDelayFrames;
+	root["menuOpenOvershoot"] = layout.menuOpenOvershoot;
+	root["menuOpenHeightRate"] = layout.menuOpenHeightRate;
 
 	root["titleMenuTextures"] = json::array({
 		layout.titleMenuTextures[0], layout.titleMenuTextures[1], layout.titleMenuTextures[2] });
@@ -323,6 +333,16 @@ void SceneLayout::DrawImGui() {
 		ImGui::DragFloat2("Row Offset", &menuRowOffset.x, 1.0f);
 		ImGui::ColorEdit4("Selected", &menuSelectedColor.x);
 		ImGui::ColorEdit4("Normal", &menuNormalColor.x);
+
+		ImGui::SeparatorText("Open (from the center outward)");
+		ImGui::DragInt("Frames", &menuOpenFrames, 0.2f, 0, 60);
+		ImGui::TextDisabled("0 = no animation (full size the moment it appears)");
+		ImGui::DragInt("Stagger", &menuOpenDelayFrames, 0.2f, 0, 30);
+		ImGui::TextDisabled("Frames between one item and the next");
+		ImGui::SliderFloat("Overshoot", &menuOpenOvershoot, 0.0f, 3.0f);
+		ImGui::SliderFloat("Height Rate", &menuOpenHeightRate, 0.0f, 1.0f);
+		ImGui::TextDisabled("0 = width only. 1 = grows from a point");
+		ImGui::TextDisabled("Replay: press Title / Battle in Jump, or reopen the pause menu");
 		ImGui::TreePop();
 	}
 #endif

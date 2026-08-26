@@ -66,6 +66,45 @@ struct SceneLayout {
 	MyMath::Vector4 menuSelectedColor{ 1.0f, 1.0f, 1.0f, 1.0f };
 	MyMath::Vector4 menuNormalColor{ 0.45f, 0.52f, 0.62f, 0.75f };
 
+	// --- メニューが開くときの演出 ---
+	/// <summary>
+	/// 1項目が開き切るまでのフレーム数。**0で演出なし**（今までどおり出た瞬間から全開）。
+	/// </summary>
+	/// <remarks>
+	/// 中心を動かさずに横へ広げます。**位置とロゴは動かしません。**
+	/// `SceneRect` の `size` と `position` を書き換えているだけなので、
+	/// スプライトもレイアウトも触っていません。
+	/// </remarks>
+	int menuOpenFrames = 9;
+
+	/// <summary>
+	/// 項目ごとにずらすフレーム数。
+	/// </summary>
+	/// <remarks>
+	/// 0だと3つ同時に開いて1枚の板に見えます。**ずらすほど「順に開く」に見えます。**
+	/// 全部が開き切るまでは `menuOpenFrames + ずれ x (項目数-1)` かかるので、
+	/// 大きくしすぎると決定できるまで待たされているように感じます。
+	/// </remarks>
+	int menuOpenDelayFrames = 4;
+
+	/// <summary>
+	/// 行き過ぎる量。**0でぴったり止まります**（素直な減速だけ）。
+	/// </summary>
+	/// <remarks>
+	/// 一度だけ全開より広がってから戻ります。勢いはここで作ります。
+	/// 大きくすると隣の項目と重なるので、`menuRowOffset` と相談してください。
+	/// </remarks>
+	float menuOpenOvershoot = 1.1f;
+
+	/// <summary>
+	/// 高さも一緒に開く割合。**0なら横だけ**（シャッターのような開き方）。
+	/// </summary>
+	/// <remarks>
+	/// 1にすると縦横とも同じ比で開くので、点から膨らむ形になります。
+	/// 字は横に長いので、**横だけのほうが読み始めるのが早い**です。
+	/// </remarks>
+	float menuOpenHeightRate = 0.0f;
+
 	/// <summary>
 	/// 項目ごとの絵。空なら `menuItem` の絵（＝白い矩形）を使います。
 	/// </summary>
