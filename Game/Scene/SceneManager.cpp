@@ -1,0 +1,273 @@
+#include "SceneManager.h"
+
+#ifdef _DEBUG
+#include "Debug/ImGuiManager.h"
+#endif
+
+using namespace EwanEngine;
+using namespace MyMath;
+
+namespace {
+	/// <summary>タイトルの項目</summary>
+	enum TitleItem {
+		kTitleStart = 0,
+		kTitlePractice,
+		kTitleQuit,
+		kTitleItemCount,
+	};
+
+	/// <summary>結果の項目</summary>
+	enum ResultItem {
+		kResultRetry = 0,
+		kResultToTitle,
+		kResultItemCount,
+	};
+}
+
+void SceneManager::Initialize() {
+	// **戦場はここで1度だけ組み立てます。** やり直しのたびに作り直すと、
+	// 毎回 .glb の読み込みとGPU確保が走ります
+	world_.Initialize();
+
+	SceneLayout::Load(layout_, kLayoutPath);
+
+	banner_.Initialize();
+	prompt_.Initialize();
+	for (SceneSprite& item : menuItems_) {
+		item.Initialize();
+	}
+
+	ChangePhase(Phase::TitleAttract);
+}
+
+void SceneManager::ChangePhase(Phase next) {
+	phase_ = next;
+	phaseFrame_ = 0;
+
+	// 画面ごとの「入ったときの決めごと」はここに集めます。
+	// 各 Update に散らすと、入り直したときだけ通らない初期化が生まれます
+	switch (phase_) {
+	case Phase::TitleAttract:
+		drawsWorld_ = false;
+		menuItemCount_ = 0;
+		break;
+
+	case Phase::TitleMenu:
+		drawsWorld_ = false;
+		menu_.SetItemCount(kTitleItemCount);
+		break;
+
+	case Phase::Battle:
+		drawsWorld_ = true;
+		menuItemCount_ = 0;
+		break;
+
+	case Phase::ResultSettle:
+		// **まだ止めません。** 爆発と飛んでいる弾を見せるための間です
+		drawsWorld_ = true;
+		menuItemCount_ = 0;
+		break;
+
+	case Phase::ResultMenu:
+		drawsWorld_ = true;
+		menu_.SetItemCount(kResultItemCount);
+		break;
+	}
+}
+
+void SceneManager::StartBattle(BattleWorld::Mode mode) {
+	world_.Reset(mode, NextWaveSeed());
+	ChangePhase(Phase::Battle);
+}
+
+void SceneManager::Update() {
+	++phaseFrame_;
+
+	switch (phase_) {
+	case Phase::TitleAttract: UpdateTitleAttract(); break;
+	case Phase::TitleMenu:    UpdateTitleMenu();    break;
+	case Phase::Battle:       UpdateBattle();       break;
+	case Phase::ResultSettle: UpdateResultSettle(); break;
+	case Phase::ResultMenu:   UpdateResultMenu();   break;
+	}
+}
+
+void SceneManager::UpdateTitleAttract() {
+	banner_.Apply(layout_.titleLogo);
+	prompt_.Apply(layout_.titlePrompt);
+
+	// 入った最初のフレームは見送る。決定ボタンで戻ってきたとき、
+	// その押下をそのまま拾って一瞬でメニューが開いてしまう
+	if (phaseFrame_ > 1 && SceneMenu::IsAnyButtonPressed()) {
+		ChangePhase(Phase::TitleMenu);
+	}
+}
+
+void SceneManager::UpdateTitleMenu() {
+	banner_.Apply(layout_.titleLogo);
+	ApplyMenu(layout_.titleMenuTextures, kTitleItemCount);
+
+	const int decided = menu_.Update();
+	if (decided < 0) {
+		return;
+	}
+
+	switch (decided) {
+	case kTitleStart:    StartBattle(BattleWorld::Mode::Battle);   break;
+	case kTitlePractice: StartBattle(BattleWorld::Mode::Practice); break;
+	case kTitleQuit:     wantsQuit_ = true;                        break;
+	}
+}
+
+void SceneManager::UpdateBattle() {
+	world_.Update(true);
+
+	// 練習は決着しません（`BattleWorld` が常に None を返します）。
+	// タイトルへ戻るのは Esc / Back
+	if (world_.GetResult() != BattleWorld::Result::None) {
+		ChangePhase(Phase::ResultSettle);
+		return;
+	}
+
+	Input* input = Input::GetInstance();
+	bool wantsTitle = input->TriggerKey(DIK_ESCAPE);
+
+	XINPUT_STATE current{};
+	XINPUT_STATE previous{};
+	if (input->GetJoystickState(0, current) && input->GetJoystickStatePrevious(0, previous)) {
+		const bool now = (current.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+		const bool before = (previous.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+		wantsTitle = wantsTitle || (now && !before);
+	}
+	if (wantsTitle) {
+		ChangePhase(Phase::TitleAttract);
+	}
+}
+
+void SceneManager::UpdateResultSettle() {
+	// **入力だけ止めて、戦場は動かし続けます。** 爆発も飛んでいる弾も進みます
+	world_.Update(false);
+
+	const bool isClear = (world_.GetResult() == BattleWorld::Result::Clear);
+	banner_.Apply(isClear ? layout_.resultClear : layout_.resultFailed);
+
+	if (phaseFrame_ >= layout_.resultSettleFrames) {
+		ChangePhase(Phase::ResultMenu);
+	}
+}
+
+void SceneManager::UpdateResultMenu() {
+	// **ここから戦場を止めます。** Update を呼ばず、描くだけにします
+	const bool isClear = (world_.GetResult() == BattleWorld::Result::Clear);
+	banner_.Apply(isClear ? layout_.resultClear : layout_.resultFailed);
+	ApplyMenu(layout_.resultMenuTextures, kResultItemCount);
+
+	const int decided = menu_.Update();
+	if (decided < 0) {
+		return;
+	}
+
+	switch (decided) {
+	case kResultRetry:
+		// 種を進めるので、同じ配置の繰り返しにはなりません
+		StartBattle(BattleWorld::Mode::Battle);
+		break;
+	case kResultToTitle:
+		ChangePhase(Phase::TitleAttract);
+		break;
+	}
+}
+
+void SceneManager::ApplyMenu(const std::string* textures, int count) {
+	menuItemCount_ = (count < static_cast<int>(menuItems_.size()))
+		? count
+		: static_cast<int>(menuItems_.size());
+
+	for (int i = 0; i < menuItemCount_; ++i) {
+		SceneRect rect = layout_.menuItem;
+		rect.position.x += i * layout_.menuRowOffset.x;
+		rect.position.y += i * layout_.menuRowOffset.y;
+
+		// 項目ごとの絵。空なら menuItem の絵（＝白い矩形）のまま
+		if (!textures[i].empty()) {
+			rect.texture = textures[i];
+		}
+
+		// 絵を項目ごとに分けるまでは、色だけが「どれを選んでいるか」の手がかりです
+		rect.color = menu_.IsSelected(i) ? layout_.menuSelectedColor : layout_.menuNormalColor;
+
+		menuItems_[static_cast<size_t>(i)].Apply(rect);
+	}
+}
+
+void SceneManager::Draw() {
+	// 戦場を先に。UIはその上へ重ねます
+	if (drawsWorld_) {
+		world_.Draw();
+	}
+
+	Sprite::PreDraw();
+
+	switch (phase_) {
+	case Phase::TitleAttract:
+		banner_.Draw();
+		prompt_.Draw();
+		break;
+
+	case Phase::TitleMenu:
+	case Phase::ResultSettle:
+	case Phase::ResultMenu:
+		banner_.Draw();
+		break;
+
+	case Phase::Battle:
+		break;
+	}
+
+	for (int i = 0; i < menuItemCount_; ++i) {
+		menuItems_[static_cast<size_t>(i)].Draw();
+	}
+
+	Sprite::PostDraw();
+}
+
+void SceneManager::DrawImGui() {
+#ifdef _DEBUG
+	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+	const char* phaseName = "?";
+	switch (phase_) {
+	case Phase::TitleAttract: phaseName = "Title (attract)"; break;
+	case Phase::TitleMenu:    phaseName = "Title (menu)";    break;
+	case Phase::Battle:       phaseName = "Battle";          break;
+	case Phase::ResultSettle: phaseName = "Result (settle)"; break;
+	case Phase::ResultMenu:   phaseName = "Result (menu)";   break;
+	}
+
+	ImGui::Begin("Scene");
+	ImGui::Text("Phase : %s  (%d F)", phaseName, phaseFrame_);
+	ImGui::Text("Cursor: %d / %d", menu_.GetCursor(), menu_.GetItemCount());
+
+	// 画面を作っている途中に、毎回タイトルから辿るのは手間なので飛べるようにする
+	ImGui::SeparatorText("Jump");
+	if (ImGui::Button("Title")) { ChangePhase(Phase::TitleAttract); }
+	ImGui::SameLine();
+	if (ImGui::Button("Battle")) { StartBattle(BattleWorld::Mode::Battle); }
+	ImGui::SameLine();
+	if (ImGui::Button("Practice")) { StartBattle(BattleWorld::Mode::Practice); }
+
+	if (ImGui::CollapsingHeader("Scene Layout")) {
+		if (ImGui::Button("Save Layout")) { SceneLayout::Save(layout_, kLayoutPath); }
+		ImGui::SameLine();
+		if (ImGui::Button("Reload Layout")) { SceneLayout::Load(layout_, kLayoutPath); }
+		ImGui::SameLine();
+		if (ImGui::Button("Reset Layout")) { layout_ = SceneLayout{}; }
+		ImGui::TextDisabled("%s", kLayoutPath);
+
+		layout_.DrawImGui();
+	}
+	ImGui::End();
+
+	// 戦場のデバッグ表示は今までどおり
+	world_.DrawImGui();
+#endif
+}

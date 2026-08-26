@@ -67,7 +67,18 @@ public:
 	/// 特別扱いを持ち込まずに済みます。
 	/// </remarks>
 	void SetPaused(bool paused);
-	bool IsPaused() const { return isPaused_; }
+
+	/// <summary>
+	/// シーンの都合で思考を止めます（決着の後など）。
+	/// </summary>
+	/// <remarks>
+	/// **デバッグの停止（`SetPaused`）とは別に持ちます。** 1つの旗を共有すると、
+	/// シーン側が毎フレーム書き込んでデバッグのボタンが効かなくなります。
+	/// どちらか一方でも立っていれば止まります。
+	/// </remarks>
+	void SetSuspended(bool suspended) { isSuspended_ = suspended; }
+
+	bool IsPaused() const { return isPaused_ || isSuspended_; }
 
 	int GetUsedTokens(AttackType type) const;
 
@@ -97,4 +108,7 @@ private:
 	Parameters parameters_;
 	std::vector<Holder> holders_;
 	bool isPaused_ = false;
+
+	/// <summary>シーンによる停止。デバッグの停止とは別勘定</summary>
+	bool isSuspended_ = false;
 };

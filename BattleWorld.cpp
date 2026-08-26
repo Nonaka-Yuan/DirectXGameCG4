@@ -1,4 +1,4 @@
-#include "GameScene.h"
+#include "BattleWorld.h"
 #include "Skydome.h"
 #include "Ground.h"
 #include <EwanEngine/3D/AxisIndicator.h>
@@ -18,13 +18,13 @@ namespace {
 	constexpr float kEnvironmentCoefficient = 0.15f;
 }
 
-GameScene::GameScene() {
+BattleWorld::BattleWorld() {
 }
 
-GameScene::~GameScene() {
+BattleWorld::~BattleWorld() {
 }
 
-void GameScene::Initialize() {
+void BattleWorld::Initialize() {
 	debugCamera_.Initialize();
 	camera_.Initialize();
 	camera_.translation_.y = 10.0f;
@@ -92,9 +92,9 @@ void GameScene::Initialize() {
 
 	aiDirector_.Initialize();
 
-	// 起動直後は敵を止めておく。自機の挙動を落ち着いて確認できるようにするため。
-	// 戦闘を確かめたくなったら Battle Debug の "Resume Enemy AI" を押す
-	aiDirector_.SetPaused(true);
+	// **ここでは止めません。** 戦闘に入るのは `Reset()` を通ったときで、
+	// あちらが `aiDirector_.Initialize()` を呼んで停止も解除します。
+	// 落ち着いて自機を確かめたいときは Battle Debug の "Stop Enemy AI" を押してください
 
 	// 被弾の火花と銃口フラッシュ。弾も格闘も Character::ApplyHit に合流するので、
 	// 全機に同じものを差しておけば攻撃の種類を問わず出る
@@ -177,7 +177,7 @@ void GameScene::Initialize() {
 	DirectXCommon::GetInstance()->WaitForGPU();
 }
 
-void GameScene::UpdateWave() {
+void BattleWorld::UpdateWave() {
 	// ウェーブへ渡す状況。入れ物は使い回して、中身だけ詰め直す
 	waveSituation_.aliveEnemies = enemies_.GetAliveCount();
 	waveSituation_.isPlayerAlive = !player_->IsDefeated();
@@ -219,9 +219,76 @@ void GameScene::UpdateWave() {
 	if (changed) {
 		RefreshTargets();
 	}
+
+	UpdateResult();
 }
 
-void GameScene::RefreshTargets() {
+void BattleWorld::UpdateResult() {
+	if (mode_ == Mode::Practice) {
+		// 練習は終わりません。撃破されても自動で復帰し、ウェーブは頭から回り直します
+		if (player_->IsDefeated()) {
+			if (practiceReviveFrames_ <= 0) {
+				// すぐ立たせると爆発の途中で復帰します。見えるぶんだけ待つ
+				practiceReviveFrames_ = kPracticeReviveFrames;
+			} else if (--practiceReviveFrames_ <= 0) {
+				player_->Revive(kPlayerSpawn);
+				RefreshTargets();
+			}
+		} else {
+			practiceReviveFrames_ = 0;
+		}
+
+		// 全部倒し切ったら表の頭へ戻す。**種を進めるので配置は毎回変わります**
+		if (waves_.GetPhase() == WaveDirector::Phase::AllClear) {
+			waves_.Initialize(++practiceLoopSeed_);
+			enemies_.DespawnAll();
+			appliedTokenWave_ = -1;
+			RefreshTargets();
+		}
+		return;
+	}
+
+	// 勝敗のルールは `WaveDirector` が持っています。ここでは読むだけです
+	// （2箇所に書くと、片方だけ直して食い違います）
+	switch (waves_.GetPhase()) {
+	case WaveDirector::Phase::AllClear: result_ = Result::Clear;  break;
+	case WaveDirector::Phase::Failed:   result_ = Result::Failed; break;
+	default: break;
+	}
+}
+
+void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
+	mode_ = mode;
+	result_ = Result::None;
+	practiceReviveFrames_ = 0;
+	practiceLoopSeed_ = waveSeed;
+
+	// 場に出ている敵を全部しまう。中で弾の誘導先からも外れます
+	enemies_.DespawnAll();
+	bullets_.Clear();
+
+	waves_.Initialize(waveSeed);
+
+	// ウェーブごとの攻撃権を、次のフレームで必ず流し込ませる
+	appliedTokenWave_ = -1;
+	aiDirector_.Initialize();
+	aiDirector_.SetSuspended(false);
+
+	// 自機。HP・ダウン値・弾数・出しかけの技まで全部戻ります
+	player_->Revive(kPlayerSpawn);
+	playerController_.SetEnabled(true);
+
+	// 生ポインタを配り直す。敵を全部しまった後なので必須
+	RefreshTargets();
+
+	// HUDのHPは目標値へ寄せる補間を持っています。戻さないと、
+	// やり直した直後に前回の残量から回復していくアニメーションが出ます
+	battleHud_.ResetCounters();
+
+	fieldProximity_ = 0.0f;
+}
+
+void BattleWorld::RefreshTargets() {
 	const std::vector<Character*>& active = enemies_.GetActive();
 
 	// ロックオンは「生きている敵」だけを候補にする
@@ -245,7 +312,7 @@ void GameScene::RefreshTargets() {
 	bullets_.SetTargets(hittables_);
 }
 
-void GameScene::ResolveBodyCollisions() {
+void BattleWorld::ResolveBodyCollisions() {
 	if (!isBodyCollisionEnabled_) {
 		return;
 	}
@@ -280,7 +347,7 @@ void GameScene::ResolveBodyCollisions() {
 	}
 }
 
-void GameScene::ApplyFieldBounds() {
+void BattleWorld::ApplyFieldBounds() {
 	fieldProximity_ = 0.0f;
 
 	if (!isFieldBoundsEnabled_) {
@@ -317,7 +384,7 @@ void GameScene::ApplyFieldBounds() {
 	}
 }
 
-void GameScene::ApplyLockOnToPlayer() {
+void BattleWorld::ApplyLockOnToPlayer() {
 	if (lockOn_.HasTarget()) {
 		// 前後左右をロック対象基準にする（EXVSの相対移動）。
 		// 機体の向きは進行方向で決まる。対象の方向はステップの向き直りにだけ使う
@@ -334,7 +401,13 @@ void GameScene::ApplyLockOnToPlayer() {
 	player_->SetAimTarget(lockOn_.GetTarget(), lockOn_.IsRedLock());
 }
 
-void GameScene::Update() {
+void BattleWorld::Update(bool acceptsInput) {
+	// 入力を止めるのは「決着の直後に爆発を見せる」ための状態です。
+	// **弾も爆発もパーティクルも動き続けます** — 止めるのは操作と思考だけ。
+	// 自機は空の入力を渡すのではなくコントローラ側で伏せます（技の硬直は進んでほしいため）
+	playerController_.SetEnabled(acceptsInput);
+	aiDirector_.SetSuspended(!acceptsInput);
+
 
 	// 積み荷を空にするのはフレームの先頭。こうしておくと Update / Draw の
 	// どちらから DrawGauge を呼んでも同じフレームでまとめて描かれる
@@ -342,6 +415,164 @@ void GameScene::Update() {
 
 	Audio::GetInstance()->Update();
 
+
+	// ロック対象の選定・切り替え（前フレームのカメラで画面中心からの角度を測る）
+	lockOn_.Update(playerController_.GetCommand(), camera_);
+
+	// 移動基準と機体の向きにロック状況を反映する
+	ApplyLockOnToPlayer();
+
+	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
+	player_->Update(camera_);
+
+	// ウェーブを進めて、出撃と撃破後の片付けをする。
+	// **敵を動かす前に呼びます。** 湧いた敵をそのフレームのうちに動かさないと、
+	// 1フレームだけ棒立ちの姿が出ます。
+	// 決着がついた後は進めません（次のウェーブが湧いてきます）
+	if (result_ == Result::None) {
+		UpdateWave();
+	}
+
+	// 期限切れの攻撃権を回収してから、敵に状況を配る
+	aiDirector_.Update();
+	enemies_.UpdateAI(player_.get(), lockOn_.GetParameters().redLockDistance);
+
+	// 敵の更新
+	enemies_.Update(camera_);
+
+	// 重なりを押し離すのは全機が動いた後。カメラより前でないと、
+	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
+	ResolveBodyCollisions();
+
+	// フィールドの外へ出た機体を戻すのは押し合いの**後**。
+	// 逆にすると、壁際で重なった2機を押し離す処理が最後に効いて外へ突き飛ばします
+	ApplyFieldBounds();
+
+	// 噴射のパーティクルを進める。機体が噴射の指示を出した後に回す。
+	// 中でコンピュートシェーダを積むが、コマンドリストはフレームをまたいで
+	// 開いたままなので Update から呼んで問題ない
+	if (playerThruster_) {
+		playerThruster_->Update();
+	}
+	enemies_.UpdateThrusters();
+
+	// 火花は当たったフレームに積まれるので、弾と機体を動かした後に進める
+	sparks_.Update();
+	// 爆発は時間差で出るものを持つので、撃破されたフレームの後も進め続ける必要がある
+	explosions_.Update();
+
+	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
+	bullets_.Update();
+
+	// 撃破された敵をロック候補から外す。
+	//
+	// 「弾が当たったフレームだけ」で見ていたときは、**格闘で倒した相手が候補に残り続けました**
+	// （格闘の判定は ActionSystem が自分で解決するので、弾のヒット数には出てこない）。
+	// 倒した手段を数えるのをやめて、候補に撃破済みが混ざっていないかだけを見ます。
+	// 相手は最大でも数体なので、毎フレーム覗いても安く済みます
+	bool hasDefeatedCandidate = false;
+	for (const Character* candidate : lockOn_.GetCandidates()) {
+		if (candidate && candidate->IsDefeated()) {
+			hasDefeatedCandidate = true;
+			break;
+		}
+	}
+	if (hasDefeatedCandidate) {
+		RefreshTargets();
+	}
+
+	// カメラの更新
+	if (isDebugCameraActive_) {
+		debugCamera_.Update();
+		camera_.matView = debugCamera_.GetViewMatrix();
+		camera_.matProjection = debugCamera_.GetProjectionMatrix();
+		camera_.TransferMatrix();
+	} else {
+		followCamera_.SetLockTarget(lockOn_.GetTarget());
+		followCamera_.Update(playerController_.GetCommand());
+	}
+
+	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）。
+	// ゲージも数字もこの中で積まれる。UIを足すときは BattleHud 側に書くこと
+	// 操作説明をどちらの絵で出すか。**HUDには入力を読ませません**（UIが機体の操作系に
+	// 紐づいてしまうため）。最後に触ったデバイスをここで流し込むだけにします
+	battleHud_.SetUsesGamepad(playerController_.GetLastDevice() == InputDevice::Gamepad);
+
+	battleHud_.Update(camera_, lockOn_, player_.get());
+
+	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
+
+	// スカイドームの更新
+	skyDome_->Update();
+
+	ground_->Update();
+
+	// リングは判定の後で。ApplyFieldBounds が詰めた proximity をそのまま濃さにする
+	fieldLimitRing_.Update(fieldBounds_, fieldProximity_);
+
+}
+
+void BattleWorld::Draw() {
+
+	PrimitiveDrawer::GetInstance()->Reset();
+
+	// 3Dモデル描画前処理
+	Model::PreDraw();
+
+	skybox_->Draw(camera_);
+	/*skyDome_->Draw(camera_);*/
+
+	// 自機描画
+	player_->Draw(camera_);
+
+	// 敵描画
+	enemies_.Draw(camera_);
+
+	// 弾
+	bullets_.Draw(camera_);
+
+	// 地面描画
+	ground_->Draw(camera_);
+
+
+	// 3Dモデル描画後処理
+	Model::PostDraw();
+
+	// フィールド制限のリング。地面の上に加算で乗せるので、地面を描いた後・
+	// 他の加算エフェクトより前に置く。
+	// Object3d は深度を書く（ビームの筒のパイプラインと違う）ので、後ろに回すと
+	// リングの帯の上に来たエフェクトが欠けます
+	fieldLimitRing_.Draw(camera_);
+
+	// 加算合成のものは不透明を描いた後にまとめて。深度テストはONなので機体に隠れ、
+	// 深度は書かないので互いを消さない
+	if (playerThruster_) {
+		playerThruster_->Draw(camera_);
+	}
+	enemies_.DrawThrusters(camera_);
+	bullets_.DrawBeams(camera_);
+	sparks_.Draw(camera_);
+	explosions_.Draw(camera_);
+
+	Sprite::PreDraw();
+	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。
+	// ゲージの中身は ShapeDrawer 側にあるので、枠を先に敷かないと中身が隠れる
+	battleHud_.DrawConsoles();
+	ShapeDrawer::GetInstance()->ExecuteDraw();
+	battleHud_.Draw();
+	Sprite::PostDraw();
+
+#ifdef _DEBUG
+	PrimitiveDrawer::GetInstance()->ExecuteDraw();
+#endif
+
+	Model::PreDraw();
+	/*AxisIndicator::GetInstance()->Draw();*/
+	Model::PostDraw();
+
+}
+
+void BattleWorld::DrawImGui() {
 #ifdef _DEBUG
 
 	if (input_->TriggerKey(DIK_F1)) {
@@ -560,152 +791,4 @@ void GameScene::Update() {
 	//ImGui::End();
 
 #endif
-
-	// ロック対象の選定・切り替え（前フレームのカメラで画面中心からの角度を測る）
-	lockOn_.Update(playerController_.GetCommand(), camera_);
-
-	// 移動基準と機体の向きにロック状況を反映する
-	ApplyLockOnToPlayer();
-
-	// 自機の更新（内部でコントローラ→Locomotionの順に処理される）
-	player_->Update(camera_);
-
-	// ウェーブを進めて、出撃と撃破後の片付けをする。
-	// **敵を動かす前に呼びます。** 湧いた敵をそのフレームのうちに動かさないと、
-	// 1フレームだけ棒立ちの姿が出ます
-	UpdateWave();
-
-	// 期限切れの攻撃権を回収してから、敵に状況を配る
-	aiDirector_.Update();
-	enemies_.UpdateAI(player_.get(), lockOn_.GetParameters().redLockDistance);
-
-	// 敵の更新
-	enemies_.Update(camera_);
-
-	// 重なりを押し離すのは全機が動いた後。カメラより前でないと、
-	// 重なったままの座標で組んだ暴れた向きが1フレーム画面に出る
-	ResolveBodyCollisions();
-
-	// フィールドの外へ出た機体を戻すのは押し合いの**後**。
-	// 逆にすると、壁際で重なった2機を押し離す処理が最後に効いて外へ突き飛ばします
-	ApplyFieldBounds();
-
-	// 噴射のパーティクルを進める。機体が噴射の指示を出した後に回す。
-	// 中でコンピュートシェーダを積むが、コマンドリストはフレームをまたいで
-	// 開いたままなので Update から呼んで問題ない
-	if (playerThruster_) {
-		playerThruster_->Update();
-	}
-	enemies_.UpdateThrusters();
-
-	// 火花は当たったフレームに積まれるので、弾と機体を動かした後に進める
-	sparks_.Update();
-	// 爆発は時間差で出るものを持つので、撃破されたフレームの後も進め続ける必要がある
-	explosions_.Update();
-
-	// 弾は撃った機体より後に動かす（発射フレームの弾がその場に1フレーム留まらないように）
-	bullets_.Update();
-
-	// 撃破された敵をロック候補から外す。
-	//
-	// 「弾が当たったフレームだけ」で見ていたときは、**格闘で倒した相手が候補に残り続けました**
-	// （格闘の判定は ActionSystem が自分で解決するので、弾のヒット数には出てこない）。
-	// 倒した手段を数えるのをやめて、候補に撃破済みが混ざっていないかだけを見ます。
-	// 相手は最大でも数体なので、毎フレーム覗いても安く済みます
-	bool hasDefeatedCandidate = false;
-	for (const Character* candidate : lockOn_.GetCandidates()) {
-		if (candidate && candidate->IsDefeated()) {
-			hasDefeatedCandidate = true;
-			break;
-		}
-	}
-	if (hasDefeatedCandidate) {
-		RefreshTargets();
-	}
-
-	// カメラの更新
-	if (isDebugCameraActive_) {
-		debugCamera_.Update();
-		camera_.matView = debugCamera_.GetViewMatrix();
-		camera_.matProjection = debugCamera_.GetProjectionMatrix();
-		camera_.TransferMatrix();
-	} else {
-		followCamera_.SetLockTarget(lockOn_.GetTarget());
-		followCamera_.Update(playerController_.GetCommand());
-	}
-
-	// HUDはカメラ確定後に更新する（スクリーン座標がずれるため）。
-	// ゲージも数字もこの中で積まれる。UIを足すときは BattleHud 側に書くこと
-	battleHud_.Update(camera_, lockOn_, player_.get());
-
-	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
-
-	// スカイドームの更新
-	skyDome_->Update();
-
-	ground_->Update();
-
-	// リングは判定の後で。ApplyFieldBounds が詰めた proximity をそのまま濃さにする
-	fieldLimitRing_.Update(fieldBounds_, fieldProximity_);
-
-}
-
-void GameScene::Draw() {
-
-	PrimitiveDrawer::GetInstance()->Reset();
-
-	// 3Dモデル描画前処理
-	Model::PreDraw();
-
-	skybox_->Draw(camera_);
-	/*skyDome_->Draw(camera_);*/
-
-	// 自機描画
-	player_->Draw(camera_);
-
-	// 敵描画
-	enemies_.Draw(camera_);
-
-	// 弾
-	bullets_.Draw(camera_);
-
-	// 地面描画
-	ground_->Draw(camera_);
-
-
-	// 3Dモデル描画後処理
-	Model::PostDraw();
-
-	// フィールド制限のリング。地面の上に加算で乗せるので、地面を描いた後・
-	// 他の加算エフェクトより前に置く。
-	// Object3d は深度を書く（ビームの筒のパイプラインと違う）ので、後ろに回すと
-	// リングの帯の上に来たエフェクトが欠けます
-	fieldLimitRing_.Draw(camera_);
-
-	// 加算合成のものは不透明を描いた後にまとめて。深度テストはONなので機体に隠れ、
-	// 深度は書かないので互いを消さない
-	if (playerThruster_) {
-		playerThruster_->Draw(camera_);
-	}
-	enemies_.DrawThrusters(camera_);
-	bullets_.DrawBeams(camera_);
-	sparks_.Draw(camera_);
-	explosions_.Draw(camera_);
-
-	Sprite::PreDraw();
-	// HUDは3段。枠の絵 → ゲージの中身 → ロックオン枠と数字。
-	// ゲージの中身は ShapeDrawer 側にあるので、枠を先に敷かないと中身が隠れる
-	battleHud_.DrawConsoles();
-	ShapeDrawer::GetInstance()->ExecuteDraw();
-	battleHud_.Draw();
-	Sprite::PostDraw();
-
-#ifdef _DEBUG
-	PrimitiveDrawer::GetInstance()->ExecuteDraw();
-#endif
-
-	Model::PreDraw();
-	/*AxisIndicator::GetInstance()->Draw();*/
-	Model::PostDraw();
-
 }

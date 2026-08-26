@@ -1,7 +1,7 @@
 #include "EwanEngine\EwanEngine.h"
 #include <format>
 #include <numbers>
-#include "GameScene.h"
+#include "Game/Scene/SceneManager.h"
 #include <GlobalVariables.h>
 
 using namespace EwanEngine;
@@ -32,8 +32,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// ===============================
 	// 2. ゲームシーンの生成と初期化
 	// ===============================
-	GameScene* gameScene = new GameScene();
-	gameScene->Initialize();
+	// シーンの流れ（タイトル → 戦闘 → 結果）。戦場はこの中で1度だけ組み立てられ、
+	// アプリが終わるまで生き続けます（やり直しは Reset で、作り直しません）
+	SceneManager* sceneManager = new SceneManager();
+	sceneManager->Initialize();
 
 	dxCommon->WaitForGPU();
 
@@ -65,7 +67,16 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		/*GlobalVariables::GetInstance()->Update();*/
 
-		gameScene->Update();
+		// デバッグ表示を先に。パネルで動かした値がそのフレームの更新へ効きます
+		// （以前 GameScene::Update の先頭で ImGui を積んでいたのと同じ順番）
+		sceneManager->DrawImGui();
+
+		sceneManager->Update();
+
+		// タイトルで「やめる」を選んだら抜ける
+		if (sceneManager->WantsQuit()) {
+			break;
+		}
 
 #ifdef _DEBUG
 
@@ -94,7 +105,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// -------------------------------------------------
 		dxCommon->PreDrawToOffscreen();
 
-		gameScene->Draw();
+		sceneManager->Draw();
 
 		dxCommon->PostDrawToOffscreen();
 
@@ -109,14 +120,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// -------------------------------------------------
 		dxCommon->PreDraw();
 
-		gameScene->Draw();
+		sceneManager->Draw();
 
 		dxCommon->PostDraw();
 #endif
 	}
 
 	dxCommon->WaitForGPU();
-	delete gameScene;
+	delete sceneManager;
 
 	EwanEngine::Finalize();
 

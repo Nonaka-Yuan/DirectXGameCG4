@@ -180,6 +180,19 @@ void BattleHud::Initialize() {
 	weaponConsoleHandle_ = textures->Load(directory + "Weapon_Console.png");
 	numbersHandle_ = textures->Load(directory + "numbers.png");
 
+	// 操作説明。右上のまとまりは1枚絵、武装の行は64x64のボタン1つずつ。
+	// **並びは kAllActionInputs（Shot → Sub → …）と対応させること。**
+	// 武装を増やしたらここに足さないと、その行だけアイコンが出ません
+	guideXboxHandle_ = textures->Load(directory + "controlGuide_xbox.png");
+	guideKeyboardHandle_ = textures->Load(directory + "controlGuide_keyboard.png");
+
+	promptXboxHandles_[0] = textures->Load(directory + "xbox_button_color_x.png"); // メイン射撃
+	promptXboxHandles_[1] = textures->Load(directory + "xbox_rb.png");             // サブ射撃
+	promptKeyboardHandles_[0] = textures->Load(directory + "keyboard_j.png");      // メイン射撃
+	// **絵とキーの割り当ては `PlayerController::ReadKeyboard` と揃えてあります。**
+	// 片方だけ変えると画面が嘘をつくので、必ず両方直してください
+	promptKeyboardHandles_[1] = textures->Load(directory + "keyboard_i.png");      // サブ射撃
+
 	// 位置を詰めた結果が残っていれば読む。無ければコードの既定値のまま
 	HudLayout::Load(layout_, kLayoutPath);
 
@@ -194,6 +207,17 @@ void BattleHud::Initialize() {
 	for (auto& console : weaponConsoles_) {
 		console = Sprite::Create(weaponConsoleHandle_, { 0.0f, 0.0f });
 		console->SetAnchorPoint({ 0.0f, 0.0f });
+	}
+
+	// 操作説明。右上は絵を差し替えるだけなので1枚で足りる
+	controlGuide_ = Sprite::Create(guideKeyboardHandle_, { 0.0f, 0.0f });
+	controlGuide_->SetAnchorPoint({ 0.0f, 0.0f });
+
+	// 武装のボタンは行ごとに1枚。枠と同じで、1枚を使い回して位置を変えながら
+	// 2回描くと、両方が最後に設定した位置へ出ます
+	for (auto& prompt : weaponPrompts_) {
+		prompt = Sprite::Create(promptKeyboardHandles_[0], { 0.0f, 0.0f });
+		prompt->SetAnchorPoint({ 0.0f, 0.0f });
 	}
 
 	for (int i = 0; i < kMaxMarkers; ++i) {
@@ -231,9 +255,10 @@ void BattleHud::Update(const Camera& camera, const LockOnSystem& lockOn, const C
 		UpdateMinimap(camera, lockOn, *player);
 	}
 
-	// 武装の枠は、弾数の行が何本あるか分かってからでないと置けない。
-	// **UpdatePlayerAmmo の後に呼んでください**
+	// 武装の枠と、その行に添えるボタン。どちらも弾数の行が何本あるか分かってからでないと
+	// 置けません。**UpdatePlayerAmmo の後に呼んでください**
 	UpdateWeaponConsoles();
+	UpdateControlGuide();
 
 	const Character* target = lockOn.GetTarget();
 	bool isRedLock = lockOn.IsRedLock();
@@ -473,6 +498,31 @@ void BattleHud::UpdateWeaponConsoles() {
 	}
 }
 
+void BattleHud::ResetCounters() {
+	// 「未設定」に戻すだけ。次のフレームで実際のHPから起こし直されます
+	hasPlayerHpCount_ = false;
+	playerHpCount_ = 0.0f;
+	enemyHpCounts_.fill(EnemyHpCount{});
+}
+
+void BattleHud::UpdateControlGuide() {
+	if (!layout_.showControlGuide) {
+		return;
+	}
+
+	// 右上のまとまり。位置と大きさは両デバイス共通で、絵だけ差し替える
+	ApplyRect(controlGuide_.get(), layout_.controlGuide);
+
+	// 武装の行のボタン。**ずれの元は弾数と同じ ammoRowOffset。**
+	// ここで独自の行間を持つと、段の間隔を変えたときにアイコンだけ取り残されます
+	for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+		HudRect rect = layout_.weaponPrompt;
+		rect.position.x += i * layout_.ammoRowOffset.x;
+		rect.position.y += i * layout_.ammoRowOffset.y;
+		ApplyRect(weaponPrompts_[static_cast<size_t>(i)].get(), rect);
+	}
+}
+
 void BattleHud::UpdateEnemyHp(const Character& enemy, const Vector2& markerCenter, float markerSize, bool isTarget) {
 	HudText style;
 	style.height = layout_.enemyHpHeight * (isTarget ? 1.0f : layout_.enemyHpSubScale);
@@ -648,6 +698,20 @@ void BattleHud::Draw() {
 	minimapSelf_->Draw(whiteHandle_);
 	for (int i = 0; i < digitSpriteCount_; ++i) {
 		digitSprites_[i]->Draw(numbersHandle_);
+	}
+
+	// 操作説明。**位置は共通で、絵だけ差し替えます**
+	if (layout_.showControlGuide) {
+		controlGuide_->Draw(useGamepadGuide_ ? guideXboxHandle_ : guideKeyboardHandle_);
+
+		const auto& promptHandles = useGamepadGuide_ ? promptXboxHandles_ : promptKeyboardHandles_;
+		for (int i = 0; i < ammoRowCount_ && i < kMaxAmmoRows; ++i) {
+			// 絵を用意していない行は飛ばす。武装を増やしたときに落とさないため
+			if (static_cast<size_t>(i) >= promptHandles.size()) {
+				break;
+			}
+			weaponPrompts_[static_cast<size_t>(i)]->Draw(promptHandles[static_cast<size_t>(i)]);
+		}
 	}
 }
 

@@ -146,6 +146,10 @@ bool HudLayout::Load(HudLayout& out, const std::string& filePath) {
 	ReadVector2(root, "ammoRowOffset", out.ammoRowOffset);
 	ReadInt(root, "ammoDigits", out.ammoDigits);
 
+	ReadRect(root, "controlGuide", out.controlGuide);
+	ReadRect(root, "weaponPrompt", out.weaponPrompt);
+	ReadBool(root, "showControlGuide", out.showControlGuide);
+
 	ReadFloat(root, "hpCountRate", out.hpCountRate);
 	ReadFloat(root, "hpCountMinSpeed", out.hpCountMinSpeed);
 
@@ -209,6 +213,10 @@ bool HudLayout::Save(const HudLayout& layout, const std::string& filePath) {
 	root["ammoBar"] = WriteBar(layout.ammoBar);
 	root["ammoRowOffset"] = WriteVector2(layout.ammoRowOffset);
 	root["ammoDigits"] = layout.ammoDigits;
+
+	root["controlGuide"] = WriteRect(layout.controlGuide);
+	root["weaponPrompt"] = WriteRect(layout.weaponPrompt);
+	root["showControlGuide"] = layout.showControlGuide;
 
 	root["hpCountRate"] = layout.hpCountRate;
 	root["hpCountMinSpeed"] = layout.hpCountMinSpeed;
@@ -353,6 +361,25 @@ void HudLayout::DrawImGui() {
 		editBar("Reload Bar (first row)", ammoBar);
 		ImGui::DragFloat2("Row Offset", &ammoRowOffset.x, 0.5f);
 		ImGui::DragInt("Digits", &ammoDigits, 0.1f, 1, 4);
+		ImGui::TreePop();
+	}
+
+	if (ImGui::TreeNode("Control Guide")) {
+		ImGui::Checkbox("Show", &showControlGuide);
+		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+		ImGui::TextDisabled("Xbox / keyboard share these rects (only the image swaps)");
+
+		editRect("Top-right Guide", controlGuide);
+
+		ImGui::SeparatorText("Weapon Prompt (first row)");
+		ImGui::TextDisabled("Later rows follow \"Row Offset\" above");
+		ImGui::DragFloat2("Position", &weaponPrompt.position.x, 1.0f);
+		ImGui::DragFloat2("Size", &weaponPrompt.size.x, 1.0f, 1.0f, 4000.0f);
+		if (ImGui::Button("Make Square")) {
+			// 素材は64x64。縦横を揃えないと歪みます
+			weaponPrompt.size.y = weaponPrompt.size.x;
+		}
+
 		ImGui::TreePop();
 	}
 

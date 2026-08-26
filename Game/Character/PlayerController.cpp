@@ -14,8 +14,22 @@ void PlayerController::Update() {
 	// 前フレームの内容は毎回破棄する（押しっぱなしフラグも作り直す）
 	command_ = InputCommand{};
 
+	// どちらのデバイスが動いたかを、取り込みの前後の差で見る。
+	// **入力の作り方は変えていません**（今までどおり両方を同じ InputCommand へ合流させます）。
+	// 覚えるのは操作説明の絵を選ぶためだけです
 	ReadKeyboard();
+	const bool keyboardMoved = HasAnyInput(command_);
+
 	ReadGamePad();
+	const bool padMoved = HasAnyInput(command_) && !keyboardMoved;
+
+	// 両方に触っていないフレームは前の値を保つ。手を止めるたびに絵が替わると
+	// ただのちらつきになります。同じフレームに両方来たらキーボードを優先します
+	if (padMoved) {
+		lastDevice_ = InputDevice::Gamepad;
+	} else if (keyboardMoved) {
+		lastDevice_ = InputDevice::Keyboard;
+	}
 
 	// 移動入力の長さを1に丸める（斜め入力で速くならないように）
 	float length = std::sqrt(command_.move.x * command_.move.x + command_.move.y * command_.move.y);
@@ -28,6 +42,26 @@ void PlayerController::Update() {
 
 	UpdateStepDetection();
 	UpdateJumpDetection();
+
+	// 決着の後などで入力を止める。**デバイスを覚えるところより後で捨てます。**
+	// 先に捨てると、操作説明の絵が「止めた瞬間の1回」で切り替わらなくなります。
+	//
+	// ダブルタップの検出も回してから捨てているので、止めた状態から再開したときに
+	// 溜まった押下が暴発しません（次のフレームは前フレーム＝空から数え直す）
+	if (!isEnabled_) {
+		command_ = InputCommand{};
+	}
+}
+
+bool PlayerController::HasAnyInput(const InputCommand& command) {
+	// 移動はデッドゾーンを通す前の生の値。スティックをわずかに倒しただけでも
+	// 「パッドを触っている」と見なしたいので、しきい値を置きません
+	if (command.move.x != 0.0f || command.move.y != 0.0f) { return true; }
+	if (command.look.x != 0.0f || command.look.y != 0.0f) { return true; }
+
+	// トリガーは押しっぱなしから作られるので、押しっぱなしだけ見れば足ります
+	return command.jump || command.shot || command.melee || command.sub
+		|| command.special || command.step;
 }
 
 void PlayerController::ReadKeyboard() {
@@ -43,17 +77,20 @@ void PlayerController::ReadKeyboard() {
 	if (input_->PushKey(DIK_UP)) { command_.look.y += 1.0f; }
 	if (input_->PushKey(DIK_DOWN)) { command_.look.y -= 1.0f; }
 
+	// J / K / I が射撃・格闘・サブ。**HUDの操作説明の絵と揃えてあります**
+	// （`resources/BattleHud/keyboard_*.png`）。片方だけ変えると画面が嘘をつきます。
+	// サブと特殊はもともと L / I でしたが、絵に合わせて入れ替えました
 	command_.jump |= input_->PushKey(DIK_SPACE);
 	command_.shot |= input_->PushKey(DIK_J);
 	command_.melee |= input_->PushKey(DIK_K);
-	command_.sub |= input_->PushKey(DIK_L);
-	command_.special |= input_->PushKey(DIK_I);
+	command_.sub |= input_->PushKey(DIK_I);
+	command_.special |= input_->PushKey(DIK_L);
 
 	command_.jumpTrigger |= input_->TriggerKey(DIK_SPACE);
 	command_.shotTrigger |= input_->TriggerKey(DIK_J);
 	command_.meleeTrigger |= input_->TriggerKey(DIK_K);
-	command_.subTrigger |= input_->TriggerKey(DIK_L);
-	command_.specialTrigger |= input_->TriggerKey(DIK_I);
+	command_.subTrigger |= input_->TriggerKey(DIK_I);
+	command_.specialTrigger |= input_->TriggerKey(DIK_L);
 
 	// 左シフトは専用のステップボタン（ダブルタップが苦手な人向け）。
 	// 押しっぱなしはステップを伸ばすのに使う

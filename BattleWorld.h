@@ -25,14 +25,81 @@
 // 前方宣言
 class SkyDome;
 
-class GameScene {
+class BattleWorld {
 public:
-	GameScene();
-	~GameScene();
+	BattleWorld();
+	~BattleWorld();
 
+	/// <summary>戦場の遊び方</summary>
+	enum class Mode {
+		/// <summary>ウェーブを進めて勝敗をつける</summary>
+		Battle,
+		/// <summary>
+		/// 練習。勝敗をつけず、撃破されても自動で復帰します。
+		/// </summary>
+		/// <remarks>
+		/// ウェーブは表を最後まで進めたら頭から回り直します。**終わりがありません。**
+		/// タイトルへ戻るのはシーン側の仕事です。
+		/// </remarks>
+		Practice,
+	};
+
+	/// <summary>戦場の決着</summary>
+	enum class Result {
+		/// <summary>まだついていない</summary>
+		None,
+		Clear,
+		Failed,
+	};
+
+	/// <summary>
+	/// 戦場を組み立てます。**アプリの起動時に1度だけ呼んでください。**
+	/// </summary>
+	/// <remarks>
+	/// ここで `.glb` の読み込み・スキニングバッファ・GPUParticleのエミッター確保・
+	/// HUDのテクスチャ・敵プールの確保が全部走ります。
+	/// **やり直しのたびに呼ばないでください**（毎回ロード待ちが入り、GPU確保も往復します）。
+	/// 遊び直すのは `Reset()` です。
+	/// </remarks>
 	void Initialize();
-	void Update();
+
+	/// <summary>
+	/// 開幕の状態へ戻します（やり直し・モードの切り替え）。
+	/// </summary>
+	/// <remarks>
+	/// 作り直しではありません。プールも読み込み済みのリソースもそのまま使い回します。
+	///
+	/// **種を変えると湧く位置が変わります。** 同じ種なら配置まで同じなので、
+	/// 練習には向きますが繰り返すと飽きます。
+	/// </remarks>
+	void Reset(Mode mode, uint32_t waveSeed);
+
+	/// <summary>
+	/// 1フレーム進めます。
+	/// </summary>
+	/// <param name="acceptsInput">
+	/// false にすると自機の入力と敵の思考が止まります。
+	/// **弾も爆発もパーティクルも動き続けます** — 決着の直後に爆発を見せるための状態です
+	/// </param>
+	void Update(bool acceptsInput = true);
+
 	void Draw();
+
+	/// <summary>
+	/// デバッグ表示。
+	/// </summary>
+	/// <remarks>
+	/// **`Update` から切り出してあります。** 決着の後は戦場を止めますが、
+	/// そのあいだも調整パネルは触りたいためです。
+	/// `Update` より先に呼んでください（値を見てから1フレーム進める順番）。
+	/// </remarks>
+	void DrawImGui();
+
+	/// <summary>決着がついたか。`Mode::Practice` では常に `None` です</summary>
+	Result GetResult() const { return result_; }
+
+	/// <summary>操作説明の絵を選ぶために、最後に触ったデバイスを外へ渡します</summary>
+	InputDevice GetLastInputDevice() const { return playerController_.GetLastDevice(); }
 
 private:
 	/// <summary>
@@ -44,6 +111,17 @@ private:
 	/// 出入りがあったフレームでは `RefreshTargets` も呼び直します。
 	/// </remarks>
 	void UpdateWave();
+
+	/// <summary>
+	/// 勝敗を決めます（`UpdateWave` の末尾から）。
+	/// </summary>
+	/// <remarks>
+	/// **ルールは `WaveDirector` が持っています。ここは読むだけです。**
+	/// 2箇所に書くと、片方だけ直して食い違います。
+	///
+	/// 練習では決着をつけず、代わりに自動復帰とウェーブの巻き戻しをここでやります。
+	/// </remarks>
+	void UpdateResult();
 
 	/// <summary>ロック状況を自機の移動基準と向きへ反映します。</summary>
 	void ApplyLockOnToPlayer();
@@ -123,6 +201,29 @@ private:
 	/// </remarks>
 	int appliedTokenWave_ = -1;
 
+	/// <summary>今の遊び方。`Practice` では勝敗をつけません</summary>
+	Mode mode_ = Mode::Battle;
+
+	/// <summary>決着。`Reset` で `None` に戻します</summary>
+	Result result_ = Result::None;
+
+	/// <summary>
+	/// 練習で撃破されてから復帰するまでの残りフレーム。0なら復帰待ちではありません。
+	/// </summary>
+	/// <remarks>
+	/// すぐ復帰させると爆発の途中で立ち上がります。爆発が見えるぶんだけ待ちます。
+	/// </remarks>
+	int practiceReviveFrames_ = 0;
+
+	/// <summary>自機の初期位置。やり直しと練習の復帰で戻す先</summary>
+	static constexpr MyMath::Vector3 kPlayerSpawn{ 0.0f, 0.0f, 0.0f };
+
+	/// <summary>練習で撃破されてから復帰するまで（爆発が見える長さ）</summary>
+	static constexpr int kPracticeReviveFrames = 90;
+
+	/// <summary>練習でウェーブを回し直すたびに進める種。同じ配置の繰り返しを避ける</summary>
+	uint32_t practiceLoopSeed_ = 0;
+
 	/// <summary>攻撃権の配分役。敵の強さはここのトークン数で調整する</summary>
 	AIDirector aiDirector_;
 
@@ -153,7 +254,7 @@ private:
 	ExplosionEffect explosions_;
 
 	// --- 爆発の見た目を詰めるための一時的な調整値 -------------------------
-	// TEMP: 調整が終わったらここと GameScene.cpp の "Explosion Test" ブロックを消してください。
+	// TEMP: 調整が終わったらここと BattleWorld.cpp の "Explosion Test" ブロックを消してください。
 	//
 	/// <summary>自機からカメラ側へどれだけ手前に出すか（＝自機の少し後ろ）</summary>
 	float explosionTestBack_ = 6.0f;

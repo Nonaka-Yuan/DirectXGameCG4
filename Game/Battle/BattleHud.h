@@ -44,6 +44,25 @@ public:
 	/// <param name="player">自機。nullptr なら自機まわりの表示を省きます</param>
 	void Update(const EwanEngine::Camera& camera, const LockOnSystem& lockOn, const Character* player);
 
+	/// <summary>
+	/// 操作説明をXboxの絵で出すか、キーボードの絵で出すか。
+	/// </summary>
+	/// <remarks>
+	/// `PlayerController::GetLastDevice()` をそのまま流し込む想定です。
+	/// **HUDは入力を読みません。** 読ませると、UIが機体の操作系に紐づいてしまいます。
+	/// </remarks>
+	void SetUsesGamepad(bool usesGamepad) { useGamepadGuide_ = usesGamepad; }
+
+	/// <summary>
+	/// HPの表示値をリセットします（やり直しのとき）。
+	/// </summary>
+	/// <remarks>
+	/// HPの数字は目標値へ少しずつ寄せる補間を持っています。**戻さないと、
+	/// やり直した直後に前回の残量から満タンへ回復していくアニメーションが出ます。**
+	/// 次のフレームで実際のHPから起こし直させるため、ここでは「未設定」に戻すだけです。
+	/// </remarks>
+	void ResetCounters();
+
 	/// <summary>ゲージの中身より下に敷く枠の絵。Sprite::PreDraw と PostDraw の間で呼びます。</summary>
 	void DrawConsoles();
 
@@ -88,6 +107,15 @@ private:
 	/// ずれは弾数の行と同じ `ammoRowOffset` を使うので、数字と枠が離れません。
 	/// </remarks>
 	void UpdateWeaponConsoles();
+
+	/// <summary>
+	/// 操作説明の位置を決めます。
+	/// </summary>
+	/// <remarks>
+	/// **`UpdatePlayerAmmo` の後に呼んでください。** 武装のボタンは弾数の行に添えるので、
+	/// 何本並ぶかがあちらで決まります。
+	/// </remarks>
+	void UpdateControlGuide();
 
 	/// <summary>ロックオン枠の右上に相手のHPを積みます。</summary>
 	void UpdateEnemyHp(const Character& enemy, const MyMath::Vector2& markerCenter, float markerSize, bool isTarget);
@@ -179,6 +207,30 @@ private:
 	uint32_t weaponConsoleHandle_ = 0;
 	uint32_t numbersHandle_ = 0;
 
+	// --- 操作説明 ---
+	/// <summary>
+	/// 右上のまとまり。Xboxとキーボードで**絵だけ**差し替えます。
+	/// </summary>
+	/// <remarks>
+	/// 位置も大きさも共通なので、スプライトは1枚で足ります（描くときに番号を選ぶだけ）。
+	/// </remarks>
+	uint32_t guideXboxHandle_ = 0;
+	uint32_t guideKeyboardHandle_ = 0;
+
+	/// <summary>
+	/// 武装の行に添えるボタンの絵。**弾数の行の順に並べます。**
+	/// </summary>
+	/// <remarks>
+	/// 1行目がメイン射撃、2行目がサブ射撃。`kAllActionInputs` の並び（Shot → Sub → …）に
+	/// 対応しているので、武装を増やしたらここにも足してください。
+	/// **足し忘れると、その行だけアイコンが出ません**（落ちはしません）。
+	/// </remarks>
+	std::array<uint32_t, 2> promptXboxHandles_{};
+	std::array<uint32_t, 2> promptKeyboardHandles_{};
+
+	/// <summary>今どちらの絵を出すか。`PlayerController` が最後に触ったデバイス</summary>
+	bool useGamepadGuide_ = false;
+
 	/// <summary>実行中に位置を詰めるためのレイアウト。JSONへ保存できます</summary>
 	HudLayout layout_;
 
@@ -199,6 +251,12 @@ private:
 	/// 枚数は `kMaxAmmoRows` と揃えてください（下で宣言しているので数値で書いています）。
 	/// </remarks>
 	std::array<std::unique_ptr<EwanEngine::Sprite>, 4> weaponConsoles_;
+
+	/// <summary>右上の操作説明。絵を差し替えるだけなので1枚で足りる</summary>
+	std::unique_ptr<EwanEngine::Sprite> controlGuide_;
+
+	/// <summary>武装の行のボタン。**1行につき1枚**（枠と同じ理由で使い回せません）</summary>
+	std::array<std::unique_ptr<EwanEngine::Sprite>, 4> weaponPrompts_;
 
 	/// <summary>
 	/// 画面内の相手に重ねるロックオン枠。赤／緑／黄で絵を差し替えます。

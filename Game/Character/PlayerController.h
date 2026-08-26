@@ -3,6 +3,18 @@
 #include "Input/Input.h"
 
 /// <summary>
+/// 操作説明をどちらの絵で出すか。
+/// </summary>
+/// <remarks>
+/// **入力の生成そのものには一切使いません。** キーボードもパッドも同じ `InputCommand` に
+/// 合流させる作りは変えていません。これは「今どちらを触っているか」を表示側へ伝えるためだけの値です。
+/// </remarks>
+enum class InputDevice {
+	Keyboard,
+	Gamepad,
+};
+
+/// <summary>
 /// キーボードとXInputパッドから InputCommand を生成するコントローラ。
 /// </summary>
 /// <remarks>
@@ -16,6 +28,28 @@ public:
 	void Update() override;
 
 	const InputCommand& GetCommand() const override { return command_; }
+
+	/// <summary>
+	/// 最後に実際に入力があったデバイス。操作説明の絵を選ぶのに使います。
+	/// </summary>
+	/// <remarks>
+	/// **どちらにも触っていないフレームでは前の値を保ちます。** 手を止めた瞬間に
+	/// 絵が切り替わると、ただのちらつきになるためです。
+	/// 起動直後はキーボードです（パッドが挿さっていない場合の既定）。
+	/// </remarks>
+	InputDevice GetLastDevice() const { return lastDevice_; }
+
+	/// <summary>
+	/// 入力を受け付けるか。false のあいだは空の `InputCommand` を出します。
+	/// </summary>
+	/// <remarks>
+	/// 決着の後に操作を止めるためのものです。**機体そのものは動き続けます** —
+	/// 技の硬直も落下も進むので、止めるのは「新しい指示」だけです。
+	///
+	/// 最後に触ったデバイスは止めているあいだも更新します。
+	/// 操作説明の絵が決着の瞬間に切り替わると不自然なためです。
+	/// </remarks>
+	void SetEnabled(bool enabled) { isEnabled_ = enabled; }
 
 private:
 	/// <summary>キーボードから移動・ボタン入力を取り込みます。</summary>
@@ -36,8 +70,23 @@ private:
 	/// <summary>移動入力を4方向に量子化します（未入力は -1）。</summary>
 	static int QuantizeDirection(const MyMath::Vector2& move);
 
+	/// <summary>
+	/// この `InputCommand` に何か入っているか（どちらのデバイスが動いたかの判定用）。
+	/// </summary>
+	/// <remarks>
+	/// 移動はデッドゾーンを通す前の生の値で見ます。スティックをわずかに倒しただけでも
+	/// 「パッドを触っている」と判断したいためです。
+	/// </remarks>
+	static bool HasAnyInput(const InputCommand& command);
+
 	EwanEngine::Input* input_ = nullptr;
 	int32_t padIndex_ = 0;
+
+	/// <summary>操作説明の絵を選ぶための、最後に触ったデバイス</summary>
+	InputDevice lastDevice_ = InputDevice::Keyboard;
+
+	/// <summary>入力を受け付けるか。false なら空のコマンドを出す</summary>
+	bool isEnabled_ = true;
 
 	InputCommand command_;
 

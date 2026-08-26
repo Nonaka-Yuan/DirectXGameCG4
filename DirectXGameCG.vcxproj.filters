@@ -73,6 +73,9 @@
     <Filter Include="Game\AI">
       <UniqueIdentifier>{f6c91765-b06d-4342-e485-ab2c73da96f5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Scene">
+      <UniqueIdentifier>{a7d2e918-4b60-4c53-9f81-2c40de75b613}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -198,6 +201,15 @@
     <ClCompile Include="Game\Battle\EnemySpawner.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Scene\SceneLayout.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\SceneManager.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\SceneUi.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Battle\WaveDirector.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -219,7 +231,7 @@
     <ClCompile Include="Game\Action\ActionSystem.cpp">
       <Filter>Game\Action</Filter>
     </ClCompile>
-    <ClCompile Include="GameScene.cpp">
+    <ClCompile Include="BattleWorld.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="EwanEngine\3D\AxisIndicator.cpp">
@@ -425,6 +437,15 @@
     <ClInclude Include="Game\Battle\EnemySpawner.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Scene\SceneLayout.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\SceneManager.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\SceneUi.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Battle\WaveDirector.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
@@ -461,7 +482,7 @@
     <ClInclude Include="Game\Action\ActionSystem.h">
       <Filter>Game\Action</Filter>
     </ClInclude>
-    <ClInclude Include="GameScene.h">
+    <ClInclude Include="BattleWorld.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\3D\AxisIndicator.h">
