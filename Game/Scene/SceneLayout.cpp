@@ -143,6 +143,8 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 	ReadRect(root, "titlePrompt", out.titlePrompt);
 	ReadRect(root, "resultClear", out.resultClear);
 	ReadRect(root, "resultFailed", out.resultFailed);
+	ReadRect(root, "resultVeil", out.resultVeil);
+	ReadTo(root, "resultVeilFrames", out.resultVeilFrames);
 	ReadRect(root, "pauseVeil", out.pauseVeil);
 	ReadRect(root, "pauseBanner", out.pauseBanner);
 	ReadRect(root, "menuItem", out.menuItem);
@@ -197,6 +199,8 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 	root["titlePrompt"] = WriteRect(layout.titlePrompt);
 	root["resultClear"] = WriteRect(layout.resultClear);
 	root["resultFailed"] = WriteRect(layout.resultFailed);
+	root["resultVeil"] = WriteRect(layout.resultVeil);
+	root["resultVeilFrames"] = layout.resultVeilFrames;
 	root["pauseVeil"] = WriteRect(layout.pauseVeil);
 	root["pauseBanner"] = WriteRect(layout.pauseBanner);
 	root["menuItem"] = WriteRect(layout.menuItem);
@@ -311,7 +315,14 @@ void SceneLayout::DrawImGui() {
 		editRect("Clear", resultClear);
 		editRect("Failed", resultFailed);
 		ImGui::DragInt("Settle Frames", &resultSettleFrames, 1, 0, 600);
-		ImGui::TextDisabled("World keeps moving for this long, then freezes");
+		ImGui::TextDisabled("World keeps moving for this long, then the menu opens");
+		ImGui::TextDisabled("60F = 1 second");
+
+		ImGui::SeparatorText("Fade");
+		editRect("Veil", resultVeil);
+		ImGui::TextDisabled("Alpha here is where the fade ends. 0 = no veil at all");
+		ImGui::DragInt("Veil Frames", &resultVeilFrames, 1, 0, 600);
+		ImGui::TextDisabled("Starts the moment the fight ends, carries into the menu");
 		ImGui::SeparatorText("Menu Textures");
 		editTexture("1 Retry", resultMenuTextures[0]);
 		editTexture("2 Title", resultMenuTextures[1]);

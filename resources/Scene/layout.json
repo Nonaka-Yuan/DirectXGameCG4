@@ -10,6 +10,7 @@
   "_pauseMenuTextures": "並びは 再開 / タイトルへ",
   "_pauseVeil": "ポーズで戦場を覆う幕。メニューを読みやすくするためのものです。素材を貼るなら透過付きにしてください",
   "_placeholder": "**texture が空のあいだは白い矩形が出ます。** 素材ができたらここにパスを書くだけで差し替わります（コードもレイアウトも触りません）。存在しないパスを書いても落ちません — 白い矩形に戻るので、素材より先にパスを書いておけます",
+  "_resultVeil": "決着してからだんだん濃くなる幕。勝ちでも負けでも出ます。**color のアルファが濃さの行き先**で、そこまで resultVeilFrames かけて寄せます（真っ黒にはしません — 何が起きて負けたのか見えなくなるので）。0にすると幕そのものが出ません。戦場とHUDの上、見出しとメニューの下に敷きます。**暗転は ResultSettle で始まって ResultMenu へ跨いで続きます**（決着からのフレームを別に数えているため）。resultSettleFrames と同じにしておくと、メニューが出る瞬間に暗転が終わります",
   "_resultBanner": "素材が 250x155（1.61:1）で、メニュー(3.68:1)とは比が違います。520 / 1.61 = 322。色は素材が持っているので白のまま（着色すると濁ります）",
   "_resultMenuTextures": "並びは 再プレイ / タイトルへ",
   "_save": "Save は既存のキーを残しますが、並び順はキー名順に整え直されます（このコメントも残りますが位置は動きます）",
@@ -130,6 +131,24 @@
     "resources/UI/Result/Result_Title.png"
   ],
   "resultSettleFrames": 90,
+  "resultVeilFrames": 90,
+  "resultVeil": {
+    "color": [
+      0.0,
+      0.0,
+      0.05,
+      0.55
+    ],
+    "position": [
+      0.0,
+      0.0
+    ],
+    "size": [
+      1920.0,
+      1080.0
+    ],
+    "texture": ""
+  },
   "menuOpenFrames": 9,
   "menuOpenDelayFrames": 4,
   "menuOpenOvershoot": 1.1,

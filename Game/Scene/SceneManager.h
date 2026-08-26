@@ -74,6 +74,12 @@ private:
 	/// <summary>メニューの項目を並べます（位置と色だけ。絵は呼ぶ側が渡す）。</summary>
 	void ApplyMenu(const std::string* textures, int count);
 
+	/// <summary>
+	/// 決着後の暗転を1フレーム進めて、幕に反映します。
+	/// </summary>
+	/// <returns>今フレームに幕を描くか（濃さが0なら描きません）</returns>
+	bool ApplyResultVeil();
+
 	/// <summary>戦場を遊べる状態にして戦闘へ入ります。</summary>
 	void StartBattle(BattleWorld::Mode mode);
 
@@ -87,6 +93,19 @@ private:
 
 	/// <summary>この画面に入ってからの経過フレーム</summary>
 	int phaseFrame_ = 0;
+
+	/// <summary>
+	/// 決着してからの経過フレーム。暗転の濃さを決めます。
+	/// </summary>
+	/// <remarks>
+	/// **`phaseFrame_` とは別に持ちます。** 暗転は `ResultSettle` で始まって
+	/// `ResultMenu` へ跨いで続くので、画面が変わるたびに0へ戻る数え方では足りません。
+	/// `ResultSettle` へ入るときだけ0に戻します（決着は必ずここを通ります）。
+	/// </remarks>
+	int resultVeilFrame_ = 0;
+
+	/// <summary>このフレームに決着後の幕を描くか。濃さが0のあいだは描きません</summary>
+	bool drawsResultVeil_ = false;
 
 	SceneMenu menu_;
 

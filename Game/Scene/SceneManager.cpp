@@ -1,5 +1,7 @@
 #include "SceneManager.h"
 
+#include <algorithm>
+
 #ifdef _DEBUG
 #include "Debug/ImGuiManager.h"
 #endif
@@ -110,6 +112,8 @@ void SceneManager::ChangePhase(Phase next) {
 		// **まだ止めません。** 爆発と飛んでいる弾を見せるための間です
 		drawsWorld_ = true;
 		menuItemCount_ = 0;
+		// 暗転の起点。決着は必ずここを通るので、戻すのはここだけで足ります
+		resultVeilFrame_ = 0;
 		break;
 
 	case Phase::ResultMenu:
@@ -230,6 +234,7 @@ void SceneManager::UpdateResultSettle() {
 
 	const bool isClear = (world_.GetResult() == BattleWorld::Result::Clear);
 	banner_.Apply(isClear ? layout_.resultClear : layout_.resultFailed);
+	drawsResultVeil_ = ApplyResultVeil();
 
 	if (phaseFrame_ >= layout_.resultSettleFrames) {
 		ChangePhase(Phase::ResultMenu);
@@ -240,6 +245,8 @@ void SceneManager::UpdateResultMenu() {
 	// **ここから戦場を止めます。** Update を呼ばず、描くだけにします
 	const bool isClear = (world_.GetResult() == BattleWorld::Result::Clear);
 	banner_.Apply(isClear ? layout_.resultClear : layout_.resultFailed);
+	// 決着から数え続けているので、ここへ来た時点の濃さから滑らかに続きます
+	drawsResultVeil_ = ApplyResultVeil();
 	ApplyMenu(layout_.resultMenuTextures, kResultItemCount);
 
 	const int decided = menu_.Update();
@@ -256,6 +263,29 @@ void SceneManager::UpdateResultMenu() {
 		ChangePhase(Phase::TitleAttract);
 		break;
 	}
+}
+
+bool SceneManager::ApplyResultVeil() {
+	++resultVeilFrame_;
+
+	const float target = layout_.resultVeil.color.w;
+	if (target <= 0.0f) {
+		return false; // 幕そのものが要らない設定
+	}
+
+	// 行き先まで寄せる割合。**行き着いたらそこで止まります**（真っ黒にはしません）
+	float rate = 1.0f;
+	if (layout_.resultVeilFrames > 0) {
+		rate = static_cast<float>(resultVeilFrame_) / static_cast<float>(layout_.resultVeilFrames);
+		rate = std::clamp(rate, 0.0f, 1.0f);
+		// 入りと終わりを緩める。一定速度で濃くすると、始まりと止まりが目に付きます
+		rate = rate * rate * (3.0f - 2.0f * rate);
+	}
+
+	SceneRect rect = layout_.resultVeil;
+	rect.color.w = target * rate;
+	veil_.Apply(rect);
+	return rect.color.w > 0.0f;
 }
 
 void SceneManager::ApplyMenu(const std::string* textures, int count) {
@@ -311,8 +341,13 @@ void SceneManager::Draw() {
 		break;
 
 	case Phase::TitleMenu:
+		banner_.Draw();
+		break;
+
 	case Phase::ResultSettle:
 	case Phase::ResultMenu:
+		// 幕が先。**戦場とHUDを沈めて、見出しとメニューをその上へ**
+		if (drawsResultVeil_) { veil_.Draw(); }
 		banner_.Draw();
 		break;
 
