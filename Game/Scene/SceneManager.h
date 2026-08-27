@@ -36,6 +36,15 @@ private:
 		TitleAttract,
 		/// <summary>タイトルのメニュー（スタート / プラクティス / やめる）</summary>
 		TitleMenu,
+		/// <summary>
+		/// タイトルから戦闘へ移るあいだの暗転。**入力は受けません。**
+		/// </summary>
+		/// <remarks>
+		/// タイトルを描いたまま、上から幕をだんだん濃くします。
+		/// 真っ暗になったところで戦場を組み立て、**閉じた扉が開く**ところへ繋ぎます
+		/// （扉は真っ黒から始まるので、切り替わりの境目が見えません）。
+		/// </remarks>
+		TitleFadeOut,
 		/// <summary>戦闘。決着がつくまで戦場を回す</summary>
 		Battle,
 		/// <summary>
@@ -58,6 +67,7 @@ private:
 
 	void UpdateTitleAttract();
 	void UpdateTitleMenu();
+	void UpdateTitleFadeOut();
 	void UpdateBattle();
 	void UpdatePaused();
 	void UpdateResultSettle();
@@ -83,8 +93,20 @@ private:
 	/// <returns>今フレームに幕を描くか（濃さが0なら描きません）</returns>
 	bool ApplyResultVeil();
 
+	/// <summary>
+	/// コックピットの扉を1フレーム進めて、左右のスプライトに反映します。
+	/// </summary>
+	/// <returns>今フレームに扉を描くか（開き切っていれば描きません）</returns>
+	bool ApplyBattleDoors();
+
 	/// <summary>戦場を遊べる状態にして戦闘へ入ります。</summary>
 	void StartBattle(BattleWorld::Mode mode);
+
+	/// <summary>
+	/// 暗転を始めます。明けたら `StartBattle` へ繋がります。
+	/// </summary>
+	/// <remarks>**どちらで遊ぶかはここで覚えます**（暗転のあいだ持ち越すため）。</remarks>
+	void BeginTitleFadeOut(BattleWorld::Mode mode);
 
 	/// <summary>やり直しのたびに種を進める。同じ配置の繰り返しを避けるため</summary>
 	uint32_t NextWaveSeed() { return ++waveSeed_; }
@@ -113,6 +135,9 @@ private:
 	/// <summary>このフレームに決定の案内を描くか。絵が無ければ描きません</summary>
 	bool drawsDecideGuide_ = false;
 
+	/// <summary>このフレームに扉を描くか。開き切ったら描きません</summary>
+	bool drawsBattleDoors_ = false;
+
 	SceneMenu menu_;
 
 	/// <summary>
@@ -127,6 +152,26 @@ private:
 	SceneSprite prompt_;
 	/// <summary>右下の「決定」の案内。メニューのある3画面で共通</summary>
 	SceneSprite decideGuide_;
+
+	/// <summary>タイトルから戦闘へ移るときの暗転の幕</summary>
+	SceneSprite transitionVeil_;
+
+	/// <summary>
+	/// コックピットの扉。**左右で1枚ずつ**（1枚を使い回すと片側にしか出ません）。
+	/// </summary>
+	std::array<SceneSprite, 2> battleDoors_;
+
+	/// <summary>暗転が明けたら始める戦い方。決定した瞬間に覚えます</summary>
+	BattleWorld::Mode pendingMode_ = BattleWorld::Mode::Battle;
+
+	/// <summary>
+	/// 戦闘に入ってからのフレーム数。扉の開き具合に使います。
+	/// </summary>
+	/// <remarks>
+	/// `phaseFrame_` と別に持つのは、**ポーズから戻ったときに扉が閉じ直さない**ようにするためです
+	/// （`phaseFrame_` は画面へ入り直すたびに0へ戻ります）。
+	/// </remarks>
+	int doorFrame_ = 0;
 	/// <summary>メニューの項目。**1項目につき1枚**（1枚を使い回すと最後の位置に集まります）</summary>
 	std::array<SceneSprite, 3> menuItems_;
 

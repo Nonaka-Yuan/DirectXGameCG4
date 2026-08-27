@@ -539,17 +539,21 @@ void BattleHud::UpdateControlGuide() {
 		return;
 	}
 
-	// 右上のまとまり。位置と幅は両デバイス共通で、絵だけ差し替える。
+	// 右上のまとまり。位置と高さは両デバイス共通で、絵だけ差し替える。
 	//
-	// **高さは絵から出します。** キーボードとXboxで縦横比が違う（410x290 と 350x300）ので、
-	// 1つの大きさを共有すると必ずどちらかが潰れます。描き直しで縦横が変わったときも、
-	// ここが絵に追従するので置き直さずに済みます
+	// **効くのは高さで、幅は絵の縦横比から出します。** そして**右端を動かしません。**
+	//
+	// 幅を固定して高さを出す形にしていたら、絵を横に広げたときに高さが縮んで、
+	// 字が小さくなって潰れて見えました。**読めるかどうかを決めるのは高さ**なので、
+	// そちらを残して、広がったぶんは左へ伸ばします（右上に貼り付いたまま画面から出ません）。
 	HudRect rect = layout_.controlGuide;
 	if (layout_.controlGuideKeepAspect) {
 		const uint32_t handle = useGamepadGuide_ ? guideXboxHandle_ : guideKeyboardHandle_;
 		const float aspect = TextureManager::GetInstance()->GetTextureAspect(handle);
 		if (aspect > 0.0001f) {
-			rect.size.y = rect.size.x / aspect;
+			const float right = rect.position.x + rect.size.x; // 書いてある右端を守る
+			rect.size.x = rect.size.y * aspect;
+			rect.position.x = right - rect.size.x;
 		}
 	}
 	ApplyRect(controlGuide_.get(), rect);

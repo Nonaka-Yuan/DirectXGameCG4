@@ -325,8 +325,13 @@ void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 	player_->Revive(kPlayerSpawn);
 	playerController_.SetEnabled(true);
 
-	// カメラも戻す。**自機を戻した後に呼ぶこと**（注視点を今の位置へ置き直すため）
+	// カメラも戻す。**自機を戻した後に呼ぶこと**（注視点を今の位置へ置き直すため）。
+	//
+	// 続けて1回まわして、行列まで作り直しておきます。**`Reset` は値を戻すだけ**なので、
+	// これが無いと最初の1フレームが前のカメラのまま描かれます
+	// （空だけが映ったように見えます）
 	followCamera_.Reset();
+	followCamera_.Update(InputCommand{});
 
 	// 生ポインタを配り直す。敵を全部しまった後なので必須
 	RefreshTargets();

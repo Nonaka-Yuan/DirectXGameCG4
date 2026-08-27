@@ -141,6 +141,10 @@ bool SceneLayout::Load(SceneLayout& out, const std::string& filePath) {
 		}
 	}
 
+	ReadRect(root, "transitionVeil", out.transitionVeil);
+	ReadTo(root, "transitionFadeFrames", out.transitionFadeFrames);
+	ReadRect(root, "battleDoor", out.battleDoor);
+	ReadTo(root, "battleDoorFrames", out.battleDoorFrames);
 	ReadRect(root, "titleLogo", out.titleLogo);
 	ReadRect(root, "titlePrompt", out.titlePrompt);
 	ReadRect(root, "resultClear", out.resultClear);
@@ -205,6 +209,10 @@ bool SceneLayout::Save(const SceneLayout& layout, const std::string& filePath) {
 	}
 
 	root["titleStage"] = WriteTitleStage(layout.titleStage);
+	root["transitionVeil"] = WriteRect(layout.transitionVeil);
+	root["transitionFadeFrames"] = layout.transitionFadeFrames;
+	root["battleDoor"] = WriteRect(layout.battleDoor);
+	root["battleDoorFrames"] = layout.battleDoorFrames;
 	root["titleLogo"] = WriteRect(layout.titleLogo);
 	root["titlePrompt"] = WriteRect(layout.titlePrompt);
 	root["resultClear"] = WriteRect(layout.resultClear);
@@ -353,6 +361,23 @@ void SceneLayout::DrawImGui() {
 		ImGui::SeparatorText("Menu Textures");
 		editTexture("1 Resume", pauseMenuTextures[0]);
 		editTexture("2 Title", pauseMenuTextures[1]);
+		ImGui::TreePop();
+	}
+
+	if (ImGui::TreeNode("Transition")) {
+		ImGui::TextDisabled("Title -> battle. Fade to black, then the cockpit doors open");
+		ImGui::SeparatorText("Fade out (after deciding)");
+		editRect("Veil", transitionVeil);
+		ImGui::DragInt("Fade Frames", &transitionFadeFrames, 0.5f, 0, 240);
+		ImGui::TextDisabled("Alpha above is where it ends. 1.0 = fully black");
+		ImGui::TextDisabled("Input is ignored while this runs");
+
+		ImGui::SeparatorText("Cockpit doors (battle start)");
+		editRect("Door (one half)", battleDoor);
+		ImGui::DragInt("Door Frames", &battleDoorFrames, 0.5f, 0, 240);
+		ImGui::TextDisabled("Two doors, full width. They slide up and down");
+		ImGui::TextDisabled("Height is also how far each one slides out");
+		ImGui::TextDisabled("A texture here is used on both halves");
 		ImGui::TreePop();
 	}
 

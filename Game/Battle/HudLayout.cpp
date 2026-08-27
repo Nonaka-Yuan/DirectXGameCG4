@@ -375,8 +375,8 @@ void HudLayout::DrawImGui() {
 
 		editRect("Top-right Guide", controlGuide);
 		ImGui::Checkbox("Keep Aspect", &controlGuideKeepAspect);
-		ImGui::TextDisabled("On: only Width is used, Height comes from the image");
-		ImGui::TextDisabled("The two guides have different aspects, so one would squash");
+		ImGui::TextDisabled("On: only Height is used. Width comes from the image");
+		ImGui::TextDisabled("The right edge stays put, so a wider image grows to the left");
 
 		ImGui::SeparatorText("Weapon Icon (first row)");
 		ImGui::TextDisabled("Image path lives in resources/actions/<machine>.json (\"icon\")");

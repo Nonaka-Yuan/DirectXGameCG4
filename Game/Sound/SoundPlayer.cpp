@@ -85,6 +85,13 @@ void SoundPlayer::Finalize() {
 	initialized_ = false;
 }
 
+void SoundPlayer::Preload(const std::string& id) {
+	const SoundEntry* entry = FindEntry(id);
+	if (entry != nullptr) {
+		EnsureLoaded(id, *entry);
+	}
+}
+
 const SoundEntry* SoundPlayer::FindEntry(const std::string& id) const {
 	auto found = table_.entries.find(id);
 	return (found != table_.entries.end()) ? &found->second : nullptr;

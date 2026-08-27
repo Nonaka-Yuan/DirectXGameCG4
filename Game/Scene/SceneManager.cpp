@@ -75,6 +75,10 @@ void SceneManager::Initialize() {
 	prompt_.Initialize();
 	decideGuide_.Initialize();
 	veil_.Initialize();
+	transitionVeil_.Initialize();
+	for (SceneSprite& door : battleDoors_) {
+		door.Initialize();
+	}
 	for (SceneSprite& item : menuItems_) {
 		item.Initialize();
 	}
@@ -106,9 +110,21 @@ void SceneManager::ChangePhase(Phase next) {
 		sound->PlayBgm("bgm_title");
 		break;
 
+	case Phase::TitleFadeOut:
+		// タイトルを描いたまま暗くする。**戦場はまだ組み立てません**
+		drawsWorld_ = false;
+		// 戦闘の曲をここで読んでおく。**初回は展開に1秒ほどかかります。**
+		// 扉が開く瞬間に読むと、いちばん見せたいところで固まります
+		sound->Preload("bgm_battle");
+		break;
+
 	case Phase::Battle:
 		drawsWorld_ = true;
 		menuItemCount_ = 0;
+		// **扉をこの場で閉じ切った状態にします。** 次のフレームまで待つと、
+		// 戦場を1フレームだけ素通しで見せてしまいます（まだ誰も更新していない
+		// カメラと姿勢で描かれるので、空だけが映ったように見えます）
+		drawsBattleDoors_ = ApplyBattleDoors();
 		// ポーズから戻ったときは、下げていた音量を戻すだけ。**曲は頭から鳴り直しません**
 		sound->SetBgmDuck(1.0f);
 		sound->PlayBgm("bgm_battle");
@@ -147,7 +163,15 @@ void SceneManager::StartBattle(BattleWorld::Mode mode) {
 	world_.Reset(mode, NextWaveSeed());
 	// 「ミッション開始」。**決定音とは別**で、実際に戦闘が始まる瞬間に鳴らします
 	SoundPlayer::GetInstance()->Play("se_ui_start");
+
+	// 扉を閉じた状態から始める。**暗転の終わりが真っ黒なので、境目が見えません**
+	doorFrame_ = 0;
 	ChangePhase(Phase::Battle);
+}
+
+void SceneManager::BeginTitleFadeOut(BattleWorld::Mode mode) {
+	pendingMode_ = mode;
+	ChangePhase(Phase::TitleFadeOut);
 }
 
 bool SceneManager::IsPausePressed() {
@@ -172,6 +196,7 @@ void SceneManager::Update() {
 	switch (phase_) {
 	case Phase::TitleAttract: UpdateTitleAttract(); break;
 	case Phase::TitleMenu:    UpdateTitleMenu();    break;
+	case Phase::TitleFadeOut: UpdateTitleFadeOut(); break;
 	case Phase::Battle:       UpdateBattle();       break;
 	case Phase::Paused:       UpdatePaused();       break;
 	case Phase::ResultSettle: UpdateResultSettle(); break;
@@ -203,10 +228,36 @@ void SceneManager::UpdateTitleMenu() {
 		return;
 	}
 
+	// **すぐには始めません。** 暗転してから戦場を組み立てます
 	switch (decided) {
-	case kTitleStart:    StartBattle(BattleWorld::Mode::Battle);   break;
-	case kTitlePractice: StartBattle(BattleWorld::Mode::Practice); break;
-	case kTitleQuit:     wantsQuit_ = true;                        break;
+	case kTitleStart:    BeginTitleFadeOut(BattleWorld::Mode::Battle);   break;
+	case kTitlePractice: BeginTitleFadeOut(BattleWorld::Mode::Practice); break;
+	case kTitleQuit:     wantsQuit_ = true;                              break;
+	}
+}
+
+void SceneManager::UpdateTitleFadeOut() {
+	// タイトルはそのまま描き続けます。**上から幕を濃くしていくだけ**
+	titleStage_.Update(layout_.titleStage);
+	banner_.Apply(layout_.titleLogo);
+	ApplyMenu(layout_.titleMenuTextures, kTitleItemCount);
+
+	const int frames = (std::max)(layout_.transitionFadeFrames, 1);
+	const float rate = std::clamp(static_cast<float>(phaseFrame_) / static_cast<float>(frames), 0.0f, 1.0f);
+
+	SceneRect rect = layout_.transitionVeil;
+	rect.color.w = layout_.transitionVeil.color.w * rate;
+	transitionVeil_.Apply(rect);
+
+	// 曲も一緒に引く。**暗転し切ってから止める**ので、無音の間ができません
+	SoundPlayer* sound = SoundPlayer::GetInstance();
+	sound->SetBgmDuck(1.0f - rate);
+
+	if (phaseFrame_ >= frames) {
+		// 真っ暗になった。ここで曲を切って、戦闘の曲をすぐ始められるようにする
+		sound->SetBgmDuck(1.0f);
+		sound->StopBgm(0);
+		StartBattle(pendingMode_);
 	}
 }
 
@@ -218,6 +269,9 @@ void SceneManager::UpdateBattle() {
 	}
 
 	world_.Update(true);
+
+	// 扉。**戦場は動かしたまま開けます**（止めると、開いた瞬間に敵が飛びます）
+	drawsBattleDoors_ = ApplyBattleDoors();
 
 	// 練習は決着しません（`BattleWorld` が常に None を返します）
 	if (world_.GetResult() != BattleWorld::Result::None) {
@@ -313,6 +367,31 @@ bool SceneManager::ApplyResultVeil() {
 	return rect.color.w > 0.0f;
 }
 
+bool SceneManager::ApplyBattleDoors() {
+	const int frames = layout_.battleDoorFrames;
+	if (frames <= 0 || doorFrame_ > frames) {
+		return false; // 開き切っている。**描かない**
+	}
+
+	// 減速しながら開く（行き過ぎは無し。扉が戻って見えます）
+	const float rate = OpenRate(doorFrame_, frames, 0.0f);
+	++doorFrame_;
+
+	// 開いた距離。**片方の高さがそのまま開く距離**です（画面の半分ずつ外へ）
+	const float offset = layout_.battleDoor.size.y * rate;
+
+	// 上は上へ、下は下へ。真ん中から割れて見えます
+	SceneRect top = layout_.battleDoor;
+	top.position.y -= offset;
+	battleDoors_[0].Apply(top);
+
+	SceneRect bottom = layout_.battleDoor;
+	bottom.position.y += layout_.battleDoor.size.y + offset;
+	battleDoors_[1].Apply(bottom);
+
+	return true;
+}
+
 void SceneManager::ApplyMenu(const std::string* textures, int count) {
 	// 右下の「決定」。**メニューのある画面にだけ出したい**ので、ここに置いています
 	// （タイトルのメニュー・ポーズ・結果の3画面ともこの関数を通ります）
@@ -379,6 +458,7 @@ void SceneManager::Draw() {
 		break;
 
 	case Phase::TitleMenu:
+	case Phase::TitleFadeOut:
 		banner_.Draw();
 		break;
 
@@ -408,6 +488,15 @@ void SceneManager::Draw() {
 		decideGuide_.Draw();
 	}
 
+	// --- 移り変わりの演出は最後。**HUDも含めて全部の上に重ねます** ---
+	if (phase_ == Phase::TitleFadeOut) {
+		transitionVeil_.Draw();
+	}
+	if (phase_ == Phase::Battle && drawsBattleDoors_) {
+		battleDoors_[0].Draw();
+		battleDoors_[1].Draw();
+	}
+
 	Sprite::PostDraw();
 }
 
@@ -418,6 +507,7 @@ void SceneManager::DrawImGui() {
 	switch (phase_) {
 	case Phase::TitleAttract: phaseName = "Title (attract)"; break;
 	case Phase::TitleMenu:    phaseName = "Title (menu)";    break;
+	case Phase::TitleFadeOut: phaseName = "Title (fade)";    break;
 	case Phase::Battle:       phaseName = "Battle";          break;
 	case Phase::Paused:       phaseName = "Paused";          break;
 	case Phase::ResultSettle: phaseName = "Result (settle)"; break;

@@ -45,6 +45,17 @@
       165.0
     ]
   },
+  "controlGuide": {
+    "position": [
+      1560.0,
+      40.0
+    ],
+    "size": [
+      320.0,
+      285.0
+    ]
+  },
+  "controlGuideKeepAspect": true,
   "digitCells": [
     [
       10.0,
@@ -184,6 +195,7 @@
   "minimapRange": 250.0,
   "minimapSelfSize": 20.0,
   "minimapUseCameraYaw": true,
+  "showControlGuide": true,
   "useDigitCells": true,
   "useSpriteDigits": true,
   "weaponConsole": {
@@ -194,6 +206,26 @@
     "size": [
       594.0,
       330.0
+    ]
+  },
+  "weaponIcon": {
+    "position": [
+      1621.0,
+      664.0
+    ],
+    "size": [
+      220.0,
+      88.0
+    ]
+  },
+  "weaponPrompt": {
+    "position": [
+      1310.0,
+      686.0
+    ],
+    "size": [
+      56.0,
+      56.0
     ]
   }
 }
