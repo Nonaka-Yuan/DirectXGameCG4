@@ -123,6 +123,15 @@ bool EnemySpawner::Spawn(const SpawnRequest& request) {
 		// HP・ダウン値・弾数・リロード・出しかけの技まで全部戻ります。
 		// 高さは機体の floatHeight へ着け直されるので、指示は水平位置だけで足ります
 		slot.character->Revive(request.position);
+
+		// **思考も戻します。** 枠は使い回されるので、前の個体の「今どう動いている最中か」が
+		// そのまま次の個体に効きます。特に入力の遅延は数フレーム溜まっているので、
+		// 消さないと**前の個体が撃とうとしていた1発が、湧いた直後に出ます**。
+		// 乱数の続きは切らないので、湧くたびに同じ動きにはなりません
+		if (slot.controller) {
+			slot.controller->Reset();
+		}
+
 		slot.active = true;
 		slot.defeatedFrames = 0;
 
@@ -151,6 +160,11 @@ void EnemySpawner::DespawnAll() {
 		// 鳴らし続けている音も同じ。**更新が止まるだけでは止まりません**
 		if (slot.character) {
 			slot.character->StopSounds();
+		}
+		// 攻撃権を持ったまま場を去らせない。持ち逃げされると枠が埋まったままになり、
+		// 残った敵が誰も撃てなくなります
+		if (slot.controller) {
+			slot.controller->Reset();
 		}
 		slot.active = false;
 		slot.defeatedFrames = 0;
@@ -270,6 +284,11 @@ int EnemySpawner::RecycleDefeated() {
 		// 鳴らし続けている音も切る。**更新が止まるだけでは止まりません**
 		if (slot.character) {
 			slot.character->StopSounds();
+		}
+		// 攻撃権も返させる。撃破された個体が握ったままだと、その枠は次に湧くまで
+		// 埋まったままで、生き残った敵が撃てなくなります
+		if (slot.controller) {
+			slot.controller->Reset();
 		}
 
 		slot.active = false;

@@ -56,6 +56,22 @@ public:
 
 	void Initialize(AIDirector* director, const AIBehaviorTable* table, uint32_t randomSeed);
 
+	/// <summary>
+	/// 1機ぶんの思考を初期状態へ戻します（**出撃のたびに呼びます**）。
+	/// </summary>
+	/// <remarks>
+	/// **乱数の続きは切りません。** 種まで戻すと、湧くたびに同じ動きを繰り返します。
+	///
+	/// 戻すのは「今どう動いている最中か」だけです。**特に入力の遅延**は、
+	/// 数フレーム前の入力を溜めて後から出す作りなので、ここを消さないと
+	/// **前の個体が撃とうとしていた1発が、次に湧いた機体から出ます**
+	/// （ミッション中の敵を撃たせたままプラクティスへ入ると、的が1発撃ってきました）。
+	///
+	/// 攻撃権も返します。持ったまま場を去ると、その枠が埋まったままになって
+	/// 誰も撃てなくなります。
+	/// </remarks>
+	void Reset();
+
 	/// <summary>この機体まわりの状況を渡します。Update より先に呼んでください。</summary>
 	void SetSituation(const AISituation& situation) { situation_ = situation; }
 

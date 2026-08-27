@@ -16,12 +16,23 @@ void AIController::Initialize(AIDirector* director, const AIBehaviorTable* table
 	table_ = table;
 	random_.seed(randomSeed);
 
+	Reset();
+}
+
+void AIController::Reset() {
+	// 攻撃権を持ったまま場を去らせない。返し忘れると枠が埋まったままになります
+	if (holdsToken_ && director_) {
+		director_->ReleaseToken(this);
+	}
+
 	currentAction_ = AIAction::Wait;
 	currentZone_ = nullptr;
 	remainingFrames_ = 0;
 	holdsToken_ = false;
 	isActionFirstFrame_ = false;
 
+	// **溜めてある入力を捨てます。** ここを残すと、前の個体が撃とうとしていた1発が
+	// 次に湧いた機体から出ます（遅延のぶんだけ後から届くため）
 	commandHistory_.fill(InputCommand{});
 	historyCursor_ = 0;
 	delayedCommand_ = InputCommand{};

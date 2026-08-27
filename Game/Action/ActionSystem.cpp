@@ -48,6 +48,11 @@ void ActionSystem::Initialize(const ActionTable* table) {
 	isAmmoEmpty_ = false;
 	muzzleFlipped_ = false;
 	meleeHitCount_ = 0;
+
+	// 連射の残りも捨てる。**枠を使い回すので、前の個体の撃ち残しを持ち込ませない**
+	// （今は技を出し直すときにも消していますが、初期化で残るほうが不自然です）
+	burstRemaining_ = 0;
+	burstTimer_ = 0;
 }
 
 void ActionSystem::Update(const InputCommand& command, const Context& context) {

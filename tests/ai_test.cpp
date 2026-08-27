@@ -389,6 +389,52 @@ int main() {
 		}
 	}
 
+	// ================= 出撃し直したときに前の個体の入力を持ち越さない =================
+	// **プールの枠は使い回されます。** 入力は数フレーム遅らせて出す作りなので、
+	// 溜まっているぶんを捨てないと、前の個体が出そうとしていた入力が
+	// 次に湧いた機体から出ます（ミッション中の敵を撃たせたままプラクティスへ入ると、
+	// 的が1発撃ってきました）
+	{
+		AIDirector director;
+		director.Initialize();
+
+		const AIBehaviorTable* table = AIBehaviorTable::Acquire("Mark.09");
+		AIController ai;
+		ai.Initialize(&director, table, 20260827u);
+
+		// 撃つ距離で回して、何か入力が出ている状態を作る
+		const AISituation situation = MakeSituation(60.0f);
+		bool sawInput = false;
+		for (int i = 0; i < 240 && !sawInput; ++i) {
+			ai.SetSituation(situation);
+			ai.Update();
+			const InputCommand& command = ai.GetCommand();
+			sawInput = command.shotTrigger || command.meleeTrigger
+				|| command.jumpTrigger || command.stepTrigger
+				|| command.move.x != 0.0f || command.move.y != 0.0f;
+		}
+		Check(sawInput, "（前提）何か入力を出している状態になった");
+
+		// 出撃し直す。**遅延に溜まっているぶんも含めて捨てること**
+		ai.Reset();
+
+		const InputCommand& afterReset = ai.GetCommand();
+		const bool clean = !afterReset.shotTrigger && !afterReset.meleeTrigger
+			&& !afterReset.jumpTrigger && !afterReset.stepTrigger
+			&& afterReset.move.x == 0.0f && afterReset.move.y == 0.0f;
+		Check(clean, "Reset の直後は入力が空になる");
+
+		// 溜めてある履歴も空。遅延ぶん回しても、何も出てこない
+		bool leaked = false;
+		for (int i = 0; i < ai.GetParameters().reactionDelayFrames; ++i) {
+			ai.SetSituation(AISituation{}); // 相手が居ない＝何も選ばない
+			ai.Update();
+			const InputCommand& command = ai.GetCommand();
+			leaked = leaked || command.shotTrigger || command.meleeTrigger;
+		}
+		Check(!leaked, "遅延に溜まっていた攻撃入力が後から出てこない");
+	}
+
 	AIBehaviorTable::Finalize();
 	ActionTable::Finalize();
 
