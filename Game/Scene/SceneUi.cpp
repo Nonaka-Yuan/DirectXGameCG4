@@ -1,4 +1,5 @@
 #include "SceneUi.h"
+#include "Game/Sound/SoundPlayer.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -133,12 +134,15 @@ bool SceneMenu::IsAnyButtonPressed() { // NOLINT: 状態（最後に触ったデ
 	// 押した瞬間だけ通るので、方向キーを含めても押しっぱなしで次の画面へは抜けません
 	// （メニュー側も `SetItemCount` で入りっぱなしの方向を1度捨てています）。
 	// スティックの傾きだけは除いてあります（中央からずれたパッドで勝手に進むため）
+	// 押した合図は決定音。**「ミッション開始」はここではなく、戦闘が始まる瞬間**です
 	if (input->IsAnyKeyTriggered()) {
 		usesGamepad_ = false;
+		SoundPlayer::GetInstance()->Play("se_ui_decide");
 		return true;
 	}
 	if (input->IsAnyGamepadButtonTriggered()) {
 		usesGamepad_ = true;
+		SoundPlayer::GetInstance()->Play("se_ui_decide");
 		return true;
 	}
 	return false;
@@ -153,6 +157,7 @@ int SceneMenu::Update() {
 	if (step != 0) {
 		// 端で折り返す。項目が少ないので、行き止まりより回るほうが速い
 		cursor_ = (cursor_ + step + itemCount_) % itemCount_;
+		SoundPlayer::GetInstance()->Play("se_ui_cursor");
 	}
 
 	Input* input = Input::GetInstance();
@@ -169,5 +174,8 @@ int SceneMenu::Update() {
 		decided = decided || (now && !before);
 	}
 
+	if (decided) {
+		SoundPlayer::GetInstance()->Play("se_ui_decide");
+	}
 	return decided ? cursor_ : -1;
 }

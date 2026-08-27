@@ -358,23 +358,194 @@ Present順）だと、フェードを入れても隙間から見えます。
 
 ### 3. サウンド
 
-`EwanEngine/Audio/Audio.cpp` があり、`BattleWorld::Update` から
-`Audio::GetInstance()->Update()` を毎フレーム呼んでいます。**まだ何も鳴らしていません。**
-素材は `resources/SE/` と `resources/Alarm01.wav` があります。
+**音源が入って、全部鳴るようになりました。**
+差し替えは `resources/sound/sounds.json` の `path` を書き換えるだけです
+（コードもビルドも触りません）。
 
-鳴らす場所は、既に「1箇所に合流している」ものを選ぶと配線が増えません。
+```
+resources/sound/BGM/            bgm_*.mp3（4本）
+resources/sound/SE/UI/          カーソル・決定・ミッション開始・ポーズ・結果
+resources/sound/SE/Battle/      被弾・爆発・リロード・ロック・赤ロック・ウェーブ・場外警告
+resources/sound/SE/Mainshot/    **機体ごと**（OO / Glaze / Mark.09）
+resources/sound/SE/Subshot/     OOのバルカン
+resources/sound/SE/Melee/       **機体ごと**の格闘
+resources/sound/SE/locomocation/ ジャンプ・BD・ステップ・着地・OH・ダウン・起き上がり・足音
+```
+
+> **⚠ BGMだけは先読みしません。** 展開後のPCMがそのまま乗るので、4本読むと
+> **起動が約5秒延びました**（4分の曲1本で40MB前後）。曲は画面が変わる瞬間にしか
+> 要らないので、そこで1本ずつ読みます（`SoundPlayer::EnsureLoaded`）。
+> **2回目からは読み済み**なので、引っかかるのは各曲の最初の1回だけです。
+> SEは短いので今までどおり起動時に全部読みます。
+
+#### ✅ エンジンに足した3つ
+
+今までは**鳴らしっぱなしにしかできず、BGMが作れませんでした**（ループも停止も音量も無い）。
+
+```cpp
+using VoiceHandle = uint32_t;                                  // 0は無効
+VoiceHandle SoundPlayWave(const SoundData&, float volume, bool loop);
+void StopVoice(VoiceHandle);
+void SetVoiceVolume(VoiceHandle, float);
+```
+
+> **ループするボイスは `OnStreamEnd` が来ません。** 今までの「鳴り終わったら破棄」に
+> 任せられないので、番号で明示的に止める必要があります。**これがハンドルを配る理由**です。
+
+#### ✅ 鳴らす側（`Game/Sound/`）
+
+**id で鳴らします。** パスをコードに書くと、差し替えのたびにビルドし直しになります。
+
+```
+resources/sound/sounds.json     id → パス・音量・ループ・カテゴリ（技表・AI表と同じ形）
+Game/Sound/SoundTable.*         JSONを読む
+Game/Sound/SoundPlayer.*        Play(id) / PlayAt(id, 座標) / PlayBgm(id) / StopBgm()
+```
+
+- **起動時に全部読みます。** 鳴らす瞬間に読むと、その場で引っかかります
+- **無いファイルでは落ちません。** その id が鳴らないだけです
+  （出力ウィンドウに `[SoundPlayer] missing file` と出ます）。id を先に書いておけます
+- 音量とテスト再生は `Scene` パネルの `Sound`。**今かかっている曲は畳んでいても見えます**
+- `Audio::Update()` と `SoundPlayer::Update()` は **`main` から毎フレーム**呼びます
+  （戦場が動いていない画面でもフェードと後片付けが要るため。`BattleWorld` からは外しました）
+
+決めてあること:
+
+| | |
+|---|---|
+| **同じ音が同じフレームに何度も** | マシンガンは1トリガーで12発出ます。**id ごとに「1フレームに何回まで」**を持たせないと潰れて濁ります |
+| **距離** | 1v多数なので、画面外の敵の射撃まで等倍で鳴ります。**カメラからの距離で音量を落とす**（`PlayAt`）。エンジンにパンは無いので左右は諦めます |
+| **カテゴリ音量** | BGM / SE を別々に。ImGuiで触ってJSONへ保存 |
+| **前読み** | 起動時に全部 `SoundLoadWave`。**BGMは展開後のPCMがそのままメモリに乗ります**（2分ステレオ44.1kHzで約21MB）。長い曲はモノラルか低レートを検討 |
+
+**⚠ ロジック層に音を持ち込まないこと。** `Locomotion` / `Status` / `ActionSystem` /
+`AIController` から `SoundPlayer` を呼ばないでください。**ゲーム抜きの検証が回らなくなります。**
+状態は外から見えるので、`Character` 側で「状態が変わったフレーム」を見て鳴らします。
+
+**機体ごとに違う音は技表に。** アイコン（`icon`）と同じ形で、
+`resources/actions/<機体名>.json` に id を書きます。ビームとマシンガンで発射音が違うのは
+機体の違いなので、**コードに機体名で分岐を書かない**ためです。
+弾は `BulletSpec` に id を載せれば `BulletManager::Fire` の1箇所で鳴らせます。
+
+#### BGM（4本）— **✅ 配線済み**
+
+`SceneManager::ChangePhase` で切り替えています。**同じ曲を指し直しても切れません**。
+
+| id | 使う場所 |
+|---|---|
+| `bgm_title` | タイトル（Attract と Menu の両方。**画面が変わっても切らない**） |
+| `bgm_battle` | 戦闘・プラクティス。ポーズ中は**止めずに音量を落とす** |
+| `bgm_result_clear` | 結果（クリア） |
+| `bgm_result_failed` | 結果（失敗） |
+
+#### SE（20本前後）
+
+**合流点が1箇所のものを選んであります。** 武装や機体を増やしても書き足す場所は増えません。
+
+**全部配線済みです。** 「変わったフレーム」を外から取れないものは、
+呼ぶ側が前フレームと見比べて拾っています（ロジック層に音を持ち込まないため）。
+
+| 音 | 「その瞬間」の取り方 |
+|---|---|
+| リロード完了 | `Character` が**残弾の増加**で見ます（`ActionSystem` は瞬間を教えてくれません） |
+| ロック切替 / 赤ロック | `BattleWorld` が前フレームの対象と赤ロック状態を覚えて比べます |
+| ウェーブ開始 | `waves_.Update` の前後で `GetWaveIndex()` を比べます |
+| 場外警告 | `fieldProximity_` が 0.5 を**越えた瞬間だけ**（越えているあいだ鳴り続けません） |
+| 格闘の振り | `GetActionFrame() == 1` を `Character` が見て、**技表の `sound`** を鳴らします |
+| 足音 | 状態の変化ではなく、**地上で動いているあいだ毎フレーム要求**。間隔は表の `cooldownFrames` |
+
+> **やり直したときに鳴らないよう、これらの「前フレーム」も `Reset` / `Revive` で戻します。**
+> 忘れると、やり直した最初のフレームにロック音とリロード音が鳴ります。
+
+#### ⚠ 音源が状態より長いときは「続いている音」にする
+
+**BD音（7秒）を単発で鳴らして、戦闘中ずっと鳴りっぱなしになりました。**
+ブーストダッシュのたびに7秒の音が始まるので、重なって途切れません
+（ポーズすると新しく始まらなくなるので、数秒後に消えます）。
+
+`SoundPlayer::PlayLoop(id, 座標)` / `StopLoop(番号)` を使います。
+**状態に入ったら始めて、抜けたら止める**形です。`Character` が番号を1つ持っています。
+
+> **止めるのは始めた側の責任です。** 更新が止まるだけでは止まりません。
+> 場から退場するとき（プールへしまう・やり直す）に `Character::StopSounds()` を
+> 必ず通してください。忘れると、いなくなった機体の音が鳴り続けます。
+
+「1フレームに何回まで」と「間隔」は効きません（始めて止めるものなので）。距離は効きます。
+
+**どの音が鳴り続けているかは `Scene` パネルの `SE top` で分かります**
+（通算でいちばん鳴っている id）。伸び続けていたらそれが犯人です。
+
+#### ⚠ 音のデータを解放する前に、鳴っているものを全部止める
+
+**終了時に落ちました**（XAudio2のスレッドでアクセス違反）。
+`SoundUnload` でPCMを解放したのに、ソースボイスがまだそれを読んでいたためです。
+
+単発の音は番号を配っていないので、呼び出し側からは止められません。
+`Audio::StopAllVoices()` を足して、`SoundPlayer::Finalize` の**最初**に呼んでいます。
+`StopVoice` も、フラグを立てて `Update` に任せる形から**その場で破棄**へ変えました
+（終了時は `Update` がもう回りません）。
+
+#### 機体ごとの音は技表が持ちます
+
+アイコンと同じ形です。**コードに機体名は出てきません。**
+
+```json
+"bullet": { "sound": "se_shot_glaze", ... }   ← 発射音（BulletManager::Fire が鳴らす）
+"sound": "se_melee_glaze"                      ← 技そのものの音（格闘の振り）
+```
+
+弾の出る技は `bullet.sound` だけ書きます。**両方書くと、押した瞬間と撃った瞬間の2回鳴ります。**
+
+**UI**（`Game/Scene/`）
 
 | 音 | 合流点 |
 |---|---|
-| 被弾 | `Character::ApplyHit`（**弾も格闘もここに来ます**。火花と同じ場所） |
-| 撃破の爆発 | 同上の `causedDefeat` |
-| 発射 | `BulletManager::Fire`（銃口フラッシュと同じ場所） |
-| ステップ・BD・着地 | `Locomotion` の状態遷移。ただし**ロジック層に音を持ち込まないこと** |
+| カーソル移動 | `SceneMenu::ReadVertical` が0以外を返したフレーム |
+| 決定 | `SceneMenu::Update` が項目番号を返したフレーム |
+| ミッション開始 | `SceneManager::StartBattle`。**タイトルで押した瞬間ではありません**（そこは決定音） |
+| ポーズ開始／解除 | `SceneManager::UpdateBattle` / `UpdatePaused` |
+| 結果の見出しが出る | `ChangePhase(ResultSettle)` |
 
-最後だけ注意です。`Locomotion` は描画にも入力にも依存しない層で、
-**そこが崩れるとゲーム抜きの検証が回らなくなります。**
-状態は `GetState()` / `GetStateFrame()` で外から見えるので、
-`Character` 側で「状態が変わったフレーム」を見て鳴らしてください。
+**戦闘**（`Game/Battle/` と `Game/Character/`）
+
+| 音 | 合流点 |
+|---|---|
+| 発射（武装ごと） | `BulletManager::Fire`（銃口フラッシュと同じ場所）。**id は `BulletSpec` から** |
+| 被弾 | `Character::ApplyHit`（**弾も格闘もここ**。火花と同じ場所） |
+| 撃破の爆発 | 同上の `causedDefeat` |
+| 格闘の振り | `ActionSystem::GetActionFrame() == 1` を `Character` 側で見る。id は技表 |
+| リロード完了 | **今は「戻った瞬間」を外から取れません。** `Character` 側で残弾の増加を見るか、`ActionSystem` に1フレームのフラグを足す |
+| ロック切替 | `LockOnSystem::GetTarget()` が変わったフレーム |
+| 赤ロック成立 | `IsRedLock()` が false→true になったフレーム |
+| ウェーブ開始 | `WaveDirector` のウェーブ切り替わり |
+| フィールド外の警告 | `BattleWorld::fieldProximity_` がしきい値を越えたフレーム |
+
+**移動**（`Locomotion::State` の変化を `Character` が見る。**Locomotionには入れない**）
+
+| 音 | 遷移 |
+|---|---|
+| ジャンプ／上昇 | → `Rise` |
+| ブーストダッシュ | → `BoostDash` |
+| ステップ | → `Step` |
+| 着地 | → `Landing` |
+| オーバーヒート | → `Overheat` |
+| ダウン | → `Down` |
+| 起き上がり | `HasJustStoodUp()` |
+
+> **敵のぶんも同じ場所を通ります。** 自機だけ鳴らしたい音（UIやロック関係）と、
+> 全機ぶん鳴らす音（発射・被弾・移動）を分けて考えてください。
+> 後者は**距離減衰と1フレーム上限が効いていないと、敵が増えたとたんに音が潰れます。**
+
+#### 置き場所と形式
+
+```
+resources/sound/bgm_*.wav     BGM
+resources/sound/se_*.wav      SE
+resources/sound/sounds.json   id の表
+```
+
+`MediaFoundation` が読むので **WAV / MP3 のどちらでも**構いません
+（読み込み時にPCMへ展開されるので、再生時の負荷は同じです）。
 
 ---
 

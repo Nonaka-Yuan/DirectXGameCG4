@@ -9,6 +9,7 @@
 #include "Locomotion.h"
 #include "MachineSpec.h"
 #include "Status.h"
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -120,6 +121,16 @@ public:
 	/// 向きと上半身の狙いも初期化されます（`facingYaw` の既定は正面）。
 	/// </remarks>
 	void Revive(const MyMath::Vector3& position, float facingYaw = 0.0f);
+
+	/// <summary>
+	/// 鳴らし続けている音を止めます。
+	/// </summary>
+	/// <remarks>
+	/// **場から退場するときに必ず呼んでください**（プールへしまう・やり直す）。
+	/// 止め忘れると、いなくなった機体のバーニアが鳴り続けます。
+	/// 更新が止まるだけでは止まりません（誰も止める人がいなくなるだけです）。
+	/// </remarks>
+	void StopSounds();
 
 	/// <summary>
 	/// この機体のモデル名。技表・AI表・噴射の設定を引くキーです。
@@ -282,6 +293,24 @@ private:
 	/// </remarks>
 	void UpdateThruster();
 
+	/// <summary>
+	/// 移動状態が変わったフレームに音を鳴らします。
+	/// </summary>
+	/// <remarks>
+	/// **`Locomotion` から鳴らさないための受け皿です。**
+	/// あそこは描画にも音にも依存しない層なので、崩すとゲーム抜きの検証が回らなくなります。
+	/// </remarks>
+	void UpdateMoveSound();
+
+	/// <summary>
+	/// 技を出した瞬間と、弾が戻った瞬間に音を鳴らします。
+	/// </summary>
+	/// <remarks>
+	/// **`ActionSystem` から鳴らさないための受け皿です**（移動の音と同じ理由）。
+	/// リロードは「戻った瞬間」を外から取れないので、残弾が増えたかで見ています。
+	/// </remarks>
+	void UpdateActionSound();
+
 	IController* controller_ = nullptr;
 	Locomotion locomotion_;
 	ActionSystem action_;
@@ -358,6 +387,36 @@ private:
 	std::string stepClip_ = "Step_F";
 	/// <summary>前フレームの向き。ステップの方向分けは踏み出す前の向きを基準にする</summary>
 	float previousFacingYaw_ = 0.0f;
+
+	/// <summary>前フレームの移動状態。**変わったフレームだけ音を鳴らす**ために持ちます</summary>
+	Locomotion::State previousState_ = Locomotion::State::Ground;
+
+	/// <summary>前フレームの技のフレーム数。出した瞬間を1度だけ拾うため</summary>
+	int previousActionFrame_ = 0;
+
+	/// <summary>
+	/// 今鳴らし続けている音（バーニアなど）。**止めるのはこちらの責任です。**
+	/// </summary>
+	/// <remarks>
+	/// 場から退場するとき（`StopSounds`）に必ず止めてください。
+	/// 止め忘れると、いなくなった機体の音が鳴り続けます。
+	/// </remarks>
+	EwanEngine::Audio::VoiceHandle holdSoundVoice_ = 0;
+	std::string holdSoundId_;
+
+	/// <summary>
+	/// 足音を鳴らし始める速さ（1フレームあたりの水平距離）。
+	/// </summary>
+	/// <remarks>
+	/// 歩き速度が 0.30 なので、その半分あたり。**押し合いで少し滑っただけでは鳴りません。**
+	/// </remarks>
+	static constexpr float kWalkSoundSpeed = 0.12f;
+
+	/// <summary>
+	/// 前フレームの残弾（`kAllActionInputs` の並び）。**-1は「まだ見ていない」**。
+	/// </summary>
+	/// <remarks>増えたフレーム＝リロードが戻った瞬間、として音を鳴らします。</remarks>
+	std::array<int, 4> previousAmmo_{ -1, -1, -1, -1 };
 
 	/// <summary>上半身の追従角（機体の向きから見た相対角、ラジアン）。見た目専用</summary>
 	float aimYaw_ = 0.0f;

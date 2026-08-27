@@ -23,6 +23,18 @@ namespace EwanEngine {
     class Audio {
     public:
         /// <summary>
+        /// 再生中の音を指す番号。**0は「無効」**です。
+        /// </summary>
+        /// <remarks>
+        /// 止めたり音量を変えたりできるのは、この番号を持っているあいだだけです。
+        /// **単発の音は番号を捨てて構いません**（鳴り終わればエンジンが片付けます）。
+        ///
+        /// 番号は使い回しません。止まった音の番号を渡しても、
+        /// 別の音に当たることはなく黙って無視されます。
+        /// </remarks>
+        using VoiceHandle = uint32_t;
+
+        /// <summary>
         /// メモリ上にデコード・展開された生音声データとフォーマット情報を保持する構造体。
         /// </summary>
         struct SoundData {
@@ -69,6 +81,51 @@ namespace EwanEngine {
         void SoundPlayWave(const SoundData& soundData);
 
         /// <summary>
+        /// 音量とループを指定して再生し、後から触るための番号を返します。
+        /// </summary>
+        /// <param name="soundData">再生対象となる読み込み済みのSoundData参照</param>
+        /// <param name="volume">音量（1.0で原音のまま。0で無音）</param>
+        /// <param name="loop">true で止めるまで繰り返します</param>
+        /// <returns>再生中の音を指す番号。失敗したら0</returns>
+        /// <remarks>
+        /// **ループさせた音は必ず `StopVoice` で止めてください。**
+        /// ループ中は再生終了のコールバックが来ないので、
+        /// `Update()` の「鳴り終わったら破棄」では片付きません。
+        /// </remarks>
+        VoiceHandle SoundPlayWave(const SoundData& soundData, float volume, bool loop);
+
+        /// <summary>
+        /// 指定した音を止めて破棄します。
+        /// </summary>
+        /// <param name="handle">`SoundPlayWave` が返した番号</param>
+        /// <remarks>既に鳴り終わっている番号や0を渡しても、何も起きません（安全です）。</remarks>
+        void StopVoice(VoiceHandle handle);
+
+        /// <summary>
+        /// 再生中の音量を変えます。
+        /// </summary>
+        /// <param name="handle">`SoundPlayWave` が返した番号</param>
+        /// <param name="volume">音量（1.0で原音のまま）</param>
+        /// <remarks>
+        /// **BGMのフェードはこれで作ります。** 鳴り終わった番号や0を渡しても何も起きません。
+        /// </remarks>
+        void SetVoiceVolume(VoiceHandle handle, float volume);
+
+        /// <summary>指定した音がまだ鳴っているか。</summary>
+        /// <param name="handle">`SoundPlayWave` が返した番号</param>
+        bool IsVoicePlaying(VoiceHandle handle) const;
+
+        /// <summary>
+        /// 鳴っている音を全部止めて破棄します。
+        /// </summary>
+        /// <remarks>
+        /// **音のデータ（`SoundUnload`）を解放する前に必ず呼んでください。**
+        /// 単発の音は番号を配っていないので、呼び出し側からは止められません。
+        /// 鳴ったまま解放すると、XAudio2のスレッドが解放済みのメモリを読みに行って落ちます。
+        /// </remarks>
+        void StopAllVoices();
+
+        /// <summary>
         /// 再生が完了したソースボイスを検出し、DestroyVoice()による解放を行います。
         /// 毎フレーム（メインスレッドから）呼び出してください。
         /// </summary>
@@ -84,6 +141,14 @@ namespace EwanEngine {
         struct VoiceCallback : public IXAudio2VoiceCallback {
             IXAudio2SourceVoice* voice = nullptr;
             std::atomic<bool> isFinished{ false };
+
+            /// <summary>
+            /// この再生を指す番号。**0はハンドルを配っていない単発**です。
+            /// </summary>
+            /// <remarks>
+            /// ループする音は自分では終わらないので、番号が無いと止められません。
+            /// </remarks>
+            VoiceHandle handle = 0;
 
             void OnStreamEnd() noexcept override { isFinished = true; }
             void OnVoiceProcessingPassEnd() noexcept override {}
@@ -112,6 +177,18 @@ namespace EwanEngine {
         Microsoft::WRL::ComPtr<IXAudio2> xAudio2_; /// <summary>XAudio2 APIのコアインターフェースポインタ</summary>
         IXAudio2MasteringVoice* masterVoice_ = nullptr; /// <summary>最終的なオーディオ出力先となるマスターボイス。Finalize時に明示的解放</summary>
 
+        /// <summary>番号から再生中のボイスを引きます。見つからなければ nullptr</summary>
+        VoiceCallback* FindVoice(VoiceHandle handle) const;
+
+        /// <summary>
+        /// ボイスを止めて壊し、コールバックも解放します（一覧からは外しません）。
+        /// </summary>
+        /// <remarks>**音のデータへの参照はここで切れます。**</remarks>
+        static void DestroyVoice(VoiceCallback* callback);
+
         std::vector<VoiceCallback*> activeVoices_; /// <summary>再生中（破棄待ち）のソースボイスコールバック一覧</summary>
+
+        /// <summary>次に配る番号。**0は無効なので1から**。使い回しません</summary>
+        VoiceHandle nextHandle_ = 1;
     };
 }

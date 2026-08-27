@@ -2,6 +2,7 @@
 #include <format>
 #include <numbers>
 #include "Game/Scene/SceneManager.h"
+#include "Game/Sound/SoundPlayer.h"
 #include <GlobalVariables.h>
 
 using namespace EwanEngine;
@@ -28,6 +29,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// グローバル変数の読み込み
 	GlobalVariables::GetInstance()->LoadFiles();
+
+	// 音の表を読んで、全部の音を先に読み込む。**鳴らす瞬間に読むと、その場で引っかかります**。
+	// 無いファイルはその id が鳴らないだけなので、音源が揃う前でも起動できます
+	SoundPlayer::GetInstance()->Initialize();
 
 	// ===============================
 	// 2. ゲームシーンの生成と初期化
@@ -64,6 +69,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		// 入力の更新
 		Input::GetInstance()->Update();
+
+		// 音。**画面に関係なく毎フレーム回します**（鳴り終わったボイスの片付けと、
+		// BGMのフェードがここで進みます。タイトルや結果でも止まりません）
+		Audio::GetInstance()->Update();
+		SoundPlayer::GetInstance()->Update();
 
 		/*GlobalVariables::GetInstance()->Update();*/
 
@@ -128,6 +138,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	dxCommon->WaitForGPU();
 	delete sceneManager;
+
+	// 音のバッファを返してから、エンジン（XAudio2）を落とす
+	SoundPlayer::GetInstance()->Finalize();
 
 	EwanEngine::Finalize();
 

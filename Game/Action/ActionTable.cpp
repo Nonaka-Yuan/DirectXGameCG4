@@ -122,6 +122,7 @@ void ActionTable::Load(const std::string& filePath) {
 		ReadTo(node, "derivedOnly", action.derivedOnly);
 		ReadTo(node, "weapon", action.weapon);
 		ReadTo(node, "icon", action.icon);
+		ReadTo(node, "sound", action.sound);
 
 		ReadTo(node, "startup", action.startup);
 		ReadTo(node, "active", action.active);
@@ -178,6 +179,7 @@ void ActionTable::Load(const std::string& filePath) {
 
 		auto bulletNode = node.find("bullet");
 		if (bulletNode != node.end() && bulletNode->is_object()) {
+			ReadTo(*bulletNode, "sound", action.bullet.sound);
 			ReadTo(*bulletNode, "speed", action.bullet.speed);
 			ReadTo(*bulletNode, "lifeFrames", action.bullet.lifeFrames);
 			ReadTo(*bulletNode, "radius", action.bullet.radius);

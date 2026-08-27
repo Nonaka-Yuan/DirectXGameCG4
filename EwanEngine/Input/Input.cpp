@@ -44,7 +44,18 @@ namespace EwanEngine {
         // 入力制御権の取得（フォーカス外れ対策）
         keyboard->Acquire();
         // 最新の状態を読み込み
-        keyboard->GetDeviceState(sizeof(key), key);
+        if (FAILED(keyboard->GetDeviceState(sizeof(key), key))) {
+            // ウィンドウが前面に無いあいだは読めない。**押されていない扱いにする**
+            // （前の値を残すと、戻ってきたときに離した判定が出ます）
+            ZeroMemory(key, sizeof(key));
+            isKeyboardLost_ = true;
+        } else if (isKeyboardLost_) {
+            // 取り戻した最初のフレーム。**押しっぱなしを「押した瞬間」にしない。**
+            // これが無いと、他のウィンドウから戻った瞬間に
+            // 「なにか押してください」が反応して勝手に進みます
+            memcpy(keyPre, key, sizeof(key));
+            isKeyboardLost_ = false;
+        }
 
         // --------------------------------------------------------
         // マウスの更新

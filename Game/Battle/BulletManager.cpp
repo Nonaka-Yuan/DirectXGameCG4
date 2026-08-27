@@ -1,4 +1,5 @@
 #include "BulletManager.h"
+#include "Game/Sound/SoundPlayer.h"
 #include <algorithm>
 #include <cmath>
 
@@ -184,6 +185,10 @@ bool BulletManager::Fire(const FireRequest& request) {
 			// 火花は当たった向きの逆へ跳ねるので、銃口では進行方向を反転して渡す
 			spark_->Spawn(bullet.position, bullet.direction * -1.0f, muzzle);
 		}
+
+		// 発射音。**銃口フラッシュと同じ場所**（全部の射撃がここへ合流します）。
+		// id は弾が持っているので、武装や機体を増やしてもここは変わりません
+		SoundPlayer::GetInstance()->PlayAt(request.spec.sound, bullet.position);
 
 		++activeCount_;
 		return true;

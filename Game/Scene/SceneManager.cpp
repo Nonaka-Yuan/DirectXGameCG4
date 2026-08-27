@@ -1,4 +1,5 @@
 #include "SceneManager.h"
+#include "Game/Sound/SoundPlayer.h"
 
 #include <algorithm>
 
@@ -87,26 +88,39 @@ void SceneManager::ChangePhase(Phase next) {
 
 	// 画面ごとの「入ったときの決めごと」はここに集めます。
 	// 各 Update に散らすと、入り直したときだけ通らない初期化が生まれます
+	// BGMもここで決めます。**同じ曲を指し直しても切れません**（`PlayBgm` が見ています）。
+	// タイトルの2画面をまたいでも曲が続くのはそのためです
+	SoundPlayer* sound = SoundPlayer::GetInstance();
+
 	switch (phase_) {
 	case Phase::TitleAttract:
 		drawsWorld_ = false;
 		menuItemCount_ = 0;
+		sound->SetBgmDuck(1.0f);
+		sound->PlayBgm("bgm_title");
 		break;
 
 	case Phase::TitleMenu:
 		drawsWorld_ = false;
 		menu_.SetItemCount(kTitleItemCount);
+		sound->PlayBgm("bgm_title");
 		break;
 
 	case Phase::Battle:
 		drawsWorld_ = true;
 		menuItemCount_ = 0;
+		// ポーズから戻ったときは、下げていた音量を戻すだけ。**曲は頭から鳴り直しません**
+		sound->SetBgmDuck(1.0f);
+		sound->PlayBgm("bgm_battle");
 		break;
 
 	case Phase::Paused:
 		// 戦場は描くが動かさない。`Update` を呼ばないだけで止まります
 		drawsWorld_ = true;
 		menu_.SetItemCount(kPauseItemCount);
+		// **止めずに下げます。** 止めると開閉のたびに曲が頭へ戻ります
+		sound->SetBgmDuck(kPausedBgmScale);
+		sound->Play("se_ui_pause_open");
 		break;
 
 	case Phase::ResultSettle:
@@ -115,6 +129,11 @@ void SceneManager::ChangePhase(Phase next) {
 		menuItemCount_ = 0;
 		// 暗転の起点。決着は必ずここを通るので、戻すのはここだけで足ります
 		resultVeilFrame_ = 0;
+		sound->Play("se_result_appear");
+		sound->PlayBgm(
+			(world_.GetResult() == BattleWorld::Result::Clear)
+				? "bgm_result_clear"
+				: "bgm_result_failed");
 		break;
 
 	case Phase::ResultMenu:
@@ -126,6 +145,8 @@ void SceneManager::ChangePhase(Phase next) {
 
 void SceneManager::StartBattle(BattleWorld::Mode mode) {
 	world_.Reset(mode, NextWaveSeed());
+	// 「ミッション開始」。**決定音とは別**で、実際に戦闘が始まる瞬間に鳴らします
+	SoundPlayer::GetInstance()->Play("se_ui_start");
 	ChangePhase(Phase::Battle);
 }
 
@@ -212,6 +233,7 @@ void SceneManager::UpdatePaused() {
 
 	// もう一度押したら閉じる。メニューを開くのと同じボタンで戻れるほうが手が迷いません
 	if (phaseFrame_ > 1 && IsPausePressed()) {
+		SoundPlayer::GetInstance()->Play("se_ui_pause_close");
 		ChangePhase(Phase::Battle);
 		return;
 	}
@@ -405,6 +427,10 @@ void SceneManager::DrawImGui() {
 	ImGui::Begin("Scene");
 	ImGui::Text("Phase : %s  (%d F)", phaseName, phaseFrame_);
 	ImGui::Text("Cursor: %d / %d", menu_.GetCursor(), menu_.GetItemCount());
+
+	// 音は画面をまたいで鳴るので、戦場のパネルではなくここに出します。
+	// **今の曲は畳んでも見えます**（音源が揃うまでは、鳴っている証拠がこれだけです）
+	SoundPlayer::GetInstance()->DrawImGui();
 
 	// 画面を作っている途中に、毎回タイトルから辿るのは手間なので飛べるようにする
 	ImGui::SeparatorText("Jump");

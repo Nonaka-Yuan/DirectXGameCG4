@@ -1,5 +1,6 @@
 #include "Character.h"
 #include "StepClip.h"
+#include "Game/Sound/SoundPlayer.h"
 #include <cassert>
 #include <cmath>
 #include <algorithm>
@@ -189,7 +190,16 @@ void Character::Update(const Camera& camera) {
 	// 1v多数では、ここが起き攻めから抜ける唯一の逃げ道になる
 	if (locomotion_.HasJustStoodUp()) {
 		status_.OnStandUp();
+		SoundPlayer::GetInstance()->PlayAt("se_standup", GetCenterPosition());
 	}
+
+	// 移動の音。**`Locomotion` からは鳴らしません。**
+	// あそこは描画にも音にも依存しない層で、崩すとゲーム抜きの検証が回らなくなります。
+	// 状態は外から見えるので、変わったフレームをここで拾います
+	UpdateMoveSound();
+
+	// 技と弾数の音も同じ理由でここです（`ActionSystem` は音を知りません）
+	UpdateActionSound();
 
 	// 見た目だけ modelOffsetY ぶんずらす。原点が底面に無いモデルのための補正で、
 	// 浮かせるためのものではない（浮遊は floatHeight で座標そのものを上げている）
@@ -206,6 +216,92 @@ void Character::Update(const Camera& camera) {
 
 		// 噴射はポーズが決まった後。銃口と違って1フレーム遅れずに済む
 		UpdateThruster();
+	}
+}
+
+void Character::UpdateMoveSound() {
+	const Locomotion::State state = locomotion_.GetState();
+
+	// 足音だけは状態の変化ではなく、**地上で動いているあいだ毎フレーム要求**します。
+	// 間隔は表の `cooldownFrames` が作るので、ここに歩幅を持たせません。
+	//
+	// **浮遊機体では鳴らしません。** 浮いている機体は `groundY` が浮遊高度なので、
+	// ホバリング中もずっと `Ground` 状態です。除かないと、
+	// 場に浮いている敵のぶんだけ足音が鳴り続けます
+	const bool walksOnGround = (spec_ != nullptr && spec_->floatHeight <= 0.0f);
+	if (walksOnGround && state == Locomotion::State::Ground) {
+		const MyMath::Vector3& velocity = locomotion_.GetVelocity();
+		const float speed = std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+		if (speed > kWalkSoundSpeed) {
+			SoundPlayer::GetInstance()->PlayAt("se_walk", GetCenterPosition());
+		}
+	}
+
+	// --- 続いている音（バーニア）---
+	// **状態のあいだ鳴らして、抜けたら止めます。** 単発として鳴らすと、
+	// 音源が状態より長いときに重なって鳴りっぱなしになります
+	// （7秒のBD音を単発で鳴らして、戦闘中ずっと鳴っていました）
+	SoundPlayer* sound = SoundPlayer::GetInstance();
+	const std::string holdId = (state == Locomotion::State::BoostDash) ? "se_boostdash" : "";
+	if (holdId != holdSoundId_) {
+		sound->StopLoop(holdSoundVoice_);
+		holdSoundId_ = holdId;
+		if (!holdSoundId_.empty()) {
+			holdSoundVoice_ = sound->PlayLoop(holdSoundId_, GetCenterPosition());
+		}
+	} else if (holdSoundVoice_ != 0) {
+		// 動いているあいだ、距離で音量を追従させる
+		sound->UpdateLoop(holdSoundVoice_, holdSoundId_, GetCenterPosition());
+	}
+
+	if (state == previousState_) {
+		return; // ここから下は変わったフレームだけ
+	}
+	previousState_ = state;
+
+	// 状態に入った瞬間の音。**入った先だけで決めます**（どこから来たかは見ません）。
+	// 遷移の組み合わせで分けると、移動を足すたびに表が倍に増えます
+	const char* id = nullptr;
+	switch (state) {
+	case Locomotion::State::Rise:      id = "se_jump";      break;
+	case Locomotion::State::Step:      id = "se_step";      break;
+	case Locomotion::State::Landing:   id = "se_land";      break;
+	case Locomotion::State::Overheat:  id = "se_overheat";  break;
+	case Locomotion::State::Down:      id = "se_down";      break;
+	default: return; // 地上・落下・よろけ・起き上がり・撃破は鳴らさない
+	}
+
+	SoundPlayer::GetInstance()->PlayAt(id, GetCenterPosition());
+}
+
+void Character::UpdateActionSound() {
+	SoundPlayer* sound = SoundPlayer::GetInstance();
+
+	// --- 技を出した瞬間（格闘の振り）---
+	// 弾の出る技は撃った瞬間に BulletManager が鳴らすので、そちらは技表で空にしてあります
+	const int actionFrame = action_.GetActionFrame();
+	if (actionFrame == 1 && actionFrame != previousActionFrame_) {
+		if (const ActionData* current = action_.GetCurrentAction()) {
+			sound->PlayAt(current->sound, GetCenterPosition());
+		}
+	}
+	previousActionFrame_ = actionFrame;
+
+	// --- リロード完了 ---
+	// **「戻った瞬間」を `ActionSystem` は教えてくれない**ので、残弾の増加で見ます。
+	// 撃って減るぶんは増加になりません（減った側は見ていない）
+	size_t slot = 0;
+	for (ActionInput input : kAllActionInputs) {
+		if (slot >= previousAmmo_.size()) {
+			break;
+		}
+		const int ammo = action_.GetAmmo(input);
+		// -1 は「まだ見ていない」。出撃した最初のフレームで鳴らさないための印
+		if (previousAmmo_[slot] >= 0 && ammo > previousAmmo_[slot]) {
+			sound->PlayAt("se_reload", GetCenterPosition());
+		}
+		previousAmmo_[slot] = ammo;
+		++slot;
 	}
 }
 
@@ -300,6 +396,20 @@ void Character::Revive(const Vector3& position, float facingYaw) {
 	aimArmPitch_ = 0.0f;
 	aimArmWeight_ = 0.0f;
 	isTurnaroundShot_ = false;
+
+	// 音の「前フレーム」も忘れる。**出撃した最初のフレームに、弾が満タンへ戻ったぶんで
+	// リロード音が鳴るのを避けるため**です
+	previousState_ = locomotion_.GetState();
+	previousActionFrame_ = 0;
+	previousAmmo_.fill(-1);
+
+	// 鳴らし続けている音も切る。**前の位置で鳴っていた音を持ち越さない**
+	StopSounds();
+}
+
+void Character::StopSounds() {
+	SoundPlayer::GetInstance()->StopLoop(holdSoundVoice_);
+	holdSoundId_.clear();
 }
 
 bool Character::IsHittable() const {
@@ -334,6 +444,8 @@ void Character::ApplyHit(const HitInfo& hit) {
 	if (spark_) {
 		spark_->Spawn(hit.position, hit.direction, spark_->GetHitSpec());
 	}
+	// 音も火花と同じ場所で。**弾も格闘もここへ合流する**ので、武装を増やしても足す場所はありません
+	SoundPlayer::GetInstance()->PlayAt("se_hit", hit.position);
 
 	// ダウンへの昇格だけを受け側が上書きし、それ以外は技の指定をそのまま通す。
 	// **ここを Stagger 決め打ちにすると、のけぞらない指定（マシンガン）が消えます**
@@ -351,6 +463,7 @@ void Character::ApplyHit(const HitInfo& hit) {
 		if (explosion_) {
 			explosion_->Spawn(GetCenterPosition(), spec_->explosionScale);
 		}
+		SoundPlayer::GetInstance()->PlayAt("se_explosion", GetCenterPosition());
 		// 爆発と同時に機体を消します。閃光に隠れるのでパッと消えても不自然になりません。
 		// 当たり判定とロック候補は Status/Locomotion 側が既に外しているので、ここは絵だけ
 		isVisible_ = false;

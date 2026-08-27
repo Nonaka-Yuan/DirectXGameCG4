@@ -33,6 +33,7 @@
       "cancelActions": ["MeleeN1"],
 
       "bullet": {
+        "sound": "se_shot_oo_main",
         "speed": 4.0,
         "lifeFrames": 120,
         "radius": 0.6,
@@ -59,6 +60,7 @@
     {
       "_comment": "格闘1段目。突進して斬りかかる",
       "name": "MeleeN1",
+      "sound": "se_melee_oo",
       "input": "melee",
       "weapon": "Saber",
       "startup": 6,
@@ -86,6 +88,7 @@
     {
       "_comment": "格闘2段目。派生専用",
       "name": "MeleeN2",
+      "sound": "se_melee_oo",
       "input": "melee",
       "derivedOnly": true,
       "weapon": "Saber",
@@ -114,6 +117,7 @@
     {
       "_comment": "格闘3段目。ここだけダウンを取る",
       "name": "MeleeN3",
+      "sound": "se_melee_oo",
       "input": "melee",
       "derivedOnly": true,
       "weapon": "Saber",

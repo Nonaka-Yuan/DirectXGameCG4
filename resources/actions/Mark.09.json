@@ -25,6 +25,7 @@
       "cancelFrom": 40,
       "cancelInto": ["Step"],
       "bullet": {
+        "sound": "se_shot_mark09",
         "burstCount": 3,
         "burstInterval": 8,
         "speed": 2.6,
@@ -54,6 +55,7 @@
     {
       "_comment": "一段のみの突進格闘。派生しないので next も deriveFrom も持たない",
       "name": "Rush",
+      "sound": "se_melee_mark09",
       "input": "melee",
       "startup": 10,
       "active": 8,

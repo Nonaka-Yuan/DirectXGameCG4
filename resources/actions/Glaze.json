@@ -38,6 +38,7 @@
       "cancelActions": ["MeleeN1"],
 
       "bullet": {
+        "sound": "se_shot_glaze",
         "_comment": "小さく速く、誘導は弱い。マシンガンが誘導するとビームより強くなります",
         "speed": 4.5,
         "lifeFrames": 90,
@@ -75,6 +76,7 @@
       "_damage": "威力は OO_Frame と同じ値です。振りが遅いぶん手数が減るので、体感は自然に弱くなります。強くしたければこの3行（damage / downValue）だけ触ってください",
 
       "name": "MeleeN1",
+      "sound": "se_melee_glaze",
       "weapon": "Saber",
       "input": "melee",
       "startup": 12,
@@ -103,6 +105,7 @@
     {
       "_comment": "格闘2段目。startup 5->10 / active 6->12 / recovery 30->60。総フレーム 41->82",
       "name": "MeleeN2",
+      "sound": "se_melee_glaze",
       "weapon": "Saber",
       "input": "melee",
       "derivedOnly": true,
@@ -132,6 +135,7 @@
       "_comment": "格闘3段目。startup 7->14 / active 8->16 / recovery 45->90。総フレーム 60->120",
       "_down": "3段目だけダウンを取ります。ダウン値もここで一気に入る",
       "name": "MeleeN3",
+      "sound": "se_melee_glaze",
       "weapon": "Saber",
       "input": "melee",
       "derivedOnly": true,

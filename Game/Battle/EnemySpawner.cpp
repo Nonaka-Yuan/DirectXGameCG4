@@ -148,6 +148,10 @@ void EnemySpawner::DespawnAll() {
 		if (slot.thruster) {
 			slot.thruster->Clear();
 		}
+		// 鳴らし続けている音も同じ。**更新が止まるだけでは止まりません**
+		if (slot.character) {
+			slot.character->StopSounds();
+		}
 		slot.active = false;
 		slot.defeatedFrames = 0;
 	}
@@ -262,6 +266,10 @@ int EnemySpawner::RecycleDefeated() {
 		// 残したままにすると、次に湧いた別の敵へ弾が吸い込まれます
 		if (wiring_.bullets) {
 			wiring_.bullets->ClearHomingTarget(slot.character.get());
+		}
+		// 鳴らし続けている音も切る。**更新が止まるだけでは止まりません**
+		if (slot.character) {
+			slot.character->StopSounds();
 		}
 
 		slot.active = false;

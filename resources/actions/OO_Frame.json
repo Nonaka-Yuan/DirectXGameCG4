@@ -21,6 +21,8 @@
       "_cancelActions": "硬直をキャンセルして出せる技。cancelFrom 14 は持続(13F)の直後なので、撃った次のフレームから通ります。**書いた順に見るので、同じフレームに格闘とサブが来たら格闘が勝ちます**",
       "cancelActions": ["MeleeN1", "Vulcan"],
       "bullet": {
+        "_sound": "発射音の id（resources/sound/sounds.json のキー）。**武装ごとに違うので技表に置きます**。空なら鳴りません",
+        "sound": "se_shot_oo_main",
         "speed": 4.0,
         "lifeFrames": 120,
         "radius": 0.6,
@@ -77,6 +79,7 @@
       "cancelActions": ["MainShot", "MeleeN1"],
 
       "bullet": {
+        "sound": "se_shot_oo_sub",
         "muzzleJoint": "head",
         "mirrorMuzzle": true,
         "aimAlongUpperBody": true,
@@ -113,6 +116,7 @@
 
     {
       "name": "MeleeN1",
+      "sound": "se_melee_oo",
       "input": "melee",
       "weapon": "Saber",
       "startup": 6,
@@ -138,6 +142,7 @@
     },
     {
       "name": "MeleeN2",
+      "sound": "se_melee_oo",
       "input": "melee",
       "derivedOnly": true,
       "weapon": "Saber",
@@ -164,6 +169,7 @@
     },
     {
       "name": "MeleeN3",
+      "sound": "se_melee_oo",
       "input": "melee",
       "derivedOnly": true,
       "weapon": "Saber",

@@ -141,4 +141,12 @@ private:
 	uint32_t waveSeed_ = 20260826u;
 
 	static constexpr const char* kLayoutPath = "resources/Scene/layout.json";
+
+	/// <summary>
+	/// ポーズ中のBGMの音量倍率。
+	/// </summary>
+	/// <remarks>
+	/// **止めずに下げます。** 止めると、ポーズを開け閉めするたびに曲が頭へ戻ります。
+	/// </remarks>
+	static constexpr float kPausedBgmScale = 0.35f;
 };

@@ -50,14 +50,7 @@ namespace EwanEngine {
     // オーディオシステムの終了処理
     void Audio::Finalize() {
         // 再生中に終了を迎えた場合に備え、残っているソースボイスを強制的に破棄
-        for (VoiceCallback* callback : activeVoices_) {
-            if (callback->voice) {
-                callback->voice->Stop(0);
-                callback->voice->DestroyVoice();
-            }
-            delete callback;
-        }
-        activeVoices_.clear();
+        StopAllVoices();
 
         // マスターボイスを明示的に破棄
         if (masterVoice_) {
@@ -173,6 +166,15 @@ namespace EwanEngine {
 
     // 音声の再生リクエスト
     void Audio::SoundPlayWave(const SoundData& soundData) {
+        // 番号を配らない単発。今までどおりの投げっぱなし
+        SoundPlayWave(soundData, 1.0f, false);
+    }
+
+    Audio::VoiceHandle Audio::SoundPlayWave(const SoundData& soundData, float volume, bool loop) {
+        if (soundData.pBuffer == nullptr || soundData.bufferSize == 0) {
+            return 0; // 読めていない音。鳴らさずに黙って返す
+        }
+
         HRESULT hr;
         IXAudio2SourceVoice* pSourceVoice = nullptr;
 
@@ -185,6 +187,7 @@ namespace EwanEngine {
         assert(SUCCEEDED(hr));
 
         callback->voice = pSourceVoice;
+        callback->handle = nextHandle_++;
         activeVoices_.push_back(callback);
 
         // XAudio2用バッファ送信構造体のセットアップ
@@ -193,11 +196,80 @@ namespace EwanEngine {
         buf.AudioBytes = soundData.bufferSize;
         buf.Flags = XAUDIO2_END_OF_STREAM; // 単発ストリームの終端フラグ
 
+        // ループはXAudio2に任せる。**この場合 OnStreamEnd は来ない**ので、
+        // StopVoice で止めるまで activeVoices_ に残り続ける
+        if (loop) {
+            buf.LoopCount = XAUDIO2_LOOP_INFINITE;
+        }
+
         // 再生用ボイスに音声バッファを送信し、即座に発音開始
         hr = pSourceVoice->SubmitSourceBuffer(&buf);
         assert(SUCCEEDED(hr));
+        pSourceVoice->SetVolume(volume);
         hr = pSourceVoice->Start(0);
         assert(SUCCEEDED(hr));
+
+        return callback->handle;
+    }
+
+    Audio::VoiceCallback* Audio::FindVoice(VoiceHandle handle) const {
+        if (handle == 0) {
+            return nullptr;
+        }
+        for (VoiceCallback* callback : activeVoices_) {
+            if (callback->handle == handle) {
+                return callback;
+            }
+        }
+        return nullptr;
+    }
+
+    void Audio::StopVoice(VoiceHandle handle) {
+        for (size_t i = 0; i < activeVoices_.size(); ++i) {
+            if (activeVoices_[i]->handle != handle || handle == 0) {
+                continue;
+            }
+
+            // **その場で破棄します。** フラグだけ立てて Update() に任せると、
+            // 終了処理のように「もう Update が回らない」場面で音のデータだけ先に
+            // 解放され、XAudio2 のスレッドが解放済みのメモリを読みに行きます
+            DestroyVoice(activeVoices_[i]);
+
+            activeVoices_[i] = activeVoices_.back();
+            activeVoices_.pop_back();
+            return;
+        }
+        // 見つからない＝もう鳴っていない。**番号を持ち続けても安全**
+    }
+
+    void Audio::StopAllVoices() {
+        for (VoiceCallback* callback : activeVoices_) {
+            DestroyVoice(callback);
+        }
+        activeVoices_.clear();
+    }
+
+    void Audio::DestroyVoice(VoiceCallback* callback) {
+        if (callback->voice != nullptr) {
+            callback->voice->Stop(0);
+            // 積んであるバッファを外してから壊す。**音のデータへの参照をここで切ります**
+            callback->voice->FlushSourceBuffers();
+            callback->voice->DestroyVoice();
+            callback->voice = nullptr;
+        }
+        delete callback;
+    }
+
+    void Audio::SetVoiceVolume(VoiceHandle handle, float volume) {
+        VoiceCallback* callback = FindVoice(handle);
+        if (callback != nullptr) {
+            callback->voice->SetVolume(volume);
+        }
+    }
+
+    bool Audio::IsVoicePlaying(VoiceHandle handle) const {
+        VoiceCallback* callback = FindVoice(handle);
+        return callback != nullptr && !callback->isFinished;
     }
 
     // 再生完了済みソースボイスの後始末（毎フレーム呼び出し）
@@ -206,8 +278,7 @@ namespace EwanEngine {
             VoiceCallback* callback = activeVoices_[i];
             if (callback->isFinished) {
                 // メインスレッドからであればStop/DestroyVoiceの呼び出しは安全
-                callback->voice->DestroyVoice();
-                delete callback;
+                DestroyVoice(callback);
 
                 // 削除した要素を末尾と入れ替えて縮める（順序は問わないため高速なswap&pop）
                 activeVoices_[i] = activeVoices_.back();

@@ -1,6 +1,7 @@
 #include "BattleWorld.h"
 #include "Skydome.h"
 #include "Ground.h"
+#include "Game/Sound/SoundPlayer.h"
 #include <EwanEngine/3D/AxisIndicator.h>
 #include <fstream>
 #include <numbers>
@@ -195,7 +196,13 @@ void BattleWorld::UpdateWave() {
 	waveSituation_.occupied.push_back(player_->GetWorldPosition());
 	enemies_.CollectPositions(waveSituation_.occupied);
 
+	const int waveIndexBefore = waves_.GetWaveIndex();
 	waves_.Update(waveSituation_);
+
+	// ウェーブが進んだ瞬間。**進んだかどうかは前後で見比べるしかありません**
+	if (waves_.GetWaveIndex() != waveIndexBefore) {
+		SoundPlayer::GetInstance()->Play("se_wave_start");
+	}
 
 	// ウェーブごとの攻撃権。**難易度はここで動きます**（個体の性能ではなく）。
 	//
@@ -333,6 +340,12 @@ void BattleWorld::Reset(Mode mode, uint32_t waveSeed) {
 	// やり直した直後に前回の残量から回復していくアニメーションが出ます
 	battleHud_.ResetCounters();
 
+	// 音の「前フレーム」も戻す。持ち越すと、やり直した最初のフレームに
+	// ロックや警告が鳴ります
+	previousLockTarget_ = nullptr;
+	wasRedLock_ = false;
+	wasNearFieldLimit_ = false;
+
 	fieldProximity_ = 0.0f;
 }
 
@@ -463,11 +476,35 @@ void BattleWorld::Update(bool acceptsInput) {
 	// どちらから DrawGauge を呼んでも同じフレームでまとめて描かれる
 	ShapeDrawer::GetInstance()->Reset();
 
-	Audio::GetInstance()->Update();
+	// 音の毎フレーム処理は main へ移しました。
+	// **戦場が動いていない画面（タイトル・結果メニュー）でも回す必要がある**ためです
+	// （鳴り終わったボイスの片付けと、BGMのフェード）。
+	//
+	// 距離の基準はカメラです。**自機ではありません** — 見えている場所と音の大きさを
+	// 合わせるため（カメラは自機の後ろにあるので、少し離れたぶんだけ全体が小さくなります）
+	SoundPlayer::GetInstance()->SetListener(camera_.translation_);
 
 
 	// ロック対象の選定・切り替え（前フレームのカメラで画面中心からの角度を測る）
 	lockOn_.Update(playerController_.GetCommand(), camera_);
+
+	// ロックの音。**自機の画面の話なので距離は付けません**（Play であって PlayAt ではない）。
+	// 「変わったフレーム」は外から見えないので、前フレームと見比べて拾います
+	{
+		SoundPlayer* sound = SoundPlayer::GetInstance();
+		const Character* target = lockOn_.GetTarget();
+		if (target != previousLockTarget_ && target != nullptr) {
+			sound->Play("se_lock_change");
+		}
+		previousLockTarget_ = target;
+
+		// 赤ロックは入った瞬間だけ。**出たり入ったりで鳴り続けないよう、立ち上がりだけ**
+		const bool isRedLock = lockOn_.IsRedLock();
+		if (isRedLock && !wasRedLock_) {
+			sound->Play("se_lock_red");
+		}
+		wasRedLock_ = isRedLock;
+	}
 
 	// 移動基準と機体の向きにロック状況を反映する
 	ApplyLockOnToPlayer();
@@ -559,6 +596,13 @@ void BattleWorld::Update(bool acceptsInput) {
 
 	// リングは判定の後で。ApplyFieldBounds が詰めた proximity をそのまま濃さにする
 	fieldLimitRing_.Update(fieldBounds_, fieldProximity_);
+
+	// 外へ出かかった警告。**入った瞬間だけ**（越えているあいだ鳴り続けると耳障りです。
+	// 出たり入ったりの往復も、表の cooldownFrames が抑えます）
+	if (fieldProximity_ >= kFieldWarningProximity && !wasNearFieldLimit_) {
+		SoundPlayer::GetInstance()->Play("se_field_warning");
+	}
+	wasNearFieldLimit_ = (fieldProximity_ >= kFieldWarningProximity);
 
 }
 

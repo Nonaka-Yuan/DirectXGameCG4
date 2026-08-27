@@ -297,6 +297,17 @@ private:
 	/// <summary>フィールド制限を止めるデバッグ用スイッチ</summary>
 	bool isFieldBoundsEnabled_ = true;
 
+	// --- 音を「変わったフレーム」で鳴らすための控え ---
+	/// <summary>前フレームのロック対象。切り替わりを拾うため</summary>
+	const Character* previousLockTarget_ = nullptr;
+	/// <summary>前フレームの赤ロック。**入った瞬間だけ**鳴らすため</summary>
+	bool wasRedLock_ = false;
+	/// <summary>前フレームに制限へ近づいていたか。**越えた瞬間だけ**鳴らすため</summary>
+	bool wasNearFieldLimit_ = false;
+
+	/// <summary>この濃さを越えたら警告を鳴らす（`fieldProximity_` は0〜1）</summary>
+	static constexpr float kFieldWarningProximity = 0.5f;
+
 	// --- 戦闘システム ---
 	LockOnSystem lockOn_;
 	BattleHud battleHud_;

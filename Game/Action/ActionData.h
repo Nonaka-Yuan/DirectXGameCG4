@@ -131,6 +131,16 @@ struct BeamSpec {
 /// 発射される弾のパラメータ。
 /// </summary>
 struct BulletSpec {
+	/// <summary>
+	/// 撃ったときに鳴らす音の id（`resources/sound/sounds.json` のキー）。空なら鳴りません。
+	/// </summary>
+	/// <remarks>
+	/// **弾に持たせているのは、`BulletManager::Fire` が全部の射撃の合流点だから**です
+	/// （銃口フラッシュと同じ場所）。ビームとマシンガンで音が違うのは機体の違いなので、
+	/// コードではなく技表に置きます。
+	/// </remarks>
+	std::string sound;
+
 	/// <summary>1フレームあたりの進行距離</summary>
 	float speed = 3.5f;
 	/// <summary>寿命。これを過ぎると消える</summary>
@@ -316,6 +326,17 @@ struct ActionData {
 	/// 最初の1つだけになります（ActionTable::IndexOf がここを見ます）。
 	/// </remarks>
 	bool derivedOnly = false;
+
+	/// <summary>
+	/// 技を出した瞬間に鳴らす音の id。空なら鳴りません。
+	/// </summary>
+	/// <remarks>
+	/// **格闘の振りの音がこれです。** 弾の出る技は、発射の瞬間に `bullet.sound` が鳴るので
+	/// ふつうは空のままにします（両方書くと、押した瞬間と撃った瞬間の2回鳴ります）。
+	///
+	/// 機体ごとに違うので、コードではなくここ（技表）に置きます。
+	/// </remarks>
+	std::string sound;
 
 	/// <summary>
 	/// HUDの武装欄に出すアイコンの絵。空なら出しません。

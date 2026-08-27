@@ -76,6 +76,9 @@
     <Filter Include="Game\Scene">
       <UniqueIdentifier>{a7d2e918-4b60-4c53-9f81-2c40de75b613}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Sound">
+      <UniqueIdentifier>{b3f16c24-5a7d-4e18-9c02-6d81f4a2e957}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -212,6 +215,12 @@
     </ClCompile>
     <ClCompile Include="Game\Scene\TitleStage.cpp">
       <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Sound\SoundTable.cpp">
+      <Filter>Game\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Sound\SoundPlayer.cpp">
+      <Filter>Game\Sound</Filter>
     </ClCompile>
     <ClCompile Include="Game\Battle\WaveDirector.cpp">
       <Filter>Game\Battle</Filter>
@@ -451,6 +460,12 @@
     </ClInclude>
     <ClInclude Include="Game\Scene\TitleStage.h">
       <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Sound\SoundTable.h">
+      <Filter>Game\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Sound\SoundPlayer.h">
+      <Filter>Game\Sound</Filter>
     </ClInclude>
     <ClInclude Include="Game\Battle\WaveDirector.h">
       <Filter>Game\Battle</Filter>

@@ -230,6 +230,16 @@ namespace EwanEngine {
 		BYTE key[256] = {};                                      /// <summary>今フレームのキー状態配列</summary>
 		BYTE keyPre[256] = {};                                   /// <summary>前フレームのキー状態配列</summary>
 
+		/// <summary>
+		/// 前フレームにキーボードを読めなかったか（ウィンドウが前面に無い）。
+		/// </summary>
+		/// <remarks>
+		/// **取り戻した最初のフレームでトリガーを出さないため**の印です。
+		/// Alt+Tabで戻ってくると Alt が押されたままなので、これが無いと
+		/// 「なにか押してください」がその瞬間に反応します。
+		/// </remarks>
+		bool isKeyboardLost_ = false;
+
 		DIMOUSESTATE mouseState = {};                            /// <summary>今フレームのマウス状態</summary>
 		DIMOUSESTATE mouseStatePre = {};                         /// <summary>前フレームのマウス状態</summary>
 
