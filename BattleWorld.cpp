@@ -288,8 +288,8 @@ void BattleWorld::SetUpPracticeDummies() {
 	}
 
 	// **出撃の後に立てること。** `Spawn` は中で `Character::Revive` を通り、
-	// そこから `Status::Initialize()` が走ります。先に立てても消えはしませんが
-	// （Initialize はこの旗を触りません）、順番の意図が読めなくなります
+	// そこから `Status::Initialize()` が走って**この旗を倒します**。
+	// 先に立てると、出撃した時点で消えます
 	for (Character* dummy : enemies_.GetActiveMutable()) {
 		dummy->GetStatus().SetInvulnerable(true);
 	}

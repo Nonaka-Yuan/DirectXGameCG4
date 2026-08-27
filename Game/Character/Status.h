@@ -85,6 +85,10 @@ public:
 	///
 	/// 無敵（`invincibleFrames_`）とは別物なので混ぜないでください。
 	/// あちらは「ヒットそのものを受け付けない」で、こちらは「受け付けるが削れない」です。
+	///
+	/// **`Initialize` で倒れます。** つまり出撃（`Character::Revive`）のたびに消えるので、
+	/// 立てるのは**出撃した後**にしてください。プールの枠は使い回されるので、
+	/// ここが残ると練習で的にした個体が、次の戦闘で削れない敵として出てきます。
 	/// </remarks>
 	void SetInvulnerable(bool invulnerable) { isInvulnerable_ = invulnerable; }
 	bool IsInvulnerable() const { return isInvulnerable_; }

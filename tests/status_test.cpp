@@ -152,6 +152,27 @@ int main() {
 		Check(result.causedDown, "撃破時はよろけ指定でも転ぶ");
 	}
 
+	// --- 9. 練習の的の指定は出撃で消える ---
+	// **プールの枠は使い回されます。** ここが残ると、練習で的にした個体が
+	// 次の戦闘で「削れない敵」として出てきます（実際そうなりました）
+	{
+		Status status;
+		status.Initialize();
+		status.SetInvulnerable(true);
+
+		Status::HitResult blocked = status.ApplyHit(MakeHit(100.0f, 0.1f));
+		Check(blocked.accepted, "的でもヒットそのものは通る（火花とよろけは出る）");
+		Check(NearlyEqual(status.GetHp(), status.GetParameters().maxHp), "的はHPが減らない");
+
+		// 出撃のたびに通る道。ここで旗が倒れていないと持ち越します
+		status.Initialize();
+		Check(!status.IsInvulnerable(), "Initialize で的の指定が消える");
+
+		Status::HitResult after = status.ApplyHit(MakeHit(100.0f, 0.1f));
+		Check(after.accepted, "出撃し直した後もヒットは通る");
+		Check(status.GetHp() < status.GetParameters().maxHp, "出撃し直したらHPが減る");
+	}
+
 	std::printf("\n%s\n", g_failed == 0 ? "すべて通過" : "失敗あり");
 	return g_failed;
 }

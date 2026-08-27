@@ -15,7 +15,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// ===============================
 	// 1. エンジン初期化
 	// ===============================
-	Initialize(L"CG2", 1920, 1080);
+	Initialize(L"THRUST LIMIT", 1920, 1080);
 
 	// DirectX基盤の初期化
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
@@ -43,6 +43,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	sceneManager->Initialize();
 
 	dxCommon->WaitForGPU();
+
+#ifndef _DEBUG
+	// 製品版はパネルが無いので、ウィンドウの中ではずっと消したままにします。
+	// （Debugでは「Game」パネルの上に居るあいだだけ消します。下のループを見てください）
+	winApp->SetCursorVisible(false);
+#endif
 
 	// ウィンドウの×ボタンが押されるまでループ
 	while (Update()) {
@@ -98,6 +104,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		ImVec2 viewportSize;
 		ImGui::Begin("Game");
 		{
+			// マウスカーソル。**ゲームの絵の上に居るあいだだけ消します。**
+			// パネルの上では出したままにしないと、レイアウトを詰められません
+			// （どこを掴んでいるか見えなくなります）
+			winApp->SetCursorVisible(!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows));
+
 			viewportSize = ImGui::GetContentRegionAvail();
 			ImTextureID texId = (ImTextureID)dxCommon->GetSurfaceSRV().ptr;
 			ImGui::Image(texId, viewportSize);

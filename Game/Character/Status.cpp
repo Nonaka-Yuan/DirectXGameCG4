@@ -12,6 +12,11 @@ void Status::Initialize() {
 	damageCorrection_ = 1.0f;
 	invincibleFrames_ = 0;
 	hitsThisFrame_ = 0;
+
+	// 練習の的の指定も戻す。**プールの枠は使い回されます。**
+	// ここで戻さないと、練習で的にした個体が、次の戦闘で削れない敵として出てきます
+	// （実際そうなりました。練習の後にミッションへ行くと敵が減りませんでした）
+	isInvulnerable_ = false;
 }
 
 void Status::Update() {

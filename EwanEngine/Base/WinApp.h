@@ -45,6 +45,20 @@ namespace EwanEngine {
 		bool IsFullscreen() const { return isFullscreen_; }
 
 		/// <summary>
+		/// 画面の上でマウスカーソルを出すかどうかを切り替えます。
+		/// </summary>
+		/// <param name="visible">false でクライアント領域の上だけカーソルが消えます</param>
+		/// <remarks>
+		/// **消えるのはウィンドウの中だけ**です。枠やタイトルバーの上、
+		/// 他のウィンドウの上では今までどおり出ます（リサイズできなくなると困るため）。
+		///
+		/// `ShowCursor` は「見せろ／隠せ」を数え上げる作りで、
+		/// 増減の釣り合いが崩れると戻せなくなります。ここでは `WM_SETCURSOR` を
+		/// 掴んで毎回決め直しているので、何度呼んでも壊れません。
+		/// </remarks>
+		void SetCursorVisible(bool visible);
+
+		/// <summary>
 		/// OS側（WM_SIZE）で解像度の変更が発生したかどうかを判定するフラグを取得します。
 		/// メインループ側でこのフラグを監視し、true であれば DirectXCommon::ResizeBuffers を呼び出します。
 		/// </summary>
@@ -89,6 +103,9 @@ namespace EwanEngine {
 		bool isFullscreen_ = false;
 		RECT savedRect_{};           // ウィンドウモード時の配置矩形退避用
 		LONG savedStyle_ = 0;        // ウィンドウモード時のスタイル割当退避用
+
+		/// <summary>ウィンドウの中でカーソルを出すか。`WM_SETCURSOR` がこれを見ます</summary>
+		bool isCursorVisible_ = true;
 
 		// WM_SIZE メッセージによるリサイズ中継用バッファ
 		bool    isSizeDirty_ = false;

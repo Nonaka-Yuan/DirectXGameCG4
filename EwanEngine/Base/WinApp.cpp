@@ -20,6 +20,19 @@ namespace EwanEngine {
 		if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam)) return true;
 #endif
 		switch (msg) {
+		case WM_SETCURSOR:
+			// **カーソルの見た目はここでしか止められません。** ウィンドウの上へ来るたび、
+			// OSがクラスに登録された矢印へ戻そうとします（`ShowCursor` の数え上げは
+			// 増減の釣り合いが崩れると戻せなくなるので使っていません）。
+			//
+			// 判定するのはクライアント領域の中だけ。枠やタイトルバーの上では
+			// リサイズの矢印を出したいので、そこは既定へ委ねます
+			if (LOWORD(lParam) == HTCLIENT && !WinApp::GetInstance()->isCursorVisible_) {
+				SetCursor(nullptr);
+				return TRUE;
+			}
+			break;
+
 		case WM_DESTROY:
 			// メッセージループを正常終了させるため、OSに終了コード0を送信
 			PostQuitMessage(0);
@@ -70,6 +83,25 @@ namespace EwanEngine {
 	}
 
 	// ボーダーレスフルスクリーンとウィンドウモードの動的トグル切り替え
+	void WinApp::SetCursorVisible(bool visible) {
+		isCursorVisible_ = visible;
+
+		// 既にカーソルがウィンドウの中にあると、動かすまで WM_SETCURSOR が来ません。
+		// その場で消して、切り替えた瞬間から効くようにします。
+		//
+		// **戻すときは何もしません。** ここで矢印を差し込むと、ImGuiが選んだ形
+		// （パネルの縁のリサイズ矢印など）を毎フレーム上書きしてしまいます。
+		// 次に動かした時点で WM_SETCURSOR が来て、そちらが決め直します
+		if (!visible && hWnd_ != nullptr && hWnd_ == GetForegroundWindow()) {
+			POINT point{};
+			RECT client{};
+			if (GetCursorPos(&point) && ScreenToClient(hWnd_, &point) && GetClientRect(hWnd_, &client)
+				&& PtInRect(&client, point)) {
+				SetCursor(nullptr);
+			}
+		}
+	}
+
 	void WinApp::ToggleFullscreen() {
 		isFullscreen_ = !isFullscreen_;
 
