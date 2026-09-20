@@ -83,7 +83,10 @@ void SceneManager::Initialize() {
 		item.Initialize();
 	}
 
-	ChangePhase(Phase::TitleAttract);
+	// タイトルは通さず、起動直後からプラクティスへ。
+	// タイトル／ウェーブ／リザルトのコードはそのまま残す（削らない）。
+	// Debugパネルの Jump ボタンや、ポーズ→タイトルからは今までどおり辿れる
+	StartBattle(BattleWorld::Mode::Practice);
 }
 
 void SceneManager::ChangePhase(Phase next) {
