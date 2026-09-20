@@ -21,9 +21,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 	WinApp* winApp = WinApp::GetInstance();
 
-	// 起動時に自動でボーダーレスフルスクリーン化
-	winApp->ToggleFullscreen();
-
 	// ImGuiの初期化
 	ImGuiManager* imGuiManager = ImGuiManager::GetInstance();
 
