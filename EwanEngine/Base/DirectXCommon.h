@@ -174,6 +174,24 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCPUHandle(uint32_t index) const;
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGPUHandle(uint32_t index) const;
 
+		/// <summary>RenderTextureのクリア色。生成時のClearValueと、実際のクリアで必ず同じ値を使います。</summary>
+		/// <remarks>
+		/// D3D12はリソース生成時の ClearValue を見てハードウェア側のクリア最適化を仕込みます。
+		/// ClearRenderTargetView にこれと違う色を渡すと最適化が外れたうえ警告も出るので、定数で共有します。
+		/// </remarks>
+		static constexpr float kRenderTextureClearColor[4] = { 0.1f, 0.2f, 0.3f, 1.0f };
+
+		/// <summary>
+		/// RenderTexture（描画先にもテクスチャにもなるリソース）と、そのRTV・SRVをまとめて生成します。
+		/// </summary>
+		/// <param name="resource">生成先。中身があれば解放してから作り直します（リサイズ時に再利用）</param>
+		/// <param name="rtvHandle">RTVを書き込むディスクリプタ位置</param>
+		/// <param name="srvIndex">共通SRVヒープ上の配置先インデックス</param>
+		void CreateRenderTexture(
+			Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
+			D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
+			uint32_t srvIndex);
+
 		/// <summary>水面エフェクトなどのポストプロセス処理に必要な、描画先兼テクスチャとなるオフスクリーンリソースと専用ビューを生成します。</summary>
 		void InitializeOffscreen();
 
@@ -190,6 +208,29 @@ namespace EwanEngine {
 
 		/// <summary>オフスクリーンSurfaceに描画された結果をテクスチャとしてスプライトや3DモデルにマッピングするためのGPUハンドルを取得します。</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSurfaceSRV() const { return GetSrvGPUHandle(srvIndexSurface_); }
+
+		/// <summary>ポストエフェクトの結果を受け取る2枚目のRenderTextureと、その専用ビューを生成します。</summary>
+		void InitializePostEffect();
+
+		/// <summary>
+		/// 描画の出力先をポストエフェクト結果用のRenderTextureへ切り替えます。
+		/// 全画面を必ず塗りつぶすため深度バッファはバインドしません。
+		/// </summary>
+		void PreDrawToPostEffect();
+
+		/// <summary>
+		/// ポストエフェクト結果への描画を締めくくり、テクスチャとして読める状態へ戻します。
+		/// </summary>
+		void PostDrawToPostEffect();
+
+		/// <summary>
+		/// ポストエフェクト適用後の絵をテクスチャとして参照するためのGPUハンドルを取得します。
+		/// </summary>
+		/// <remarks>
+		/// Swapchainへの最終コピーも、ImGuiの「Game」ビューも、どちらもこのハンドルを見ます。
+		/// そのおかげで Debug と Release で同じ絵になります。
+		/// </remarks>
+		D3D12_GPU_DESCRIPTOR_HANDLE GetPostEffectSRV() const { return GetSrvGPUHandle(srvIndexPostEffect_); }
 
 		int32_t GetWidth()  const { return width_; }
 		int32_t GetHeight() const { return height_; }
@@ -235,8 +276,8 @@ namespace EwanEngine {
 		/// </remarks>
 		static constexpr uint32_t kMaxSrvCount = 1024;
 
-		/// <summary>0〜3 はオフスクリーン・ImGui用にシステムが予約済み</summary>
-		static constexpr uint32_t kReservedSrvCount = 4;
+		/// <summary>0〜4 はオフスクリーン・ポストエフェクト・ImGui用にシステムが予約済み</summary>
+		static constexpr uint32_t kReservedSrvCount = 5;
 
 		/// <summary>まだ一度も使われていない枠の先頭</summary>
 		uint32_t nextSrvIndex_ = kReservedSrvCount;
@@ -257,6 +298,14 @@ namespace EwanEngine {
 
 		// オフスクリーン用テクスチャに割り当てるSRV固定インデックス
 		uint32_t srvIndexSurface_ = 3;
+
+		// ポストエフェクト結果用レンダーターゲット資源（深度は持たない）
+		Microsoft::WRL::ComPtr<ID3D12Resource> postEffectResource_;
+		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapPostEffect_;
+		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandlePostEffect_{};
+
+		// ポストエフェクト結果用テクスチャに割り当てるSRV固定インデックス
+		uint32_t srvIndexPostEffect_ = 4;
 
 		// CPU-GPU同期オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Fence> fence_;

@@ -1,0 +1,62 @@
+#include "PostEffect.h"
+#include "Base/DirectXCommon.h"
+#include "Graphics/GraphicsPipeline.h"
+#include "Debug/ImGuiManager.h"
+
+namespace EwanEngine {
+	namespace {
+		// 効果と、それを実装しているパイプラインの対応表。
+		// 効果を足すときは PostEffectType・PixelShader・GraphicsPipeline とここの4箇所を触ります
+		PipelineType ToPipelineType(PostEffectType type) {
+			switch (type) {
+			case PostEffectType::kGrayscale:
+				return PipelineType::kGrayscale;
+
+			case PostEffectType::kNone:
+			default:
+				return PipelineType::kCopyImage;
+			}
+		}
+	}
+
+	PostEffect* PostEffect::GetInstance() {
+		static PostEffect instance;
+		return &instance;
+	}
+
+	void PostEffect::Draw(D3D12_GPU_DESCRIPTOR_HANDLE srcSRV) {
+		Draw(effect_, srcSRV);
+	}
+
+	void PostEffect::Draw(PostEffectType type, D3D12_GPU_DESCRIPTOR_HANDLE srcSRV) {
+		ID3D12GraphicsCommandList* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		GraphicsPipeline* pipeline = GraphicsPipeline::GetInstance();
+
+		const PipelineType pipelineType = ToPipelineType(type);
+
+		commandList->SetGraphicsRootSignature(pipeline->GetRootSignature(pipelineType));
+
+		// 出力先を無条件に塗り潰すので、ブレンドはしない
+		commandList->SetPipelineState(pipeline->GetPipelineState(pipelineType, BlendMode::kNone));
+
+		// 頂点バッファもインデックスバッファもバインドしない。
+		// 頂点は Fullscreen.VS.hlsl 側の定数配列から SV_VertexID で引くので、3頂点描くだけでよい
+		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		commandList->SetGraphicsRootDescriptorTable(0, srcSRV);
+		commandList->DrawInstanced(3, 1, 0, 0);
+	}
+
+	void PostEffect::DrawImGui() {
+#ifdef USE_IMGUI
+		// ラベルは他のパネルに合わせてASCIIのみ。既定フォントに日本語の字形が無いため
+		static const char* kEffectNames[] = { "None (Copy)", "Grayscale" };
+
+		ImGui::Begin("PostEffect");
+		int current = static_cast<int>(effect_);
+		if (ImGui::Combo("Effect", &current, kEffectNames, IM_ARRAYSIZE(kEffectNames))) {
+			effect_ = static_cast<PostEffectType>(current);
+		}
+		ImGui::End();
+#endif
+	}
+}

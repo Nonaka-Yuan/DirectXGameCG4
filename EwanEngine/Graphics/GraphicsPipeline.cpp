@@ -85,6 +85,8 @@ namespace EwanEngine {
 		CreateSkinningPipeline(device);       // 3D骨組みスキニング用 [5]
 		CreateSkyboxPipeline(device);         // 背景スカイボックス用 [6]
 		CreateGPUParticlePipeline(device);    // GPUパーティクル描画用 [7]
+		CreateFullscreenPipeline(device, PipelineType::kCopyImage, L"shaders/CopyImage.PS.hlsl");  // 全画面コピー用 [8]
+		CreateFullscreenPipeline(device, PipelineType::kGrayscale, L"shaders/Grayscale.PS.hlsl");  // 全画面グレースケール用 [9]
 
 		// コンピュートパイプラインは ComputePipeline クラスが管理する
 	}
@@ -885,6 +887,92 @@ namespace EwanEngine {
 			assert(SUCCEEDED(hr));
 
 			pipelineStates_[static_cast<int>(PipelineType::kGPUParticle)][i].Attach(pipelineState);
+		}
+	}
+
+	// 全画面へPixelShaderをかけるパイプラインの生成（CopyImage / Grayscale などで共用）
+	void GraphicsPipeline::CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const wchar_t* pixelShaderPath) {
+		HRESULT hr = S_FALSE;
+		auto shaderCompiler = ShaderCompiler::GetInstance();
+
+		// 頂点シェーダーは全画面処理で共通。変えるのは PixelShader だけ
+		auto vsBlob = shaderCompiler->Compile(L"shaders/Fullscreen.VS.hlsl", L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(pixelShaderPath, L"ps_6_0");
+
+		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
+		// 頂点バッファを使わない（SV_VertexIDから三角形を作る）ので、InputLayoutの許可は不要
+		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
+
+		// t0: 入力となるRenderTexture
+		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
+		descriptorRange[0].BaseShaderRegister = 0;
+		descriptorRange[0].NumDescriptors = 1;
+		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+		D3D12_ROOT_PARAMETER rootParameters[1] = {};
+		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+		rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
+		rootParameters[0].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
+
+		descriptionRootSignature.pParameters = rootParameters;
+		descriptionRootSignature.NumParameters = _countof(rootParameters);
+
+		// 入力と出力が同じ解像度で1対1に対応するのでPOINTで十分。
+		// AddressModeはCLAMP。他のパイプラインと同じWRAPにすると、
+		// 画面端のピクセルが反対側から回り込んで滲みます
+		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
+		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
+		staticSamplers[0].ShaderRegister = 0;
+		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+		descriptionRootSignature.pStaticSamplers = staticSamplers;
+		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
+
+		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
+		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+		assert(SUCCEEDED(hr));
+		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(type)]));
+		assert(SUCCEEDED(hr));
+
+		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
+		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(type)].Get();
+
+		// 頂点はシェーダー側の定数配列から引くので、InputLayoutは空
+		psoDesc.InputLayout = { nullptr, 0 };
+
+		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
+		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
+
+		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+
+		// 全画面を無条件に塗りつぶすので深度は一切使わない（DSVFormatもUNKNOWNのまま）。
+		// PreDraw は深度バッファをバインドしますが、Spriteのパイプラインと同じくDepthEnable=FALSEで無視します
+		psoDesc.DepthStencilState.DepthEnable = FALSE;
+
+		psoDesc.NumRenderTargets = 1;
+		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+		psoDesc.SampleDesc.Count = 1;
+		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
+
+		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
+			BlendMode blendMode = static_cast<BlendMode>(i);
+			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
+
+			// SetBlendState はアルファへの書き込みを落とします。
+			// ここで落とすと出力先RenderTextureのアルファが埋まらず、
+			// それを ImGui::Image で貼ったときに透明になって何も見えません
+			psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+
+			ID3D12PipelineState* pipelineState = nullptr;
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			assert(SUCCEEDED(hr));
+
+			pipelineStates_[static_cast<int>(type)][i].Attach(pipelineState);
 		}
 	}
 }

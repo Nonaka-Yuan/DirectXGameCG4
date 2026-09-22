@@ -33,6 +33,7 @@
 #include <objbase.h>
 #include <cassert>  
 #include "EwanEngine\Graphics\GraphicsPipeline.h"
+#include "EwanEngine\Graphics\PostEffect.h"
 #include "EwanEngine\Graphics\ComputePipeline.h"
 
 namespace EwanEngine {

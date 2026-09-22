@@ -13,6 +13,8 @@ namespace EwanEngine {
 		kSkinning,    // スキニング用
 		kSkybox,      // スカイボックス用
 		kGPUParticle, // GPU(Compute Shader)パーティクル用
+		kCopyImage,   // 全画面コピー（ポストエフェクト素通し）用
+		kGrayscale,   // 全画面グレースケール用
 		kCount        // 種類の数
 	};
 
@@ -72,5 +74,14 @@ namespace EwanEngine {
 		void CreateSkinningPipeline(ID3D12Device* device);
 		void CreateSkyboxPipeline(ID3D12Device* device);
 		void CreateGPUParticlePipeline(ID3D12Device* device);
+
+		/// <summary>
+		/// 全画面へPixelShaderをかけるパイプラインを作ります（頂点バッファ無し・深度無し）。
+		/// </summary>
+		/// <remarks>
+		/// Fullscreen処理は数多く使われる一方、変えるべきは PixelShader だけなので、
+		/// 頂点シェーダとルートシグネチャの形は共通のままPSだけ差し替えて生成します。
+		/// </remarks>
+		void CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const wchar_t* pixelShaderPath);
 	};
 }

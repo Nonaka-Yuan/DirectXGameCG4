@@ -138,6 +138,9 @@
     <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp">
       <Filter>EwanEngine\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\Graphics\PostEffect.cpp">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp">
       <Filter>EwanEngine\Graphics</Filter>
     </ClCompile>
@@ -374,6 +377,9 @@
     <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h">
       <Filter>EwanEngine\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="EwanEngine\Graphics\PostEffect.h">
+      <Filter>EwanEngine\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h">
       <Filter>EwanEngine\Graphics</Filter>
     </ClInclude>
@@ -603,6 +609,18 @@
       <Filter>shaders</Filter>
     </FxCompile>
     <FxCompile Include="shaders\Sprite.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Fullscreen.hlsli">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Fullscreen.VS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\CopyImage.PS.hlsl">
+      <Filter>shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shaders\Grayscale.PS.hlsl">
       <Filter>shaders</Filter>
     </FxCompile>
     <FxCompile Include="shaders\Sprite.PS.hlsl">

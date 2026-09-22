@@ -84,6 +84,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// （以前 GameScene::Update の先頭で ImGui を積んでいたのと同じ順番）
 		sceneManager->DrawImGui();
 
+		// 画面全体にかける効果の切り替え（Releaseでは何もしません）
+		PostEffect::GetInstance()->DrawImGui();
+
 		sceneManager->Update();
 
 		// タイトルで「やめる」を選んだら抜ける
@@ -107,7 +110,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			winApp->SetCursorVisible(!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows));
 
 			viewportSize = ImGui::GetContentRegionAvail();
-			ImTextureID texId = (ImTextureID)dxCommon->GetSurfaceSRV().ptr;
+			ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
 			ImGui::Image(texId, viewportSize);
 		}
 		ImGui::End();
@@ -117,31 +120,41 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		imGuiManager->End();
 
 		///=== 描画処理 ===///
-#ifdef USE_IMGUI
 		// -------------------------------------------------
-		// [Debug] シーン全部をOffscreenへ描画 → ImGui::Imageで表示
+		// DebugでもReleaseでも同じ経路を通します。経路が分かれていると
+		// 「Debugで見えていたのにReleaseでは違う」が原理的に起こるためです。
+		//
+		//   ① シーン全部を RenderTexture(A) へ描く
+		//   ② A にポストエフェクトをかけて RenderTexture(B) へ書き出す
+		//   ③ B を Swapchain へコピーする（Debugではその上にImGuiを重ねる）
+		//
+		// ImGuiの「Game」ビューも②の結果(B)を貼るので、パネルの中にも効果が乗ります。
+		// Debugでは③のコピーがImGuiのドックスペースに隠れて見えませんが、
+		// 経路を1本に保つほうが値打ちがあるので毎フレーム通しています
 		// -------------------------------------------------
+
+		// ① シーンをRenderTextureへ
 		dxCommon->PreDrawToOffscreen();
 
 		sceneManager->Draw();
 
 		dxCommon->PostDrawToOffscreen();
 
+		// ② ポストエフェクト（効果なしのときは素通しのコピー）
+		dxCommon->PreDrawToPostEffect();
+
+		PostEffect::GetInstance()->Draw(dxCommon->GetSurfaceSRV());
+
+		dxCommon->PostDrawToPostEffect();
+
+		// ③ 画面へ。ImGuiManager::Draw は Release では何もしません
 		dxCommon->PreDraw();
+
+		PostEffect::GetInstance()->Draw(PostEffectType::kNone, dxCommon->GetPostEffectSRV());
 
 		imGuiManager->Draw();
 
 		dxCommon->PostDraw();
-#else
-		// -------------------------------------------------
-		// [Release] 今まで通り、直接バックバッファへ描画
-		// -------------------------------------------------
-		dxCommon->PreDraw();
-
-		sceneManager->Draw();
-
-		dxCommon->PostDraw();
-#endif
 	}
 
 	dxCommon->WaitForGPU();

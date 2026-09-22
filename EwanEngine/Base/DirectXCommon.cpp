@@ -55,6 +55,9 @@ namespace EwanEngine {
 
 		// オフスクリーン専用レンダーターゲットバッファの初期化
 		InitializeOffscreen();
+
+		// ポストエフェクトの結果を受け取る2枚目のレンダーターゲットの初期化
+		InitializePostEffect();
 	}
 
 	// インデックスに応じたSRVのCPU側ハンドル計算
@@ -71,14 +74,19 @@ namespace EwanEngine {
 		return handle;
 	}
 
-	// 水面揺らぎ等のエフェクト用オフスクリーンレンダリングターゲットのセットアップ
-	void DirectXCommon::InitializeOffscreen() {
-		HRESULT hr = S_FALSE;
+	// RenderTexture（描画先にもテクスチャにもなるリソース）と、そのRTV・SRVの生成
+	void DirectXCommon::CreateRenderTexture(
+		Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
+		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
+		uint32_t srvIndex) {
+
+		// リサイズ時は同じ変数を作り直すので、先に古いリソースを手放す
+		resource.Reset();
 
 		// 1. テクスチャリソースの作成（描画先：D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET を有効化）
 		D3D12_RESOURCE_DESC resourceDesc{};
-		resourceDesc.Width = width_;
-		resourceDesc.Height = height_;
+		resourceDesc.Width = static_cast<UINT64>(width_);
+		resourceDesc.Height = static_cast<UINT>(height_);
 		resourceDesc.MipLevels = 1;
 		resourceDesc.DepthOrArraySize = 1;
 		resourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -89,43 +97,60 @@ namespace EwanEngine {
 		D3D12_HEAP_PROPERTIES heapProperties{};
 		heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 
-		// クリア時の最適化カラーを設定（紺色ベース）
+		// クリア時の最適化カラー。実際のクリアでも必ず同じ色（kRenderTextureClearColor）を渡す
 		D3D12_CLEAR_VALUE clearValue{};
 		clearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-		clearValue.Color[0] = 0.1f;
-		clearValue.Color[1] = 0.2f;
-		clearValue.Color[2] = 0.3f;
-		clearValue.Color[3] = 1.0f;
+		clearValue.Color[0] = kRenderTextureClearColor[0];
+		clearValue.Color[1] = kRenderTextureClearColor[1];
+		clearValue.Color[2] = kRenderTextureClearColor[2];
+		clearValue.Color[3] = kRenderTextureClearColor[3];
 
 		// 初期状態はテクスチャとして読める PIXEL_SHADER_RESOURCE で生成
-		hr = device_->CreateCommittedResource(
+		HRESULT hr = device_->CreateCommittedResource(
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-			&clearValue, IID_PPV_ARGS(&offscreenResource_));
+			&clearValue, IID_PPV_ARGS(&resource));
 		assert(SUCCEEDED(hr));
 
-		// 2. オフスクリーンテクスチャ専用の独立したRTVヒープの生成
-		D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc{};
-		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-		rtvHeapDesc.NumDescriptors = 1;
-		hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapOffscreen_));
-		assert(SUCCEEDED(hr));
-
-		// RTV（ビュー）の生成
-		rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
+		// 2. RTV（描画先としてのビュー）の生成
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 		rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-		device_->CreateRenderTargetView(offscreenResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
+		device_->CreateRenderTargetView(resource.Get(), &rtvDesc, rtvHandle);
 
-		// 3. メインの srvDescriptorHeap のスロット「index: 3」を利用してSRVビューを作成
+		// 3. SRV（テクスチャとして読むためのビュー）を共通ヒープの固定枠へ生成
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 		srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 		srvDesc.Texture2D.MipLevels = 1;
+		device_->CreateShaderResourceView(resource.Get(), &srvDesc, GetSrvCPUHandle(srvIndex));
+	}
 
-		device_->CreateShaderResourceView(offscreenResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
+	// シーンを描き込むオフスクリーンレンダリングターゲットのセットアップ
+	void DirectXCommon::InitializeOffscreen() {
+		// オフスクリーンテクスチャ専用の独立したRTVヒープの生成
+		D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc{};
+		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+		rtvHeapDesc.NumDescriptors = 1;
+		HRESULT hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapOffscreen_));
+		assert(SUCCEEDED(hr));
+
+		// SRVは共通ヒープの固定枠（index: srvIndexSurface_）を使う
+		rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
+		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_);
+	}
+
+	// ポストエフェクトの結果を受け取る2枚目のレンダリングターゲットのセットアップ
+	void DirectXCommon::InitializePostEffect() {
+		D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc{};
+		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+		rtvHeapDesc.NumDescriptors = 1;
+		HRESULT hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapPostEffect_));
+		assert(SUCCEEDED(hr));
+
+		rtvHandlePostEffect_ = rtvHeapPostEffect_->GetCPUDescriptorHandleForHeapStart();
+		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_);
 	}
 
 	// オフスクリーン描画の前処理切り替え
@@ -142,9 +167,8 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList_->OMSetRenderTargets(1, &rtvHandleOffscreen_, false, &dsvHandle);
 
-		// 3. オフスクリーンクリア処理
-		float clearColor[] = { 0.1f, 0.2f, 0.3f, 1.0f };
-		commandList_->ClearRenderTargetView(rtvHandleOffscreen_, clearColor, 0, nullptr);
+		// 3. オフスクリーンクリア処理（生成時のClearValueと必ず同じ色でなければならない）
+		commandList_->ClearRenderTargetView(rtvHandleOffscreen_, kRenderTextureClearColor, 0, nullptr);
 		commandList_->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
 		// デスクリプタヒープ、パイプラインのスケール矩形を設定
@@ -160,6 +184,41 @@ namespace EwanEngine {
 		D3D12_RESOURCE_BARRIER barrier{};
 		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 		barrier.Transition.pResource = offscreenResource_.Get();
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+		commandList_->ResourceBarrier(1, &barrier);
+	}
+
+	// ポストエフェクト結果への描画の前処理切り替え
+	void DirectXCommon::PreDrawToPostEffect() {
+		// 1. リソースバリア: 読み込み専用(SRV)から書き込みターゲット(RTV)へ排他遷移
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = postEffectResource_.Get();
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+		commandList_->ResourceBarrier(1, &barrier);
+
+		// 2. 全画面パスは画面全体を必ず塗りつぶすため、深度バッファはバインドしない。
+		//    オフスクリーンとバックバッファでDSVを共有している構成なので、ここで巻き込まないのが一番安全
+		commandList_->OMSetRenderTargets(1, &rtvHandlePostEffect_, false, nullptr);
+
+		// 3. 全面が上書きされるのでクリアは本来不要。
+		//    ただし描き漏らしたときに前フレームが残ると原因が見えなくなるため、毎回潰しておく
+		commandList_->ClearRenderTargetView(rtvHandlePostEffect_, kRenderTextureClearColor, 0, nullptr);
+
+		ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
+		commandList_->SetDescriptorHeaps(1, descriptorHeaps);
+		commandList_->RSSetViewports(1, &viewport_);
+		commandList_->RSSetScissorRects(1, &scissorRect_);
+	}
+
+	// ポストエフェクト結果への描画の終了処理
+	void DirectXCommon::PostDrawToPostEffect() {
+		// リソースバリア: Swapchainへのコピーと ImGui::Image の両方がテクスチャとして読むのでSRVへ戻す
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = postEffectResource_.Get();
 		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		commandList_->ResourceBarrier(1, &barrier);
@@ -487,50 +546,10 @@ namespace EwanEngine {
 				dsvHeap_->GetCPUDescriptorHandleForHeapStart());
 		}
 
-		// ⑥ オフスクリーン用のレンダリングターゲットテクスチャ(surfaceResource)も新解像度に追従して再構築
-		{
-			offscreenResource_.Reset();
-
-			D3D12_RESOURCE_DESC desc{};
-			desc.Width = static_cast<UINT>(width_);
-			desc.Height = static_cast<UINT>(height_);
-			desc.MipLevels = 1;
-			desc.DepthOrArraySize = 1;
-			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-			desc.SampleDesc.Count = 1;
-			desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-			desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-
-			D3D12_HEAP_PROPERTIES heapProps{};
-			heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
-
-			D3D12_CLEAR_VALUE clearVal{};
-			clearVal.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-			clearVal.Color[0] = 0.1f; clearVal.Color[1] = 0.2f;
-			clearVal.Color[2] = 0.3f; clearVal.Color[3] = 1.0f;
-
-			hr = device_->CreateCommittedResource(
-				&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-				D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearVal,
-				IID_PPV_ARGS(&offscreenResource_));
-			assert(SUCCEEDED(hr));
-
-			// オフスクリーン専用RTVの再作成
-			rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
-			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-			rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-			device_->CreateRenderTargetView(offscreenResource_.Get(), &rtvDesc, rtvHandleOffscreen_);
-
-			// オフスクリーンをモデルに貼り付けるための共通SRVの再登録
-			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-			srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-			srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-			srvDesc.Texture2D.MipLevels = 1;
-			device_->CreateShaderResourceView(
-				offscreenResource_.Get(), &srvDesc, GetSrvCPUHandle(srvIndexSurface_));
-		}
+		// ⑥ 2枚のRenderTexture（シーン描画用・ポストエフェクト結果用）も新解像度に追従して再構築。
+		//    RTVヒープ自体は作り直さず、同じディスクリプタ位置へビューを上書きする
+		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_);
+		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_);
 
 		// ⑦ 標準の各種ビューポートパラメータ、シザー設定領域を新アスペクト比幅へ適合更新
 		viewport_.Width = static_cast<FLOAT>(width_);
