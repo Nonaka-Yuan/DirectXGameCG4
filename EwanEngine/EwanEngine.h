@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "EwanEngine\Base\WinApp.h"
 #include "EwanEngine\Base\DirectXCommon.h"
+#include "EwanEngine\Base\FrameTimer.h"
 #include "EwanEngine\3D\Model.h"
 #include "EwanEngine\3D\Camera.h"
 #include "EwanEngine\3D\WorldTransform.h"

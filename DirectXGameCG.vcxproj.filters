@@ -111,6 +111,9 @@
     <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp">
       <Filter>EwanEngine\Base</Filter>
     </ClCompile>
+    <ClCompile Include="EwanEngine\Base\FrameTimer.cpp">
+      <Filter>EwanEngine\Base</Filter>
+    </ClCompile>
     <ClCompile Include="EwanEngine\Base\WinApp.cpp">
       <Filter>EwanEngine\Base</Filter>
     </ClCompile>
@@ -348,6 +351,9 @@
       <Filter>EwanEngine\Math</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\Base\DirectXCommon.h">
+      <Filter>EwanEngine\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine\Base\FrameTimer.h">
       <Filter>EwanEngine\Base</Filter>
     </ClInclude>
     <ClInclude Include="EwanEngine\Base\WinApp.h">

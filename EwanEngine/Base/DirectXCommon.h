@@ -235,6 +235,15 @@ namespace EwanEngine {
 		int32_t GetWidth()  const { return width_; }
 		int32_t GetHeight() const { return height_; }
 
+		/// <summary>
+		/// Present の同期間隔。0で垂直同期を待ちません。
+		/// </summary>
+		/// <remarks>毎フレーム `FrameTimer::BeginFrame` が設定します。</remarks>
+		void SetPresentSyncInterval(uint32_t interval) { presentSyncInterval_ = interval; }
+
+		/// <summary>垂直同期を切ったとき、画面の書き換えを待たずに出せるか（ティアリング許可）</summary>
+		bool IsTearingSupported() const { return tearingSupported_; }
+
 	private:
 		void InitializeDXGIDevice();
 		void InitializeCommand();
@@ -311,6 +320,19 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Fence> fence_;
 		uint64_t fenceValue_ = 0;
 		HANDLE fenceEvent_ = nullptr;
+
+		uint32_t presentSyncInterval_ = 1;
+
+		/// <summary>
+		/// ティアリングを許可できる環境か。
+		/// </summary>
+		/// <remarks>
+		/// **これが無いと、垂直同期を切っても合成（DWM）に待たされることがあります。**
+		/// 許可するにはスワップチェーンを作るときにフラグを立て、
+		/// `ResizeBuffers` にも同じフラグを渡し続ける必要があります。
+		/// </remarks>
+		bool tearingSupported_ = false;
+		UINT swapChainFlags_ = 0;
 
 		// 画面情報
 		int32_t width_ = 0;

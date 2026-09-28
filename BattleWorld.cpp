@@ -476,6 +476,14 @@ void BattleWorld::Update(bool acceptsInput) {
 	// 押し合いもフィールド制限も今までどおり効きます
 	aiDirector_.SetSuspended(!acceptsInput || mode_ == Mode::Practice);
 
+#ifdef _DEBUG
+	// 「押した瞬間」は更新の中で読みます。DrawImGui は描画ごとに呼ばれるので、
+	// 144Hzのモニタでは同じ押下を2〜3回拾って切り替わり直します
+	if (input_->TriggerKey(DIK_F1)) {
+		isDebugCameraActive_ = !isDebugCameraActive_;
+	}
+#endif
+
 
 	// 積み荷を空にするのはフレームの先頭。こうしておくと Update / Draw の
 	// どちらから DrawGauge を呼んでも同じフレームでまとめて描かれる
@@ -673,10 +681,6 @@ void BattleWorld::Draw() {
 
 void BattleWorld::DrawImGui() {
 #ifdef _DEBUG
-
-	if (input_->TriggerKey(DIK_F1)) {
-		isDebugCameraActive_ = !isDebugCameraActive_;
-	}
 
 	ImGui::Begin("Scene Debug");
 

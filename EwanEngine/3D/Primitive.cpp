@@ -1,5 +1,6 @@
 #include "Primitive.h"
 #include "Base/DirectXCommon.h"
+#include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
 #include <numbers>
 #include <cmath>
@@ -375,10 +376,8 @@ namespace EwanEngine {
 
 	// 毎フレームの更新処理を行います
 	void Primitive::Update() {
-		const float kDeltaTime = 1.0f / 60.0f;
-
-		uvOffset_.x += uvScrollSpeed_.x * kDeltaTime;
-		uvOffset_.y += uvScrollSpeed_.y * kDeltaTime;
+		uvOffset_.x += uvScrollSpeed_.x * kFixedDeltaTime;
+		uvOffset_.y += uvScrollSpeed_.y * kFixedDeltaTime;
 		uvOffset_.x = uvOffset_.x - std::floor(uvOffset_.x);
 		uvOffset_.y = uvOffset_.y - std::floor(uvOffset_.y);
 
@@ -386,7 +385,7 @@ namespace EwanEngine {
 			return;
 		}
 
-		currentTime_ += kDeltaTime;
+		currentTime_ += kFixedDeltaTime;
 
 		float t = (std::min)(1.0f, currentTime_ / duration_);
 

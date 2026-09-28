@@ -1,5 +1,6 @@
 #include "Particle2D.h"
 #include "base/DirectXCommon.h"
+#include "Base/FrameTimer.h"
 #include "3D/PrimitiveDrawer.h"
 #include "Graphics/TextureManager.h"
 #include "Physics/CollisionFunction.h"
@@ -263,8 +264,7 @@ namespace EwanEngine {
 	}
 
 	void Particle2D::UpdateEmitter(Emitter& emitter) {
-		const float kDeltaTime = 1.0f / 60.0f;
-		emitter.frequencyTime += kDeltaTime;
+		emitter.frequencyTime += kFixedDeltaTime;
 
 		// 設定した頻度（秒）を超えたら発生処理を行う
 		if (emitter.frequencyTime >= emitter.frequency) {

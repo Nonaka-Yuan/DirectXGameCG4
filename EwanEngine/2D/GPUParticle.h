@@ -103,8 +103,6 @@ namespace EwanEngine {
 		};
 		static_assert(sizeof(LifeCurve) == 32, "GPUParticle::LifeCurve のレイアウトがHLSL側(cbuffer)と一致していません");
 
-		static constexpr float kDeltaTime = 1.0f / 60.0f;
-
 		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle, uint32_t maxParticleCount = 1024);
 		void Initialize(uint32_t textureHandle, uint32_t maxParticleCount);
 

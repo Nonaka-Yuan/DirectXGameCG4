@@ -19,6 +19,9 @@ namespace EwanEngine {
         DirectXCommon* dxCommon = DirectXCommon::GetInstance();
         dxCommon->Initialize(kClientWidth, kClientHeight);
 
+        // ウィンドウ（モニタのリフレッシュレートを測る）と DirectXCommon（同期間隔を渡す）の後
+        FrameTimer::GetInstance()->Initialize();
+
         // 5. 各マネージャー・コンパイラ
         ShaderCompiler::GetInstance()->Initialize();
         GraphicsPipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
@@ -52,6 +55,7 @@ namespace EwanEngine {
         PrimitiveDrawer::GetInstance()->Finalize();
         ShapeDrawer::GetInstance()->Finalize();
         Model::Finalize();
+        FrameTimer::GetInstance()->Finalize();
 
         DirectXCommon* dxCommon = DirectXCommon::GetInstance();
         dxCommon->Finalize();

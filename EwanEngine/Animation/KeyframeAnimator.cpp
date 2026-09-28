@@ -1,5 +1,6 @@
 #include "KeyframeAnimator.h"
 #include "BodyPartsManager.h"
+#include "Base/FrameTimer.h"
 #include "3D/WorldTransform.h"
 #include "Debug/ImGuiManager.h"
 #include "Math/JsonConverter.h"
@@ -114,8 +115,7 @@ namespace EwanEngine {
         if (!isAnimationPlaying_ || !partsManager) return;
 
         // 固定デルタタイム(1/60秒)ベースでFPSに応じて蓄積バッファを増加
-        const float deltaTime = 1.0f / 60.0f;
-        animationFrameAccumulator_ += deltaTime * static_cast<float>(animationFps_);
+        animationFrameAccumulator_ += kFixedDeltaTime * static_cast<float>(animationFps_);
 
         // 蓄積が1フレーム分を超えたら実際の再生フレームを進行
         while (animationFrameAccumulator_ >= 1.0f) {

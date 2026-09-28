@@ -47,6 +47,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	winApp->SetCursorVisible(false);
 #endif
 
+	FrameTimer* frameTimer = FrameTimer::GetInstance();
+
 	// ウィンドウの×ボタンが押されるまでループ
 	while (Update()) {
 
@@ -62,35 +64,49 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			winApp->ClearSizeDirty();
 		}
 
-		// F11 でボーダーレスフルスクリーン切り替え
-		if (Input::GetInstance()->TriggerKey(DIK_F11)) {
-			winApp->ToggleFullscreen();
-		}
+		// 今回の描画までに回す更新の回数（60Hz固定）。
+		// 144Hzのモニタなら0回の描画もあり、そのときは同じ状態をもう一度描くだけです
+		const int updateCount = frameTimer->BeginFrame();
 
 		///=== 更新処理 ===///
 		imGuiManager->Begin();
-
-		// 入力の更新
-		Input::GetInstance()->Update();
-
-		// 音。**画面に関係なく毎フレーム回します**（鳴り終わったボイスの片付けと、
-		// BGMのフェードがここで進みます。タイトルや結果でも止まりません）
-		Audio::GetInstance()->Update();
-		SoundPlayer::GetInstance()->Update();
 
 		/*GlobalVariables::GetInstance()->Update();*/
 
 		// デバッグ表示を先に。パネルで動かした値がそのフレームの更新へ効きます
 		// （以前 GameScene::Update の先頭で ImGui を積んでいたのと同じ順番）
+		frameTimer->DrawImGui();
 		sceneManager->DrawImGui();
 
 		// 画面全体にかける効果の切り替え（Releaseでは何もしません）
 		PostEffect::GetInstance()->DrawImGui();
 
-		sceneManager->Update();
+		// 入力と音は**更新1回ごと**に進めます（描画ごとではありません）。
+		// 描画ごとに入力を読むと、更新の無い描画で「押した瞬間」を取りこぼし、
+		// 1回の描画で2回更新したときは同じ押下を2回拾います
+		bool wantsQuit = false;
+		for (int i = 0; i < updateCount; ++i) {
+			Input::GetInstance()->Update();
 
-		// タイトルで「やめる」を選んだら抜ける
-		if (sceneManager->WantsQuit()) {
+			// F11 でボーダーレスフルスクリーン切り替え
+			if (Input::GetInstance()->TriggerKey(DIK_F11)) {
+				winApp->ToggleFullscreen();
+			}
+
+			// 音。**画面に関係なく回します**（鳴り終わったボイスの片付けと、
+			// BGMのフェードがここで進みます。タイトルや結果でも止まりません）
+			Audio::GetInstance()->Update();
+			SoundPlayer::GetInstance()->Update();
+
+			sceneManager->Update();
+
+			// タイトルで「やめる」を選んだら抜ける
+			if (sceneManager->WantsQuit()) {
+				wantsQuit = true;
+				break;
+			}
+		}
+		if (wantsQuit) {
 			break;
 		}
 
@@ -155,6 +171,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		imGuiManager->Draw();
 
 		dxCommon->PostDraw();
+
+		// 描画の上限（設定したときだけ）。垂直同期を切ったときに効きます
+		frameTimer->EndFrame();
 	}
 
 	dxCommon->WaitForGPU();

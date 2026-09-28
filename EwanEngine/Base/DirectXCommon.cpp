@@ -289,6 +289,12 @@ namespace EwanEngine {
 		HRESULT hr = S_FALSE;
 		HWND hWnd = WinApp::GetInstance()->GetHwnd();
 
+		BOOL allowTearing = FALSE;
+		if (SUCCEEDED(dxgiFactory_->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing)))) {
+			tearingSupported_ = (allowTearing == TRUE);
+		}
+		swapChainFlags_ = tearingSupported_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+
 		DXGI_SWAP_CHAIN_DESC1 swapChainDesc{};
 		swapChainDesc.Width = width_;
 		swapChainDesc.Height = height_;
@@ -297,6 +303,7 @@ namespace EwanEngine {
 		swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 		swapChainDesc.BufferCount = 2; // ダブルバッファリング
 		swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+		swapChainDesc.Flags = swapChainFlags_;
 
 		Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
 		hr = dxgiFactory_->CreateSwapChainForHwnd(commandQueue_.Get(), hWnd, &swapChainDesc, nullptr, nullptr, &swapChain1);
@@ -427,8 +434,9 @@ namespace EwanEngine {
 		ID3D12CommandList* commandLists[] = { commandList_.Get() };
 		commandQueue_->ExecuteCommandLists(1, commandLists);
 
-		// 3. VSYNC(垂直同期付き)でのフリップ（画面入れ替え）
-		swapChain_->Present(1, 0);
+		// 3. フリップ（画面入れ替え）。同期間隔は FrameTimer が決める（0で垂直同期を待たない）
+		const UINT presentFlags = (presentSyncInterval_ == 0 && tearingSupported_) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+		swapChain_->Present(presentSyncInterval_, presentFlags);
 
 		// 4. Fence同期システムによる、GPU処理待ち（1フレームの完了同期）
 		fenceValue_++;
@@ -483,9 +491,10 @@ namespace EwanEngine {
 		}
 
 		// ③ DXGIスワップチェーンに対してサイズ変更要求を発行 (既存バッファ数・フォーマット維持)
+		//    フラグは作ったときと同じものを渡す。ティアリング許可は後から足し引きできません
 		HRESULT hr = swapChain_->ResizeBuffers(
 			0, static_cast<UINT>(width), static_cast<UINT>(height),
-			DXGI_FORMAT_UNKNOWN, 0);
+			DXGI_FORMAT_UNKNOWN, swapChainFlags_);
 		assert(SUCCEEDED(hr));
 
 		width_ = width;

@@ -1,5 +1,6 @@
 #include "GPUParticle.h"
 #include "base/DirectXCommon.h"
+#include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/ComputePipeline.h"
 #include <cassert>
@@ -164,7 +165,7 @@ namespace EwanEngine {
 		perFrameResource_->Map(0, nullptr, reinterpret_cast<void**>(&perFrameData_));
 
 		perFrameData_->time = 0.0f;
-		perFrameData_->deltaTime = kDeltaTime;
+		perFrameData_->deltaTime = kFixedDeltaTime;
 		perFrameData_->emitCount = 0;
 	}
 
@@ -328,7 +329,7 @@ namespace EwanEngine {
 
 		// ---- 通常のループ発生 ----
 		// δタイムを加算
-		emitterData_->frequencyTime += kDeltaTime;
+		emitterData_->frequencyTime += kFixedDeltaTime;
 
 		// 射出間隔を上回ったら射出許可を出して時間を調整
 		if (emitterData_->frequency <= emitterData_->frequencyTime) {
@@ -430,8 +431,8 @@ namespace EwanEngine {
 
 	void GPUParticle::Update() {
 		if (perFrameData_ != nullptr) {
-			perFrameData_->time += kDeltaTime;
-			perFrameData_->deltaTime = kDeltaTime;
+			perFrameData_->time += kFixedDeltaTime;
+			perFrameData_->deltaTime = kFixedDeltaTime;
 		}
 
 		UpdateEmitterData();
