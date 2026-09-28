@@ -41,17 +41,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	dxCommon->WaitForGPU();
 
-	// コンソールを作って標準出力をつなぐ
-	AllocConsole();
-	FILE* fp = nullptr;
-	freopen_s(&fp, "CONOUT$", "w", stdout);
-
-	// コンソールの出力をUTF-8にする。
-	SetConsoleOutputCP(CP_UTF8);
-
-	char str[] = "Hello, World!";
-	printf("%s\n", str);
-
 #ifndef _DEBUG
 	// 製品版はパネルが無いので、ウィンドウの中ではずっと消したままにします。
 	// （Debugでは「Game」パネルの上に居るあいだだけ消します。下のループを見てください）
