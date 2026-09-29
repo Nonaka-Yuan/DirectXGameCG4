@@ -31,6 +31,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 無いファイルはその id が鳴らないだけなので、音源が揃う前でも起動できます
 	SoundPlayer::GetInstance()->Initialize();
 
+
 	// ===============================
 	// 2. ゲームシーンの生成と初期化
 	// ===============================
