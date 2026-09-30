@@ -1,5 +1,6 @@
 #include "AxisIndicator.h"
-#include "EwanEngine\Base\DirectXCommon.h"  
+#include "EwanEngine\Base\DirectXCommon.h"
+#include "Base/AssetPath.h"
 #include <numbers>
 
 using namespace EwanEngine;
@@ -12,7 +13,8 @@ namespace EwanEngine {
     }
 
     void AxisIndicator::Initialize() {
-        model_ = Model::CreateFromOBJ("axis");
+        // エンジンの素材なので、ゲームの resources/ ではなくエンジンのフォルダから読む
+        model_ = Model::CreateFromFile(EngineAsset("resources/axis"), "axis.obj");
 
         worldTransform_ = std::make_unique<WorldTransform>();
         worldTransform_->Initialize();

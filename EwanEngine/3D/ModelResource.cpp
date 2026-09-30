@@ -1,5 +1,6 @@
 #include "ModelResource.h"
 #include "Base/DirectXCommon.h"
+#include "Base/AssetPath.h"
 #include "Graphics/TextureManager.h"
 #include <algorithm>
 #include <cstring>
@@ -26,7 +27,7 @@ namespace EwanEngine {
 					material.textureFilePath, material.embeddedTexture.data(), material.embeddedTexture.size());
 			}
 			if (material.textureFilePath.empty()) {
-				return TextureManager::GetInstance()->Load("resources/white1x1.png");
+				return TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 			}
 			return TextureManager::GetInstance()->Load(material.textureFilePath);
 		}

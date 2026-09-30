@@ -1,0 +1,427 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="2D">
+      <UniqueIdentifier>{94b84148-3002-4fff-ad51-fdcc78971ecc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3D">
+      <UniqueIdentifier>{8e386d2e-cf2d-4bf0-b937-4ac682d1b09c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Animation">
+      <UniqueIdentifier>{2c3b6f9e-c202-4aa3-a5e9-7a07cc081c50}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Audio">
+      <UniqueIdentifier>{c9ec5ad0-d473-421f-84ec-ecb22a97ed49}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Base">
+      <UniqueIdentifier>{46af15ce-f454-447c-b4e2-69b721fe12f3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Debug">
+      <UniqueIdentifier>{c76b2294-ca0d-4c64-bcbc-6682a7c6953c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="externals">
+      <UniqueIdentifier>{2a0409a9-5fc7-4858-b719-abea8189b42e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="externals\imgui">
+      <UniqueIdentifier>{9e81dd8e-5481-49e1-900a-3423ffaf3dbe}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Framework">
+      <UniqueIdentifier>{3b600cd2-d122-47af-b1d6-e7641163edf2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics">
+      <UniqueIdentifier>{12dc4010-dfd6-4442-9447-27e3ab120193}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Input">
+      <UniqueIdentifier>{49f06332-9dc0-4a12-a796-7dc55a2043a1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Math">
+      <UniqueIdentifier>{4d973fc2-7158-466e-a87d-6076d2a22d49}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Physics">
+      <UniqueIdentifier>{239626d0-fe1a-476b-9067-b4e5bebd6619}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene">
+      <UniqueIdentifier>{85488f27-edd1-44fb-b454-368103fd9845}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="shaders">
+      <UniqueIdentifier>{17d78053-8e29-4876-8af4-8ff58e1ff0bf}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="2D\GPUParticle.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
+    <ClCompile Include="2D\Particle2D.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
+    <ClCompile Include="2D\ShapeDrawer.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
+    <ClCompile Include="2D\Sprite.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\AxisIndicator.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\Camera.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\DirectionalLight.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\Model.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ModelResource.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ObjectColor.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\PointLight.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\Primitive.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\PrimitiveDrawer.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\SpotLight.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\WorldTransform.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation\Animator.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation\BodyPartsManager.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation\KeyframeAnimator.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation\Skeleton.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Audio\Audio.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="Base\AssetPath.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Base\DirectXCommon.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Base\FrameTimer.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Base\Logger.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Base\WinApp.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugCamera.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\ImGuiManager.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="EwanEngine.cpp" />
+    <ClCompile Include="Framework\Application.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\ComputePipeline.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\GraphicsPipeline.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PostEffect.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\ShaderCompiler.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\Skybox.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\TextureManager.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Input\Input.cpp">
+      <Filter>Input</Filter>
+    </ClCompile>
+    <ClCompile Include="Math\JsonConverter.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Math\MyMath.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Physics\ClothUtility.cpp">
+      <Filter>Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Physics\CollisionFunction.cpp">
+      <Filter>Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneManager.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_demo.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_draw.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_impl_dx12.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_impl_win32.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_tables.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_widgets.cpp">
+      <Filter>externals\imgui</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="2D\GPUParticle.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="2D\Particle2D.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="2D\ShapeDrawer.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="2D\Sprite.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\AxisIndicator.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\Camera.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\DirectionalLight.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\Model.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\ModelResource.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\ObjectColor.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\PointLight.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\Primitive.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\PrimitiveDrawer.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\SpotLight.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\WorldTransform.h">
+      <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation\Animator.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation\BodyPartsManager.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation\KeyframeAnimator.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation\Skeleton.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Audio\Audio.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\AssetPath.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\DirectXCommon.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\FrameTimer.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\Logger.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\WinApp.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugCamera.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\ImGuiManager.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="EwanEngine.h" />
+    <ClInclude Include="Framework\Application.h">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\IGame.h">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\ComputePipeline.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\GraphicsPipeline.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PostEffect.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\ShaderCompiler.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\Skybox.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\TextureManager.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Input\Input.h">
+      <Filter>Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Math\JsonConverter.h">
+      <Filter>Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Math\MyMath.h">
+      <Filter>Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Physics\ClothUtility.h">
+      <Filter>Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Physics\CollisionFunction.h">
+      <Filter>Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\IScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ISceneTransition.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneManager.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imconfig.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imgui.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imgui_impl_dx12.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imgui_impl_win32.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imgui_internal.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imstb_rectpack.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imstb_textedit.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\externals\imgui\imstb_truetype.h">
+      <Filter>externals\imgui</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shaders\CopyImage.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EmitParticle.CS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Fullscreen.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Fullscreen.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\GPUParticle.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Grayscale.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\InitializeParticle2D.CS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Object3d.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Object3d.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Object3d.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Particle2D.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Particle2D.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Particle2D.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Primitive.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Primitive.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Skinning.CS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\SkinningObject3d.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Skybox.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Skybox.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Skybox.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Sprite.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Sprite.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Sprite.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\UpdateParticle.CS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\WaveSprite.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+  </ItemGroup>
+</Project>

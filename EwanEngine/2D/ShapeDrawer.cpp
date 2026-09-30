@@ -1,5 +1,6 @@
 #include "ShapeDrawer.h"
 #include "Base/DirectXCommon.h"
+#include "Base/AssetPath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/TextureManager.h"
 #include <algorithm>
@@ -83,7 +84,7 @@ namespace EwanEngine {
 		wvpResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedWvp_));
 		mappedWvp_->WVP = MakeIdentity4x4();
 
-		whiteTextureHandle_ = TextureManager::GetInstance()->Load("resources/white1x1.png");
+		whiteTextureHandle_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 
 		textureHandles_.resize(kMaxQuads, whiteTextureHandle_);
 

@@ -9,6 +9,17 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+	GPUParticle::~GPUParticle() {
+		// 返さないと、ゲームを作り直すたびに1024枠のヒープが一方通行で埋まります。
+		// 0（未確保）は FreeSrvIndex が予約枠として無視します
+		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
+			dxCommon->FreeSrvIndex(particleUavIndex_);
+			dxCommon->FreeSrvIndex(particleSrvIndex_);
+			dxCommon->FreeSrvIndex(freeListIndexUavIndex_);
+			dxCommon->FreeSrvIndex(freeListUavIndex_);
+		}
+	}
+
 	std::unique_ptr<GPUParticle> GPUParticle::Create(uint32_t textureHandle, uint32_t maxParticleCount) {
 		auto particle = std::make_unique<GPUParticle>();
 		particle->Initialize(textureHandle, maxParticleCount);

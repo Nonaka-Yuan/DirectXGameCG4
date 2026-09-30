@@ -124,7 +124,7 @@ struct TitleStageParams {
 ///
 /// 空は `Skybox` を自前で1つ持ちます。`BattleWorld` のものを借りないのは、
 /// タイトルが戦場の中身に触らずに済むようにするためです。**テクスチャは
-/// `kDefaultEnvironmentMapPath` で戦闘と同じものを指しているので、空は一致します**
+/// `DefaultEnvironmentMapPath()` で戦闘と同じものを指しているので、空は一致します**
 /// （`TextureManager` がパスでキャッシュするので、読み込みも2回になりません）。
 /// </remarks>
 class TitleStage {

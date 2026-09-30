@@ -30,7 +30,7 @@ void TitleStage::Initialize(const TitleStageParams& params) {
 	// 戦闘と同じ空。パスを共有しているので、片方だけ別の空になることはありません
 	// （機体への映り込みもこのテクスチャです）
 	skybox_ = std::make_unique<Skybox>();
-	skybox_->Initialize(kDefaultEnvironmentMapPath);
+	skybox_->Initialize(DefaultEnvironmentMapPath());
 
 	veil_.Initialize();
 

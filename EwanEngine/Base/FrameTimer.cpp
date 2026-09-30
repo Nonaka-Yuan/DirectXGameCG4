@@ -81,6 +81,7 @@ namespace EwanEngine {
 	}
 
 	int FrameTimer::BeginFrame() {
+		++frameCount_;
 		const int64_t now = Now();
 
 		if (frameStart_ == 0) {

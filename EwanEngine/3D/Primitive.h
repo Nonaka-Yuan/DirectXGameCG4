@@ -288,7 +288,8 @@ namespace EwanEngine {
 		BlendMode GetBlendMode() const { return blendMode_; }
 
 		Primitive() = default;
-		~Primitive() = default;
+		/// <summary>確保したインスタンシング用のSRV枠を返します</summary>
+		~Primitive();
 
 	private:
 		/// <summary>

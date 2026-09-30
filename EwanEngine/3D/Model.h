@@ -26,14 +26,13 @@ namespace EwanEngine {
 	struct ModelResource;
 
 	/// <summary>
-	/// 既定の環境マップ（映り込み用キューブマップ）のパス。
+	/// 既定の環境マップ（映り込み用キューブマップ）のパス。**エンジンの素材**です。
 	/// </summary>
 	/// <remarks>
 	/// 背景のスカイボックスと同じテクスチャを指しておくことで、機体への映り込みが背景と一致します。
-	/// ここと GameScene の Skybox::Initialize が食い違うと、映り込みだけ別の空になるので必ず揃えてください。
-	/// テクスチャ自体は tools/TexGen/build.ps1 で生成します。
+	/// ゲーム側の Skybox::Initialize もこれを渡してください。食い違うと、映り込みだけ別の空になります。
 	/// </remarks>
-	inline constexpr const char* kDefaultEnvironmentMapPath = "resources/skybox/sky_city.dds";
+	std::string DefaultEnvironmentMapPath();
 
 	struct MaterialData {
 		std::string textureFilePath;
@@ -250,6 +249,15 @@ namespace EwanEngine {
 		/// <param name="modelName">モデル名（フォルダ名およびファイル名）</param>
 		/// <returns>生成されたModelのユニークポインタ</returns>
 		static std::unique_ptr<Model> CreateFromGLTF(const std::string& modelName);
+
+		/// <summary>
+		/// フォルダとファイル名を直接指定して読みます（OBJ/gLTF どちらも）。
+		/// </summary>
+		/// <remarks>
+		/// `CreateFromOBJ` / `CreateFromGLTF` は作業ディレクトリ（＝ゲーム）の `resources/` を見ます。
+		/// **エンジン自身の素材はこちらで `EngineAsset(...)` のフォルダを渡してください。**
+		/// </remarks>
+		static std::unique_ptr<Model> CreateFromFile(const std::string& directoryPath, const std::string& filename);
 
 		/// <summary>
 		/// モデルファイル（OBJ/gLTF）からデータを読み込み、各種バッファリソースや骨組み等の初期化を行います。
@@ -565,6 +573,12 @@ namespace EwanEngine {
 		/// システム終了時にダミー光源などの静的リソースを解放します。
 		/// </summary>
 		static void Finalize();
+
+		/// <summary>
+		/// ゲームが読んだモデル・アニメーションのキャッシュと、ゲームが渡した既定のライトを手放します。
+		/// </summary>
+		/// <remarks>ゲームの Model が全部消えた後（ゲームを片付けた後）に呼んでください。</remarks>
+		static void ClearGameCaches();
 
 		/// <summary>
 		/// クロスシミュレーションの構造体をワイヤーフレーム（線画）として描画します。

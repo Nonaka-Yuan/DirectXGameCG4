@@ -251,7 +251,8 @@ namespace EwanEngine {
 		static void DrawDebugAccelerationField(const AccelerationField& field);
 
 		Particle2D() = default;
-		~Particle2D() = default;
+		/// <summary>確保したインスタンシング用のSRV枠を返します</summary>
+		~Particle2D();
 	private:
 
 		void CreateVertexResource();

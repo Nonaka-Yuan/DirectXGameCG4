@@ -183,7 +183,8 @@ namespace EwanEngine {
 		}
 
 		GPUParticle() = default;
-		~GPUParticle() = default;
+		/// <summary>確保したSRV/UAVの枠（4つ）を返します</summary>
+		~GPUParticle();
 
 	private:
 		void CreateVertexResource();

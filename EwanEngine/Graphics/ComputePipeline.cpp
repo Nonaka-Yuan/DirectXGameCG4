@@ -1,5 +1,6 @@
 #include "ComputePipeline.h"
 #include "ShaderCompiler.h"
+#include "Base/AssetPath.h"
 #include <cassert>
 
 namespace EwanEngine {
@@ -25,7 +26,7 @@ namespace EwanEngine {
 
 	void ComputePipeline::CreateSkinningComputePipeline(ID3D12Device* device) {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/Skinning.CS.hlsl", L"cs_6_0");
+		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skinning.CS.hlsl"), L"cs_6_0");
 
 		// Compute Shader用デスクリプタレンジ定義 (t0, t1, t2, u0)
 		D3D12_DESCRIPTOR_RANGE ranges[4] = {};
@@ -68,7 +69,7 @@ namespace EwanEngine {
 
 	void ComputePipeline::CreateGPUParticleInitComputePipeline(ID3D12Device* device) {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/InitializeParticle2D.CS.hlsl", L"cs_6_0");
+		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/InitializeParticle2D.CS.hlsl"), L"cs_6_0");
 
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0: Particles
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1: FreeListIndex
@@ -120,7 +121,7 @@ namespace EwanEngine {
 
 	void ComputePipeline::CreateEmitParticleComputePipeline(ID3D12Device* device) {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/EmitParticle.CS.hlsl", L"cs_6_0");
+		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/EmitParticle.CS.hlsl"), L"cs_6_0");
 
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
@@ -179,7 +180,7 @@ namespace EwanEngine {
 
 	void ComputePipeline::CreateUpdateParticleComputePipeline(ID3D12Device* device) {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto computeShaderBlob = shaderCompiler->Compile(L"shaders/UpdateParticle.CS.hlsl", L"cs_6_0");
+		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/UpdateParticle.CS.hlsl"), L"cs_6_0");
 
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1

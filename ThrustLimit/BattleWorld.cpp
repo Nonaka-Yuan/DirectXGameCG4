@@ -35,7 +35,7 @@ void BattleWorld::Initialize() {
 	uvCheckerHandle_ = TextureManager::GetInstance()->Load("resources/uvChecker.png");
 
 	skybox_ = std::make_unique<Skybox>();
-	skybox_->Initialize(kDefaultEnvironmentMapPath);
+	skybox_->Initialize(DefaultEnvironmentMapPath());
 
 	// ライト初期化
 	directionalLight_ = std::make_unique<DirectionalLight>();
@@ -68,7 +68,7 @@ void BattleWorld::Initialize() {
 	spotLight_->data->active = 1;
 	Model::SetDefaultSpotLight(spotLight_.get());
 
-	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
+	uint32_t defaultEnvHandle = TextureManager::GetInstance()->Load(DefaultEnvironmentMapPath());
 
 	// 自機の生成と初期化。モデルは Character が1体ずつ所有する
 	playerController_.Initialize(0);

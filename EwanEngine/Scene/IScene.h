@@ -1,0 +1,60 @@
+#pragma once
+
+namespace EwanEngine {
+
+	class SceneManager;
+
+	/// <summary>
+	/// 画面1つぶん（タイトル・戦闘・ポーズなど）。`SceneManager` が積み重ねて回します。
+	/// </summary>
+	/// <remarks>
+	/// 作り直すと重いもの（読み込みに時間がかかる戦場など）はシーンに持たせず、
+	/// ゲーム側の共有の置き場所に置いて、コンストラクタで参照を受け取ってください。
+	/// シーン自体は入るたびに作られ、出るたびに捨てられます。
+	/// </remarks>
+	class IScene {
+	public:
+		virtual ~IScene() = default;
+
+		/// <summary>入ったとき。前のシーンはもう外されています（遷移があれば覆い切った後）</summary>
+		virtual void Initialize() {}
+
+		/// <summary>出るとき。この後、GPUが使い終わるのを待ってから破棄されます</summary>
+		virtual void Finalize() {}
+
+		/// <summary>60Hz固定の更新1回ぶん</summary>
+		virtual void Update() = 0;
+
+		/// <summary>描画1回ぶん</summary>
+		virtual void Draw() = 0;
+
+		virtual void DrawImGui() {}
+
+		/// <summary>上に別のシーンが積まれたとき（例：ポーズで音を下げる）</summary>
+		virtual void OnCovered() {}
+
+		/// <summary>上のシーンが外れて、また一番上になったとき</summary>
+		virtual void OnUncovered() {}
+
+		/// <summary>自分が上に積まれているとき、下のシーンも更新するか</summary>
+		virtual bool UpdatesBelow() const { return false; }
+
+		/// <summary>自分が上に積まれているとき、下のシーンも描くか</summary>
+		virtual bool DrawsBelow() const { return false; }
+
+		/// <summary>ImGui に出す名前（ASCII）</summary>
+		virtual const char* GetDebugName() const { return "Scene"; }
+
+	protected:
+		/// <summary>切り替えの予約はここから。**実際に切り替わるのは更新の区切り**です</summary>
+		SceneManager& Scenes() const { return *manager_; }
+
+		/// <summary>このシーンに入ってからの更新回数。入った最初の Update で 1</summary>
+		int GetFrame() const { return frame_; }
+
+	private:
+		friend class SceneManager;
+		SceneManager* manager_ = nullptr;
+		int frame_ = 0;
+	};
+}

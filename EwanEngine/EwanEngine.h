@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include "EwanEngine\Base\AssetPath.h"
 #include "EwanEngine\Base\WinApp.h"
 #include "EwanEngine\Base\DirectXCommon.h"
 #include "EwanEngine\Base\FrameTimer.h"
@@ -36,6 +37,9 @@
 #include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include "EwanEngine\Graphics\PostEffect.h"
 #include "EwanEngine\Graphics\ComputePipeline.h"
+#include "EwanEngine\Scene\SceneManager.h"
+#include "EwanEngine\Framework\IGame.h"
+#include "EwanEngine\Framework\Application.h"
 
 namespace EwanEngine {
 	const int32_t kClientWidth = 1920;

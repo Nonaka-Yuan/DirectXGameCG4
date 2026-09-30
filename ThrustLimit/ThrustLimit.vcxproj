@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -18,7 +18,7 @@
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{9A9AAA32-02DC-4E74-A510-91C855FC3AF1}</ProjectGuid>
-    <RootNamespace>DirectXGameCG</RootNamespace>
+    <RootNamespace>ThrustLimit</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -28,14 +28,14 @@
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
@@ -49,460 +49,124 @@
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>$(ProjectDir)..\External\nlohmann;$(IncludePath)</IncludePath>
+  <PropertyGroup>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <IncludePath>$(ProjectDir)..\External\nlohmann;$(IncludePath)</IncludePath>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
-    <IncludePath>$(ProjectDir)..\External\nlohmann;$(IncludePath)</IncludePath>
-  </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+  <ItemDefinitionGroup>
     <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;USE_IMGUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <TreatWarningAsError>true</TreatWarningAsError>
-      <AdditionalIncludeDirectories>$(ProjectDir)Engine\Math;$(ProjectDir);$(ProjectDir)Engine;$(ProjectDir)EwanEngine;$(ProjectDir)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
-      <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>assimp-vc143-mtd.lib;%(AdditionalDependencies)</AdditionalDependencies>
-    </Link>
-    <PostBuildEvent>
-      <Command>copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
-copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
-    </PostBuildEvent>
-    <FxCompile />
-    <Manifest>
-      <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
-    </Manifest>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
-      <FunctionLevelLinking>true</FunctionLevelLinking>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)EwanEngine;$(ProjectDir)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
-    </Link>
-    <PostBuildEvent>
-      <Command>copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
-copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
-    </PostBuildEvent>
-    <FxCompile />
-    <Manifest>
-      <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
-    </Manifest>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
-    <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
-      <FunctionLevelLinking>true</FunctionLevelLinking>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)EwanEngine;$(ProjectDir)externals\assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <Optimization>Disabled</Optimization>
-      <WholeProgramOptimization>false</WholeProgramOptimization>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <LinkTimeCodeGeneration />
-    </Link>
-    <PostBuildEvent>
-      <Command>copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
-copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
-    </PostBuildEvent>
-    <FxCompile />
-    <Manifest>
-      <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
-    </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="EwanEngine\2D\GPUParticle.cpp">
-      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
-      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\2D\Particle2D.cpp" />
-    <ClCompile Include="EwanEngine\2D\Sprite.cpp" />
-    <ClCompile Include="EwanEngine\3D\AxisIndicator.cpp" />
-    <ClCompile Include="EwanEngine\3D\Camera.cpp" />
-    <ClCompile Include="EwanEngine\3D\DirectionalLight.cpp" />
-    <ClCompile Include="EwanEngine\2D\ShapeDrawer.cpp" />
-    <ClCompile Include="EwanEngine\3D\Model.cpp" />
-    <ClCompile Include="EwanEngine\3D\ModelResource.cpp" />
-    <ClCompile Include="EwanEngine\3D\ObjectColor.cpp" />
-    <ClCompile Include="EwanEngine\3D\PointLight.cpp" />
-    <ClCompile Include="EwanEngine\3D\Primitive.cpp" />
-    <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp" />
-    <ClCompile Include="EwanEngine\3D\SpotLight.cpp" />
-    <ClCompile Include="EwanEngine\3D\WorldTransform.cpp" />
-    <ClCompile Include="EwanEngine\Animation\Animator.cpp">
-      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
-      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp" />
-    <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp" />
-    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp" />
-    <ClCompile Include="EwanEngine\Audio\Audio.cpp" />
-    <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp" />
-    <ClCompile Include="EwanEngine\Base\FrameTimer.cpp" />
-    <ClCompile Include="EwanEngine\Base\Logger.cpp" />
-    <ClCompile Include="EwanEngine\Base\WinApp.cpp" />
-    <ClCompile Include="EwanEngine\Debug\DebugCamera.cpp" />
-    <ClCompile Include="EwanEngine\Debug\ImGuiManager.cpp" />
-    <ClCompile Include="EwanEngine\EwanEngine.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\ComputePipeline.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\PostEffect.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\Skybox.cpp" />
-    <ClCompile Include="EwanEngine\Graphics\TextureManager.cpp" />
-    <ClCompile Include="EwanEngine\Input\Input.cpp" />
-    <ClCompile Include="EwanEngine\Math\JsonConverter.cpp" />
-    <ClCompile Include="EwanEngine\Math\MyMath.cpp" />
-    <ClCompile Include="EwanEngine\Physics\ClothUtility.cpp" />
-    <ClCompile Include="EwanEngine\Physics\CollisionFunction.cpp" />
-    <ClCompile Include="externals\imgui\imgui.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_demo.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_draw.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_impl_dx12.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_impl_win32.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_tables.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_widgets.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="BattleWorld.cpp" />
     <ClCompile Include="Game\Action\ActionSystem.cpp" />
     <ClCompile Include="Game\Action\ActionTable.cpp" />
-    <ClCompile Include="Game\Battle\BattleHud.cpp" />
-    <ClCompile Include="Game\Battle\BulletManager.cpp" />
-    <ClCompile Include="Game\Battle\BodyCollision.cpp" />
-    <ClCompile Include="Game\Battle\EnemySpawner.cpp" />
-    <ClCompile Include="Game\Scene\SceneLayout.cpp" />
-    <ClCompile Include="Game\Scene\SceneManager.cpp" />
-    <ClCompile Include="Game\Scene\SceneUi.cpp" />
-    <ClCompile Include="Game\Scene\TitleStage.cpp" />
-    <ClCompile Include="Game\Sound\SoundTable.cpp" />
-    <ClCompile Include="Game\Sound\SoundPlayer.cpp" />
-    <ClCompile Include="Game\Battle\FieldBounds.cpp" />
-    <ClCompile Include="Game\Battle\FieldLimitRing.cpp" />
-    <ClCompile Include="Game\Battle\WaveDirector.cpp" />
-    <ClCompile Include="Game\Battle\HudLayout.cpp" />
-    <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
-    <ClCompile Include="Game\Camera\FollowCamera.cpp" />
-    <ClCompile Include="Game\Effect\ThrusterEffect.cpp" />
-    <ClCompile Include="Game\Effect\ThrusterTable.cpp" />
-    <ClCompile Include="Game\Effect\SparkEffect.cpp" />
-    <ClCompile Include="Game\Effect\ExplosionEffect.cpp" />
-    <ClCompile Include="Game\Character\Character.cpp" />
     <ClCompile Include="Game\AI\AIBehaviorTable.cpp" />
     <ClCompile Include="Game\AI\AIController.cpp" />
     <ClCompile Include="Game\AI\AIDirector.cpp" />
+    <ClCompile Include="Game\Battle\BattleHud.cpp" />
+    <ClCompile Include="Game\Battle\BodyCollision.cpp" />
+    <ClCompile Include="Game\Battle\BulletManager.cpp" />
+    <ClCompile Include="Game\Battle\EnemySpawner.cpp" />
+    <ClCompile Include="Game\Battle\FieldBounds.cpp" />
+    <ClCompile Include="Game\Battle\FieldLimitRing.cpp" />
+    <ClCompile Include="Game\Battle\HudLayout.cpp" />
+    <ClCompile Include="Game\Battle\LockOnSystem.cpp" />
+    <ClCompile Include="Game\Battle\WaveDirector.cpp" />
+    <ClCompile Include="Game\Camera\FollowCamera.cpp" />
+    <ClCompile Include="Game\Character\Character.cpp" />
     <ClCompile Include="Game\Character\Locomotion.cpp" />
     <ClCompile Include="Game\Character\MachineSpec.cpp" />
     <ClCompile Include="Game\Character\PlayerController.cpp" />
     <ClCompile Include="Game\Character\Status.cpp" />
-    <ClCompile Include="BattleWorld.cpp" />
+    <ClCompile Include="Game\Effect\ExplosionEffect.cpp" />
+    <ClCompile Include="Game\Effect\SparkEffect.cpp" />
+    <ClCompile Include="Game\Effect\ThrusterEffect.cpp" />
+    <ClCompile Include="Game\Effect\ThrusterTable.cpp" />
+    <ClCompile Include="Game\Scene\BattleScene.cpp" />
+    <ClCompile Include="Game\Scene\CockpitTransition.cpp" />
+    <ClCompile Include="Game\Scene\PauseScene.cpp" />
+    <ClCompile Include="Game\Scene\ResultScene.cpp" />
+    <ClCompile Include="Game\Scene\SceneLayout.cpp" />
+    <ClCompile Include="Game\Scene\SceneUi.cpp" />
+    <ClCompile Include="Game\Scene\SceneUiKit.cpp" />
+    <ClCompile Include="Game\Scene\TitleScene.cpp" />
+    <ClCompile Include="Game\Scene\TitleStage.cpp" />
+    <ClCompile Include="Game\Sound\SoundPlayer.cpp" />
+    <ClCompile Include="Game\Sound\SoundTable.cpp" />
     <ClCompile Include="GlobalVariables.cpp" />
     <ClCompile Include="Ground.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="SkyDome.cpp" />
+    <ClCompile Include="ThrustLimitGame.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="EwanEngine\2D\GPUParticle.h" />
-    <ClInclude Include="EwanEngine\2D\Particle2D.h" />
-    <ClInclude Include="EwanEngine\2D\Sprite.h" />
-    <ClInclude Include="EwanEngine\3D\AxisIndicator.h" />
-    <ClInclude Include="EwanEngine\3D\Camera.h" />
-    <ClInclude Include="EwanEngine\3D\DirectionalLight.h" />
-    <ClInclude Include="EwanEngine\2D\ShapeDrawer.h" />
-    <ClInclude Include="EwanEngine\3D\Model.h" />
-    <ClInclude Include="EwanEngine\3D\ModelResource.h" />
-    <ClInclude Include="EwanEngine\3D\ObjectColor.h" />
-    <ClInclude Include="EwanEngine\3D\PointLight.h" />
-    <ClInclude Include="EwanEngine\3D\Primitive.h" />
-    <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h" />
-    <ClInclude Include="EwanEngine\3D\SpotLight.h" />
-    <ClInclude Include="EwanEngine\3D\WorldTransform.h" />
-    <ClInclude Include="EwanEngine\Animation\Animator.h" />
-    <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h" />
-    <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h" />
-    <ClInclude Include="EwanEngine\Animation\Skeleton.h" />
-    <ClInclude Include="EwanEngine\Audio\Audio.h" />
-    <ClInclude Include="EwanEngine\Base\DirectXCommon.h" />
-    <ClInclude Include="EwanEngine\Base\FrameTimer.h" />
-    <ClInclude Include="EwanEngine\Base\Logger.h" />
-    <ClInclude Include="EwanEngine\Base\WinApp.h" />
-    <ClInclude Include="EwanEngine\Debug\DebugCamera.h" />
-    <ClInclude Include="EwanEngine\Debug\ImGuiManager.h" />
-    <ClInclude Include="EwanEngine\EwanEngine.h" />
-    <ClInclude Include="EwanEngine\Graphics\ComputePipeline.h" />
-    <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h" />
-    <ClInclude Include="EwanEngine\Graphics\PostEffect.h" />
-    <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h" />
-    <ClInclude Include="EwanEngine\Graphics\Skybox.h" />
-    <ClInclude Include="EwanEngine\Graphics\TextureManager.h" />
-    <ClInclude Include="EwanEngine\Input\Input.h" />
-    <ClInclude Include="EwanEngine\Math\JsonConverter.h" />
-    <ClInclude Include="EwanEngine\Math\MyMath.h" />
-    <ClInclude Include="EwanEngine\Physics\ClothUtility.h" />
-    <ClInclude Include="EwanEngine\Physics\CollisionFunction.h" />
-    <ClInclude Include="externals\imgui\imconfig.h" />
-    <ClInclude Include="externals\imgui\imgui.h" />
-    <ClInclude Include="externals\imgui\imgui_impl_dx12.h" />
-    <ClInclude Include="externals\imgui\imgui_impl_win32.h" />
-    <ClInclude Include="externals\imgui\imgui_internal.h" />
-    <ClInclude Include="externals\imgui\imstb_rectpack.h" />
-    <ClInclude Include="externals\imgui\imstb_textedit.h" />
-    <ClInclude Include="externals\imgui\imstb_truetype.h" />
+    <ClInclude Include="BattleWorld.h" />
     <ClInclude Include="Game\Action\ActionData.h" />
     <ClInclude Include="Game\Action\ActionSystem.h" />
     <ClInclude Include="Game\Action\ActionTable.h" />
-    <ClInclude Include="Game\Battle\BattleHud.h" />
-    <ClInclude Include="Game\Battle\Bullet.h" />
-    <ClInclude Include="Game\Battle\BulletSpawner.h" />
-    <ClInclude Include="Game\Battle\HitInfo.h" />
-    <ClInclude Include="Game\Battle\HitReaction.h" />
-    <ClInclude Include="Game\Battle\BodyCollision.h" />
-    <ClInclude Include="Game\Battle\EnemySpawner.h" />
-    <ClInclude Include="Game\Scene\SceneLayout.h" />
-    <ClInclude Include="Game\Scene\SceneManager.h" />
-    <ClInclude Include="Game\Scene\SceneUi.h" />
-    <ClInclude Include="Game\Scene\TitleStage.h" />
-    <ClInclude Include="Game\Sound\SoundTable.h" />
-    <ClInclude Include="Game\Sound\SoundPlayer.h" />
-    <ClInclude Include="Game\Battle\FieldBounds.h" />
-    <ClInclude Include="Game\Battle\FieldLimitRing.h" />
-    <ClInclude Include="Game\Battle\WaveDirector.h" />
-    <ClInclude Include="Game\Battle\HudLayout.h" />
-    <ClInclude Include="Game\Character\Status.h" />
-    <ClInclude Include="Game\Battle\BulletManager.h" />
-    <ClInclude Include="Game\Battle\LockOnSystem.h" />
-    <ClInclude Include="Game\Camera\FollowCamera.h" />
-    <ClInclude Include="Game\Effect\ThrusterEffect.h" />
-    <ClInclude Include="Game\Effect\ThrusterTable.h" />
-    <ClInclude Include="Game\Effect\SparkEffect.h" />
-    <ClInclude Include="Game\Effect\ExplosionEffect.h" />
-    <ClInclude Include="Game\Character\Character.h" />
     <ClInclude Include="Game\AI\AIBehaviorTable.h" />
     <ClInclude Include="Game\AI\AIController.h" />
     <ClInclude Include="Game\AI\AIDirector.h" />
+    <ClInclude Include="Game\Battle\BattleHud.h" />
+    <ClInclude Include="Game\Battle\BodyCollision.h" />
+    <ClInclude Include="Game\Battle\Bullet.h" />
+    <ClInclude Include="Game\Battle\BulletManager.h" />
+    <ClInclude Include="Game\Battle\BulletSpawner.h" />
+    <ClInclude Include="Game\Battle\EnemySpawner.h" />
+    <ClInclude Include="Game\Battle\FieldBounds.h" />
+    <ClInclude Include="Game\Battle\FieldLimitRing.h" />
+    <ClInclude Include="Game\Battle\HitInfo.h" />
+    <ClInclude Include="Game\Battle\HitReaction.h" />
+    <ClInclude Include="Game\Battle\HudLayout.h" />
+    <ClInclude Include="Game\Battle\LockOnSystem.h" />
+    <ClInclude Include="Game\Battle\WaveDirector.h" />
+    <ClInclude Include="Game\Camera\FollowCamera.h" />
+    <ClInclude Include="Game\Character\Character.h" />
     <ClInclude Include="Game\Character\IController.h" />
     <ClInclude Include="Game\Character\InputCommand.h" />
     <ClInclude Include="Game\Character\Locomotion.h" />
     <ClInclude Include="Game\Character\MachineSpec.h" />
-    <ClInclude Include="Game\Character\StepClip.h" />
     <ClInclude Include="Game\Character\PlayerController.h" />
-    <ClInclude Include="BattleWorld.h" />
+    <ClInclude Include="Game\Character\Status.h" />
+    <ClInclude Include="Game\Character\StepClip.h" />
+    <ClInclude Include="Game\Effect\ExplosionEffect.h" />
+    <ClInclude Include="Game\Effect\SparkEffect.h" />
+    <ClInclude Include="Game\Effect\ThrusterEffect.h" />
+    <ClInclude Include="Game\Effect\ThrusterTable.h" />
+    <ClInclude Include="Game\Scene\BattleScene.h" />
+    <ClInclude Include="Game\Scene\CockpitTransition.h" />
+    <ClInclude Include="Game\Scene\GameContext.h" />
+    <ClInclude Include="Game\Scene\PauseScene.h" />
+    <ClInclude Include="Game\Scene\ResultScene.h" />
+    <ClInclude Include="Game\Scene\SceneLayout.h" />
+    <ClInclude Include="Game\Scene\SceneUi.h" />
+    <ClInclude Include="Game\Scene\SceneUiKit.h" />
+    <ClInclude Include="Game\Scene\TitleScene.h" />
+    <ClInclude Include="Game\Scene\TitleStage.h" />
+    <ClInclude Include="Game\Sound\SoundPlayer.h" />
+    <ClInclude Include="Game\Sound\SoundTable.h" />
     <ClInclude Include="GlobalVariables.h" />
     <ClInclude Include="Ground.h" />
     <ClInclude Include="SkyDome.h" />
+    <ClInclude Include="ThrustLimitGame.h" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="externals\imgui\LICENSE.txt" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="externals\DirectXTex\DirectXTex_Desktop_2022_Win10.vcxproj">
-      <Project>{371b9fa9-4c90-4ac6-a123-aced756d6c77}</Project>
+    <ProjectReference Include="..\EwanEngine\EwanEngine.vcxproj">
+      <Project>{4E3B6F1A-8C2D-4B7E-9A51-6D2F0C8E7B13}</Project>
     </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="shaders\Object3d.hlsli" />
-    <None Include="shaders\Particle2D.hlsli" />
-    <None Include="shaders\Sprite.hlsli">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
-    </None>
-    <None Include="Skybox.hlsli" />
-  </ItemGroup>
-  <ItemGroup>
-    <FxCompile Include="Primitive.PS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="Primitive.VS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Vertex</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\EmitParticle.CS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\GPUParticle.VS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Object3d.PS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Object3d.VS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\InitializeParticle2D.CS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Particle2D.PS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Particle2D.VS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Skinning.CS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\SkinningObject3d.VS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Skybox.PS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Skybox.VS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Fullscreen.hlsli">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Fullscreen.VS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Vertex</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\CopyImage.PS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Grayscale.PS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Sprite.PS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\Sprite.VS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Vertex</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\UpdateParticle.CS.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shaders\WaveSprite.PS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
-    </FxCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

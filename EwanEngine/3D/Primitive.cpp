@@ -11,6 +11,13 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+	Primitive::~Primitive() {
+		// 0（未確保）は FreeSrvIndex が予約枠として無視します
+		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
+			dxCommon->FreeSrvIndex(instancingSrvIndex_);
+		}
+	}
+
 	// リング形状のPrimitiveインスタンスを生成
 	std::unique_ptr<Primitive> Primitive::CreateRing(const RingDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();

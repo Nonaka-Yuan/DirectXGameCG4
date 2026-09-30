@@ -371,7 +371,7 @@ tests/bin/
 # Visual Studio のテンプレート由来の `*.obj` は C++ のオブジェクトファイル向けの規則ですが、
 # Blender から書き出したモデルも同じ拡張子なので、resources/ 以下は巻き添えで除外されていました
 # （このリポジトリの .obj モデルは1つも追跡されていない状態でした）。資産なので追跡し直します。
-!resources/**/*.obj
+!**/resources/**/*.obj
 
 # テクスチャ生成ツールのビルド成果物
 tools/TexGen/build/

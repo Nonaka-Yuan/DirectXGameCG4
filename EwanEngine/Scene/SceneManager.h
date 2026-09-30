@@ -1,0 +1,130 @@
+#pragma once
+#include "IScene.h"
+#include "ISceneTransition.h"
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace EwanEngine {
+
+	/// <summary>
+	/// シーンを積み重ねて回し、切り替える役。ゲームが1つ持ちます。
+	/// </summary>
+	/// <remarks>
+	/// **切り替えは予約です。** `Change` / `Push` / `Pop` はその場では何もせず、
+	/// 更新1回が終わった区切りでまとめて行います。処理中のシーンが自分自身を消す事故を防ぐためで、
+	/// 同じボタンの押下を次のシーンが拾うこともありません（次のシーンが読むのは次の更新の入力です）。
+	///
+	/// 外したシーンはすぐには消さず、**次のフレームの頭で消します。**
+	/// 更新の中で積んだGPUの命令（パーティクルなど）が、まだ実行されていないためです。
+	/// </remarks>
+	class SceneManager {
+	public:
+		using SceneFactory = std::function<std::unique_ptr<IScene>()>;
+		using TransitionFactory = std::function<std::unique_ptr<ISceneTransition>()>;
+
+		SceneManager() = default;
+		~SceneManager();
+		SceneManager(const SceneManager&) = delete;
+		SceneManager& operator=(const SceneManager&) = delete;
+
+		/// <summary>
+		/// 名前と作り方を登録します。ImGui の Jump 欄に並び、名前で切り替えられるようになります。
+		/// </summary>
+		/// <param name="defaultTransition">名前で切り替えたときに使う遷移。無ければ即座に切り替わります</param>
+		void Register(const std::string& name, SceneFactory factory, TransitionFactory defaultTransition = nullptr);
+
+		/// <summary>最初のシーン。積んでいるものが無いので、遷移の Out は飛ばして In から始まります</summary>
+		void Start(const std::string& name);
+
+		/// <summary>登録した名前へ切り替えます（登録時の遷移を使う）</summary>
+		void Change(const std::string& name);
+
+		/// <summary>登録した名前へ、遷移を指定して切り替えます（nullptr なら即座に）</summary>
+		void Change(const std::string& name, std::unique_ptr<ISceneTransition> transition);
+
+		/// <summary>作ったシーンへ切り替えます。積んでいるシーンは全部外れます</summary>
+		void Change(std::unique_ptr<IScene> next, std::unique_ptr<ISceneTransition> transition = nullptr);
+
+		/// <summary>上に重ねます（ポーズなど）</summary>
+		void Push(std::unique_ptr<IScene> overlay);
+
+		/// <summary>一番上を外します</summary>
+		void Pop();
+
+		/// <summary>更新1回ぶん。最後に、予約された切り替えを行います</summary>
+		void Update();
+
+		/// <summary>描画1回ぶん。下から順に描き、遷移の絵を一番上に重ねます</summary>
+		void Draw();
+
+		/// <summary>「Scenes」パネル（積んでいるシーン・遷移・名前で切り替え）と、各シーンの DrawImGui</summary>
+		void DrawImGui();
+
+		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>
+		bool IsTransitioning() const { return transition_ != nullptr; }
+
+		void RequestQuit() { wantsQuit_ = true; }
+		bool WantsQuit() const { return wantsQuit_; }
+
+		/// <summary>
+		/// 全部外して、すぐに破棄します（ゲームの終了時）。
+		/// </summary>
+		/// <remarks>**GPUの完了を待ってから呼んでください。**</remarks>
+		void Clear();
+
+	private:
+		struct Entry {
+			SceneFactory factory;
+			TransitionFactory defaultTransition;
+		};
+
+		struct Request {
+			enum class Kind { Change, Push, Pop } kind = Kind::Change;
+			std::unique_ptr<IScene> scene;
+			SceneFactory factory;
+			std::string name;
+			std::unique_ptr<ISceneTransition> transition;
+		};
+
+		struct Retired {
+			std::unique_ptr<IScene> scene;
+			/// <summary>外したときの描画フレーム番号。これより進んでいれば消してよい</summary>
+			uint64_t frame = 0;
+		};
+
+		void ApplyRequests();
+		void BeginChange(Request& request);
+		void UpdateTransition();
+
+		/// <summary>積んでいるものを全部外して、予約していた次のシーンを入れます</summary>
+		void SwapToPending();
+
+		void Retire(std::unique_ptr<IScene> scene);
+		void CollectRetired();
+
+		/// <summary>下から数えて、今回更新／描画する最初の番号</summary>
+		size_t FirstUpdated() const;
+		size_t FirstDrawn() const;
+
+		std::vector<std::pair<std::string, Entry>> registry_;
+		std::vector<std::unique_ptr<IScene>> stack_;
+		std::vector<Request> requests_;
+		std::vector<Retired> retired_;
+
+		// 遷移中の状態。覆い切るまで次のシーンは作りません（重い読み込みを暗転の後ろに隠すため）
+		std::unique_ptr<ISceneTransition> transition_;
+		ISceneTransition::Stage stage_ = ISceneTransition::Stage::Out;
+		int transitionFrame_ = 0;
+		std::unique_ptr<IScene> pendingScene_;
+		SceneFactory pendingFactory_;
+		std::string pendingName_;
+
+		/// <summary>ImGui に出す、今のシーンの名前（登録名。無ければシーン自身の名前）</summary>
+		std::vector<std::string> stackNames_;
+
+		bool wantsQuit_ = false;
+	};
+}

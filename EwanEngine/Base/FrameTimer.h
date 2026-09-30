@@ -58,6 +58,15 @@ namespace EwanEngine {
 		/// <summary>Present に渡す同期間隔。垂直同期が切れていれば0</summary>
 		uint32_t GetSyncInterval() const;
 
+		/// <summary>
+		/// 描画したフレームの通し番号（`BeginFrame` のたびに1増える）。
+		/// </summary>
+		/// <remarks>
+		/// 「このフレームのGPUの仕事が終わったか」の判定に使います。
+		/// `PostDraw` が毎フレームGPUの完了を待つので、番号が1つ進めば前のフレームの仕事は終わっています。
+		/// </remarks>
+		uint64_t GetFrameCount() const { return frameCount_; }
+
 		Settings& GetSettings() { return settings_; }
 
 		void DrawImGui();
@@ -81,6 +90,8 @@ namespace EwanEngine {
 		void WaitUntil(int64_t target) const;
 
 		Settings settings_;
+
+		uint64_t frameCount_ = 0;
 
 		int64_t frequency_ = 1;
 		int64_t frameStart_ = 0;

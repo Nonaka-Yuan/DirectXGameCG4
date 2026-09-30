@@ -1,5 +1,6 @@
 #include "Model.h"
 #include "ModelResource.h"
+#include "Base/AssetPath.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/ComputePipeline.h"
@@ -28,6 +29,30 @@ namespace EwanEngine {
 	SpotLight* Model::defaultSpotLight_ = nullptr;
 	std::unique_ptr<SpotLight> Model::dummySpotLight_ = nullptr;
 
+	std::string DefaultEnvironmentMapPath() {
+		return EngineAsset("resources/skybox/sky_city.dds");
+	}
+
+	namespace {
+		/// <summary>パス → 解析済みのモデル。キーは作業ディレクトリからの相対パスなので、ゲームを替えたら必ず空にする</summary>
+		std::unordered_map<std::string, ModelData>& ModelDataCache() {
+			static std::unordered_map<std::string, ModelData> cache;
+			return cache;
+		}
+	}
+
+	void Model::ClearGameCaches() {
+		// どれもキーが "resources/..." の相対パスです。**残すと、次のゲームの同じ名前のファイルに前のゲームの中身が返ります**
+		ModelDataCache().clear();
+		ModelResource::Finalize();
+		Animatior::Finalize();
+
+		// ライトの実体はゲームが持っていたもの。消えた後も指したままにしない
+		defaultDirectionalLight_ = nullptr;
+		defaultPointLight_ = nullptr;
+		defaultSpotLight_ = nullptr;
+	}
+
 	Model::~Model() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		if (!dxCommon) {
@@ -52,6 +77,12 @@ namespace EwanEngine {
 		// 2. 初期化
 		model->Initialize(directoryPath, fileName);
 
+		return model;
+	}
+
+	std::unique_ptr<Model> Model::CreateFromFile(const std::string& directoryPath, const std::string& filename) {
+		std::unique_ptr<Model> model = std::make_unique<Model>();
+		model->Initialize(directoryPath, filename);
 		return model;
 	}
 
@@ -268,7 +299,7 @@ namespace EwanEngine {
 		materialData->environmentCoefficient = 0.0f;
 
 		// デフォルト環境マップテクスチャのロード
-		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
+		static uint32_t defaultEnvironmentTextureHandle = TextureManager::GetInstance()->Load(DefaultEnvironmentMapPath());
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
 		// デフォルトカラーの初期化
@@ -304,7 +335,7 @@ namespace EwanEngine {
 	std::unique_ptr<Model> Model::CreateSphere(uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
-			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 			model->InitializeSphere(defaultTextureHandle);
 		} else {
 			model->InitializeSphere(textureHandle);
@@ -376,7 +407,7 @@ namespace EwanEngine {
 		materialData->environmentCoefficient = 0.0f;
 
 		static uint32_t defaultEnvironmentTextureHandle =
-			TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
+			TextureManager::GetInstance()->Load(DefaultEnvironmentMapPath());
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
 
@@ -387,7 +418,7 @@ namespace EwanEngine {
 	std::unique_ptr<Model> Model::CreateCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
-			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 			model->InitializeCloth(size, div, defaultTextureHandle);
 		} else {
 			model->InitializeCloth(size, div, textureHandle);
@@ -455,7 +486,7 @@ namespace EwanEngine {
 		materialData->shininess = 32.0f;
 		UpdateUVTransform();
 		static uint32_t defaultEnvironmentTextureHandle =
-			TextureManager::GetInstance()->Load(kDefaultEnvironmentMapPath);
+			TextureManager::GetInstance()->Load(DefaultEnvironmentMapPath());
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
@@ -467,7 +498,7 @@ namespace EwanEngine {
 	std::unique_ptr<Model> Model::CreateSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
-			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load("resources/white1x1.png");
+			uint32_t defaultTextureHandle = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 			model->InitializeSimpleCape(size, div, defaultTextureHandle);
 		} else {
 			model->InitializeSimpleCape(size, div, textureHandle);
@@ -1382,7 +1413,7 @@ void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		// 同じファイルを何度もパースしないためのキャッシュ。
 		// assimp のパースはロード時間を支配するので、一度だけ読んで使い回す。
 		// GPUバッファ側の共有は ModelResource が担当する。
-		static std::unordered_map<std::string, ModelData> modelDataCache;
+		auto& modelDataCache = ModelDataCache();
 
 		std::string filePath = directoryPath + "/" + filename;
 

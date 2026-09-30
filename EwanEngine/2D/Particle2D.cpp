@@ -11,6 +11,13 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+	Particle2D::~Particle2D() {
+		// 0（未確保）は FreeSrvIndex が予約枠として無視します
+		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
+			dxCommon->FreeSrvIndex(instancingSrvIndex_);
+		}
+	}
+
 	std::unique_ptr<Particle2D> Particle2D::Create(uint32_t textureHandle) {
 		auto particle = std::make_unique<Particle2D>();
 		particle->Initialize(textureHandle);

@@ -76,6 +76,18 @@ namespace EwanEngine {
 		/// </remarks>
 		float GetTextureAspect(uint32_t textureHandle) const;
 
+		/// <summary>
+		/// ゲームが読んだテクスチャを全部手放します。エンジンの素材（`EngineAsset` のパス）は残します。
+		/// </summary>
+		/// <remarks>
+		/// **GPUが使い終わっている状態で呼んでください**（`DirectXCommon::WaitForGPU` の後）。
+		/// 手放したハンドルを持ち続けている側がいると、次に読んだ別の絵を指すことになります。
+		/// </remarks>
+		void UnloadGameTextures();
+
+		/// <summary>読み込み済みの数。persistent が true ならエンジンの素材、false ならゲームの素材</summary>
+		size_t GetLoadedCount(bool persistent) const;
+
 	private:
 		// シングルトンのため外部からの生成・コピーを禁止
 		TextureManager() = default;
@@ -145,6 +157,9 @@ namespace EwanEngine {
 			/// <summary>元の絵の大きさ（ピクセル）。縦横比を取るために覚えておく</summary>
 			uint32_t width = 0;
 			uint32_t height = 0;
+
+			/// <summary>エンジンの素材か。true ならゲームを片付けても残す</summary>
+			bool persistent = false;
 		};
 
 		/// <summary>ファイルパスとハンドルを結びつける二重読み込み防止用マップ</summary>
@@ -152,5 +167,8 @@ namespace EwanEngine {
 
 		/// <summary>読み込み済みのテクスチャデータを一括管理する配列</summary>
 		std::vector<TextureData> textures_;
+
+		/// <summary>手放して空いた枠。次の読み込みで使い回す</summary>
+		std::vector<uint32_t> freeSlots_;
 	};
 }

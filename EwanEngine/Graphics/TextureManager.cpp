@@ -1,4 +1,5 @@
 #include "TextureManager.h"
+#include "Base/AssetPath.h"
 #include "externals/DirectXTex/d3dx12.h"
 #include <cassert>
 
@@ -28,13 +29,40 @@ namespace EwanEngine {
 	void TextureManager::Finalize() {
 		textureHandleMap_.clear();
 		textures_.clear();
+		freeSlots_.clear();
 
 		// ポインタも初期化
 		dxCommon_ = nullptr;
 	}
 
+	void TextureManager::UnloadGameTextures() {
+		for (auto it = textureHandleMap_.begin(); it != textureHandleMap_.end();) {
+			TextureData& data = textures_[it->second];
+			if (data.persistent) {
+				++it;
+				continue;
+			}
+
+			// SRV枠はGPUが読み終わるまで1フレーム寝かせてから返る（FreeSrvIndex 側の決まり）
+			dxCommon_->FreeSrvIndex(data.srvIndex);
+			data = TextureData{};
+			freeSlots_.push_back(it->second);
+			it = textureHandleMap_.erase(it);
+		}
+	}
+
+	size_t TextureManager::GetLoadedCount(bool persistent) const {
+		size_t count = 0;
+		for (const auto& [key, handle] : textureHandleMap_) {
+			if (textures_[handle].persistent == persistent) {
+				++count;
+			}
+		}
+		return count;
+	}
+
 	uint32_t TextureManager::Load(const std::string& filePath) {
-		std::string actualPath = filePath.empty() ? "resources/white1x1.png" : filePath;
+		std::string actualPath = filePath.empty() ? EngineAsset("resources/white1x1.png") : filePath;
 
 
 		auto it = textureHandleMap_.find(actualPath);
@@ -90,9 +118,19 @@ namespace EwanEngine {
 
 		dxCommon_->GetDevice()->CreateShaderResourceView(textureData.resource.Get(), &srvDesc, dxCommon_->GetSrvCPUHandle(textureData.srvIndex));
 
-		// 4. 管理用コンテナに登録
-		uint32_t handle = static_cast<uint32_t>(textures_.size());
-		textures_.push_back(textureData);
+		// エンジンの素材はゲームを片付けても残す。エンジン側が番号を覚えたまま使い続けるため
+		textureData.persistent = IsEngineAsset(key);
+
+		// 4. 管理用コンテナに登録。空いた枠があれば詰める（ゲームを入れ替えるたびに伸び続けないように）
+		uint32_t handle = 0;
+		if (!freeSlots_.empty()) {
+			handle = freeSlots_.back();
+			freeSlots_.pop_back();
+			textures_[handle] = textureData;
+		} else {
+			handle = static_cast<uint32_t>(textures_.size());
+			textures_.push_back(textureData);
+		}
 		textureHandleMap_[key] = handle;
 
 		return handle;

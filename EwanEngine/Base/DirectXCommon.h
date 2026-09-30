@@ -107,6 +107,16 @@ namespace EwanEngine {
 		void FreeSrvIndex(uint32_t index);
 
 		/// <summary>
+		/// 今使われているSRV枠の数（予約枠を除く）。返却待ちのものは使用中に数えません。
+		/// </summary>
+		/// <remarks>**片付け漏れの確認用です。** ゲームを作り直しても、この数が元に戻れば漏れていません。</remarks>
+		uint32_t GetSrvInUseCount() const {
+			return nextSrvIndex_ - kReservedSrvCount
+				- static_cast<uint32_t>(freeSrvIndices_.size())
+				- static_cast<uint32_t>(pendingSrvIndices_.size());
+		}
+
+		/// <summary>
 		/// 汎用的なStructuredBufferなどのリソースに対して、指定されたヒープインデックス位置にShaderResourceView(SRV)を生成します。
 		/// </summary>
 		/// <param name="resource">対象のGPUリソースポインタ</param>

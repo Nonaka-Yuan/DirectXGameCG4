@@ -1,163 +1,80 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
-    <Filter Include="imgui">
-      <UniqueIdentifier>{71f16784-0d4f-473a-b264-7669e0a5861a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine">
-      <UniqueIdentifier>{2c3d24cd-9c66-49af-956c-bfdba8b6b237}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Math">
-      <UniqueIdentifier>{557fa703-42a2-4fc9-b125-b5e8597ec98b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Base">
-      <UniqueIdentifier>{3856aadb-b3c5-4799-89bd-a1679b914831}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\2D">
-      <UniqueIdentifier>{66057d46-d669-4572-a248-beaf6d536462}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\3D">
-      <UniqueIdentifier>{e7ba2624-f97c-48c5-b439-bbf91291cb85}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Graphics">
-      <UniqueIdentifier>{497dbc81-f626-4995-9ef9-1c8cb863c4f1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Audio">
-      <UniqueIdentifier>{7625ce03-0c90-437e-9f52-8ed2b233aa3b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Input">
-      <UniqueIdentifier>{dceed04f-baf4-4dd4-90b5-fb5f8eb35334}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="shaders">
-      <UniqueIdentifier>{73107ac8-fae1-45fa-aead-b20bde931189}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Animation">
-      <UniqueIdentifier>{07210a44-e9e6-436e-b1a7-d7092a3321c1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Physics">
-      <UniqueIdentifier>{3d572353-2103-4aa9-ba1c-98f3bb05093f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="EwanEngine\Debug">
-      <UniqueIdentifier>{dc436b0e-ce14-486d-bd22-4f52a4573e92}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Game">
-      <UniqueIdentifier>{a1f4c210-6b18-4e2c-9f30-5c7d2e8b41a0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Game\Character">
-      <UniqueIdentifier>{b2e5d321-7c29-4f3d-a041-6d8e3f9c52b1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Game\Camera">
-      <UniqueIdentifier>{c3f6e432-8d3a-401e-b152-7e9f40ad63c2}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Game\Effect">
-      <UniqueIdentifier>{e5b8a761-1c6d-4342-e485-a12c73d096f5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Game\Battle">
-      <UniqueIdentifier>{d4a7f543-9e4b-4120-c263-8f0a51be74d3}</UniqueIdentifier>
+      <UniqueIdentifier>{617c0bbc-dce7-4d3e-8381-3066e6ca2d94}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\Action">
-      <UniqueIdentifier>{e5b80654-af5c-4231-d374-9a1b62cf85e4}</UniqueIdentifier>
+      <UniqueIdentifier>{5634c42a-c2ba-442d-b122-54dcf211e87a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\AI">
-      <UniqueIdentifier>{f6c91765-b06d-4342-e485-ab2c73da96f5}</UniqueIdentifier>
+      <UniqueIdentifier>{dcb5aa8c-20e6-434f-9967-9149ec2b1176}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Battle">
+      <UniqueIdentifier>{2b4282ae-e218-481d-aca6-472567160093}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Camera">
+      <UniqueIdentifier>{5fe7b4c8-1317-47e8-9e6f-ad5c172738ba}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Character">
+      <UniqueIdentifier>{e196ca0c-8928-46ef-b4b1-904ba9253b96}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Effect">
+      <UniqueIdentifier>{bd7c9da1-0f16-440b-97cf-94afea16d9a7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\Scene">
-      <UniqueIdentifier>{a7d2e918-4b60-4c53-9f81-2c40de75b613}</UniqueIdentifier>
+      <UniqueIdentifier>{2135f749-63ba-427c-bc8c-a6687ade04f2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\Sound">
-      <UniqueIdentifier>{b3f16c24-5a7d-4e18-9c02-6d81f4a2e957}</UniqueIdentifier>
+      <UniqueIdentifier>{f26eb11a-26b1-4e08-bff2-b07a2d6af129}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="BattleWorld.cpp" />
+    <ClCompile Include="Game\Action\ActionSystem.cpp">
+      <Filter>Game\Action</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\Action\ActionTable.cpp">
+      <Filter>Game\Action</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_demo.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\AI\AIBehaviorTable.cpp">
+      <Filter>Game\AI</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_draw.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\AI\AIController.cpp">
+      <Filter>Game\AI</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_impl_dx12.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\AI\AIDirector.cpp">
+      <Filter>Game\AI</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_impl_win32.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\Battle\BattleHud.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_tables.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\Battle\BodyCollision.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="externals\imgui\imgui_widgets.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="Game\Battle\BulletManager.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Math\MyMath.cpp">
-      <Filter>EwanEngine\Math</Filter>
+    <ClCompile Include="Game\Battle\EnemySpawner.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Base\DirectXCommon.cpp">
-      <Filter>EwanEngine\Base</Filter>
+    <ClCompile Include="Game\Battle\FieldBounds.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Base\FrameTimer.cpp">
-      <Filter>EwanEngine\Base</Filter>
+    <ClCompile Include="Game\Battle\FieldLimitRing.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\Base\WinApp.cpp">
-      <Filter>EwanEngine\Base</Filter>
+    <ClCompile Include="Game\Battle\HudLayout.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\EwanEngine.cpp">
-      <Filter>EwanEngine</Filter>
+    <ClCompile Include="Game\Battle\LockOnSystem.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\2D\Sprite.cpp">
-      <Filter>EwanEngine\2D</Filter>
+    <ClCompile Include="Game\Battle\WaveDirector.cpp">
+      <Filter>Game\Battle</Filter>
     </ClCompile>
-    <ClCompile Include="EwanEngine\2D\ShapeDrawer.cpp">
-      <Filter>EwanEngine\2D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\DirectionalLight.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\Model.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\ModelResource.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\WorldTransform.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\GraphicsPipeline.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\PostEffect.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\ShaderCompiler.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\TextureManager.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Audio\Audio.cpp">
-      <Filter>EwanEngine\Audio</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Input\Input.cpp">
-      <Filter>EwanEngine\Input</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\Camera.cpp">
-      <Filter>EwanEngine\3D</Filter>
+    <ClCompile Include="Game\Camera\FollowCamera.cpp">
+      <Filter>Game\Camera</Filter>
     </ClCompile>
     <ClCompile Include="Game\Character\Character.cpp">
       <Filter>Game\Character</Filter>
@@ -171,17 +88,14 @@
     <ClCompile Include="Game\Character\PlayerController.cpp">
       <Filter>Game\Character</Filter>
     </ClCompile>
-    <ClCompile Include="Game\AI\AIDirector.cpp">
-      <Filter>Game\AI</Filter>
+    <ClCompile Include="Game\Character\Status.cpp">
+      <Filter>Game\Character</Filter>
     </ClCompile>
-    <ClCompile Include="Game\AI\AIBehaviorTable.cpp">
-      <Filter>Game\AI</Filter>
+    <ClCompile Include="Game\Effect\ExplosionEffect.cpp">
+      <Filter>Game\Effect</Filter>
     </ClCompile>
-    <ClCompile Include="Game\AI\AIController.cpp">
-      <Filter>Game\AI</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Camera\FollowCamera.cpp">
-      <Filter>Game\Camera</Filter>
+    <ClCompile Include="Game\Effect\SparkEffect.cpp">
+      <Filter>Game\Effect</Filter>
     </ClCompile>
     <ClCompile Include="Game\Effect\ThrusterEffect.cpp">
       <Filter>Game\Effect</Filter>
@@ -189,217 +103,106 @@
     <ClCompile Include="Game\Effect\ThrusterTable.cpp">
       <Filter>Game\Effect</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Effect\SparkEffect.cpp">
-      <Filter>Game\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Effect\ExplosionEffect.cpp">
-      <Filter>Game\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\LockOnSystem.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\BattleHud.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\HudLayout.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\BodyCollision.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\EnemySpawner.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Scene\SceneLayout.cpp">
+    <ClCompile Include="Game\Scene\BattleScene.cpp">
       <Filter>Game\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Scene\SceneManager.cpp">
+    <ClCompile Include="Game\Scene\CockpitTransition.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\PauseScene.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\ResultScene.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\SceneLayout.cpp">
       <Filter>Game\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Game\Scene\SceneUi.cpp">
       <Filter>Game\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Scene\TitleStage.cpp">
+    <ClCompile Include="Game\Scene\SceneUiKit.cpp">
       <Filter>Game\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Sound\SoundTable.cpp">
-      <Filter>Game\Sound</Filter>
+    <ClCompile Include="Game\Scene\TitleScene.cpp">
+      <Filter>Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\TitleStage.cpp">
+      <Filter>Game\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Game\Sound\SoundPlayer.cpp">
       <Filter>Game\Sound</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Battle\WaveDirector.cpp">
-      <Filter>Game\Battle</Filter>
+    <ClCompile Include="Game\Sound\SoundTable.cpp">
+      <Filter>Game\Sound</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Battle\FieldBounds.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\FieldLimitRing.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Battle\BulletManager.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Character\Status.cpp">
-      <Filter>Game\Character</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Action\ActionTable.cpp">
-      <Filter>Game\Action</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Action\ActionSystem.cpp">
-      <Filter>Game\Action</Filter>
-    </ClCompile>
-    <ClCompile Include="BattleWorld.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\AxisIndicator.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="SkyDome.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Ground.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="GlobalVariables.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\ObjectColor.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\PrimitiveDrawer.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\2D\Particle2D.cpp">
-      <Filter>EwanEngine\2D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\PointLight.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\SpotLight.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\3D\Primitive.cpp">
-      <Filter>EwanEngine\3D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Base\Logger.cpp">
-      <Filter>EwanEngine\Base</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Animation\KeyframeAnimator.cpp">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Animation\BodyPartsManager.cpp">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Physics\ClothUtility.cpp">
-      <Filter>EwanEngine\Physics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Physics\CollisionFunction.cpp">
-      <Filter>EwanEngine\Physics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Debug\DebugCamera.cpp">
-      <Filter>EwanEngine\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Debug\ImGuiManager.cpp">
-      <Filter>EwanEngine\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Math\JsonConverter.cpp">
-      <Filter>EwanEngine\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Animation\Skeleton.cpp">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\Skybox.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\2D\GPUParticle.cpp">
-      <Filter>EwanEngine\2D</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Graphics\ComputePipeline.cpp">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="EwanEngine\Animation\Animator.cpp">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClCompile>
+    <ClCompile Include="GlobalVariables.cpp" />
+    <ClCompile Include="Ground.cpp" />
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="SkyDome.cpp" />
+    <ClCompile Include="ThrustLimitGame.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="externals\imgui\imconfig.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="BattleWorld.h" />
+    <ClInclude Include="Game\Action\ActionData.h">
+      <Filter>Game\Action</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imgui.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\Action\ActionSystem.h">
+      <Filter>Game\Action</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imgui_impl_dx12.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\Action\ActionTable.h">
+      <Filter>Game\Action</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imgui_impl_win32.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\AI\AIBehaviorTable.h">
+      <Filter>Game\AI</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imgui_internal.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\AI\AIController.h">
+      <Filter>Game\AI</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imstb_rectpack.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\AI\AIDirector.h">
+      <Filter>Game\AI</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imstb_textedit.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\Battle\BattleHud.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="externals\imgui\imstb_truetype.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="Game\Battle\BodyCollision.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Math\MyMath.h">
-      <Filter>EwanEngine\Math</Filter>
+    <ClInclude Include="Game\Battle\Bullet.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Base\DirectXCommon.h">
-      <Filter>EwanEngine\Base</Filter>
+    <ClInclude Include="Game\Battle\BulletManager.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Base\FrameTimer.h">
-      <Filter>EwanEngine\Base</Filter>
+    <ClInclude Include="Game\Battle\BulletSpawner.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Base\WinApp.h">
-      <Filter>EwanEngine\Base</Filter>
+    <ClInclude Include="Game\Battle\EnemySpawner.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\EwanEngine.h">
-      <Filter>EwanEngine</Filter>
+    <ClInclude Include="Game\Battle\FieldBounds.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\2D\Sprite.h">
-      <Filter>EwanEngine\2D</Filter>
+    <ClInclude Include="Game\Battle\FieldLimitRing.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\2D\ShapeDrawer.h">
-      <Filter>EwanEngine\2D</Filter>
+    <ClInclude Include="Game\Battle\HitInfo.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\3D\DirectionalLight.h">
-      <Filter>EwanEngine\3D</Filter>
+    <ClInclude Include="Game\Battle\HitReaction.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\3D\Model.h">
-      <Filter>EwanEngine\3D</Filter>
+    <ClInclude Include="Game\Battle\HudLayout.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\3D\ModelResource.h">
-      <Filter>EwanEngine\3D</Filter>
+    <ClInclude Include="Game\Battle\LockOnSystem.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\3D\WorldTransform.h">
-      <Filter>EwanEngine\3D</Filter>
+    <ClInclude Include="Game\Battle\WaveDirector.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\GraphicsPipeline.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\PostEffect.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\ShaderCompiler.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\TextureManager.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Audio\Audio.h">
-      <Filter>EwanEngine\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Input\Input.h">
-      <Filter>EwanEngine\Input</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\Camera.h">
-      <Filter>EwanEngine\3D</Filter>
+    <ClInclude Include="Game\Camera\FollowCamera.h">
+      <Filter>Game\Camera</Filter>
     </ClInclude>
     <ClInclude Include="Game\Character\Character.h">
       <Filter>Game\Character</Filter>
@@ -416,23 +219,20 @@
     <ClInclude Include="Game\Character\MachineSpec.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Character\StepClip.h">
-      <Filter>Game\Character</Filter>
-    </ClInclude>
     <ClInclude Include="Game\Character\PlayerController.h">
       <Filter>Game\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Game\AI\AIDirector.h">
-      <Filter>Game\AI</Filter>
+    <ClInclude Include="Game\Character\Status.h">
+      <Filter>Game\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Game\AI\AIBehaviorTable.h">
-      <Filter>Game\AI</Filter>
+    <ClInclude Include="Game\Character\StepClip.h">
+      <Filter>Game\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Game\AI\AIController.h">
-      <Filter>Game\AI</Filter>
+    <ClInclude Include="Game\Effect\ExplosionEffect.h">
+      <Filter>Game\Effect</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Camera\FollowCamera.h">
-      <Filter>Game\Camera</Filter>
+    <ClInclude Include="Game\Effect\SparkEffect.h">
+      <Filter>Game\Effect</Filter>
     </ClInclude>
     <ClInclude Include="Game\Effect\ThrusterEffect.h">
       <Filter>Game\Effect</Filter>
@@ -440,236 +240,45 @@
     <ClInclude Include="Game\Effect\ThrusterTable.h">
       <Filter>Game\Effect</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Effect\SparkEffect.h">
-      <Filter>Game\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Effect\ExplosionEffect.h">
-      <Filter>Game\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\LockOnSystem.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\BattleHud.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\HudLayout.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\BodyCollision.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\EnemySpawner.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Scene\SceneLayout.h">
+    <ClInclude Include="Game\Scene\BattleScene.h">
       <Filter>Game\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Scene\SceneManager.h">
+    <ClInclude Include="Game\Scene\CockpitTransition.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\GameContext.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\PauseScene.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\ResultScene.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\SceneLayout.h">
       <Filter>Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\SceneUi.h">
       <Filter>Game\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Scene\TitleStage.h">
+    <ClInclude Include="Game\Scene\SceneUiKit.h">
       <Filter>Game\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Sound\SoundTable.h">
-      <Filter>Game\Sound</Filter>
+    <ClInclude Include="Game\Scene\TitleScene.h">
+      <Filter>Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\TitleStage.h">
+      <Filter>Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Sound\SoundPlayer.h">
       <Filter>Game\Sound</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Battle\WaveDirector.h">
-      <Filter>Game\Battle</Filter>
+    <ClInclude Include="Game\Sound\SoundTable.h">
+      <Filter>Game\Sound</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Battle\FieldBounds.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\FieldLimitRing.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\Bullet.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\BulletSpawner.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\HitInfo.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\HitReaction.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Character\Status.h">
-      <Filter>Game\Character</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Battle\BulletManager.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Action\ActionData.h">
-      <Filter>Game\Action</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Action\ActionTable.h">
-      <Filter>Game\Action</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Action\ActionSystem.h">
-      <Filter>Game\Action</Filter>
-    </ClInclude>
-    <ClInclude Include="BattleWorld.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\AxisIndicator.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="SkyDome.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Ground.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="GlobalVariables.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\ObjectColor.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\PrimitiveDrawer.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\2D\Particle2D.h">
-      <Filter>EwanEngine\2D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\PointLight.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\SpotLight.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\3D\Primitive.h">
-      <Filter>EwanEngine\3D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Base\Logger.h">
-      <Filter>EwanEngine\Base</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Animation\KeyframeAnimator.h">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Animation\BodyPartsManager.h">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Physics\ClothUtility.h">
-      <Filter>EwanEngine\Physics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Physics\CollisionFunction.h">
-      <Filter>EwanEngine\Physics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Debug\DebugCamera.h">
-      <Filter>EwanEngine\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Debug\ImGuiManager.h">
-      <Filter>EwanEngine\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Math\JsonConverter.h">
-      <Filter>EwanEngine\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Animation\Skeleton.h">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\Skybox.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\2D\GPUParticle.h">
-      <Filter>EwanEngine\2D</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Graphics\ComputePipeline.h">
-      <Filter>EwanEngine\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="EwanEngine\Animation\Animator.h">
-      <Filter>EwanEngine\Animation</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <Text Include="externals\imgui\LICENSE.txt">
-      <Filter>imgui</Filter>
-    </Text>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="shaders\Object3d.hlsli">
-      <Filter>shaders</Filter>
-    </None>
-    <None Include="shaders\Sprite.hlsli">
-      <Filter>shaders</Filter>
-    </None>
-    <None Include="shaders\Particle2D.hlsli">
-      <Filter>shaders</Filter>
-    </None>
-    <None Include="Skybox.hlsli">
-      <Filter>shaders</Filter>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <FxCompile Include="shaders\Object3d.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Object3d.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Sprite.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Fullscreen.hlsli">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Fullscreen.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\CopyImage.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Grayscale.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Sprite.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\WaveSprite.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="Primitive.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="Primitive.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Particle2D.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Particle2D.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\SkinningObject3d.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Skybox.PS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Skybox.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\Skinning.CS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\InitializeParticle2D.CS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\GPUParticle.VS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\EmitParticle.CS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shaders\UpdateParticle.CS.hlsl">
-      <Filter>shaders</Filter>
-    </FxCompile>
+    <ClInclude Include="GlobalVariables.h" />
+    <ClInclude Include="Ground.h" />
+    <ClInclude Include="SkyDome.h" />
+    <ClInclude Include="ThrustLimitGame.h" />
   </ItemGroup>
 </Project>

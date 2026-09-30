@@ -1,5 +1,6 @@
 #include "GraphicsPipeline.h"
 #include "ShaderCompiler.h"
+#include "Base/AssetPath.h"
 #include <cassert>
 
 namespace EwanEngine {
@@ -85,8 +86,8 @@ namespace EwanEngine {
 		CreateSkinningPipeline(device);       // 3D骨組みスキニング用 [5]
 		CreateSkyboxPipeline(device);         // 背景スカイボックス用 [6]
 		CreateGPUParticlePipeline(device);    // GPUパーティクル描画用 [7]
-		CreateFullscreenPipeline(device, PipelineType::kCopyImage, L"shaders/CopyImage.PS.hlsl");  // 全画面コピー用 [8]
-		CreateFullscreenPipeline(device, PipelineType::kGrayscale, L"shaders/Grayscale.PS.hlsl");  // 全画面グレースケール用 [9]
+		CreateFullscreenPipeline(device, PipelineType::kCopyImage, EngineAssetW(L"shaders/CopyImage.PS.hlsl"));  // 全画面コピー用 [8]
+		CreateFullscreenPipeline(device, PipelineType::kGrayscale, EngineAssetW(L"shaders/Grayscale.PS.hlsl"));  // 全画面グレースケール用 [9]
 
 		// コンピュートパイプラインは ComputePipeline クラスが管理する
 	}
@@ -108,8 +109,8 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// 1. シェーダーのコンパイル
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Object3D.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Object3D.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
 
 		// 2. RootSignatureの定義
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
@@ -246,8 +247,8 @@ namespace EwanEngine {
 		HRESULT hr = S_FALSE;
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Object3D.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Object3D.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -337,8 +338,8 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// スプライト専用シェーダーをコンパイル
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Sprite.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Sprite.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -421,8 +422,8 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// 頂点シェーダーは共通、ピクセルシェーダーは波専用(WaveSprite.PS.hlsl)を適用
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Sprite.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/WaveSprite.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/WaveSprite.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -515,8 +516,8 @@ namespace EwanEngine {
 		HRESULT hr = S_FALSE;
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Particle2D.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Particle2D.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -617,8 +618,8 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// スキニング用頂点シェーダー + 既存Object3Dのピクセルシェーダー
-		auto vsBlob = shaderCompiler->Compile(L"shaders/SkinningObject3d.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Object3D.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/SkinningObject3d.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -716,8 +717,8 @@ namespace EwanEngine {
 
 	void GraphicsPipeline::CreateSkyboxPipeline(ID3D12Device* device) {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Skybox.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Skybox.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skybox.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skybox.PS.hlsl"), L"ps_6_0");
 
 		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
 		descriptorRange[0].BaseShaderRegister = 0;
@@ -792,8 +793,8 @@ namespace EwanEngine {
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// VSはGPUパーティクル専用、PSは2Dパーティクル共通のシンプルな構成を流用
-		auto vsBlob = shaderCompiler->Compile(L"shaders/GPUParticle.VS.hlsl", L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(L"shaders/Particle2D.PS.hlsl", L"ps_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/GPUParticle.VS.hlsl"), L"vs_6_0");
+		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.PS.hlsl"), L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
 		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -891,12 +892,12 @@ namespace EwanEngine {
 	}
 
 	// 全画面へPixelShaderをかけるパイプラインの生成（CopyImage / Grayscale などで共用）
-	void GraphicsPipeline::CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const wchar_t* pixelShaderPath) {
+	void GraphicsPipeline::CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const std::wstring& pixelShaderPath) {
 		HRESULT hr = S_FALSE;
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 
 		// 頂点シェーダーは全画面処理で共通。変えるのは PixelShader だけ
-		auto vsBlob = shaderCompiler->Compile(L"shaders/Fullscreen.VS.hlsl", L"vs_6_0");
+		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Fullscreen.VS.hlsl"), L"vs_6_0");
 		auto psBlob = shaderCompiler->Compile(pixelShaderPath, L"ps_6_0");
 
 		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};

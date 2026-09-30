@@ -1,6 +1,7 @@
 #include "PrimitiveDrawer.h"
 #include "base/DirectXCommon.h"
 #include "Graphics/ShaderCompiler.h"
+#include "Base/AssetPath.h"
 #include "Math/MyMath.h"
 #include <numbers>
 #include <cassert>
@@ -260,8 +261,8 @@ namespace EwanEngine {
         depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 
         // シェーダーコンパイル（ShaderCompilerを介した読み込み）
-        auto vsBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(L"shaders/Primitive.VS.hlsl", L"vs_6_0");
-        auto psBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(L"shaders/Primitive.PS.hlsl", L"ps_6_0");
+        auto vsBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(EngineAssetW(L"shaders/Primitive.VS.hlsl"), L"vs_6_0");
+        auto psBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(EngineAssetW(L"shaders/Primitive.PS.hlsl"), L"ps_6_0");
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC gpsDesc{};
         gpsDesc.pRootSignature = pipelineSet->rootSignature.Get();

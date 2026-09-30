@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d12.h>
 #include <wrl.h>
+#include <string>
 #include <vector>
 
 namespace EwanEngine {
@@ -82,6 +83,6 @@ namespace EwanEngine {
 		/// Fullscreen処理は数多く使われる一方、変えるべきは PixelShader だけなので、
 		/// 頂点シェーダとルートシグネチャの形は共通のままPSだけ差し替えて生成します。
 		/// </remarks>
-		void CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const wchar_t* pixelShaderPath);
+		void CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const std::wstring& pixelShaderPath);
 	};
 }

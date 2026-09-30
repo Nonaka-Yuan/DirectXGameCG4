@@ -1,0 +1,229 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Development|x64">
+      <Configuration>Development</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{4E3B6F1A-8C2D-4B7E-9A51-6D2F0C8E7B13}</ProjectGuid>
+    <RootNamespace>EwanEngine</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemGroup>
+    <ClCompile Include="2D\GPUParticle.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
+    <ClCompile Include="2D\Particle2D.cpp" />
+    <ClCompile Include="2D\ShapeDrawer.cpp" />
+    <ClCompile Include="2D\Sprite.cpp" />
+    <ClCompile Include="3D\AxisIndicator.cpp" />
+    <ClCompile Include="3D\Camera.cpp" />
+    <ClCompile Include="3D\DirectionalLight.cpp" />
+    <ClCompile Include="3D\Model.cpp" />
+    <ClCompile Include="3D\ModelResource.cpp" />
+    <ClCompile Include="3D\ObjectColor.cpp" />
+    <ClCompile Include="3D\PointLight.cpp" />
+    <ClCompile Include="3D\Primitive.cpp" />
+    <ClCompile Include="3D\PrimitiveDrawer.cpp" />
+    <ClCompile Include="3D\SpotLight.cpp" />
+    <ClCompile Include="3D\WorldTransform.cpp" />
+    <ClCompile Include="Animation\Animator.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
+    <ClCompile Include="Animation\BodyPartsManager.cpp" />
+    <ClCompile Include="Animation\KeyframeAnimator.cpp" />
+    <ClCompile Include="Animation\Skeleton.cpp" />
+    <ClCompile Include="Audio\Audio.cpp" />
+    <ClCompile Include="Base\AssetPath.cpp" />
+    <ClCompile Include="Base\DirectXCommon.cpp" />
+    <ClCompile Include="Base\FrameTimer.cpp" />
+    <ClCompile Include="Base\Logger.cpp" />
+    <ClCompile Include="Base\WinApp.cpp" />
+    <ClCompile Include="Debug\DebugCamera.cpp" />
+    <ClCompile Include="Debug\ImGuiManager.cpp" />
+    <ClCompile Include="EwanEngine.cpp" />
+    <ClCompile Include="Framework\Application.cpp" />
+    <ClCompile Include="Graphics\ComputePipeline.cpp" />
+    <ClCompile Include="Graphics\GraphicsPipeline.cpp" />
+    <ClCompile Include="Graphics\PostEffect.cpp" />
+    <ClCompile Include="Graphics\ShaderCompiler.cpp" />
+    <ClCompile Include="Graphics\Skybox.cpp" />
+    <ClCompile Include="Graphics\TextureManager.cpp" />
+    <ClCompile Include="Input\Input.cpp" />
+    <ClCompile Include="Math\JsonConverter.cpp" />
+    <ClCompile Include="Math\MyMath.cpp" />
+    <ClCompile Include="Physics\ClothUtility.cpp" />
+    <ClCompile Include="Physics\CollisionFunction.cpp" />
+    <ClCompile Include="Scene\SceneManager.cpp" />
+    <ClCompile Include="..\externals\imgui\imgui.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_demo.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_draw.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_impl_dx12.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_impl_win32.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_tables.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\externals\imgui\imgui_widgets.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="2D\GPUParticle.h" />
+    <ClInclude Include="2D\Particle2D.h" />
+    <ClInclude Include="2D\ShapeDrawer.h" />
+    <ClInclude Include="2D\Sprite.h" />
+    <ClInclude Include="3D\AxisIndicator.h" />
+    <ClInclude Include="3D\Camera.h" />
+    <ClInclude Include="3D\DirectionalLight.h" />
+    <ClInclude Include="3D\Model.h" />
+    <ClInclude Include="3D\ModelResource.h" />
+    <ClInclude Include="3D\ObjectColor.h" />
+    <ClInclude Include="3D\PointLight.h" />
+    <ClInclude Include="3D\Primitive.h" />
+    <ClInclude Include="3D\PrimitiveDrawer.h" />
+    <ClInclude Include="3D\SpotLight.h" />
+    <ClInclude Include="3D\WorldTransform.h" />
+    <ClInclude Include="Animation\Animator.h" />
+    <ClInclude Include="Animation\BodyPartsManager.h" />
+    <ClInclude Include="Animation\KeyframeAnimator.h" />
+    <ClInclude Include="Animation\Skeleton.h" />
+    <ClInclude Include="Audio\Audio.h" />
+    <ClInclude Include="Base\AssetPath.h" />
+    <ClInclude Include="Base\DirectXCommon.h" />
+    <ClInclude Include="Base\FrameTimer.h" />
+    <ClInclude Include="Base\Logger.h" />
+    <ClInclude Include="Base\WinApp.h" />
+    <ClInclude Include="Debug\DebugCamera.h" />
+    <ClInclude Include="Debug\ImGuiManager.h" />
+    <ClInclude Include="EwanEngine.h" />
+    <ClInclude Include="Framework\Application.h" />
+    <ClInclude Include="Framework\IGame.h" />
+    <ClInclude Include="Graphics\ComputePipeline.h" />
+    <ClInclude Include="Graphics\GraphicsPipeline.h" />
+    <ClInclude Include="Graphics\PostEffect.h" />
+    <ClInclude Include="Graphics\ShaderCompiler.h" />
+    <ClInclude Include="Graphics\Skybox.h" />
+    <ClInclude Include="Graphics\TextureManager.h" />
+    <ClInclude Include="Input\Input.h" />
+    <ClInclude Include="Math\JsonConverter.h" />
+    <ClInclude Include="Math\MyMath.h" />
+    <ClInclude Include="Physics\ClothUtility.h" />
+    <ClInclude Include="Physics\CollisionFunction.h" />
+    <ClInclude Include="Scene\IScene.h" />
+    <ClInclude Include="Scene\ISceneTransition.h" />
+    <ClInclude Include="Scene\SceneManager.h" />
+    <ClInclude Include="..\externals\imgui\imconfig.h" />
+    <ClInclude Include="..\externals\imgui\imgui.h" />
+    <ClInclude Include="..\externals\imgui\imgui_impl_dx12.h" />
+    <ClInclude Include="..\externals\imgui\imgui_impl_win32.h" />
+    <ClInclude Include="..\externals\imgui\imgui_internal.h" />
+    <ClInclude Include="..\externals\imgui\imstb_rectpack.h" />
+    <ClInclude Include="..\externals\imgui\imstb_textedit.h" />
+    <ClInclude Include="..\externals\imgui\imstb_truetype.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shaders\CopyImage.PS.hlsl" />
+    <None Include="shaders\EmitParticle.CS.hlsl" />
+    <None Include="shaders\Fullscreen.hlsli" />
+    <None Include="shaders\Fullscreen.VS.hlsl" />
+    <None Include="shaders\GPUParticle.VS.hlsl" />
+    <None Include="shaders\Grayscale.PS.hlsl" />
+    <None Include="shaders\InitializeParticle2D.CS.hlsl" />
+    <None Include="shaders\Object3d.hlsli" />
+    <None Include="shaders\Object3d.PS.hlsl" />
+    <None Include="shaders\Object3d.VS.hlsl" />
+    <None Include="shaders\Particle2D.hlsli" />
+    <None Include="shaders\Particle2D.PS.hlsl" />
+    <None Include="shaders\Particle2D.VS.hlsl" />
+    <None Include="shaders\Primitive.PS.hlsl" />
+    <None Include="shaders\Primitive.VS.hlsl" />
+    <None Include="shaders\Skinning.CS.hlsl" />
+    <None Include="shaders\SkinningObject3d.VS.hlsl" />
+    <None Include="shaders\Skybox.hlsli" />
+    <None Include="shaders\Skybox.PS.hlsl" />
+    <None Include="shaders\Skybox.VS.hlsl" />
+    <None Include="shaders\Sprite.hlsli" />
+    <None Include="shaders\Sprite.PS.hlsl" />
+    <None Include="shaders\Sprite.VS.hlsl" />
+    <None Include="shaders\UpdateParticle.CS.hlsl" />
+    <None Include="shaders\WaveSprite.PS.hlsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\externals\DirectXTex\DirectXTex_Desktop_2022_Win10.vcxproj">
+      <Project>{371b9fa9-4c90-4ac6-a123-aced756d6c77}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>
