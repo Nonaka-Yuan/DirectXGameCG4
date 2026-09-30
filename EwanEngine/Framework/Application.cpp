@@ -1,10 +1,48 @@
 #include "Application.h"
 #include "EwanEngine.h"
+#include <cstring>
+#include <filesystem>
+
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui_internal.h"
+#endif
 
 namespace EwanEngine {
 
 	namespace {
 		bool g_restartRequested = false;
+
+#ifdef USE_IMGUI
+		/// <summary>
+		/// 既定のパネル配置。左に「Game」、右にそれ以外のパネルをタブで重ねます。
+		/// </summary>
+		/// <remarks>
+		/// **そのゲームに imgui.ini が無いとき（Debug で初めて起動したとき）だけ**組みます。
+		/// 無いと全部のパネルが同じ位置に重なって出て、ゲームの絵が隠れます。
+		/// 一度保存された配置には触りません。
+		/// </remarks>
+		void BuildDefaultDockLayout(ImGuiID dockspaceId) {
+			ImGui::DockBuilderRemoveNode(dockspaceId);
+			ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+			ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->WorkSize);
+
+			ImGuiID right = 0;
+			const ImGuiID left = ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Left, 0.75f, nullptr, &right);
+			ImGui::DockBuilderDockWindow("Game", left);
+
+			// 前のフレームに出ていたパネルを全部右へ。ゲームのパネルの名前はエンジンからは分からないので、並んでいるものから拾う
+			for (ImGuiWindow* window : ImGui::GetCurrentContext()->Windows) {
+				const bool isPanel = window->WasActive
+					&& (window->Flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_NoDocking)) == 0
+					&& std::strcmp(window->Name, "Game") != 0
+					&& std::strcmp(window->Name, "Debug##Default") != 0;
+				if (isPanel) {
+					ImGui::DockBuilderDockWindow(window->Name, right);
+				}
+			}
+			ImGui::DockBuilderFinish(dockspaceId);
+		}
+#endif
 
 		/// <summary>
 		/// ゲームが読んだものと、ゲームを指したまま残る状態をエンジン側から全部返します。
@@ -78,6 +116,12 @@ namespace EwanEngine {
 		// エンジンの初期化より前に。ログ・imgui.ini・エンジン素材の相対パスが作業ディレクトリ基準のため
 		SetGameRoot(game->GetAssetFolder());
 
+#ifdef USE_IMGUI
+		// パネルの配置がまだ保存されていないゲーム。最初の数フレームで既定の配置を組みます
+		bool buildsDefaultLayout = !std::filesystem::exists("imgui.ini");
+		ImGuiID dockspaceId = 0;
+#endif
+
 		Initialize(game->GetTitle(), kClientWidth, kClientHeight);
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
@@ -123,6 +167,18 @@ namespace EwanEngine {
 			///=== 更新処理 ===///
 			imGuiManager->Begin();
 
+#ifdef USE_IMGUI
+			// 既定の配置は2フレーム目の頭で組む。1フレーム目で全部のパネルが一度出て名前が揃っており、
+			// かつこのフレームのパネルはまだ1つも出ていない（出した後に組んでも、その窓には効きません）
+			if (buildsDefaultLayout && dockspaceId != 0) {
+				BuildDefaultDockLayout(dockspaceId);
+				buildsDefaultLayout = false;
+			}
+
+			// **ドックスペースはどのパネルよりも先に出します。** 後に出すと、そこへドックしたパネルが外れます
+			dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+#endif
+
 			// デバッグ表示を先に。パネルで動かした値がそのフレームの更新へ効きます
 			frameTimer->DrawImGui();
 			DrawEngineImGui();
@@ -158,19 +214,38 @@ namespace EwanEngine {
 			}
 
 #ifdef _DEBUG
-			ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
-
 			// --- ゲーム画面を表示するビューポートウィンドウ ---
 			ImGui::Begin("Game");
 			{
-				// マウスカーソル。**ゲームの絵の上に居るあいだだけ消します。**
-				// パネルの上では出したままにしないと、レイアウトを詰められません
-				// （どこを掴んでいるか見えなくなります）
-				winApp->SetCursorVisible(!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows));
+				// **描画先の縦横比を保ったまま枠に収めます。** 枠いっぱいに伸ばすと、
+				// 球が卵形に見えるなど、ゲームが正しく描いた形がこのパネルの中だけで歪みます。
+				// 余った分は上下か左右に残し、絵は真ん中に置きます
+				const ImVec2 available = ImGui::GetContentRegionAvail();
+				const float targetAspect = static_cast<float>(dxCommon->GetWidth()) / static_cast<float>(dxCommon->GetHeight());
+				bool isImageHovered = false;
 
-				const ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-				ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
-				ImGui::Image(texId, viewportSize);
+				if (available.x > 0.0f && available.y > 0.0f) {
+					ImVec2 imageSize = available;
+					if (available.x / available.y > targetAspect) {
+						imageSize.x = available.y * targetAspect; // 枠のほうが横長。左右に余白
+					} else {
+						imageSize.y = available.x / targetAspect; // 枠のほうが縦長。上下に余白
+					}
+
+					const ImVec2 cursor = ImGui::GetCursorPos();
+					ImGui::SetCursorPos(ImVec2(
+						cursor.x + (available.x - imageSize.x) * 0.5f,
+						cursor.y + (available.y - imageSize.y) * 0.5f));
+
+					ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
+					ImGui::Image(texId, imageSize);
+					isImageHovered = ImGui::IsItemHovered();
+				}
+
+				// マウスカーソル。**ゲームの絵の上に居るあいだだけ消します。**
+				// 余白やパネルの上では出したままにしないと、レイアウトを詰められません
+				// （どこを掴んでいるか見えなくなります）
+				winApp->SetCursorVisible(!isImageHovered);
 			}
 			ImGui::End();
 #endif
