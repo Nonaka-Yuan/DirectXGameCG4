@@ -15,9 +15,9 @@ on:
 # パターンはスペース区切りで指定する。
 env:
   # 不要なファイルのパターンを定義する
-  UNWANTED_FILE_PATTERNS: "*.pdb *.lik *.user *.ncb *.suo *.log *.dmp *.zip imgui.ini desktop.ini dxcompiler.dll dxil.dll "
+  UNWANTED_FILE_PATTERNS: "*.pdb *.ilk *.user *.ncb *.suo *.log *.dmp *.zip imgui.ini desktop.ini dxcompiler.dll dxil.dll "
   # ディレクトリ名のパターン　(ビルド出力フォルダなど)
-　UNWANTED_DIR_PATTERNS: "generated x64 win32 arm64 .vs bin ipch logs Dump"
+  UNWANTED_DIR_PATTERNS: "generated x64 win32 arm64 .vs bin ipch logs Dump"
 
 jobs:
   check-files:
@@ -30,11 +30,11 @@ jobs:
       - name: 不要なファイルとディレクトリを検索 (bash)
         run: |
           # ディレクトリ条件を構築 (最初の不要な -o を後で削除)
-          DIR_CONDITTIONS=()
+          DIR_CONDITIONS=()
           for pattern in $UNWANTED_DIR_PATTERNS; do
-            DIR_CONDITTIONS+=(-o -iname "$pattern")
+            DIR_CONDITIONS+=(-o -iname "$pattern")
           done
-          unset DIR_CONDITTIONS[0]
+          unset DIR_CONDITIONS[0]
           # ファイル条件を構築 (最初の不要な -o を後で削除)
           NAME_CONDITIONS=()
           for pattern in $UNWANTED_FILE_PATTERNS; do
@@ -42,10 +42,10 @@ jobs:
           done
           unset NAME_CONDITIONS[0]
           # 1回の find 実行で全件を検索
-          # 1. .git を除外
+          # 1. .git と、わざとコミットしている assimp の lib/pdb を除外
           # 2. 不要なディレクトリを検索(-type d)し、見つけたらパスを出力(-print)し、 その中身を枝刈り(-prune)
           # 3. または ( -o ) 不要なファイルを検索(-type f)し、見つけたらパスを出力(-print)
-          UNWANTED_LIST=$(find . -path "./.git" -prune -o \
+          UNWANTED_LIST=$(find . \( -path "./.git" -o -path "./project/externals/assimp/lib" \) -prune -o \
             \( \( "${DIR_CONDITIONS[@]}" \) -a -type d -print -prune \) -o \
             \( \( "${NAME_CONDITIONS[@]}" \) -a -type f -print \) \
           )
