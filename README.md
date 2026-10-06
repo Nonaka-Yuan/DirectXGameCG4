@@ -1,0 +1,1 @@
+[![DebugBuild](https://github.com/Nonaka-Yuan/DirectXGameCG4/actions/workflows/DebugBuild.yml/badge.svg)](https://github.com/Nonaka-Yuan/DirectXGameCG4/actions/workflows/DebugBuild.yml)
