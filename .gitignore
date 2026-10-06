@@ -379,3 +379,6 @@ tools/capture/out/
 
 # ビルド生成物（project/Common.props と DirectXTex の出力先）
 /generated/
+
+# 上の [Dd]ebug/ はビルド出力用。エンジンのソースフォルダ EwanEngine/Debug は除外しない
+!/project/EwanEngine/Debug/
