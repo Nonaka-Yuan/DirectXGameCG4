@@ -376,3 +376,6 @@ tests/bin/
 # テクスチャ生成ツールのビルド成果物
 tools/TexGen/build/
 tools/capture/out/
+
+# ビルド生成物（project/Common.props と DirectXTex の出力先）
+/generated/

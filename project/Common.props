@@ -10,8 +10,9 @@
   <PropertyGroup>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
     <!-- プロジェクトごとに分ける。同じ場所へ出すと、2つのゲームの exe が上書きし合います -->
-    <OutDir>$(RepoRoot)bin\$(ProjectName)\$(Configuration)\</OutDir>
-    <IntDir>$(RepoRoot)obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <!-- ビルド生成物は CG4\generated にまとめる（.gitignore 済み）。DirectXTex の .vcxproj も同じ場所に合わせてあります -->
+    <OutDir>$(RepoRoot)..\generated\outputs\$(ProjectName)\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)..\generated\obj\$(ProjectName)\$(Configuration)\</IntDir>
   </PropertyGroup>
 
   <ItemDefinitionGroup>
@@ -29,7 +30,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <!-- TextureManager.cpp が #pragma comment(lib, "DirectXTex.lib") で名前だけ要求するので、置き場所を教える -->
-      <AdditionalLibraryDirectories>$(RepoRoot)externals\DirectXTex\Bin\Desktop_2022_Win10\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(RepoRoot)..\generated\outputs\DirectXTex\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
 
