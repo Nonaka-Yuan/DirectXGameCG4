@@ -34,7 +34,7 @@ void MainScene::Finalize() {
 }
 
 void MainScene::Update() {
-	sphereTransform_.rotation_.y += spinPerFrame_;
+	sphereTransform_.rotation_.x = 0.0f;
 	sphereTransform_.UpdateMatrix();
 	sphereTransform_.TransferMatrix();
 }

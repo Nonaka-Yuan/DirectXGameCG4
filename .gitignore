@@ -385,3 +385,6 @@ tools/capture/out/
 
 # Live++ SDK（ライセンス品なので入れない）
 project/externals/LivePP/
+
+# VS の編集して続行 / ホットリロードの一時フォルダ
+enc_temp_folder/

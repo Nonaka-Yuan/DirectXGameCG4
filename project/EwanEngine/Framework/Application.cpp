@@ -201,8 +201,11 @@ namespace EwanEngine {
 			for (int i = 0; i < updateCount; ++i) {
 				Input::GetInstance()->Update();
 
-				// F11 でボーダーレスフルスクリーン切り替え
-				if (Input::GetInstance()->TriggerKey(DIK_F11)) {
+				// F11 でボーダーレスフルスクリーン切り替え。Ctrl+Alt+F11 は Live++ の差し替えなので反応しない
+				Input* input = Input::GetInstance();
+				const bool isLivePPChord = (input->PushKey(DIK_LCONTROL) || input->PushKey(DIK_RCONTROL))
+					&& (input->PushKey(DIK_LALT) || input->PushKey(DIK_RALT));
+				if (input->TriggerKey(DIK_F11) && !isLivePPChord) {
 					winApp->ToggleFullscreen();
 				}
 
