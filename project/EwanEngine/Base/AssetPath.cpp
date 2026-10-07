@@ -38,6 +38,20 @@ namespace EwanEngine {
 			return {};
 		}
 
+		/// <summary>
+		/// dir 直下、または dir/project の下に「name/sub」があれば、name を置いているフォルダを返します。無ければ空
+		/// </summary>
+		/// <remarks>ビルド生成物が project の外（generated）に出るので、exe から辿るとリポジトリ直下に着きます</remarks>
+		std::filesystem::path FindContainer(const std::filesystem::path& dir, const std::wstring& name, const wchar_t* sub) {
+			std::error_code ec;
+			for (const std::filesystem::path& base : { dir, dir / L"project" }) {
+				if (std::filesystem::is_directory(base / name / sub, ec)) {
+					return base;
+				}
+			}
+			return {};
+		}
+
 		std::filesystem::path RelativeToCurrent(const std::filesystem::path& target) {
 			std::error_code ec;
 			const std::filesystem::path current = std::filesystem::current_path(ec);
@@ -56,10 +70,9 @@ namespace EwanEngine {
 	}
 
 	bool InitializeAssetPaths() {
-		const std::filesystem::path found = FindUpward(ExecutableDirectory(), [](const std::filesystem::path& dir) {
-			std::error_code ec;
-			return std::filesystem::is_directory(dir / L"EwanEngine" / L"shaders", ec);
-		});
+		const std::filesystem::path found = FindContainer(FindUpward(ExecutableDirectory(), [](const std::filesystem::path& dir) {
+			return !FindContainer(dir, L"EwanEngine", L"shaders").empty();
+		}), L"EwanEngine", L"shaders");
 
 		if (found.empty()) {
 			OutputDebugStringW(L"[AssetPath] EwanEngine/shaders が見つかりません。作業ディレクトリ直下を仮に使います\n");
@@ -73,10 +86,9 @@ namespace EwanEngine {
 	}
 
 	bool SetGameRoot(const std::wstring& folderName) {
-		const std::filesystem::path found = FindUpward(ExecutableDirectory(), [&](const std::filesystem::path& dir) {
-			std::error_code ec;
-			return std::filesystem::is_directory(dir / folderName / L"resources", ec);
-		});
+		const std::filesystem::path found = FindContainer(FindUpward(ExecutableDirectory(), [&](const std::filesystem::path& dir) {
+			return !FindContainer(dir, folderName, L"resources").empty();
+		}), folderName, L"resources");
 
 		if (found.empty()) {
 			OutputDebugStringW((L"[AssetPath] " + folderName + L"/resources が見つかりません\n").c_str());

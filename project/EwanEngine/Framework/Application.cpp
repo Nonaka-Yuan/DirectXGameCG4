@@ -2,6 +2,7 @@
 #include "EwanEngine.h"
 #include <cstring>
 #include <filesystem>
+#include "EwanEngine/Debug/LivePP.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui_internal.h"
@@ -111,6 +112,9 @@ namespace EwanEngine {
 
 		InitializeAssetPaths();
 
+		// ゲームの生成より前に。差し替えの対象になるのは、接続してから後ろで動くコードです
+		LivePP::Start();
+
 		std::unique_ptr<IGame> game = factory();
 
 		// エンジンの初期化より前に。ログ・imgui.ini・エンジン素材の相対パスが作業ディレクトリ基準のため
@@ -139,6 +143,9 @@ namespace EwanEngine {
 
 		// ウィンドウの×ボタンが押されるまでループ
 		while (Update()) {
+
+			// Live++ の差し替えはフレームの頭で（前のフレームのGPUの仕事は PostDraw で待ち終わっている）
+			LivePP::Update();
 
 			// 作り直しはフレームの頭で。前のフレームのGPUの仕事は PostDraw で待ち終わっています
 			if (g_restartRequested) {
@@ -288,6 +295,7 @@ namespace EwanEngine {
 
 		EndGame(game);
 		EwanEngine::Finalize();
+		LivePP::Stop();
 
 		return 0;
 	}

@@ -76,6 +76,50 @@
     </Link>
   </ItemDefinitionGroup>
 
+  <!--
+    Live++（実行中のコードの差し替え）。Debug と Development だけ。
+
+    **使えなくなったとき（ライセンス切れなど）は、次の UseLivePP を false にするだけです。**
+    ビルドから Live++ の設定とコードが全部外れ、普通のビルドに戻ります。
+    コマンドラインからは  msbuild /p:UseLivePP=false  でも切れます。
+
+    SDK を externals\LivePP に置いたときだけ有効になります（置いていない人のビルドは何も変わりません）。
+    置き場所を変えるなら LivePPRoot を上書きしてください。
+  -->
+  <PropertyGroup>
+    <UseLivePP Condition="'$(UseLivePP)'==''">true</UseLivePP>
+    <LivePPRoot Condition="'$(LivePPRoot)'==''">$(RepoRoot)externals\LivePP\</LivePPRoot>
+    <LivePPActive>false</LivePPActive>
+    <LivePPActive Condition="'$(UseLivePP)'=='true' And ('$(Configuration)'=='Debug' Or '$(Configuration)'=='Development') And Exists('$(LivePPRoot)API\x64\LPP_API_x64_CPP.h')">true</LivePPActive>
+  </PropertyGroup>
+  <!-- 増分リンクは Live++ と両立しない -->
+
+  <PropertyGroup Condition="'$(LivePPActive)'=='true'">
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <!--
+    Live++ が差し替えられるようにする設定（公式の要件）。
+    コンパイル：/Zi（/ZI は不可）、/Gm-、WPO なし。 リンク：関数の前に余白、未使用関数と同一関数を捨てない、LTCG なし、増分リンクなし。
+    全部のプロジェクトに同じ設定を入れます（lib の中身も exe に入って差し替え対象になるため）。
+  -->
+  <ItemDefinitionGroup Condition="'$(LivePPActive)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>ENGINE_USE_LIVEPP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(LivePPRoot)API\x64;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MinimalRebuild>false</MinimalRebuild>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+      <OptimizeReferences>false</OptimizeReferences>
+      <LinkTimeCodeGeneration />
+      <AdditionalOptions>/FUNCTIONPADMIN %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+
   <!-- 実行ファイル（ゲーム）だけ。lib には要りません -->
   <ItemDefinitionGroup Condition="'$(ConfigurationType)'=='Application'">
     <PostBuildEvent>

@@ -382,3 +382,6 @@ tools/capture/out/
 
 # 上の [Dd]ebug/ はビルド出力用。エンジンのソースフォルダ EwanEngine/Debug は除外しない
 !/project/EwanEngine/Debug/
+
+# Live++ SDK（ライセンス品なので入れない）
+project/externals/LivePP/

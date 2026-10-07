@@ -65,8 +65,8 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
   <ItemGroup>
     <ClCompile Include="2D\GPUParticle.cpp">
-      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
-      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="2D\Particle2D.cpp" />
     <ClCompile Include="2D\ShapeDrawer.cpp" />
@@ -83,8 +83,8 @@
     <ClCompile Include="3D\SpotLight.cpp" />
     <ClCompile Include="3D\WorldTransform.cpp" />
     <ClCompile Include="Animation\Animator.cpp">
-      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
-      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Animation\BodyPartsManager.cpp" />
     <ClCompile Include="Animation\KeyframeAnimator.cpp" />
@@ -98,6 +98,7 @@
     <ClCompile Include="Debug\DebugCamera.cpp" />
     <ClCompile Include="Debug\ImGuiManager.cpp" />
     <ClCompile Include="EwanEngine.cpp" />
+    <ClCompile Include="Debug\LivePP.cpp" />
     <ClCompile Include="Framework\Application.cpp" />
     <ClCompile Include="Graphics\ComputePipeline.cpp" />
     <ClCompile Include="Graphics\GraphicsPipeline.cpp" />
@@ -169,6 +170,7 @@
     <ClInclude Include="Debug\DebugCamera.h" />
     <ClInclude Include="Debug\ImGuiManager.h" />
     <ClInclude Include="EwanEngine.h" />
+    <ClInclude Include="Debug\LivePP.h" />
     <ClInclude Include="Framework\Application.h" />
     <ClInclude Include="Framework\IGame.h" />
     <ClInclude Include="Graphics\ComputePipeline.h" />
