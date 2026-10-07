@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include <memory>
+#include "../Player.h"
 
 /// <summary>
 /// 最初のシーン。空・平行光源・カメラ・回る球だけ。ここから作り始めてください。
@@ -30,9 +31,6 @@ private:
 	/// <summary>空。エンジンの既定の空を使います（`DefaultEnvironmentMapPath()`）</summary>
 	std::unique_ptr<EwanEngine::Skybox> skybox_;
 
-	std::unique_ptr<EwanEngine::Model> sphere_;
-	EwanEngine::WorldTransform sphereTransform_;
+	Player player_;
 
-	/// <summary>1フレームあたりの回転（ラジアン）。60Hz固定なので、フレーム数で考えて大丈夫です</summary>
-	float spinPerFrame_ = 0.02f;
 };

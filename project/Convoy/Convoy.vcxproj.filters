@@ -4,6 +4,9 @@
     <Filter Include="Scene">
       <UniqueIdentifier>{7d2e6b54-3c1f-4a8e-9f60-2b8c41d7e915}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Character">
+      <UniqueIdentifier>{b538db2b-6157-40f5-b3a7-207476875a45}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ConvoyGame.cpp" />
@@ -11,11 +14,17 @@
     <ClCompile Include="Scene\MainScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Player.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ConvoyGame.h" />
     <ClInclude Include="Scene\MainScene.h">
       <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Player.h">
+      <Filter>Character</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

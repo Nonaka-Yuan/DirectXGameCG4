@@ -8,10 +8,10 @@ using namespace EwanEngine;
 
 void MainScene::Initialize() {
 	camera_.Initialize();
-	camera_.translation_ = { 0.0f, 1.0f, -6.0f };
+	camera_.translation_ = { 0.0f, 1.0f, -30.0f };
 	camera_.UpdateMatrix();
 	camera_.TransferMatrix();
-
+	
 	directionalLight_ = std::make_unique<DirectionalLight>();
 	directionalLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
 	directionalLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -22,10 +22,8 @@ void MainScene::Initialize() {
 	skybox_ = std::make_unique<Skybox>();
 	skybox_->Initialize(DefaultEnvironmentMapPath());
 
-	// テクスチャ無し（0）は白。自分の絵を使うなら resources/ に置いて
-	// TextureManager::GetInstance()->Load("resources/xxx.png") の番号を渡します
-	sphere_ = Model::CreateSphere();
-	sphereTransform_.Initialize();
+	player_.Initialize();
+
 }
 
 void MainScene::Finalize() {
@@ -34,25 +32,21 @@ void MainScene::Finalize() {
 }
 
 void MainScene::Update() {
-	sphereTransform_.rotation_.x = 0.0f;
-	sphereTransform_.UpdateMatrix();
-	sphereTransform_.TransferMatrix();
+	player_.Update();
 }
 
 void MainScene::Draw() {
 	skybox_->Draw(camera_);
 
-	Model::PreDraw();
-	sphere_->Draw(sphereTransform_, camera_);
-	Model::PostDraw();
+	player_.Draw(camera_);
 }
 
 void MainScene::DrawImGui() {
 #ifdef _DEBUG
 	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
 	ImGui::Begin("Convoy");
-	ImGui::DragFloat("Spin / frame", &spinPerFrame_, 0.001f, -0.2f, 0.2f);
 	ImGui::DragFloat3("Light dir", &directionalLight_->data->direction.x, 0.01f, -1.0f, 1.0f);
 	ImGui::End();
+	player_.DrawImGui();
 #endif
 }
