@@ -1,7 +1,12 @@
 #include "Audio.h"
 #include <cassert>
+#include <cstdio>
+#include <limits>
+#include <memory>
+#include <new>
 #include <vector>
 #include <Windows.h>
+#include "EwanEngine/Base/Logger.h"
 
 namespace EwanEngine {
 
@@ -40,11 +45,22 @@ namespace EwanEngine {
 
         // 3. XAudio2エンジンのインスタンス生成
         hr = XAudio2Create(&xAudio2_, 0, XAUDIO2_DEFAULT_PROCESSOR);
-        assert(SUCCEEDED(hr));
+        if (FAILED(hr)) {
+            // 音が出せない環境でも、ゲームは音なしで動かす（xAudio2_ が空のあいだ、再生は黙って無視される）
+            Log("[Audio] XAudio2 を作れませんでした。音なしで続行します");
+            xAudio2_.Reset();
+            return;
+        }
 
         // 4. 最終出力を司るマスタリングボイス（スピーカーへの最終経路）の作成
         hr = xAudio2_->CreateMasteringVoice(&masterVoice_);
-        assert(SUCCEEDED(hr));
+        if (FAILED(hr)) {
+            // 出力デバイスが無いとき。ここでも音なしで続行する
+            Log("[Audio] 出力デバイスが見つかりません。音なしで続行します");
+            xAudio2_.Reset();
+            masterVoice_ = nullptr;
+            return;
+        }
     }
 
     // オーディオシステムの終了処理
@@ -68,91 +84,120 @@ namespace EwanEngine {
 
     // 各種音声ファイルの読み込みとPCMデコード
     Audio::SoundData Audio::SoundLoadWave(const char* filename) {
-        HRESULT hr;
+        // **失敗しても落とさない。** 読めなかったときは空のデータ（pBuffer が nullptr）を返し、ログに理由を残す。
+        // 空のデータは SoundPlayWave が黙って無視するので、呼び出し側は pBuffer を見て読めたかを判断できる。
+        // （assert は Release では消えるため、壊れたファイルで落ちるのを防げない）
+        using Microsoft::WRL::ComPtr;
+
+        auto fail = [&](const char* step, HRESULT hr) {
+            char code[32] = {};
+            std::snprintf(code, sizeof(code), "0x%08lX", static_cast<unsigned long>(hr));
+            Log(std::string("[Audio] 読み込みに失敗 (") + step + ", hr=" + code + "): " + filename);
+            return SoundData{};
+        };
 
         // ファイルパスをワイド文字列に変換 (MediaFoundationのURL指定関数がLPCWSTRを要求するため)
-        std::wstring filePath = ConvertString(filename);
+        const std::wstring filePath = ConvertString(filename);
 
         // 1. メディアファイルを読み込むためのソースリーダーを作成
-        IMFSourceReader* pMFSourceReader = nullptr;
-        hr = MFCreateSourceReaderFromURL(filePath.c_str(), nullptr, &pMFSourceReader);
-        assert(SUCCEEDED(hr));
+        ComPtr<IMFSourceReader> reader;
+        HRESULT hr = MFCreateSourceReaderFromURL(filePath.c_str(), nullptr, &reader);
+        if (FAILED(hr)) {
+            return fail("open", hr);
+        }
 
         // 2. 任意の圧縮形式（MP3など）をPCM（生波形データ）形式でデコードして読み込むようメディアタイプを設定
-        IMFMediaType* pMFMediaType = nullptr;
-        hr = MFCreateMediaType(&pMFMediaType);
-        assert(SUCCEEDED(hr));
+        ComPtr<IMFMediaType> pcmType;
+        hr = MFCreateMediaType(&pcmType);
+        if (SUCCEEDED(hr)) {
+            hr = pcmType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+        }
+        if (SUCCEEDED(hr)) {
+            hr = pcmType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+        }
+        if (FAILED(hr)) {
+            return fail("media type", hr);
+        }
 
-        hr = pMFMediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-        assert(SUCCEEDED(hr));
-
-        hr = pMFMediaType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
-        assert(SUCCEEDED(hr));
-
-        // 最初のオーディオスリームに対して上記メディアタイプを強制指定
-        hr = pMFSourceReader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pMFMediaType);
-        assert(SUCCEEDED(hr));
-
-        pMFMediaType->Release();
-        pMFMediaType = nullptr;
+        // 最初のオーディオストリームに対して上記メディアタイプを強制指定
+        hr = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pcmType.Get());
+        if (FAILED(hr)) {
+            return fail("decoder", hr);
+        }
 
         // 3. リーダーによって実際に確定・適合された変換後のメディアタイプを取得
-        hr = pMFSourceReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pMFMediaType);
-        assert(SUCCEEDED(hr));
+        ComPtr<IMFMediaType> actualType;
+        hr = reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &actualType);
+        if (FAILED(hr)) {
+            return fail("current type", hr);
+        }
 
         // 4. 適合メディアタイプから伝統的なWAVEFORMATEX構造体へと波形情報をパース・生成
-        WAVEFORMATEX* waveFormat = nullptr;
-        hr = MFCreateWaveFormatExFromMFMediaType(pMFMediaType, &waveFormat, nullptr);
-        assert(SUCCEEDED(hr));
+        WAVEFORMATEX* rawFormat = nullptr;
+        hr = MFCreateWaveFormatExFromMFMediaType(actualType.Get(), &rawFormat, nullptr);
+        if (FAILED(hr) || rawFormat == nullptr) {
+            return fail("wave format", FAILED(hr) ? hr : E_FAIL);
+        }
+        std::unique_ptr<WAVEFORMATEX, decltype(&CoTaskMemFree)> waveFormat(rawFormat, &CoTaskMemFree);
+
+        // 戻り値の wfex に収まらない大きさのフォーマットは、コピーするとはみ出すので受け付けない
+        const size_t formatSize = sizeof(WAVEFORMATEX) + waveFormat->cbSize;
+        if (formatSize > sizeof(WAVEFORMATEXTENSIBLE)) {
+            return fail("format too large", E_FAIL);
+        }
 
         // 5. ストリームからサンプル（音声の断片バッファ）をファイルの終端までループ読み込みし、動的配列に蓄積
         std::vector<BYTE> mediaData;
         while (true) {
-            IMFSample* pMFSample = nullptr;
-            DWORD dwStreamFlags = 0;
-            hr = pMFSourceReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &dwStreamFlags, nullptr, &pMFSample);
-            assert(SUCCEEDED(hr));
-
-            // ファイルの終端（End Of Stream）に達したらデコードループを抜ける
-            if (dwStreamFlags & MF_SOURCE_READERF_ENDOFSTREAM) {
-                break;
+            ComPtr<IMFSample> sample;
+            DWORD streamFlags = 0;
+            hr = reader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &streamFlags, nullptr, &sample);
+            if (FAILED(hr) || (streamFlags & MF_SOURCE_READERF_ERROR)) {
+                return fail("decode", FAILED(hr) ? hr : E_FAIL);
             }
 
-            // サンプルから連続した単一バッファへ変換
-            IMFMediaBuffer* pMFMediaBuffer = nullptr;
-            hr = pMFSample->ConvertToContiguousBuffer(&pMFMediaBuffer);
-            assert(SUCCEEDED(hr));
+            // **サンプルが空のことがある**（ストリームの隙間や終端の通知だけが来たとき）。そのときは読み飛ばす
+            if (sample) {
+                // サンプルから連続した単一バッファへ変換
+                ComPtr<IMFMediaBuffer> buffer;
+                hr = sample->ConvertToContiguousBuffer(&buffer);
+                if (FAILED(hr)) {
+                    return fail("buffer", hr);
+                }
 
-            // バッファのメモリロックを行い、生ポインタと現在の書き込みサイズを取得
-            BYTE* pBuffer = nullptr;
-            DWORD cbCurrentLength = 0;
-            hr = pMFMediaBuffer->Lock(&pBuffer, nullptr, &cbCurrentLength);
-            assert(SUCCEEDED(hr));
+                // バッファのメモリロックを行い、生ポインタと現在の書き込みサイズを取得
+                BYTE* data = nullptr;
+                DWORD length = 0;
+                hr = buffer->Lock(&data, nullptr, &length);
+                if (FAILED(hr)) {
+                    return fail("lock", hr);
+                }
+                mediaData.insert(mediaData.end(), data, data + length);
+                buffer->Unlock();
+            }
 
-            // 一時動的配列の末尾を拡張し、デコードデータをコピー
-            size_t offset = mediaData.size();
-            mediaData.resize(offset + cbCurrentLength);
-            memcpy(mediaData.data() + offset, pBuffer, cbCurrentLength);
+            // ファイルの終端（End Of Stream）に達したらデコードループを抜ける
+            if (streamFlags & MF_SOURCE_READERF_ENDOFSTREAM) {
+                break;
+            }
+        }
 
-            // ロックの解除と一時サンプルの解放
-            pMFMediaBuffer->Unlock();
-            pMFMediaBuffer->Release();
-            pMFSample->Release();
+        // 中身が空・大きすぎる（バッファサイズは unsigned int）ものは音として扱えない
+        if (mediaData.empty() || mediaData.size() > (std::numeric_limits<unsigned int>::max)()) {
+            return fail("size", E_FAIL);
         }
 
         // 6. 永続管理用となる戻り値の作成（ローカル配列データをヒープメモリへディープコピー）
         SoundData soundData = {};
-        size_t formatSize = sizeof(WAVEFORMATEX) + waveFormat->cbSize;
-        memcpy(&soundData.wfex, waveFormat, formatSize);
+        soundData.pBuffer = new (std::nothrow) BYTE[mediaData.size()];
+        if (soundData.pBuffer == nullptr) {
+            return fail("out of memory", E_OUTOFMEMORY);
+        }
+        memcpy(&soundData.wfex, waveFormat.get(), formatSize);
         soundData.bufferSize = static_cast<unsigned int>(mediaData.size());
-        soundData.pBuffer = new BYTE[soundData.bufferSize];
         memcpy(soundData.pBuffer, mediaData.data(), soundData.bufferSize);
 
-        // 7. ロードに使用したMediaFoundationの一時オブジェクトの後始末
-        CoTaskMemFree(waveFormat);
-        pMFMediaType->Release();
-        pMFSourceReader->Release();
-
+        // 7. MediaFoundation の一時オブジェクトは ComPtr / unique_ptr が解放する
         return soundData;
     }
 
@@ -171,8 +216,8 @@ namespace EwanEngine {
     }
 
     Audio::VoiceHandle Audio::SoundPlayWave(const SoundData& soundData, float volume, bool loop) {
-        if (soundData.pBuffer == nullptr || soundData.bufferSize == 0) {
-            return 0; // 読めていない音。鳴らさずに黙って返す
+        if (soundData.pBuffer == nullptr || soundData.bufferSize == 0 || xAudio2_ == nullptr) {
+            return 0; // 読めていない音、または音を出せない環境。鳴らさずに黙って返す
         }
 
         HRESULT hr;
@@ -184,11 +229,12 @@ namespace EwanEngine {
         // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
         hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format, 0,
             XAUDIO2_DEFAULT_FREQ_RATIO, callback);
-        assert(SUCCEEDED(hr));
-
+        if (FAILED(hr) || pSourceVoice == nullptr) {
+            // 対応していない形式など。コールバックを残さない
+            delete callback;
+            return 0;
+        }
         callback->voice = pSourceVoice;
-        callback->handle = nextHandle_++;
-        activeVoices_.push_back(callback);
 
         // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
@@ -204,10 +250,23 @@ namespace EwanEngine {
 
         // 再生用ボイスに音声バッファを送信し、即座に発音開始
         hr = pSourceVoice->SubmitSourceBuffer(&buf);
-        assert(SUCCEEDED(hr));
+        if (FAILED(hr)) {
+            pSourceVoice->DestroyVoice();
+            delete callback;
+            return 0;
+        }
+
+        // 鳴らせることが決まってから、番号を配って管理に載せる
+        callback->handle = nextHandle_++;
+        activeVoices_.push_back(callback);
+
         pSourceVoice->SetVolume(volume);
         hr = pSourceVoice->Start(0);
-        assert(SUCCEEDED(hr));
+        if (FAILED(hr)) {
+            // 開始できなかったときは、管理から外して片付ける（鳴らない音を持ち続けない）
+            StopVoice(callback->handle);
+            return 0;
+        }
 
         return callback->handle;
     }

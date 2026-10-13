@@ -52,7 +52,7 @@ bool SoundPlayer::EnsureLoaded(const std::string& id, const SoundEntry& entry) {
 	}
 	loaded.triedLoad = true;
 
-	// 無いパスで落とさない。SoundLoadWave は読めないと assert します。
+	// 無いパスは先に弾いて、警告を出す（読めないファイルは SoundLoadWave が空のデータを返す）。
 	// **音源が揃う前に id だけ書いておけるように**、ここで弾きます
 	std::error_code error;
 	if (entry.path.empty() || !std::filesystem::exists(entry.path, error)) {
