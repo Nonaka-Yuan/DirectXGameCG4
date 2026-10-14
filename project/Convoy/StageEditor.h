@@ -2,6 +2,7 @@
 #ifdef _DEBUG
 #include "EwanEngine.h"
 #include <string>
+#include <vector>
 
 class Stage;
 
@@ -36,6 +37,9 @@ public:
 	/// </remarks>
 	void DrawImGui(Stage& stage, EwanEngine::Camera& camera);
 
+	/// <summary>敵の種類名の選択肢（敵の表にあるもの）</summary>
+	void SetEnemyTypes(std::vector<std::string> types) { enemyTypes_ = std::move(types); }
+
 	/// <summary>保存・読み込みに使うファイル</summary>
 	const char* GetFilePath() const { return filePath_; }
 
@@ -60,6 +64,7 @@ private:
 	Tool tool_ = Tool::kBlock;
 	/// <summary>置く敵の種類名。敵側のデータの名前と合わせる</summary>
 	char enemyType_[64] = "walker";
+	std::vector<std::string> enemyTypes_;
 	/// <summary>敵・開始位置をマスに吸着させるか</summary>
 	bool snapToTile_ = true;
 	char filePath_[256] = "resources/stages/stage01.json";

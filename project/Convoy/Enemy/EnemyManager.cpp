@@ -1,0 +1,236 @@
+#include "EnemyManager.h"
+#include "CameraView.h"
+#include "Player.h"
+#include "Stage.h"
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+#ifdef _DEBUG
+#include "Debug/ImGuiManager.h"
+#endif
+
+using namespace EwanEngine;
+using namespace MyMath;
+
+namespace {
+	constexpr const char* kTablePath = "resources/enemies/enemies.json";
+
+	/// <summary>中心と半分の大きさで表した四角どうしが重なっているか</summary>
+	bool Overlaps(const Vector2& centerA, const Vector2& halfA, const Vector2& centerB, const Vector2& halfB) {
+		return std::fabs(centerA.x - centerB.x) < halfA.x + halfB.x
+			&& std::fabs(centerA.y - centerB.y) < halfA.y + halfB.y;
+	}
+}
+
+void EnemyManager::Initialize() {
+	table_.Load(kTablePath);
+
+	enemyModel_ = Model::CreateSphere();
+	bulletModel_ = Model::CreateSphere();
+	bulletModel_->SetColor({ 1.0f, 0.35f, 0.2f, 1.0f });
+	for (Bullet& bullet : bullets_) {
+		bullet.transform.Initialize();
+		bullet.lifeTimer = 0;
+	}
+}
+
+void EnemyManager::Reset(const Stage& stage) {
+	enemies_.clear();
+	pendingShots_.clear();
+	for (Bullet& bullet : bullets_) {
+		bullet.lifeTimer = 0;
+	}
+
+	spawns_.clear();
+	std::set<std::string> warned;
+	for (const Stage::EnemySpawn& spawn : stage.GetEnemySpawns()) {
+		// 表に無い種類は出さない（同じ名前で何度も言わないよう1回だけ知らせる）
+		if (!table_.Find(spawn.type)) {
+			if (warned.insert(spawn.type).second) {
+				OutputDebugStringA(("[EnemyManager] unknown enemy type '" + spawn.type + "' in stage. add it to " + kTablePath + "\n").c_str());
+			}
+			continue;
+		}
+		spawns_.push_back({ spawn.type, spawn.position, false });
+	}
+}
+
+void EnemyManager::SpawnEnemies(EnemyContext& context) {
+	for (Spawn& spawn : spawns_) {
+		if (spawn.hasSpawned) {
+			continue;
+		}
+		if (spawn.position.x < context.view.left - spawnMargin_ || spawn.position.x > context.view.right + spawnMargin_) {
+			continue;
+		}
+		spawn.hasSpawned = true;
+		// 表を読み直して種類が消えていることがある
+		const EnemyData* data = table_.Find(spawn.type);
+		if (!data) {
+			continue;
+		}
+		std::unique_ptr<Enemy> enemy = CreateEnemy(*data, spawn.position);
+		enemy->OnSpawn(context);
+		enemies_.push_back(std::move(enemy));
+	}
+}
+
+void EnemyManager::FireShots() {
+	for (const EnemyShot& shot : pendingShots_) {
+		for (Bullet& bullet : bullets_) {
+			if (bullet.IsActive()) {
+				continue;
+			}
+			bullet.position = shot.position;
+			bullet.velocity = shot.velocity;
+			bullet.damage = shot.damage;
+			bullet.lifeTimer = bulletLifeFrames_;
+			break;
+		}
+		// 枠が全部埋まっていたら、その弾は出さない
+	}
+	pendingShots_.clear();
+}
+
+void EnemyManager::UpdateBullets(const Stage& stage) {
+	for (Bullet& bullet : bullets_) {
+		if (!bullet.IsActive()) {
+			continue;
+		}
+		bullet.position += bullet.velocity;
+		--bullet.lifeTimer;
+		// ブロックに当たったら消える
+		if (stage.IsSolidAt({ bullet.position.x, bullet.position.y, 0.0f })) {
+			bullet.lifeTimer = 0;
+			continue;
+		}
+		bullet.transform.scale_ = { bulletRadius_, bulletRadius_, bulletRadius_ };
+		bullet.transform.translation_ = { bullet.position.x, bullet.position.y, 0.0f };
+		bullet.transform.UpdateMatrix();
+		bullet.transform.TransferMatrix();
+	}
+}
+
+void EnemyManager::ResolveHits(Player& player) {
+	const Vector2 playerCenter = player.GetCenter();
+	const Vector2& playerHalf = player.GetHalfSize();
+
+	for (std::unique_ptr<Enemy>& enemy : enemies_) {
+		if (enemy->IsFinished()) {
+			continue;
+		}
+		const Vector2 enemyCenter = enemy->GetCenter();
+		const Vector2& enemyHalf = enemy->GetHalfSize();
+
+		// --- プレイヤーの弾 → 敵。ダメージを与えられたときだけ弾が消える（当たった直後の敵はすり抜ける） ---
+		for (PlayerBullet& bullet : player.GetBullets()) {
+			if (!bullet.IsActive() || !enemy->CanBeHit()) {
+				continue;
+			}
+			const Vector3& position = bullet.GetPosition();
+			const float radius = bullet.GetRadius();
+			if (Overlaps({ position.x, position.y }, { radius, radius }, enemyCenter, enemyHalf)) {
+				enemy->TakeDamage(1);
+				bullet.Deactivate();
+			}
+		}
+		if (enemy->IsFinished()) {
+			continue;
+		}
+
+		// --- 体どうし。突進中ならこちらが攻撃、そうでなければプレイヤーがダメージ ---
+		if (Overlaps(playerCenter, playerHalf, enemyCenter, enemyHalf)) {
+			if (player.IsRushing()) {
+				enemy->TakeDamage(rushDamage_);
+			} else {
+				player.TakeDamage(enemy->GetContactDamage(), enemyCenter.x);
+			}
+		}
+	}
+
+	// --- 敵の弾 → プレイヤー。無敵のあいだはすり抜ける ---
+	for (Bullet& bullet : bullets_) {
+		if (!bullet.IsActive() || player.IsInvincible()) {
+			continue;
+		}
+		if (Overlaps(bullet.position, { bulletRadius_, bulletRadius_ }, playerCenter, playerHalf)) {
+			player.TakeDamage(bullet.damage, bullet.position.x);
+			bullet.lifeTimer = 0;
+		}
+	}
+}
+
+void EnemyManager::Update(const Stage& stage, Player& player, const Camera& camera) {
+	EnemyContext context{ stage, player, GetCameraView(camera), pendingShots_ };
+
+	SpawnEnemies(context);
+
+	for (std::unique_ptr<Enemy>& enemy : enemies_) {
+		enemy->Update(context);
+		enemy->UpdateCommon();
+		// 画面から大きく離れたら消す
+		const float x = enemy->GetPosition().x;
+		if (x < context.view.left - despawnMargin_ || x > context.view.right + despawnMargin_) {
+			enemy.reset();
+		}
+	}
+	enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(),
+		[](const std::unique_ptr<Enemy>& enemy) { return !enemy || enemy->IsFinished(); }), enemies_.end());
+
+	FireShots();
+	UpdateBullets(stage);
+	ResolveHits(player);
+
+	// 当たり判定で倒れた敵を片付ける
+	enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(),
+		[](const std::unique_ptr<Enemy>& enemy) { return enemy->IsFinished(); }), enemies_.end());
+}
+
+void EnemyManager::Draw(const Camera& camera) {
+	Model::PreDraw();
+	for (std::unique_ptr<Enemy>& enemy : enemies_) {
+		enemy->Draw(*enemyModel_, camera);
+	}
+	for (Bullet& bullet : bullets_) {
+		if (bullet.IsActive()) {
+			bulletModel_->Draw(bullet.transform, camera);
+		}
+	}
+	Model::PostDraw();
+}
+
+void EnemyManager::DrawImGui() {
+#ifdef _DEBUG
+	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+	ImGui::Begin("Enemies");
+	int activeBullets = 0;
+	for (const Bullet& bullet : bullets_) {
+		activeBullets += bullet.IsActive() ? 1 : 0;
+	}
+	int waiting = 0;
+	for (const Spawn& spawn : spawns_) {
+		waiting += spawn.hasSpawned ? 0 : 1;
+	}
+	ImGui::Text("alive = %d  waiting = %d  bullets = %d", static_cast<int>(enemies_.size()), waiting, activeBullets);
+	ImGui::DragFloat("Spawn margin", &spawnMargin_, 0.1f, 0.0f, 20.0f);
+	ImGui::DragFloat("Despawn margin", &despawnMargin_, 0.1f, 0.0f, 50.0f);
+	ImGui::DragFloat("Bullet radius", &bulletRadius_, 0.01f, 0.05f, 2.0f);
+	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 600);
+	ImGui::DragInt("Rush damage", &rushDamage_, 1, 0, 99);
+	if (ImGui::Button("Reload enemies.json")) {
+		// 出ている敵は古い表の中を指しているので、表を読み直す前に全部片付け、置き場所から出し直す
+		enemies_.clear();
+		pendingShots_.clear();
+		for (Bullet& bullet : bullets_) {
+			bullet.lifeTimer = 0;
+		}
+		for (Spawn& spawn : spawns_) {
+			spawn.hasSpawned = false;
+		}
+		table_.Load(kTablePath);
+	}
+	ImGui::SetItemTooltip("Removes all enemies and spawns them again with the new values.");
+	ImGui::End();
+#endif
+}

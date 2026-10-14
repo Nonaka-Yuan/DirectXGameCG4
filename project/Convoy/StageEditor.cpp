@@ -1,5 +1,6 @@
 #include "StageEditor.h"
 #ifdef _DEBUG
+#include "CameraView.h"
 #include "Stage.h"
 #include "Debug/ImGuiManager.h"
 #include "externals/imgui/imgui_internal.h"
@@ -10,9 +11,8 @@ using namespace EwanEngine;
 using namespace MyMath;
 
 namespace {
-	/// <summary>カメラから z = 0 の面までの距離での、画面の半分の高さ（ワールド単位）</summary>
 	float ViewHalfHeight(const Camera& camera) {
-		return -camera.translation_.z * std::tan(camera.fovAngleY * 0.5f);
+		return ViewHalfSize(camera).y;
 	}
 
 	ImVec2 ToImVec2(const Vector2& v) { return { v.x, v.y }; }
@@ -253,7 +253,16 @@ void StageEditor::DrawPanel(Stage& stage) {
 	tool_ = static_cast<Tool>(tool);
 
 	if (tool_ == Tool::kEnemy) {
-		ImGui::InputText("Enemy type", enemyType_, sizeof(enemyType_));
+		// 表にある種類から選ぶ。表にまだ無い名前も下の欄に直接打てる（その敵はゲームでは出ない）
+		if (ImGui::BeginCombo("Enemy type", enemyType_)) {
+			for (const std::string& type : enemyTypes_) {
+				if (ImGui::Selectable(type.c_str(), type == enemyType_)) {
+					strcpy_s(enemyType_, type.c_str());
+				}
+			}
+			ImGui::EndCombo();
+		}
+		ImGui::InputText("Type name", enemyType_, sizeof(enemyType_));
 	}
 	if (tool_ != Tool::kBlock) {
 		ImGui::Checkbox("Snap to tile", &snapToTile_);

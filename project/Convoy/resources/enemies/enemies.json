@@ -1,0 +1,32 @@
+{
+  "_readme": "敵の種類ごとの数値。キーが種類名で、ステージの enemies[].type と合わせる。behavior は walker / flyer。書かなかった項目はコードの既定値。知らないキーは出力ウィンドウに [EnemyTable] と警告が出る。速さ・距離はワールド単位（1マス=2）/フレーム、時間はフレーム（60Hz）",
+  "walker": {
+    "behavior": "walker",
+    "hp": 1,
+    "halfWidth": 0.9,
+    "halfHeight": 0.9,
+    "color": [0.6, 0.35, 0.2, 1.0],
+    "contactDamage": 1,
+    "walkSpeed": 0.06,
+    "turnAtEdge": false
+  },
+  "flyer": {
+    "behavior": "flyer",
+    "hp": 2,
+    "halfWidth": 1.0,
+    "halfHeight": 0.6,
+    "color": [0.55, 0.25, 0.75, 1.0],
+    "contactDamage": 1,
+    "flySpeed": 0.25,
+    "hoverHeight": 4.0,
+    "hoverOffsetX": 4.0,
+    "followRate": 0.04,
+    "windupFrames": 30,
+    "shotCount": 3,
+    "shotInterval": 25,
+    "leaveDelay": 30,
+    "leaveSpeed": 0.25,
+    "bulletSpeed": 0.22,
+    "bulletDamage": 1
+  }
+}

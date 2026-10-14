@@ -1,0 +1,83 @@
+#pragma once
+#include "Enemy.h"
+#include "EnemyData.h"
+#include "EwanEngine.h"
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+class Player;
+class Stage;
+
+/// <summary>
+/// 敵の出現・更新・敵の弾・当たり判定（プレイヤーの弾と突進→敵、敵と敵の弾→プレイヤー）をまとめて持つ。
+/// </summary>
+/// <remarks>
+/// ステージの enemies に置いた場所が画面に入ったら出す。一度出た（倒した・去った）ものは、
+/// Reset するまで（プレイヤーがやり直すまで）もう出ない。
+/// </remarks>
+class EnemyManager {
+public:
+	void Initialize();
+
+	/// <summary>ステージの置き場所から出し直す。敵と弾は全部消す</summary>
+	void Reset(const Stage& stage);
+
+	void Update(const Stage& stage, Player& player, const EwanEngine::Camera& camera);
+
+	void Draw(const EwanEngine::Camera& camera);
+
+	void DrawImGui();
+
+	/// <summary>敵の種類名の一覧（エディタの選択肢に使う）</summary>
+	std::vector<std::string> GetTypeNames() const { return table_.GetTypeNames(); }
+
+private:
+	/// <summary>ステージの置き場所1つ。出たかどうかを覚えておく</summary>
+	struct Spawn {
+		std::string type;
+		MyMath::Vector2 position;
+		bool hasSpawned = false;
+	};
+
+	struct Bullet {
+		EwanEngine::WorldTransform transform;
+		MyMath::Vector2 position = { 0.0f, 0.0f };
+		MyMath::Vector2 velocity = { 0.0f, 0.0f };
+		int lifeTimer = 0;
+		int damage = 1;
+		bool IsActive() const { return lifeTimer > 0; }
+	};
+
+	/// <summary>画面に入った置き場所の敵を出す</summary>
+	void SpawnEnemies(EnemyContext& context);
+	/// <summary>敵が撃ちたい弾を空いている枠に出す</summary>
+	void FireShots();
+	void UpdateBullets(const Stage& stage);
+	/// <summary>当たり判定をまとめて行う</summary>
+	void ResolveHits(Player& player);
+
+	EnemyTable table_;
+	std::vector<Spawn> spawns_;
+	std::vector<std::unique_ptr<Enemy>> enemies_;
+	/// <summary>今フレームに敵が撃ちたい弾</summary>
+	std::vector<EnemyShot> pendingShots_;
+
+	static constexpr size_t kMaxBullets = 32;
+	std::array<Bullet, kMaxBullets> bullets_;
+
+	std::unique_ptr<EwanEngine::Model> enemyModel_;
+	std::unique_ptr<EwanEngine::Model> bulletModel_;
+
+	/// <summary>置き場所が画面の端からこれだけ外にあるうちに出す（画面の外から歩いて入ってくるように）</summary>
+	float spawnMargin_ = 2.0f;
+	/// <summary>敵が画面の端からこれだけ外に出たら消す（追ってこない敵を残し続けないように）</summary>
+	float despawnMargin_ = 10.0f;
+	/// <summary>敵の弾の大きさ（半径）</summary>
+	float bulletRadius_ = 0.3f;
+	/// <summary>敵の弾が飛ぶフレーム数</summary>
+	int bulletLifeFrames_ = 240;
+	/// <summary>突進で敵に与えるダメージ</summary>
+	int rushDamage_ = 3;
+};

@@ -32,9 +32,29 @@ public:
 
 	/// <summary>足元の中心</summary>
 	const MyMath::Vector2& GetPosition() const { return position_; }
+	/// <summary>体の中心（足元 + 半分の高さ）</summary>
+	MyMath::Vector2 GetCenter() const { return { position_.x, position_.y + GetHalfSize().y }; }
+	/// <summary>今の形の当たりの大きさ（半分）</summary>
+	const MyMath::Vector2& GetHalfSize() const { return GetHalfSize(mode_); }
 	bool IsGrounded() const { return isGrounded_; }
 	/// <summary>-1（左）か +1（右）</summary>
 	float GetFacing() const { return facing_; }
+
+	/// <summary>突進中か。突進中に敵に触れると、こちらが攻撃になる</summary>
+	bool IsRushing() const { return rushTimer_ > 0; }
+	/// <summary>ダメージを受けないか（突進中・やられた直後の無敵時間）</summary>
+	bool IsInvincible() const { return isInvincible_ || damageInvincibleTimer_ > 0; }
+
+	/// <summary>
+	/// ダメージを受ける。sourceX（当てたものの位置）と反対側へ弾かれ、少しのあいだ無敵になる。
+	/// 無敵中は何もせず false を返す
+	/// </summary>
+	bool TakeDamage(int damage, float sourceX);
+
+	/// <summary>やられたか（体力が尽きた・穴に落ちた）。シーンがこれを見てステージをやり直す</summary>
+	bool IsDefeated() const { return isDefeated_; }
+	int GetHp() const { return hp_; }
+	int GetMaxHp() const { return maxHp_; }
 
 	/// <summary>弾。敵との当たり判定で使う（当たったら Deactivate する）</summary>
 	std::array<PlayerBullet, kMaxBullets>& GetBullets() { return bullets_; }
@@ -68,10 +88,6 @@ private:
 
 	/// <summary>形ごとの当たりの大きさ（半分）</summary>
 	const MyMath::Vector2& GetHalfSize(Mode mode) const { return mode == kHumanoid ? humanoidHalfSize_ : vehicleHalfSize_; }
-	const MyMath::Vector2& GetHalfSize() const { return GetHalfSize(mode_); }
-
-	/// <summary>体の中心（足元 + 半分の高さ）</summary>
-	MyMath::Vector2 GetCenter() const { return { position_.x, position_.y + GetHalfSize().y }; }
 
 	/// <summary>位置と形を見た目（transform_）に反映する</summary>
 	void UpdateTransform();
@@ -145,6 +161,21 @@ private:
 	int rushCooldownTimer_ = 0;
 	/// <summary>無敵か。突進中だけ true。敵との当たり判定を作るときはこれを見て、ダメージを無視する</summary>
 	bool isInvincible_ = false;
+
+	// --- ダメージ ---
+	/// <summary>体力の最大。コンボイの謎のように一撃でやられるようにするなら 1</summary>
+	int maxHp_ = 3;
+	int hp_ = 3;
+	/// <summary>やられた直後に無敵になるフレーム数。このあいだ点滅する</summary>
+	int damageInvincibleFrames_ = 90;
+	int damageInvincibleTimer_ = 0;
+	/// <summary>弾かれて操作できないフレーム数</summary>
+	int knockbackFrames_ = 15;
+	int knockbackTimer_ = 0;
+	/// <summary>弾かれる速さ（横・上）</summary>
+	float knockbackSpeedX_ = 0.15f;
+	float knockbackSpeedY_ = 0.2f;
+	bool isDefeated_ = false;
 
 	Mode mode_ = kHumanoid;
 };

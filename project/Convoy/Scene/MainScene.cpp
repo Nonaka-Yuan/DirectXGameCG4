@@ -32,8 +32,22 @@ void MainScene::Initialize() {
 	stage_.Load(kStagePath);
 
 	player_.Initialize();
+	enemies_.Initialize();
+#ifdef _DEBUG
+	editor_.SetEnemyTypes(enemies_.GetTypeNames());
+#endif
+	RestartStage(true);
+}
+
+void MainScene::RestartStage(bool snapCamera) {
 	player_.Respawn(stage_.GetPlayerStart());
-	followCamera_.Snap(camera_, player_, stage_);
+	if (snapCamera) {
+		followCamera_.Snap(camera_, player_, stage_);
+	} else {
+		followCamera_.Reset(player_);
+	}
+	// 敵はカメラが映している範囲を見て出るので、カメラを合わせてから出し直す
+	enemies_.Reset(stage_);
 }
 
 void MainScene::Finalize() {
@@ -50,8 +64,7 @@ void MainScene::Update() {
 		SetGameViewCursorVisible(isEditing_);
 		if (!isEditing_) {
 			// 編集を終えたら開始位置からやり直す。カメラは今の場所から補間で戻る
-			player_.Respawn(stage_.GetPlayerStart());
-			followCamera_.Reset(player_);
+			RestartStage(false);
 		}
 	}
 	if (isEditing_) {
@@ -61,6 +74,14 @@ void MainScene::Update() {
 #endif
 
 	player_.Update(stage_);
+	enemies_.Update(stage_, player_, camera_);
+
+	// やられたら開始位置から。ミスの演出・残機ができたら置き換える
+	if (player_.IsDefeated()) {
+		RestartStage(true);
+		return;
+	}
+
 	followCamera_.Update(camera_, player_, stage_);
 }
 
@@ -68,6 +89,7 @@ void MainScene::Draw() {
 	skybox_->Draw(camera_);
 
 	stage_.Draw(camera_);
+	enemies_.Draw(camera_);
 	player_.Draw(camera_);
 }
 
@@ -83,6 +105,7 @@ void MainScene::DrawImGui() {
 	} else {
 		player_.DrawImGui();
 		followCamera_.DrawImGui();
+		enemies_.DrawImGui();
 	}
 #endif
 }

@@ -41,10 +41,33 @@ void Player::Respawn(const Vector2& position) {
 	rushTimer_ = 0;
 	rushCooldownTimer_ = 0;
 	isInvincible_ = false;
+	hp_ = maxHp_;
+	damageInvincibleTimer_ = 0;
+	knockbackTimer_ = 0;
+	isDefeated_ = false;
 	for (PlayerBullet& bullet : bullets_) {
 		bullet.Deactivate();
 	}
 	UpdateTransform();
+}
+
+bool Player::TakeDamage(int damage, float sourceX) {
+	if (IsInvincible() || isDefeated_) {
+		return false;
+	}
+	hp_ -= damage;
+	if (hp_ <= 0) {
+		hp_ = 0;
+		isDefeated_ = true;
+		return true;
+	}
+	damageInvincibleTimer_ = damageInvincibleFrames_;
+	knockbackTimer_ = knockbackFrames_;
+	// 当てたものと反対側へ、少し浮かせて弾く（向きは変えない）
+	const float away = (position_.x < sourceX) ? -1.0f : 1.0f;
+	velocityX_ = away * knockbackSpeedX_;
+	velocityY_ = knockbackSpeedY_;
+	return true;
 }
 
 float Player::ReadMoveInput() const {
@@ -168,12 +191,27 @@ void Player::UpdateTransform() {
 }
 
 void Player::Update(const Stage& stage) {
+	// やられたら、シーンがやり直すまで止まる
+	if (isDefeated_) {
+		return;
+	}
+
 	const bool isRushing = rushTimer_ > 0;
 	if (rushCooldownTimer_ > 0) {
 		--rushCooldownTimer_;
 	}
+	if (damageInvincibleTimer_ > 0) {
+		--damageInvincibleTimer_;
+	}
+	// 弾かれているあいだは操作できない
+	const bool isKnockedBack = knockbackTimer_ > 0;
+	if (isKnockedBack) {
+		--knockbackTimer_;
+	}
 
-	if (isRushing) {
+	if (isKnockedBack) {
+		// 弾かれた勢いのまま流れる（velocityX_ は TakeDamage で入れたまま）
+	} else if (isRushing) {
 		// 突進中は入力を受け付けず、向いている方向へ一定の速さで進む
 		velocityX_ = facing_ * rushSpeed_;
 		--rushTimer_;
@@ -199,17 +237,17 @@ void Player::Update(const Stage& stage) {
 
 	// --- 変形 ---
 	// 突進中は変形できない（突進を途中で切り上げて無敵だけ使う、を防ぐ）
-	if (rushTimer_ == 0 && IsTransformTriggered()) {
+	if (!isKnockedBack && rushTimer_ == 0 && IsTransformTriggered()) {
 		TryTransform(stage);
 	}
 
 	// --- 突進（乗り物形態で射撃ボタン） ---
-	if (mode_ == Mode::kVehicle && rushTimer_ == 0 && rushCooldownTimer_ == 0 && IsShootTriggered()) {
+	if (!isKnockedBack && mode_ == Mode::kVehicle && rushTimer_ == 0 && rushCooldownTimer_ == 0 && IsShootTriggered()) {
 		StartRush();
 	}
 
 	// --- ジャンプ（人型のみ） ---
-	if (mode_ == Mode::kHumanoid && isGrounded_ && IsJumpTriggered()) {
+	if (!isKnockedBack && mode_ == Mode::kHumanoid && isGrounded_ && IsJumpTriggered()) {
 		velocityY_ = jumpSpeed_;
 	}
 
@@ -231,14 +269,14 @@ void Player::Update(const Stage& stage) {
 	velocityY_ = velocity.y;
 	isGrounded_ = hit.hitFloor;
 
-	// 穴に落ちたら開始位置へ（仮。ミスの処理ができたら置き換える）
+	// 穴に落ちたらやられ
 	if (position_.y < -fallLimit_) {
-		Respawn(stage.GetPlayerStart());
+		isDefeated_ = true;
 		return;
 	}
 
 	// --- 射撃（人型で射撃ボタン。押すたびに1発） ---
-	if (mode_ == Mode::kHumanoid && IsShootTriggered()) {
+	if (!isKnockedBack && mode_ == Mode::kHumanoid && IsShootTriggered()) {
 		Shoot();
 	}
 	for (PlayerBullet& bullet : bullets_) {
@@ -254,7 +292,11 @@ void Player::Update(const Stage& stage) {
 
 void Player::Draw(const Camera& camera) {
 	Model::PreDraw();
-	model_->Draw(transform_, camera);
+	// やられた直後の無敵のあいだは点滅する（4フレームごとに消す）
+	const bool isBlinkHidden = damageInvincibleTimer_ > 0 && (damageInvincibleTimer_ / 4) % 2 == 0;
+	if (!isBlinkHidden) {
+		model_->Draw(transform_, camera);
+	}
 	for (PlayerBullet& bullet : bullets_) {
 		bullet.Draw(*bulletModel_, camera);
 	}
@@ -269,6 +311,12 @@ void Player::DrawImGui() {
 	ImGui::Text("mode = %s", mode_ == kHumanoid ? "Humanoid" : "Vehicle");
 	ImGui::Text("y = %.2f  vy = %.3f  grounded = %d", position_.y, velocityY_, isGrounded_ ? 1 : 0);
 	ImGui::Text("rush = %d  cooldown = %d  invincible = %d", rushTimer_, rushCooldownTimer_, isInvincible_ ? 1 : 0);
+	ImGui::Text("hp = %d / %d  damage invincible = %d  knockback = %d", hp_, maxHp_, damageInvincibleTimer_, knockbackTimer_);
+	ImGui::DragInt("Max HP", &maxHp_, 1, 1, 99);
+	ImGui::DragInt("Damage invincible frames", &damageInvincibleFrames_, 1, 0, 300);
+	ImGui::DragInt("Knockback frames", &knockbackFrames_, 1, 0, 120);
+	ImGui::DragFloat("Knockback speed X", &knockbackSpeedX_, 0.005f, 0.0f, 1.0f);
+	ImGui::DragFloat("Knockback speed Y", &knockbackSpeedY_, 0.005f, 0.0f, 1.0f);
 	ImGui::DragFloat("Bullet speed", &bulletSpeed_, 0.01f, 0.0f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 300);
 	ImGui::DragFloat("Bullet scale", &bulletScale_, 0.01f, 0.05f, 2.0f);

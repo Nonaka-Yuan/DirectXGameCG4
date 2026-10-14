@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include <memory>
+#include "../Enemy/EnemyManager.h"
 #include "../FollowCamera.h"
 #include "../Player.h"
 #include "../Stage.h"
@@ -34,8 +35,12 @@ private:
 	/// <summary>空。エンジンの既定の空を使います（`DefaultEnvironmentMapPath()`）</summary>
 	std::unique_ptr<EwanEngine::Skybox> skybox_;
 
+	/// <summary>プレイヤーを開始位置に戻し、敵を置き場所から出し直す。snapCamera が false ならカメラは補間で戻る</summary>
+	void RestartStage(bool snapCamera);
+
 	Stage stage_;
 	Player player_;
+	EnemyManager enemies_;
 	FollowCamera followCamera_;
 
 #ifdef _DEBUG

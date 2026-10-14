@@ -77,6 +77,11 @@
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="StageEditor.cpp" />
     <ClCompile Include="FollowCamera.cpp" />
+    <ClCompile Include="Enemy\Enemy.cpp" />
+    <ClCompile Include="Enemy\EnemyData.cpp" />
+    <ClCompile Include="Enemy\EnemyManager.cpp" />
+    <ClCompile Include="Enemy\FlyerEnemy.cpp" />
+    <ClCompile Include="Enemy\WalkerEnemy.cpp" />
     <ClCompile Include="Scene\MainScene.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -86,6 +91,12 @@
     <ClInclude Include="Stage.h" />
     <ClInclude Include="StageEditor.h" />
     <ClInclude Include="FollowCamera.h" />
+    <ClInclude Include="CameraView.h" />
+    <ClInclude Include="Enemy\Enemy.h" />
+    <ClInclude Include="Enemy\EnemyData.h" />
+    <ClInclude Include="Enemy\EnemyManager.h" />
+    <ClInclude Include="Enemy\FlyerEnemy.h" />
+    <ClInclude Include="Enemy\WalkerEnemy.h" />
     <ClInclude Include="Scene\MainScene.h" />
   </ItemGroup>
   <ItemGroup>
