@@ -13,6 +13,19 @@ namespace EwanEngine {
 	namespace {
 		bool g_restartRequested = false;
 
+		GameViewRect g_gameViewRect;
+		bool g_isGameViewCursorVisible = false;
+
+		/// <summary>カーソルがメインウィンドウのクライアント領域の rect の中にあるか</summary>
+		bool IsCursorInside(const GameViewRect& rect) {
+			POINT point{};
+			if (!GetCursorPos(&point) || !ScreenToClient(WinApp::GetInstance()->GetHwnd(), &point)) {
+				return false;
+			}
+			return point.x >= rect.left && point.y >= rect.top
+				&& point.x < rect.left + rect.width && point.y < rect.top + rect.height;
+		}
+
 #ifdef USE_IMGUI
 		/// <summary>
 		/// 既定のパネル配置。左に「Game」、右にそれ以外のパネルをタブで重ねます。
@@ -104,6 +117,14 @@ namespace EwanEngine {
 
 	void RequestRestartGame() {
 		g_restartRequested = true;
+	}
+
+	const GameViewRect& GetGameViewRect() {
+		return g_gameViewRect;
+	}
+
+	void SetGameViewCursorVisible(bool visible) {
+		g_isGameViewCursorVisible = visible;
 	}
 
 	int Run(const GameFactory& factory) {
@@ -247,17 +268,36 @@ namespace EwanEngine {
 						cursor.x + (available.x - imageSize.x) * 0.5f,
 						cursor.y + (available.y - imageSize.y) * 0.5f));
 
+					// 絵の上のクリック・ドラッグは見えないボタンで受け止める。ただの Image だと、
+					// 絵の上でドラッグしたときにパネルを掴んだ扱いになり、ゲームがマウスで操作できない（エディタなど）
+					ImGui::InvisibleButton("##GameView", imageSize,
+						ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+					isImageHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+					const ImVec2 imageMin = ImGui::GetItemRectMin();
+					const ImVec2 imageMax = ImGui::GetItemRectMax();
 					ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
-					ImGui::Image(texId, imageSize);
-					isImageHovered = ImGui::IsItemHovered();
+					ImGui::GetWindowDrawList()->AddImage(texId, imageMin, imageMax);
+
+					// 次のフレームのゲームが、カーソルを絵の中の位置に直せるように残す
+					g_gameViewRect = { imageMin.x, imageMin.y, imageSize.x, imageSize.y, isImageHovered };
+				} else {
+					g_gameViewRect = {};
 				}
 
 				// マウスカーソル。**ゲームの絵の上に居るあいだだけ消します。**
 				// 余白やパネルの上では出したままにしないと、レイアウトを詰められません
 				// （どこを掴んでいるか見えなくなります）
-				winApp->SetCursorVisible(!isImageHovered);
+				winApp->SetCursorVisible(!isImageHovered || g_isGameViewCursorVisible);
 			}
 			ImGui::End();
+#else
+			// 製品版は絵がウィンドウ全体に出ている
+			g_gameViewRect.left = 0.0f;
+			g_gameViewRect.top = 0.0f;
+			g_gameViewRect.width = static_cast<float>(dxCommon->GetWidth());
+			g_gameViewRect.height = static_cast<float>(dxCommon->GetHeight());
+			g_gameViewRect.isHovered = IsCursorInside(g_gameViewRect);
+			winApp->SetCursorVisible(g_isGameViewCursorVisible);
 #endif
 
 			imGuiManager->End();

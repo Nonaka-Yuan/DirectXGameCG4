@@ -1,7 +1,10 @@
 #pragma once
 #include "EwanEngine.h"
+#include "PlayerBullet.h"
 #include <array>
 #include <memory>
+
+class Stage;
 
 /// <summary>
 /// プレイヤー。左右（A/D・矢印キー・パッドの左スティック）に動く。
@@ -12,26 +15,29 @@ class Player {
 		kVehicle,
 	};
 
-	/// <summary>人型が撃つ弾。まっすぐ横に飛び、時間か数の上限で消える</summary>
-	struct Bullet {
-		EwanEngine::WorldTransform transform;
-		/// <summary>1フレームあたりの横の速さ（向きの符号つき）</summary>
-		float velocityX = 0.0f;
-		/// <summary>残りフレーム数。0 のとき未使用（撃てる枠）</summary>
-		int lifeTimer = 0;
-	};
-
+public:
 	/// <summary>同時に画面に出せる弾の数（ロックマン方式。撃ち切ると、消えるまで撃てない）</summary>
 	static constexpr int kMaxBullets = 3;
 
-public:
 	void Initialize();
 
-	void Update();
+	void Update(const Stage& stage);
 
 	void Draw(const EwanEngine::Camera& camera);
 
 	void DrawImGui();
+
+	/// <summary>足元を position に置き直し、動きを止める。開始時・落下時・エディタから戻ったときに使う</summary>
+	void Respawn(const MyMath::Vector2& position);
+
+	/// <summary>足元の中心</summary>
+	const MyMath::Vector2& GetPosition() const { return position_; }
+	bool IsGrounded() const { return isGrounded_; }
+	/// <summary>-1（左）か +1（右）</summary>
+	float GetFacing() const { return facing_; }
+
+	/// <summary>弾。敵との当たり判定で使う（当たったら Deactivate する）</summary>
+	std::array<PlayerBullet, kMaxBullets>& GetBullets() { return bullets_; }
 
 private:
 	/// <summary>左右の入力を -1（左）〜 +1（右）で返す。キーボードとパッドは大きいほうを採る</summary>
@@ -51,29 +57,42 @@ private:
 	/// <summary>弾を1発撃つ。出せる枠が無ければ何もしない</summary>
 	void Shoot();
 
-	/// <summary>弾を動かし、寿命が尽きたものを消す</summary>
-	void UpdateBullets();
-
 	/// <summary>突進を始める</summary>
 	void StartRush();
 
-	/// <summary>人型と乗り物を切り替える</summary>
-	void Transform();
+	/// <summary>
+	/// 人型と乗り物を切り替える。切り替えた後の大きさがブロックに埋まるなら切り替えない
+	/// （乗り物で低い通路にいるときに人型に戻ると天井に埋まるので）
+	/// </summary>
+	void TryTransform(const Stage& stage);
 
-	/// <summary>今の形（mode_）を見た目（スケール）に反映する</summary>
-	void ReflectTransformation();
+	/// <summary>形ごとの当たりの大きさ（半分）</summary>
+	const MyMath::Vector2& GetHalfSize(Mode mode) const { return mode == kHumanoid ? humanoidHalfSize_ : vehicleHalfSize_; }
+	const MyMath::Vector2& GetHalfSize() const { return GetHalfSize(mode_); }
+
+	/// <summary>体の中心（足元 + 半分の高さ）</summary>
+	MyMath::Vector2 GetCenter() const { return { position_.x, position_.y + GetHalfSize().y }; }
+
+	/// <summary>位置と形を見た目（transform_）に反映する</summary>
+	void UpdateTransform();
 
 	EwanEngine::WorldTransform transform_;
 	std::unique_ptr<EwanEngine::Model> model_;
+
+	/// <summary>足元の中心。当たり判定はこれと GetHalfSize() で決まる四角</summary>
+	MyMath::Vector2 position_ = { 0.0f, 0.0f };
 
 	/// <summary>今の横方向の速さ（1フレームあたり）。60Hz固定なのでフレーム数で考えてよい</summary>
 	float velocityX_ = 0.0f;
 	/// <summary>今の縦方向の速さ（1フレームあたり、上が正）</summary>
 	float velocityY_ = 0.0f;
 	/// <summary>地面に立っているか。ジャンプできるのは立っているときだけ</summary>
-	bool isGrounded_ = true;
-	/// <summary>地面の高さ（Y）。開始位置の高さをそのまま使う</summary>
-	float groundY_ = 1.0f;
+	bool isGrounded_ = false;
+
+	/// <summary>人型の当たりの大きさ（半分）。1マス=2 に対して、幅は1マス弱・高さ1.5マス</summary>
+	MyMath::Vector2 humanoidHalfSize_ = { 0.8f, 1.5f };
+	/// <summary>乗り物の当たりの大きさ（半分）。高さを1マス未満にして、1マスの隙間をくぐれるように</summary>
+	MyMath::Vector2 vehicleHalfSize_ = { 1.4f, 0.9f };
 
 	/// <summary>最高速度（1フレームあたり）</summary>
 	float maxSpeed_ = 0.20f;
@@ -81,16 +100,16 @@ private:
 	float acceleration_ = 0.02f;
 	/// <summary>入力が無いときに止まる量（1フレームあたり）</summary>
 	float deceleration_ = 0.03f;
-	/// <summary>動ける範囲。X が ±この値まで</summary>
-	float limitX_ = 3.0f;
 	/// <summary>ジャンプの初速（1フレームあたり）。大きいほど高く跳ぶ</summary>
 	float jumpSpeed_ = 0.35f;
 	/// <summary>重力（1フレームあたり）。大きいほど速く落ちる</summary>
 	float gravity_ = 0.02f;
 	/// <summary>上昇中にボタンを離したときの重力の倍率。大きいほど、早く離すと低いジャンプになる</summary>
 	float jumpCutGravityScale_ = 3.0f;
-	/// <summary>落下速度の上限（1フレームあたり）。突き抜け防止</summary>
+	/// <summary>落下速度の上限（1フレームあたり）。1マス（2）より十分小さくして、床のすり抜けを防ぐ</summary>
 	float maxFallSpeed_ = 0.6f;
+	/// <summary>ステージの下端からこれだけ落ちたら、開始位置に戻す（穴に落ちたときの仮の処理）</summary>
+	float fallLimit_ = 10.0f;
 
 	/// <summary>スティックの遊び（0〜1）。これ未満の傾きは無視する</summary>
 	float stickDeadZone_ = 0.2f;
@@ -98,13 +117,14 @@ private:
 	/// <summary>乗り物形態の最高速度の倍率（人型に対して）</summary>
 	float vehicleSpeedScale_ = 1.5f;
 
+	/// <summary>弾の見た目。全弾で1つを共有する</summary>
 	std::unique_ptr<EwanEngine::Model> bulletModel_;
-	std::array<Bullet, kMaxBullets> bullets_;
+	std::array<PlayerBullet, kMaxBullets> bullets_;
 	/// <summary>弾の速さ（1フレームあたり）。ロックマンのバスターのように、人より十分速い</summary>
 	float bulletSpeed_ = 0.5f;
 	/// <summary>弾が飛ぶフレーム数。速さ×これ＝射程</summary>
 	int bulletLifeFrames_ = 40;
-	/// <summary>弾の大きさ（球の直径）</summary>
+	/// <summary>弾の大きさ（球の半径）</summary>
 	float bulletScale_ = 0.25f;
 	/// <summary>弾が出る位置。体の中心から横へどれだけ離すか</summary>
 	float muzzleOffsetX_ = 1.0f;

@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "Stage.h"
 #include <cmath>
 
 #ifdef _DEBUG
@@ -6,6 +7,7 @@
 #endif
 
 using namespace EwanEngine;
+using namespace MyMath;
 
 namespace {
 	/// <summary>現在の値を、目標へ step だけ近づける（行き過ぎない）</summary>
@@ -19,29 +21,30 @@ namespace {
 
 void Player::Initialize() {
 	transform_.Initialize();
-	transform_.translation_ = { 0.0f, 1.0f, 0.0f };
-	transform_.UpdateMatrix();
-	transform_.TransferMatrix();
+	model_ = Model::CreateSphere();
+	Respawn({ 0.0f, 0.0f });
+
+	bulletModel_ = Model::CreateSphere();
+	bulletModel_->SetColor({ 0.2f, 0.5f, 1.0f, 1.0f });
+	for (PlayerBullet& bullet : bullets_) {
+		bullet.Initialize();
+	}
+}
+
+void Player::Respawn(const Vector2& position) {
+	position_ = position;
 	velocityX_ = 0.0f;
 	velocityY_ = 0.0f;
-	isGrounded_ = true;
-	groundY_ = transform_.translation_.y;
+	isGrounded_ = false;
 	mode_ = kHumanoid;
 	facing_ = 1.0f;
 	rushTimer_ = 0;
 	rushCooldownTimer_ = 0;
 	isInvincible_ = false;
-	ReflectTransformation();
-
-	model_ = Model::CreateSphere();
-
-	bulletModel_ = Model::CreateSphere();
-	bulletModel_->SetColor({ 0.2f, 0.5f, 1.0f, 1.0f });
-	for (Bullet& bullet : bullets_) {
-		bullet.transform.Initialize();
-		bullet.velocityX = 0.0f;
-		bullet.lifeTimer = 0;
+	for (PlayerBullet& bullet : bullets_) {
+		bullet.Deactivate();
 	}
+	UpdateTransform();
 }
 
 float Player::ReadMoveInput() const {
@@ -120,33 +123,19 @@ bool Player::IsShootTriggered() const {
 }
 
 void Player::Shoot() {
-	for (Bullet& bullet : bullets_) {
-		if (bullet.lifeTimer > 0) {
+	for (PlayerBullet& bullet : bullets_) {
+		if (bullet.IsActive()) {
 			continue;
 		}
-		// 体の中心（見た目の中心 = translation_.y + 足元補正）から、向いている側へ出す
-		const float bodyCenterY = transform_.translation_.y + (transform_.scale_.y - 1.0f);
-		bullet.transform.translation_ = {
-			transform_.translation_.x + facing_ * muzzleOffsetX_,
-			bodyCenterY + muzzleOffsetY_,
-			transform_.translation_.z,
+		// 体の中心から、向いている側へ出す
+		const Vector2 center = GetCenter();
+		const Vector3 muzzle = {
+			center.x + facing_ * muzzleOffsetX_,
+			center.y + muzzleOffsetY_,
+			0.0f,
 		};
-		bullet.transform.scale_ = { bulletScale_, bulletScale_, bulletScale_ };
-		bullet.velocityX = facing_ * bulletSpeed_;
-		bullet.lifeTimer = bulletLifeFrames_;
+		bullet.Fire(muzzle, facing_ * bulletSpeed_, bulletLifeFrames_, bulletScale_);
 		return;
-	}
-}
-
-void Player::UpdateBullets() {
-	for (Bullet& bullet : bullets_) {
-		if (bullet.lifeTimer <= 0) {
-			continue;
-		}
-		bullet.transform.translation_.x += bullet.velocityX;
-		--bullet.lifeTimer;
-		bullet.transform.UpdateMatrix();
-		bullet.transform.TransferMatrix();
 	}
 }
 
@@ -157,24 +146,28 @@ void Player::StartRush() {
 	isInvincible_ = true;
 }
 
-void Player::Transform() {
-	if (mode_ == Mode::kHumanoid) {
-		mode_ = Mode::kVehicle;
-	} else {
-		mode_ = Mode::kHumanoid;
+void Player::TryTransform(const Stage& stage) {
+	const Mode next = (mode_ == Mode::kHumanoid) ? Mode::kVehicle : Mode::kHumanoid;
+	// 足元を揃えたまま大きさを変えるので、中心は変わったあとの高さで求める
+	const Vector2& nextHalf = GetHalfSize(next);
+	const Vector2 nextCenter = { position_.x, position_.y + nextHalf.y };
+	if (stage.Overlaps(nextCenter, nextHalf)) {
+		return;
 	}
+	mode_ = next;
 }
 
-void Player::ReflectTransformation() {
-	if (mode_ == Mode::kHumanoid) {
-		// ここでの見た目の変化はリソース作成前の仮
-		transform_.scale_ = { 1.0f, 1.5f, 1.0f };
-	} else {
-		transform_.scale_ = { 1.5f, 1.0f, 1.0f };
-	}
+void Player::UpdateTransform() {
+	// 見た目は当たりの四角に合わせた楕円（球の半径を1として、スケール＝半分の大きさ）。リソース作成前の仮
+	const Vector2& half = GetHalfSize();
+	const Vector2 center = GetCenter();
+	transform_.scale_ = { half.x, half.y, 1.0f };
+	transform_.translation_ = { center.x, center.y, 0.0f };
+	transform_.UpdateMatrix();
+	transform_.TransferMatrix();
 }
 
-void Player::Update() {
+void Player::Update(const Stage& stage) {
 	const bool isRushing = rushTimer_ > 0;
 	if (rushCooldownTimer_ > 0) {
 		--rushCooldownTimer_;
@@ -204,22 +197,10 @@ void Player::Update() {
 		velocityX_ = MoveToward(velocityX_, targetSpeed, step);
 	}
 
-	transform_.translation_.x += velocityX_;
-
-	// 端で止める。壁に押し付けたままだと速度が残って戻りが遅れるので、速度も 0 にする
-	/*if (transform_.translation_.x > limitX_) {
-		transform_.translation_.x = limitX_;
-		velocityX_ = (velocityX_ < 0.0f) ? velocityX_ : 0.0f;
-	} else if (transform_.translation_.x < -limitX_) {
-		transform_.translation_.x = -limitX_;
-		velocityX_ = (velocityX_ > 0.0f) ? velocityX_ : 0.0f;
-	}*/
-
 	// --- 変形 ---
 	// 突進中は変形できない（突進を途中で切り上げて無敵だけ使う、を防ぐ）
 	if (rushTimer_ == 0 && IsTransformTriggered()) {
-		Transform();
-		ReflectTransformation();
+		TryTransform(stage);
 	}
 
 	// --- 突進（乗り物形態で射撃ボタン） ---
@@ -227,52 +208,55 @@ void Player::Update() {
 		StartRush();
 	}
 
+	// --- ジャンプ（人型のみ） ---
+	if (mode_ == Mode::kHumanoid && isGrounded_ && IsJumpTriggered()) {
+		velocityY_ = jumpSpeed_;
+	}
+
+	// 立っていても重力はかけ続ける。床で止められたら着地、止められなければ足場から落ちる
+	// 上昇中にボタンを離したら重力を強めて、上昇を早く切り上げる（押している長さで高さが変わる）
+	const bool isCutting = velocityY_ > 0.0f && (mode_ == Mode::kVehicle || !IsJumpHeld());
+	velocityY_ -= gravity_ * (isCutting ? jumpCutGravityScale_ : 1.0f);
+	if (velocityY_ < -maxFallSpeed_) {
+		velocityY_ = -maxFallSpeed_;
+	}
+
+	// --- ブロックとの当たり ---
+	const Vector2& half = GetHalfSize();
+	Vector2 center = GetCenter();
+	Vector2 velocity = { velocityX_, velocityY_ };
+	const Stage::CollisionResult hit = stage.MoveAndCollide(center, half, velocity);
+	position_ = { center.x, center.y - half.y };
+	velocityX_ = velocity.x;
+	velocityY_ = velocity.y;
+	isGrounded_ = hit.hitFloor;
+
+	// 穴に落ちたら開始位置へ（仮。ミスの処理ができたら置き換える）
+	if (position_.y < -fallLimit_) {
+		Respawn(stage.GetPlayerStart());
+		return;
+	}
+
 	// --- 射撃（人型で射撃ボタン。押すたびに1発） ---
 	if (mode_ == Mode::kHumanoid && IsShootTriggered()) {
 		Shoot();
 	}
-	UpdateBullets();
-
-	// --- ジャンプ（人型のみ） ---
-	if (mode_ == Mode::kHumanoid && isGrounded_ && IsJumpTriggered()) {
-		velocityY_ = jumpSpeed_;
-		isGrounded_ = false;
-	}
-
-	if (!isGrounded_) {
-		// 上昇中にボタンを離したら重力を強めて、上昇を早く切り上げる（押している長さで高さが変わる）
-		const bool isCutting = velocityY_ > 0.0f && (mode_ == Mode::kVehicle || !IsJumpHeld());
-		velocityY_ -= gravity_ * (isCutting ? jumpCutGravityScale_ : 1.0f);
-		if (velocityY_ < -maxFallSpeed_) {
-			velocityY_ = -maxFallSpeed_;
-		}
-
-		transform_.translation_.y += velocityY_;
-
-		// 着地。めり込んだ分は戻す
-		if (transform_.translation_.y <= groundY_) {
-			transform_.translation_.y = groundY_;
-			velocityY_ = 0.0f;
-			isGrounded_ = true;
+	for (PlayerBullet& bullet : bullets_) {
+		bullet.Update();
+		// ブロックに当たったら消える
+		if (bullet.IsActive() && stage.IsSolidAt(bullet.GetPosition())) {
+			bullet.Deactivate();
 		}
 	}
 
-	// 形でスケールが変わっても足元が地面から動かないよう、見た目だけ中心を上げ下げする（球の半径を1として）。
-	// 位置の本体（translation_）は変えないので、描いたあとに戻す
-	const float footOffset = (transform_.scale_.y - 1.0f);
-	transform_.translation_.y += footOffset;
-	transform_.UpdateMatrix();
-	transform_.TransferMatrix();
-	transform_.translation_.y -= footOffset;
+	UpdateTransform();
 }
 
 void Player::Draw(const Camera& camera) {
 	Model::PreDraw();
 	model_->Draw(transform_, camera);
-	for (Bullet& bullet : bullets_) {
-		if (bullet.lifeTimer > 0) {
-			bulletModel_->Draw(bullet.transform, camera);
-		}
+	for (PlayerBullet& bullet : bullets_) {
+		bullet.Draw(*bulletModel_, camera);
 	}
 	Model::PostDraw();
 }
@@ -281,9 +265,9 @@ void Player::DrawImGui() {
 #ifdef _DEBUG
 	// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
 	ImGui::Begin("Player");
-	ImGui::Text("x = %.2f  vx = %.3f", transform_.translation_.x, velocityX_);
+	ImGui::Text("x = %.2f  vx = %.3f", position_.x, velocityX_);
 	ImGui::Text("mode = %s", mode_ == kHumanoid ? "Humanoid" : "Vehicle");
-	ImGui::Text("y = %.2f  vy = %.3f  grounded = %d", transform_.translation_.y, velocityY_, isGrounded_ ? 1 : 0);
+	ImGui::Text("y = %.2f  vy = %.3f  grounded = %d", position_.y, velocityY_, isGrounded_ ? 1 : 0);
 	ImGui::Text("rush = %d  cooldown = %d  invincible = %d", rushTimer_, rushCooldownTimer_, isInvincible_ ? 1 : 0);
 	ImGui::DragFloat("Bullet speed", &bulletSpeed_, 0.01f, 0.0f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 300);
@@ -300,7 +284,9 @@ void Player::DrawImGui() {
 	ImGui::DragFloat("Jump speed", &jumpSpeed_, 0.005f, 0.0f, 2.0f);
 	ImGui::DragFloat("Gravity", &gravity_, 0.001f, 0.001f, 0.2f);
 	ImGui::DragFloat("Jump cut gravity", &jumpCutGravityScale_, 0.05f, 1.0f, 10.0f);
-	ImGui::DragFloat("Limit X", &limitX_, 0.05f, 0.0f, 10.0f);
+	ImGui::DragFloat2("Humanoid half size", &humanoidHalfSize_.x, 0.01f, 0.1f, 3.0f);
+	ImGui::DragFloat2("Vehicle half size", &vehicleHalfSize_.x, 0.01f, 0.1f, 3.0f);
+	ImGui::DragFloat("Fall limit", &fallLimit_, 0.1f, 0.0f, 100.0f);
 	ImGui::DragFloat("Stick dead zone", &stickDeadZone_, 0.01f, 0.0f, 0.9f);
 	ImGui::End();
 #endif

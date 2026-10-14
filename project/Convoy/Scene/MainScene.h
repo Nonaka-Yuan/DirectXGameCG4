@@ -1,10 +1,13 @@
 #pragma once
 #include "EwanEngine.h"
 #include <memory>
+#include "../FollowCamera.h"
 #include "../Player.h"
+#include "../Stage.h"
+#include "../StageEditor.h"
 
 /// <summary>
-/// 最初のシーン。空・平行光源・カメラ・回る球だけ。ここから作り始めてください。
+/// ゲーム本編のシーン。ステージ・プレイヤー・追従カメラを持つ。Debug では F1 でステージエディタに切り替わる。
 /// </summary>
 class MainScene : public EwanEngine::IScene {
 public:
@@ -31,6 +34,13 @@ private:
 	/// <summary>空。エンジンの既定の空を使います（`DefaultEnvironmentMapPath()`）</summary>
 	std::unique_ptr<EwanEngine::Skybox> skybox_;
 
+	Stage stage_;
 	Player player_;
+	FollowCamera followCamera_;
 
+#ifdef _DEBUG
+	/// <summary>F1 で切り替える。編集中はプレイヤーを止めて、カメラはエディタが動かす</summary>
+	StageEditor editor_;
+	bool isEditing_ = false;
+#endif
 };
