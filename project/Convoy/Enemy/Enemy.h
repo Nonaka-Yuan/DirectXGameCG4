@@ -15,6 +15,13 @@ struct EnemyShot {
 	int damage;
 };
 
+/// <summary>敵の体とは別の攻撃の当たり。四角（中心・半分の大きさ）</summary>
+struct EnemyAttackBox {
+	MyMath::Vector2 center;
+	MyMath::Vector2 halfSize;
+	int damage;
+};
+
 /// <summary>敵の Update に渡すもの</summary>
 struct EnemyContext {
 	const Stage& stage;
@@ -49,6 +56,12 @@ public:
 
 	void Draw(EwanEngine::Model& model, const EwanEngine::Camera& camera);
 
+	/// <summary>体のほかに描くもの（ボスの近接攻撃の振りなど）。model は球</summary>
+	virtual void DrawExtra(EwanEngine::Model& model, const EwanEngine::Camera& camera) { (void)model; (void)camera; }
+
+	/// <summary>体とは別の攻撃の当たり（近接攻撃・衝撃波など）。今出ているものを out に足す</summary>
+	virtual void CollectAttackBoxes(std::vector<EnemyAttackBox>& out) const { (void)out; }
+
 	/// <summary>ダメージを受ける。耐久が尽きたら倒れる</summary>
 	void TakeDamage(int damage);
 
@@ -56,6 +69,11 @@ public:
 	bool CanBeHit() const { return !isFinished_ && hitCooldown_ == 0; }
 
 	bool IsFinished() const { return isFinished_; }
+	/// <summary>倒されたか（画面から去った・落ちたときは false）</summary>
+	bool WasDefeated() const { return wasDefeated_; }
+	bool IsBoss() const { return data_->behavior == EnemyBehavior::kBoss; }
+	/// <summary>残りの体力の割合（0〜1）。ゲージに使う</summary>
+	float GetHpRate() const { return data_->hp > 0 ? static_cast<float>(hp_) / static_cast<float>(data_->hp) : 0.0f; }
 
 	MyMath::Vector2 GetCenter() const { return { position_.x, position_.y + data_->halfSize.y }; }
 	const MyMath::Vector2& GetHalfSize() const { return data_->halfSize; }
@@ -64,6 +82,13 @@ public:
 
 protected:
 	void Finish() { isFinished_ = true; }
+
+	int GetHp() const { return hp_; }
+
+	/// <summary>体の色を変える（予兆で光らせるなど）。当たったときの白い点滅はこれより優先される</summary>
+	void SetBodyColor(const MyMath::Vector4& color) { bodyColor_ = color; }
+	/// <summary>体の色を data の色に戻す</summary>
+	void ResetBodyColor() { bodyColor_ = data_->color; }
 
 	const EnemyData* data_ = nullptr;
 	/// <summary>足元の中心</summary>
@@ -78,7 +103,10 @@ private:
 	int hitCooldown_ = 0;
 	/// <summary>当たったときに白く光らせる残りフレーム</summary>
 	int flashTimer_ = 0;
+	/// <summary>今の体の色（点滅していないとき）</summary>
+	MyMath::Vector4 bodyColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 	bool isFinished_ = false;
+	bool wasDefeated_ = false;
 };
 
 /// <summary>data の behavior に合う敵を作る</summary>

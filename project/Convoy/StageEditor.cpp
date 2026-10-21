@@ -155,6 +155,11 @@ void StageEditor::HandleMouse(Stage& stage, Camera& camera) {
 	}
 }
 
+void StageEditor::SetFilePath(const std::string& path) {
+	strcpy_s(filePath_, path.c_str());
+	message_.clear();
+}
+
 void StageEditor::DrawImGui(Stage& stage, Camera& camera) {
 	HandleMouse(stage, camera);
 	DrawOverlay(stage, camera);
@@ -290,6 +295,14 @@ void StageEditor::DrawPanel(Stage& stage) {
 	if (ImGui::Button("Apply size")) {
 		stage.Resize(editWidth_, editHeight_);
 	}
+
+	// 右端に着いたら移るステージ。空なら右端はただの壁
+	char next[256] = {};
+	strcpy_s(next, stage.GetNextStage().c_str());
+	if (ImGui::InputText("Next stage", next, sizeof(next))) {
+		stage.SetNextStage(next);
+	}
+	ImGui::SetItemTooltip("Stage file to move to when the player reaches the right end. Empty = no exit.");
 
 	ImGui::Separator();
 	ImGui::InputText("File", filePath_, sizeof(filePath_));

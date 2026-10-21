@@ -38,6 +38,9 @@
     <ClCompile Include="FollowCamera.cpp">
       <Filter>Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Enemy\BossEnemy.cpp">
+      <Filter>Enemy</Filter>
+    </ClCompile>
     <ClCompile Include="Enemy\Enemy.cpp">
       <Filter>Enemy</Filter>
     </ClCompile>
@@ -76,6 +79,9 @@
     </ClInclude>
     <ClInclude Include="CameraView.h">
       <Filter>Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Enemy\BossEnemy.h">
+      <Filter>Enemy</Filter>
     </ClInclude>
     <ClInclude Include="Enemy\Enemy.h">
       <Filter>Enemy</Filter>

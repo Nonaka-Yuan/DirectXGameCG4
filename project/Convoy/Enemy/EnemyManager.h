@@ -30,6 +30,12 @@ public:
 
 	void DrawImGui();
 
+	/// <summary>ボスが出ていれば、その残りの体力の割合（0〜1）を入れて true</summary>
+	bool GetBossHpRate(float& rate) const;
+
+	/// <summary>ボスを倒したか（Reset で戻る）</summary>
+	bool IsBossDefeated() const { return isBossDefeated_; }
+
 	/// <summary>敵の種類名の一覧（エディタの選択肢に使う）</summary>
 	std::vector<std::string> GetTypeNames() const { return table_.GetTypeNames(); }
 
@@ -63,6 +69,8 @@ private:
 	std::vector<std::unique_ptr<Enemy>> enemies_;
 	/// <summary>今フレームに敵が撃ちたい弾</summary>
 	std::vector<EnemyShot> pendingShots_;
+	/// <summary>敵1体分の攻撃の当たりを集める入れ物（毎フレーム作り直さないよう持っておく）</summary>
+	std::vector<EnemyAttackBox> attackBoxes_;
 
 	static constexpr size_t kMaxBullets = 32;
 	std::array<Bullet, kMaxBullets> bullets_;
@@ -80,4 +88,6 @@ private:
 	int bulletLifeFrames_ = 240;
 	/// <summary>突進で敵に与えるダメージ</summary>
 	int rushDamage_ = 3;
+
+	bool isBossDefeated_ = false;
 };

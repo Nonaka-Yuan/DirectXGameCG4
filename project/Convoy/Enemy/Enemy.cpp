@@ -1,4 +1,5 @@
 #include "Enemy.h"
+#include "BossEnemy.h"
 #include "FlyerEnemy.h"
 #include "WalkerEnemy.h"
 
@@ -20,6 +21,8 @@ void Enemy::Initialize(const EnemyData& data, const Vector2& position) {
 	hitCooldown_ = 0;
 	flashTimer_ = 0;
 	isFinished_ = false;
+	wasDefeated_ = false;
+	bodyColor_ = data.color;
 	transform_.Initialize();
 	color_.Initialize();
 	color_.SetColor(data.color);
@@ -32,10 +35,9 @@ void Enemy::UpdateCommon() {
 	}
 	if (flashTimer_ > 0) {
 		--flashTimer_;
-		if (flashTimer_ == 0) {
-			color_.SetColor(data_->color);
-		}
 	}
+	// 当たった直後は白く光らせる。それ以外は今の体の色（派生クラスが予兆で変えることがある）
+	color_.SetColor(flashTimer_ > 0 ? Vector4{ 1.0f, 1.0f, 1.0f, 1.0f } : bodyColor_);
 
 	// 見た目は当たりの四角に合わせた楕円（球の半径を1として、スケール＝半分の大きさ）。リソース作成前の仮
 	const Vector2 center = GetCenter();
@@ -58,6 +60,8 @@ void Enemy::TakeDamage(int damage) {
 	flashTimer_ = kFlashFrames;
 	color_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
 	if (hp_ <= 0) {
+		hp_ = 0;
+		wasDefeated_ = true;
 		Finish();
 	}
 }
@@ -70,6 +74,9 @@ std::unique_ptr<Enemy> CreateEnemy(const EnemyData& data, const Vector2& positio
 		break;
 	case EnemyBehavior::kFlyer:
 		enemy = std::make_unique<FlyerEnemy>();
+		break;
+	case EnemyBehavior::kBoss:
+		enemy = std::make_unique<BossEnemy>();
 		break;
 	}
 	enemy->Initialize(data, position);

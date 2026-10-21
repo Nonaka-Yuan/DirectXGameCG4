@@ -102,6 +102,16 @@ public:
 	const MyMath::Vector2& GetPlayerStart() const { return playerStart_; }
 	void SetPlayerStart(const MyMath::Vector2& position) { playerStart_ = position; }
 
+	/// <summary>
+	/// 右端に着いたときに移るステージのファイル。空なら移らない（右端はただの壁）。
+	/// ボス部屋への移動などに使う
+	/// </summary>
+	const std::string& GetNextStage() const { return nextStage_; }
+	void SetNextStage(const std::string& path) { nextStage_ = path; }
+
+	/// <summary>四角（中心・半分の大きさ）の右端が、ステージの右端に着いているか</summary>
+	bool IsAtRightEnd(const MyMath::Vector2& center, const MyMath::Vector2& halfSize) const;
+
 private:
 	/// <summary>四角が重なっているマスの範囲（両端を含む）</summary>
 	struct TileRange {
@@ -116,6 +126,7 @@ private:
 
 	std::vector<EnemySpawn> enemySpawns_;
 	MyMath::Vector2 playerStart_ = { 3.0f, 2.0f };
+	std::string nextStage_;
 
 	std::unique_ptr<EwanEngine::Model> blockModel_;
 	/// <summary>

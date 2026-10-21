@@ -10,6 +10,8 @@ enum class EnemyBehavior {
 	kWalker,
 	/// <summary>空から近づいてきて、数発撃って去る</summary>
 	kFlyer,
+	/// <summary>ボス。歩いて近づき、近接攻撃と狙い撃ちをする。体力が半分を切ると激しくなる</summary>
+	kBoss,
 };
 
 /// <summary>
@@ -64,13 +66,76 @@ struct EnemyData {
 	/// <summary>弾の速さ（1フレームあたり）。撃った瞬間のプレイヤーの位置へまっすぐ飛ぶ</summary>
 	float bulletSpeed = 0.22f;
 	int bulletDamage = 1;
+
+	// --- boss（walkSpeed・gravity・maxFallSpeed・shotCount・bulletSpeed・bulletDamage も使う） ---
+	/// <summary>出てきてから動き出すまでのフレーム数（部屋に入って身構える猶予）</summary>
+	int introFrames = 60;
+	/// <summary>歩いて近づく長さ。近接の間合いに入らないままこれだけ歩いたら、撃つ</summary>
+	int walkFrames = 90;
+	/// <summary>ジャンプの初速。上の足場（4マス上）に乗れる高さにする</summary>
+	float jumpSpeed = 0.6f;
+	/// <summary>プレイヤー（足元）がこれだけ上にいて、横にも近いならジャンプして追う</summary>
+	float jumpTriggerHeight = 4.0f;
+	float jumpTriggerRange = 8.0f;
+	/// <summary>プレイヤーとの横の距離（中心どうし）がこれ以下なら近接攻撃に入る</summary>
+	float meleeRange = 5.0f;
+	/// <summary>近接攻撃の当たりの、体の前端からの長さ</summary>
+	float meleeReach = 3.0f;
+	/// <summary>
+	/// 近接攻撃の当たりの高さ（ボスの足元から）。人型の頭の位置を振るので、背の低い乗り物ならくぐれる。
+	/// 人型の高さは 3.0、乗り物は 1.8
+	/// </summary>
+	float meleeBottom = 2.0f;
+	float meleeTop = 4.5f;
+	int meleeWindupFrames = 30;
+	int meleeActiveFrames = 8;
+	int meleeRecoverFrames = 40;
+	int meleeDamage = 1;
+	/// <summary>振るときに踏み込む速さ</summary>
+	float meleeLungeSpeed = 0.15f;
+	int shotWindupFrames = 25;
+	int shotRecoverFrames = 30;
+	/// <summary>体力が半分を切ってからの弾の数と、弾どうしの角度（度）</summary>
+	int angryShotCount = 3;
+	float angrySpreadDegrees = 15.0f;
+	/// <summary>体力が半分を切ってからの、溜め・隙・歩く長さの倍率（小さいほど速い）</summary>
+	float angryTimeScale = 0.7f;
+
+	// --- boss の叩きつけ（跳び上がってプレイヤーの真上から落ち、着地で左右に衝撃波） ---
+	/// <summary>撃つのと叩きつけを交互に出す。これだけ撃つ番を挟んだら叩きつける（1 で毎回叩きつけ）</summary>
+	int slamEvery = 2;
+	/// <summary>プレイヤーが乗り物なら、順番を待たずに叩きつけを選ぶか（衝撃波はジャンプでしか避けられない）</summary>
+	bool slamWhenPlayerVehicle = true;
+	/// <summary>身をかがめる溜め</summary>
+	int slamWindupFrames = 30;
+	/// <summary>跳び上がる速さと、跳び上がる高さ（跳んだ場所の足元から）</summary>
+	float slamRiseSpeed = 0.8f;
+	float slamHeight = 14.0f;
+	/// <summary>空中でプレイヤーの真上へ寄っていく長さと速さ。このあいだ地面に落下地点の印が出る</summary>
+	int slamTrackFrames = 50;
+	float slamTrackSpeed = 0.35f;
+	/// <summary>真上で止まってから落ち始めるまで（避ける猶予）</summary>
+	int slamHangFrames = 15;
+	/// <summary>落ちる速さ。1フレームに1マス（2）より小さくする（床のすり抜け防止）</summary>
+	float slamFallSpeed = 1.0f;
+	/// <summary>着地のあとの隙（反撃の機会）</summary>
+	int slamRecoverFrames = 60;
+	/// <summary>
+	/// 衝撃波。地面を左右へ這う。高さ（半分×2）を乗り物の背（1.8）より高くして、ジャンプでしか避けられないようにする。
+	/// 人型のジャンプは約 3 跳ぶので越えられる
+	/// </summary>
+	float shockwaveSpeed = 0.3f;
+	float shockwaveHalfWidth = 0.6f;
+	float shockwaveHalfHeight = 1.1f;
+	int shockwaveLifeFrames = 150;
+	int shockwaveDamage = 1;
 };
 
 /// <summary>
 /// 敵の種類名 → 数値の表。
 /// </summary>
 /// <remarks>
-/// ファイルが無くても、"walker" と "flyer" はコードの既定値で動く。
+/// ファイルが無くても、"walker"・"flyer"・"boss" はコードの既定値で動く。
 /// JSON のキー名を打ち間違えると黙って既定値が残るので、知らないキーは出力ウィンドウに警告を出す。
 /// </remarks>
 class EnemyTable {

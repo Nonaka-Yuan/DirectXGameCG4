@@ -42,6 +42,8 @@ public:
 
 	/// <summary>保存・読み込みに使うファイル</summary>
 	const char* GetFilePath() const { return filePath_; }
+	/// <summary>ゲーム側でステージを移ったら、保存先もそのステージにする</summary>
+	void SetFilePath(const std::string& path);
 
 private:
 	/// <summary>画面の点（ピクセル）を、z = 0 の面のワールド座標に写す</summary>

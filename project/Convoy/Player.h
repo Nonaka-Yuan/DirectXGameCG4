@@ -42,8 +42,16 @@ public:
 
 	/// <summary>突進中か。突進中に敵に触れると、こちらが攻撃になる</summary>
 	bool IsRushing() const { return rushTimer_ > 0; }
-	/// <summary>ダメージを受けないか（突進中・やられた直後の無敵時間）</summary>
-	bool IsInvincible() const { return isInvincible_ || damageInvincibleTimer_ > 0; }
+	/// <summary>ダメージを受けないか（突進中・やられた直後の無敵時間・突進で弾き返された直後）</summary>
+	bool IsInvincible() const { return isInvincible_ || damageInvincibleTimer_ > 0 || bounceGraceTimer_ > 0; }
+	/// <summary>乗り物形態か（ボスが乗り物に効く攻撃を選ぶのに使う）</summary>
+	bool IsVehicle() const { return mode_ == kVehicle; }
+
+	/// <summary>
+	/// 突進が倒しきれない相手に当たったとき。突進をやめて sourceX と反対側へ弾き返される（ダメージは受けない）。
+	/// 弾き返されたあと少しのあいだは、相手に触れていてもダメージを受けない
+	/// </summary>
+	void BounceFromRush(float sourceX);
 
 	/// <summary>
 	/// ダメージを受ける。sourceX（当てたものの位置）と反対側へ弾かれ、少しのあいだ無敵になる。
@@ -117,7 +125,7 @@ private:
 	/// <summary>入力が無いときに止まる量（1フレームあたり）</summary>
 	float deceleration_ = 0.03f;
 	/// <summary>ジャンプの初速（1フレームあたり）。大きいほど高く跳ぶ</summary>
-	float jumpSpeed_ = 0.35f;
+	float jumpSpeed_ = 0.505f;
 	/// <summary>重力（1フレームあたり）。大きいほど速く落ちる</summary>
 	float gravity_ = 0.02f;
 	/// <summary>上昇中にボタンを離したときの重力の倍率。大きいほど、早く離すと低いジャンプになる</summary>
@@ -176,6 +184,16 @@ private:
 	float knockbackSpeedX_ = 0.15f;
 	float knockbackSpeedY_ = 0.2f;
 	bool isDefeated_ = false;
+
+	// --- 突進で弾き返される ---
+	/// <summary>弾き返されて操作できないフレーム数</summary>
+	int rushBounceFrames_ = 12;
+	/// <summary>弾き返される速さ（横・上）</summary>
+	float rushBounceSpeedX_ = 0.25f;
+	float rushBounceSpeedY_ = 0.2f;
+	/// <summary>弾き返されたあと、相手に触れていてもダメージを受けないフレーム数（点滅はしない）</summary>
+	int rushBounceGraceFrames_ = 20;
+	int bounceGraceTimer_ = 0;
 
 	Mode mode_ = kHumanoid;
 };

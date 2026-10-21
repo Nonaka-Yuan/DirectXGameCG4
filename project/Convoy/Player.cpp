@@ -44,11 +44,26 @@ void Player::Respawn(const Vector2& position) {
 	hp_ = maxHp_;
 	damageInvincibleTimer_ = 0;
 	knockbackTimer_ = 0;
+	bounceGraceTimer_ = 0;
 	isDefeated_ = false;
 	for (PlayerBullet& bullet : bullets_) {
 		bullet.Deactivate();
 	}
 	UpdateTransform();
+}
+
+void Player::BounceFromRush(float sourceX) {
+	if (rushTimer_ == 0) {
+		return;
+	}
+	// 突進をここで終える（クールタイムは突進を始めたときに入れた分がそのまま続く）
+	rushTimer_ = 0;
+	isInvincible_ = false;
+	knockbackTimer_ = rushBounceFrames_;
+	bounceGraceTimer_ = rushBounceGraceFrames_;
+	const float away = (position_.x < sourceX) ? -1.0f : 1.0f;
+	velocityX_ = away * rushBounceSpeedX_;
+	velocityY_ = rushBounceSpeedY_;
 }
 
 bool Player::TakeDamage(int damage, float sourceX) {
@@ -203,6 +218,9 @@ void Player::Update(const Stage& stage) {
 	if (damageInvincibleTimer_ > 0) {
 		--damageInvincibleTimer_;
 	}
+	if (bounceGraceTimer_ > 0) {
+		--bounceGraceTimer_;
+	}
 	// 弾かれているあいだは操作できない
 	const bool isKnockedBack = knockbackTimer_ > 0;
 	if (isKnockedBack) {
@@ -317,6 +335,10 @@ void Player::DrawImGui() {
 	ImGui::DragInt("Knockback frames", &knockbackFrames_, 1, 0, 120);
 	ImGui::DragFloat("Knockback speed X", &knockbackSpeedX_, 0.005f, 0.0f, 1.0f);
 	ImGui::DragFloat("Knockback speed Y", &knockbackSpeedY_, 0.005f, 0.0f, 1.0f);
+	ImGui::DragInt("Rush bounce frames", &rushBounceFrames_, 1, 0, 120);
+	ImGui::DragFloat("Rush bounce speed X", &rushBounceSpeedX_, 0.005f, 0.0f, 1.0f);
+	ImGui::DragFloat("Rush bounce speed Y", &rushBounceSpeedY_, 0.005f, 0.0f, 1.0f);
+	ImGui::DragInt("Rush bounce grace", &rushBounceGraceFrames_, 1, 0, 120);
 	ImGui::DragFloat("Bullet speed", &bulletSpeed_, 0.01f, 0.0f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 300);
 	ImGui::DragFloat("Bullet scale", &bulletScale_, 0.01f, 0.05f, 2.0f);

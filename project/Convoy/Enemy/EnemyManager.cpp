@@ -36,6 +36,7 @@ void EnemyManager::Initialize() {
 }
 
 void EnemyManager::Reset(const Stage& stage) {
+	isBossDefeated_ = false;
 	enemies_.clear();
 	pendingShots_.clear();
 	for (Bullet& bullet : bullets_) {
@@ -139,10 +140,23 @@ void EnemyManager::ResolveHits(Player& player) {
 			continue;
 		}
 
+		// --- 敵の攻撃の当たり（ボスの近接攻撃・衝撃波など）→ プレイヤー。体とは別に見る。当たりの中心と反対側へ弾かれる ---
+		attackBoxes_.clear();
+		enemy->CollectAttackBoxes(attackBoxes_);
+		for (const EnemyAttackBox& attack : attackBoxes_) {
+			if (Overlaps(playerCenter, playerHalf, attack.center, attack.halfSize)) {
+				player.TakeDamage(attack.damage, attack.center.x);
+			}
+		}
+
 		// --- 体どうし。突進中ならこちらが攻撃、そうでなければプレイヤーがダメージ ---
 		if (Overlaps(playerCenter, playerHalf, enemyCenter, enemyHalf)) {
 			if (player.IsRushing()) {
 				enemy->TakeDamage(rushDamage_);
+				// 倒しきれなかった相手には突き抜けずに弾き返される（一撃で倒れる雑魚は突き抜ける）
+				if (!enemy->IsFinished()) {
+					player.BounceFromRush(enemyCenter.x);
+				}
 			} else {
 				player.TakeDamage(enemy->GetContactDamage(), enemyCenter.x);
 			}
@@ -169,9 +183,9 @@ void EnemyManager::Update(const Stage& stage, Player& player, const Camera& came
 	for (std::unique_ptr<Enemy>& enemy : enemies_) {
 		enemy->Update(context);
 		enemy->UpdateCommon();
-		// 画面から大きく離れたら消す
+		// 画面から大きく離れたら消す（ボスは消さない）
 		const float x = enemy->GetPosition().x;
-		if (x < context.view.left - despawnMargin_ || x > context.view.right + despawnMargin_) {
+		if (!enemy->IsBoss() && (x < context.view.left - despawnMargin_ || x > context.view.right + despawnMargin_)) {
 			enemy.reset();
 		}
 	}
@@ -183,6 +197,11 @@ void EnemyManager::Update(const Stage& stage, Player& player, const Camera& came
 	ResolveHits(player);
 
 	// 当たり判定で倒れた敵を片付ける
+	for (const std::unique_ptr<Enemy>& enemy : enemies_) {
+		if (enemy->IsBoss() && enemy->WasDefeated()) {
+			isBossDefeated_ = true;
+		}
+	}
 	enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(),
 		[](const std::unique_ptr<Enemy>& enemy) { return enemy->IsFinished(); }), enemies_.end());
 }
@@ -191,6 +210,7 @@ void EnemyManager::Draw(const Camera& camera) {
 	Model::PreDraw();
 	for (std::unique_ptr<Enemy>& enemy : enemies_) {
 		enemy->Draw(*enemyModel_, camera);
+		enemy->DrawExtra(*enemyModel_, camera);
 	}
 	for (Bullet& bullet : bullets_) {
 		if (bullet.IsActive()) {
@@ -198,6 +218,16 @@ void EnemyManager::Draw(const Camera& camera) {
 		}
 	}
 	Model::PostDraw();
+}
+
+bool EnemyManager::GetBossHpRate(float& rate) const {
+	for (const std::unique_ptr<Enemy>& enemy : enemies_) {
+		if (enemy->IsBoss()) {
+			rate = enemy->GetHpRate();
+			return true;
+		}
+	}
+	return false;
 }
 
 void EnemyManager::DrawImGui() {
@@ -213,6 +243,11 @@ void EnemyManager::DrawImGui() {
 		waiting += spawn.hasSpawned ? 0 : 1;
 	}
 	ImGui::Text("alive = %d  waiting = %d  bullets = %d", static_cast<int>(enemies_.size()), waiting, activeBullets);
+	float bossRate = 0.0f;
+	if (GetBossHpRate(bossRate)) {
+		ImGui::Text("boss hp = %.0f%%", bossRate * 100.0f);
+	}
+	ImGui::Text("boss defeated = %d", isBossDefeated_ ? 1 : 0);
 	ImGui::DragFloat("Spawn margin", &spawnMargin_, 0.1f, 0.0f, 20.0f);
 	ImGui::DragFloat("Despawn margin", &despawnMargin_, 0.1f, 0.0f, 50.0f);
 	ImGui::DragFloat("Bullet radius", &bulletRadius_, 0.01f, 0.05f, 2.0f);

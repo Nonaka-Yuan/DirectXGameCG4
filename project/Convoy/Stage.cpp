@@ -31,6 +31,7 @@ void Stage::CreateEmpty(int width, int height) {
 	}
 	enemySpawns_.clear();
 	playerStart_ = TileFootPosition(2, 1);
+	nextStage_.clear();
 	RebuildBlocks();
 }
 
@@ -89,12 +90,18 @@ bool Stage::Load(const std::string& path) {
 			playerStart = { json["playerStart"].at("x").get<float>(), json["playerStart"].at("y").get<float>() };
 		}
 
+		std::string nextStage;
+		if (json.contains("next")) {
+			nextStage = json["next"].get<std::string>();
+		}
+
 		// 全部読めてから入れ替える（途中で失敗したら元のまま）
 		width_ = width;
 		height_ = height;
 		tiles_ = std::move(tiles);
 		enemySpawns_ = std::move(enemies);
 		playerStart_ = playerStart;
+		nextStage_ = std::move(nextStage);
 	} catch (const nlohmann::json::exception&) {
 		return false;
 	}
@@ -126,6 +133,9 @@ bool Stage::Save(const std::string& path) const {
 		enemies.push_back({ { "type", enemy.type }, { "x", enemy.position.x }, { "y", enemy.position.y } });
 	}
 	json["enemies"] = enemies;
+	if (!nextStage_.empty()) {
+		json["next"] = nextStage_;
+	}
 
 	const std::filesystem::path filePath(path);
 	if (filePath.has_parent_path()) {
@@ -192,6 +202,11 @@ void Stage::SetTile(int x, int y, Tile tile) {
 	}
 	current = tile;
 	RebuildBlocks();
+}
+
+bool Stage::IsAtRightEnd(const Vector2& center, const Vector2& halfSize) const {
+	// 右の外は壁なので、押し付けると右端ちょうどで止まる。少し手前から着いたとみなす
+	return center.x + halfSize.x >= GetWorldWidth() - kEdgeEpsilon * 10.0f;
 }
 
 bool Stage::IsSolidAt(const Vector3& position) const {
