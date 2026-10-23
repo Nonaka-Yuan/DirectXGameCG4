@@ -1,0 +1,10 @@
+{
+  "_readme": "敵を倒すと経験値（敵ごとの exp。enemies.json）が入り、expPerLevel たまるごとにレベルが1上がる。ダメージ = base + (レベル-1) × perLevel を切り捨て（perLevel 0.5 なら2レベルごとに+1）。resetOnDeath が true ならやられたときにレベル1へ戻る",
+  "expPerLevel": 1,
+  "maxLevel": 9,
+  "bulletDamageBase": 1,
+  "bulletDamagePerLevel": 0.5,
+  "rushDamageBase": 3,
+  "rushDamagePerLevel": 0.5,
+  "resetOnDeath": true
+}

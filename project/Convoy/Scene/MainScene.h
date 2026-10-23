@@ -4,7 +4,9 @@
 #include <string>
 #include "../Enemy/EnemyManager.h"
 #include "../FollowCamera.h"
+#include "../HudNumber.h"
 #include "../Player.h"
+#include "../PlayerLevel.h"
 #include "../Stage.h"
 #include "../StageEditor.h"
 
@@ -63,12 +65,20 @@ private:
 	/// <summary>ゲームが動いているときの1フレーム</summary>
 	void UpdatePlaying();
 
-	/// <summary>体力ゲージと暗転の幕を ShapeDrawer に積む</summary>
+	/// <summary>体力ゲージ・レベルの表示を並べる（四角は ShapeDrawer に積み、数字は levelNumber_ に置く）</summary>
 	void QueueHud();
+
+	/// <summary>右上のレベル表示（「LV」と数字）</summary>
+	void QueueLevel();
+
+	/// <summary>暗転の幕の濃さ（0〜1）</summary>
+	float GetFadeAlpha() const;
 
 	Stage stage_;
 	Player player_;
 	EnemyManager enemies_;
+	/// <summary>敵を倒すと上がるレベルと攻撃力。やられたとき（resetOnDeath が true のとき）と、最初のステージから始めるときに1へ戻る</summary>
+	PlayerLevel level_;
 	FollowCamera followCamera_;
 
 	/// <summary>今いるステージのファイル</summary>
@@ -82,6 +92,12 @@ private:
 	int fadeFrames_ = 30;
 	/// <summary>ボスを倒してから最初のステージへ戻るまで</summary>
 	int clearWaitFrames_ = 180;
+
+	/// <summary>レベルの数字（ThrustLimit の数字の絵）</summary>
+	HudNumber levelNumber_;
+	/// <summary>暗転の幕。数字より手前に出すので、ShapeDrawer ではなく Sprite で描く</summary>
+	std::unique_ptr<EwanEngine::Sprite> fadeSprite_;
+	uint32_t whiteTexture_ = 0;
 
 #ifdef _DEBUG
 	/// <summary>F1 で切り替える。編集中はプレイヤーを止めて、カメラはエディタが動かす</summary>

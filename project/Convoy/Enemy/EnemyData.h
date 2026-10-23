@@ -33,6 +33,8 @@ struct EnemyData {
 	MyMath::Vector4 color = { 0.6f, 0.35f, 0.2f, 1.0f };
 	/// <summary>プレイヤーが触れたときのダメージ</summary>
 	int contactDamage = 1;
+	/// <summary>倒したときにプレイヤーが得る経験値（レベルの上がり方は resources/player/level.json）</summary>
+	int exp = 1;
 
 	// --- walker ---
 	/// <summary>歩く速さ（1フレームあたり）</summary>

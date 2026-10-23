@@ -1,6 +1,7 @@
 #include "EnemyManager.h"
 #include "CameraView.h"
 #include "Player.h"
+#include "PlayerLevel.h"
 #include "Stage.h"
 #include <algorithm>
 #include <cmath>
@@ -113,7 +114,7 @@ void EnemyManager::UpdateBullets(const Stage& stage) {
 	}
 }
 
-void EnemyManager::ResolveHits(Player& player) {
+void EnemyManager::ResolveHits(Player& player, const PlayerLevel& level) {
 	const Vector2 playerCenter = player.GetCenter();
 	const Vector2& playerHalf = player.GetHalfSize();
 
@@ -132,7 +133,7 @@ void EnemyManager::ResolveHits(Player& player) {
 			const Vector3& position = bullet.GetPosition();
 			const float radius = bullet.GetRadius();
 			if (Overlaps({ position.x, position.y }, { radius, radius }, enemyCenter, enemyHalf)) {
-				enemy->TakeDamage(1);
+				enemy->TakeDamage(level.GetBulletDamage());
 				bullet.Deactivate();
 			}
 		}
@@ -152,7 +153,7 @@ void EnemyManager::ResolveHits(Player& player) {
 		// --- 体どうし。突進中ならこちらが攻撃、そうでなければプレイヤーがダメージ ---
 		if (Overlaps(playerCenter, playerHalf, enemyCenter, enemyHalf)) {
 			if (player.IsRushing()) {
-				enemy->TakeDamage(rushDamage_);
+				enemy->TakeDamage(level.GetRushDamage());
 				// 倒しきれなかった相手には突き抜けずに弾き返される（一撃で倒れる雑魚は突き抜ける）
 				if (!enemy->IsFinished()) {
 					player.BounceFromRush(enemyCenter.x);
@@ -175,7 +176,7 @@ void EnemyManager::ResolveHits(Player& player) {
 	}
 }
 
-void EnemyManager::Update(const Stage& stage, Player& player, const Camera& camera) {
+void EnemyManager::Update(const Stage& stage, Player& player, PlayerLevel& level, const Camera& camera) {
 	EnemyContext context{ stage, player, GetCameraView(camera), pendingShots_ };
 
 	SpawnEnemies(context);
@@ -194,11 +195,15 @@ void EnemyManager::Update(const Stage& stage, Player& player, const Camera& came
 
 	FireShots();
 	UpdateBullets(stage);
-	ResolveHits(player);
+	ResolveHits(player, level);
 
-	// 当たり判定で倒れた敵を片付ける
+	// 当たり判定で倒れた敵を片付ける。倒した分の経験値をプレイヤーに入れる
 	for (const std::unique_ptr<Enemy>& enemy : enemies_) {
-		if (enemy->IsBoss() && enemy->WasDefeated()) {
+		if (!enemy->WasDefeated()) {
+			continue;
+		}
+		level.AddExp(enemy->GetExp());
+		if (enemy->IsBoss()) {
 			isBossDefeated_ = true;
 		}
 	}
@@ -252,7 +257,6 @@ void EnemyManager::DrawImGui() {
 	ImGui::DragFloat("Despawn margin", &despawnMargin_, 0.1f, 0.0f, 50.0f);
 	ImGui::DragFloat("Bullet radius", &bulletRadius_, 0.01f, 0.05f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 600);
-	ImGui::DragInt("Rush damage", &rushDamage_, 1, 0, 99);
 	if (ImGui::Button("Reload enemies.json")) {
 		// 出ている敵は古い表の中を指しているので、表を読み直す前に全部片付け、置き場所から出し直す
 		enemies_.clear();

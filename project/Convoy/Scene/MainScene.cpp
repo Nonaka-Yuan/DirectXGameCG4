@@ -23,6 +23,22 @@ namespace {
 	constexpr Vector2 kBossGaugeSize = { 800.0f, 28.0f };
 	constexpr float kBossGaugeTop = 40.0f;
 	constexpr Vector4 kBossGaugeColor = { 1.0f, 0.3f, 0.25f, 1.0f };
+	/// <summary>レベル表示（画面右上）。数字の高さ・右上の余白・「LV」の文字</summary>
+	constexpr float kLevelDigitHeight = 64.0f;
+	constexpr Vector2 kLevelMargin = { 40.0f, 32.0f };
+	/// <summary>「LV」の字の高さ（数字に対する比）・線の太さ（字の高さに対する比）・字の幅（同）</summary>
+	constexpr float kLevelLabelScale = 0.6f;
+	constexpr float kLevelLabelStroke = 0.18f;
+	constexpr float kLevelLabelWidth = 0.6f;
+	/// <summary>「LV」と数字の間・L と V の間（字の高さに対する比）</summary>
+	constexpr float kLevelLabelGap = 0.35f;
+	constexpr Vector4 kLevelColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+	/// <summary>レベルが上がった瞬間の色と、大きくなる割合</summary>
+	constexpr Vector4 kLevelUpColor = { 1.0f, 0.9f, 0.2f, 1.0f };
+	constexpr float kLevelUpPop = 0.3f;
+
+	constexpr const char* kLevelPath = "resources/player/level.json";
+	constexpr const char* kNumbersPath = "resources/hud/numbers.png";
 }
 
 void MainScene::Initialize() {
@@ -45,6 +61,12 @@ void MainScene::Initialize() {
 	stage_.Initialize();
 	player_.Initialize();
 	enemies_.Initialize();
+	level_.Load(kLevelPath);
+	levelNumber_.Initialize(kNumbersPath);
+	whiteTexture_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
+	fadeSprite_ = Sprite::Create(whiteTexture_, { 0.0f, 0.0f });
+	// Sprite の基準点は既定で中心。左上 (0, 0) から画面全体を覆うように
+	fadeSprite_->SetAnchorPoint({ 0.0f, 0.0f });
 #ifdef _DEBUG
 	editor_.SetEnemyTypes(enemies_.GetTypeNames());
 #endif
@@ -57,6 +79,10 @@ void MainScene::ChangeStage(const std::string& path) {
 		OutputDebugStringA(("[MainScene] failed to load stage " + path + "\n").c_str());
 	}
 	currentStagePath_ = path;
+	// 最初のステージから始めるとき（起動・クリア後・やり直し）はレベルも1から
+	if (path == kStagePath) {
+		level_.Reset();
+	}
 #ifdef _DEBUG
 	editor_.SetFilePath(path);
 #endif
@@ -136,7 +162,8 @@ void MainScene::Update() {
 
 void MainScene::UpdatePlaying() {
 	player_.Update(stage_);
-	enemies_.Update(stage_, player_, camera_);
+	enemies_.Update(stage_, player_, level_, camera_);
+	level_.Update();
 
 	// やられたら今のステージの開始位置から。ミスの演出・残機ができたら置き換える
 	if (player_.IsDefeated()) {
@@ -144,6 +171,9 @@ void MainScene::UpdatePlaying() {
 			// ボスを倒したあとなら、やり直さずに（ボスを出し直さずに）最初のステージへ
 			BeginStageTransition(kStagePath);
 		} else {
+			if (level_.ResetsOnDeath()) {
+				level_.Reset();
+			}
 			RestartStage(true);
 		}
 		return;
@@ -175,7 +205,6 @@ void MainScene::QueueHud() {
 	}
 
 	const float screenWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
-	const float screenHeight = static_cast<float>(DirectXCommon::GetInstance()->GetHeight());
 
 	// --- ボスの体力。出ているあいだだけ ---
 	float bossRate = 0.0f;
@@ -184,17 +213,55 @@ void MainScene::QueueHud() {
 		shapes->DrawGauge(Quad::FromRect(leftTop, kBossGaugeSize), bossRate, kBossGaugeColor);
 	}
 
-	// --- 暗転の幕 ---
+	QueueLevel();
+}
+
+void MainScene::QueueLevel() {
+	ShapeDrawer* shapes = ShapeDrawer::GetInstance();
+	const float screenWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
+
+	// 上がった瞬間は黄色く光り、少し大きくなって戻る（下端を揃えたまま上に伸びる）
+	const float flash = level_.GetLevelUpFlash();
+	const float height = kLevelDigitHeight * (1.0f + kLevelUpPop * flash);
+	const Vector4 color = {
+		kLevelColor.x + (kLevelUpColor.x - kLevelColor.x) * flash,
+		kLevelColor.y + (kLevelUpColor.y - kLevelColor.y) * flash,
+		kLevelColor.z + (kLevelUpColor.z - kLevelColor.z) * flash,
+		1.0f,
+	};
+	const float bottom = kLevelMargin.y + kLevelDigitHeight;
+
+	// --- 数字（右揃え） ---
+	const float numberLeft = levelNumber_.Set(level_.GetLevel(), { screenWidth - kLevelMargin.x, bottom - height }, height, color);
+
+	// --- 「LV」。数字の素材に文字が無いので四角で組む。数字の左に、下端を揃えて置く ---
+	const float labelHeight = height * kLevelLabelScale;
+	const float stroke = labelHeight * kLevelLabelStroke;
+	const float labelWidth = labelHeight * kLevelLabelWidth;
+	const float gap = labelHeight * kLevelLabelGap;
+	const float top = bottom - labelHeight;
+
+	// V：上の両端から下の真ん中へ、2本の斜めの線
+	const float vRight = numberLeft - gap;
+	const float vLeft = vRight - labelWidth;
+	const float vCenter = (vLeft + vRight) * 0.5f;
+	shapes->DrawQuad({ { vLeft, top }, { vLeft + stroke, top }, { vCenter + stroke * 0.5f, bottom }, { vCenter - stroke * 0.5f, bottom } }, color);
+	shapes->DrawQuad({ { vRight - stroke, top }, { vRight, top }, { vCenter + stroke * 0.5f, bottom }, { vCenter - stroke * 0.5f, bottom } }, color);
+
+	// L：縦の線と、下の横の線
+	const float lLeft = vLeft - gap * 0.5f - labelWidth * 0.8f;
+	shapes->DrawQuad(Quad::FromRect({ lLeft, top }, { stroke, labelHeight }), color);
+	shapes->DrawQuad(Quad::FromRect({ lLeft, bottom - stroke }, { labelWidth * 0.8f, stroke }), color);
+}
+
+float MainScene::GetFadeAlpha() const {
 	float fade = 0.0f;
 	if (phase_ == Phase::kFadeOut) {
 		fade = static_cast<float>(phaseTimer_) / static_cast<float>(fadeFrames_);
 	} else if (phase_ == Phase::kFadeIn) {
 		fade = 1.0f - static_cast<float>(phaseTimer_) / static_cast<float>(fadeFrames_);
 	}
-	fade = std::clamp(fade, 0.0f, 1.0f);
-	if (fade > 0.0f) {
-		shapes->DrawQuad(Quad::FromRect({ 0.0f, 0.0f }, { screenWidth, screenHeight }), { 0.0f, 0.0f, 0.0f, fade });
-	}
+	return std::clamp(fade, 0.0f, 1.0f);
 }
 
 void MainScene::Draw() {
@@ -214,9 +281,25 @@ void MainScene::Draw() {
 #endif
 	if (showsHud) {
 		QueueHud();
+	} else {
+		levelNumber_.Hide();
 	}
+
+	// 暗転の幕は一番手前（HUD も覆う）
+	const float fade = GetFadeAlpha();
+	if (fade > 0.0f) {
+		fadeSprite_->SetPosition({ 0.0f, 0.0f });
+		fadeSprite_->SetSize({ static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()) });
+		fadeSprite_->SetColor({ 0.0f, 0.0f, 0.0f, fade });
+		fadeSprite_->Update();
+	}
+
 	Sprite::PreDraw();
 	shapes->ExecuteDraw();
+	levelNumber_.Draw();
+	if (fade > 0.0f) {
+		fadeSprite_->Draw(whiteTexture_);
+	}
 	Sprite::PostDraw();
 }
 
@@ -237,6 +320,7 @@ void MainScene::DrawImGui() {
 		player_.DrawImGui();
 		followCamera_.DrawImGui();
 		enemies_.DrawImGui();
+		level_.DrawImGui();
 	}
 #endif
 }

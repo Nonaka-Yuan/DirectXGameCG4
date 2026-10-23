@@ -8,6 +8,7 @@
 #include <vector>
 
 class Player;
+class PlayerLevel;
 class Stage;
 
 /// <summary>
@@ -24,7 +25,8 @@ public:
 	/// <summary>ステージの置き場所から出し直す。敵と弾は全部消す</summary>
 	void Reset(const Stage& stage);
 
-	void Update(const Stage& stage, Player& player, const EwanEngine::Camera& camera);
+	/// <summary>level はダメージ（弾・突進）を決め、倒した敵の経験値を受け取る</summary>
+	void Update(const Stage& stage, Player& player, PlayerLevel& level, const EwanEngine::Camera& camera);
 
 	void Draw(const EwanEngine::Camera& camera);
 
@@ -62,7 +64,7 @@ private:
 	void FireShots();
 	void UpdateBullets(const Stage& stage);
 	/// <summary>当たり判定をまとめて行う</summary>
-	void ResolveHits(Player& player);
+	void ResolveHits(Player& player, const PlayerLevel& level);
 
 	EnemyTable table_;
 	std::vector<Spawn> spawns_;
@@ -86,8 +88,6 @@ private:
 	float bulletRadius_ = 0.3f;
 	/// <summary>敵の弾が飛ぶフレーム数</summary>
 	int bulletLifeFrames_ = 240;
-	/// <summary>突進で敵に与えるダメージ</summary>
-	int rushDamage_ = 3;
 
 	bool isBossDefeated_ = false;
 };

@@ -13,6 +13,9 @@
     <Filter Include="Camera">
       <UniqueIdentifier>{c2a7e5d1-6f48-4b90-8e3a-5d17b9c0a264}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hud">
+      <UniqueIdentifier>{5b2d9e41-7a3c-4f18-9c6e-0d4a8b3f2e71}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Enemy">
       <UniqueIdentifier>{8e3b1f6a-2d7c-4a95-b0e4-6c9f1a2d5e73}</UniqueIdentifier>
     </Filter>
@@ -28,6 +31,12 @@
     </ClCompile>
     <ClCompile Include="PlayerBullet.cpp">
       <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerLevel.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="HudNumber.cpp">
+      <Filter>Hud</Filter>
     </ClCompile>
     <ClCompile Include="Stage.cpp">
       <Filter>Stage</Filter>
@@ -67,6 +76,12 @@
     </ClInclude>
     <ClInclude Include="PlayerBullet.h">
       <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayerLevel.h">
+      <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="HudNumber.h">
+      <Filter>Hud</Filter>
     </ClInclude>
     <ClInclude Include="Stage.h">
       <Filter>Stage</Filter>

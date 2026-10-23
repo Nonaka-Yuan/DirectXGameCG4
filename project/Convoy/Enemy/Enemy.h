@@ -79,6 +79,8 @@ public:
 	const MyMath::Vector2& GetHalfSize() const { return data_->halfSize; }
 	const MyMath::Vector2& GetPosition() const { return position_; }
 	int GetContactDamage() const { return data_->contactDamage; }
+	/// <summary>倒したときにプレイヤーが得る経験値</summary>
+	int GetExp() const { return data_->exp; }
 
 protected:
 	void Finish() { isFinished_ = true; }

@@ -86,6 +86,7 @@ namespace {
 			data.color = { c[0].get<float>(), c[1].get<float>(), c[2].get<float>(), c.size() >= 4 ? c[3].get<float>() : 1.0f };
 		}
 		Read(json, "contactDamage", data.contactDamage);
+		Read(json, "exp", data.exp);
 
 		Read(json, "walkSpeed", data.walkSpeed);
 		Read(json, "turnAtEdge", data.turnAtEdge);
@@ -142,7 +143,7 @@ namespace {
 
 		// 打ち間違えたキーは黙って無視されるので、知らないキーを知らせる（"_" で始まるキーはメモ書き用）
 		static const std::set<std::string> kKnownKeys = {
-			"behavior", "hp", "halfWidth", "halfHeight", "color", "contactDamage",
+			"behavior", "hp", "halfWidth", "halfHeight", "color", "contactDamage", "exp",
 			"walkSpeed", "turnAtEdge", "gravity", "maxFallSpeed",
 			"flySpeed", "hoverHeight", "hoverOffsetX", "followRate", "windupFrames",
 			"shotCount", "shotInterval", "leaveDelay", "leaveSpeed", "bulletSpeed", "bulletDamage",
