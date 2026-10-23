@@ -4,14 +4,14 @@
 #include <format>
 
 namespace EwanEngine {
-	DirectXCommon* DirectXCommon::instance = nullptr;
+	std::unique_ptr<DirectXCommon> DirectXCommon::instance;
 
 	// インスタンスの取得
 	DirectXCommon* DirectXCommon::GetInstance() {
 		if (instance == nullptr) {
-			instance = new DirectXCommon();
+			instance = std::make_unique<DirectXCommon>(ConstructionKey{});
 		}
-		return instance;
+		return instance.get();
 	}
 
 	// 初期化
@@ -703,9 +703,6 @@ namespace EwanEngine {
 
 	// シングルトン破棄
 	void DirectXCommon::Destroy() {
-		if (instance) {
-			delete instance;
-			instance = nullptr;
-		}
+		instance.reset();
 	}
 } // namespace EwanEngine

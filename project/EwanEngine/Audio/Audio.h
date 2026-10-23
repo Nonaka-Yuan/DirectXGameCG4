@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <memory>
 
 #pragma comment(lib, "Mf.lib")
 #pragma comment(lib, "mfplat.lib")
@@ -37,10 +38,15 @@ namespace EwanEngine {
         /// <summary>
         /// メモリ上にデコード・展開された生音声データとフォーマット情報を保持する構造体。
         /// </summary>
+        /// <remarks>
+        /// **コピーできません（ムーブのみ）。** 音のデータは大きいので、うっかり複製しないようにしています。
+        /// 持ち主が消えるとデータも解放されます。**鳴らしている途中で消さないでください**
+        /// （先に StopVoice / StopAllVoices で止めること）。
+        /// </remarks>
         struct SoundData {
-            WAVEFORMATEXTENSIBLE wfex;       /// <summary>サンプリングレートやチャンネル数を含むWAVEフォーマット構造体</summary>
-            BYTE* pBuffer;           /// <summary>デコード済みのPCMオーディオデータバッファへのポインタ</summary>
-            unsigned int bufferSize; /// <summary>オーディオデータバッファの全体サイズ（バイト数）</summary>
+            WAVEFORMATEXTENSIBLE wfex = {};      /// <summary>サンプリングレートやチャンネル数を含むWAVEフォーマット構造体</summary>
+            std::unique_ptr<BYTE[]> pBuffer;     /// <summary>デコード済みのPCMオーディオデータ。読めなかったときは nullptr</summary>
+            unsigned int bufferSize = 0;         /// <summary>オーディオデータバッファの全体サイズ（バイト数）</summary>
         };
 
         /// <summary>
@@ -65,7 +71,7 @@ namespace EwanEngine {
         /// MediaFoundationのソースリーダーを利用して音声ファイルを読み込み、PCM形式にデコードしてSoundData構造体に格納します。
         /// </summary>
         /// <param name="filename">読み込む音声ファイルの相対または絶対パス（UTF-8文字列）</param>
-        /// <returns>構築されたSoundData構造体。読み込み失敗時はアサートが発生します。</returns>
+        /// <returns>構築されたSoundData構造体。読み込みに失敗したときは pBuffer が nullptr（ログに理由が出ます）</returns>
         SoundData SoundLoadWave(const char* filename);
 
         /// <summary>
@@ -139,6 +145,16 @@ namespace EwanEngine {
         /// そのためフラグを立てるだけに留め、実際の破棄はUpdate()内で行う。
         /// </summary>
         struct VoiceCallback : public IXAudio2VoiceCallback {
+            VoiceCallback() = default;
+            /// <summary>
+            /// **ボイスを止めて壊してから**消えます。ボイスがこのコールバックを指したまま
+            /// 先に解放されることがないよう、順番をここで決めています（メインスレッドからだけ消すこと）。
+            /// 音のデータへの参照もここで切れます。
+            /// </summary>
+            ~VoiceCallback();
+            VoiceCallback(const VoiceCallback&) = delete;
+            VoiceCallback& operator=(const VoiceCallback&) = delete;
+
             IXAudio2SourceVoice* voice = nullptr;
             std::atomic<bool> isFinished{ false };
 
@@ -180,13 +196,11 @@ namespace EwanEngine {
         /// <summary>番号から再生中のボイスを引きます。見つからなければ nullptr</summary>
         VoiceCallback* FindVoice(VoiceHandle handle) const;
 
-        /// <summary>
-        /// ボイスを止めて壊し、コールバックも解放します（一覧からは外しません）。
-        /// </summary>
-        /// <remarks>**音のデータへの参照はここで切れます。**</remarks>
-        static void DestroyVoice(VoiceCallback* callback);
+        /// <summary>一覧の i 番目を消します（ボイスも壊れます）。順序は保ちません</summary>
+        void RemoveVoiceAt(size_t index);
 
-        std::vector<VoiceCallback*> activeVoices_; /// <summary>再生中（破棄待ち）のソースボイスコールバック一覧</summary>
+        /// <summary>再生中（破棄待ち）のソースボイスコールバック一覧。要素を消すとボイスも壊れる</summary>
+        std::vector<std::unique_ptr<VoiceCallback>> activeVoices_;
 
         /// <summary>次に配る番号。**0は無効なので1から**。使い回しません</summary>
         VoiceHandle nextHandle_ = 1;

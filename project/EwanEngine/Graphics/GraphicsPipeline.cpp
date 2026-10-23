@@ -235,11 +235,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kObject3d)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kObject3d)][i].Attach(pipelineState);
 		}
 	}
 
@@ -325,11 +323,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kCloth3d)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kCloth3d)][i].Attach(pipelineState);
 		}
 	}
 
@@ -409,11 +405,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSprite)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kSprite)][i].Attach(pipelineState);
 		}
 	}
 
@@ -504,11 +498,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kWaveSprite)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kWaveSprite)][i].Attach(pipelineState);
 		}
 	}
 
@@ -605,11 +597,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kParticle2D)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kParticle2D)][i].Attach(pipelineState);
 		}
 	}
 
@@ -707,11 +697,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkinning)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kSkinning)][i].Attach(pipelineState);
 		}
 	}
 
@@ -782,10 +770,8 @@ namespace EwanEngine {
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 		psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
-		ID3D12PipelineState* pipelineState = nullptr;
-		hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+		hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkybox)][static_cast<int>(BlendMode::kNormal)]));
 		assert(SUCCEEDED(hr));
-		pipelineStates_[static_cast<int>(PipelineType::kSkybox)][static_cast<int>(BlendMode::kNormal)].Attach(pipelineState);
 	}
 
 	void GraphicsPipeline::CreateGPUParticlePipeline(ID3D12Device* device) {
@@ -883,11 +869,9 @@ namespace EwanEngine {
 			BlendMode blendMode = static_cast<BlendMode>(i);
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kGPUParticle)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(PipelineType::kGPUParticle)][i].Attach(pipelineState);
 		}
 	}
 
@@ -969,11 +953,9 @@ namespace EwanEngine {
 			// それを ImGui::Image で貼ったときに透明になって何も見えません
 			psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
-			ID3D12PipelineState* pipelineState = nullptr;
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState));
+			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(type)][i]));
 			assert(SUCCEEDED(hr));
 
-			pipelineStates_[static_cast<int>(type)][i].Attach(pipelineState);
 		}
 	}
 }

@@ -28,8 +28,11 @@ namespace EwanEngine {
 	Microsoft::WRL::ComPtr<IDxcBlob> ShaderCompiler::Compile(const std::wstring& filePath, const wchar_t* profile) {
 		// これからシェーダーをコンパイルする旨をログに出す
 		EwanEngine::Log(EwanEngine::ConvertString(std::format(L"Begin CompileShader,path:{},profile:{}", filePath, profile)));
+		// 受け取ったCOMオブジェクトは全部 ComPtr で持つ（関数を抜けるときに解放される）
+		using Microsoft::WRL::ComPtr;
+
 		// ファイルを読む
-		IDxcBlobEncoding* shaderSource = nullptr;
+		ComPtr<IDxcBlobEncoding> shaderSource;
 		HRESULT hr = dxcUtils_->LoadFile(filePath.c_str(), nullptr, &shaderSource);
 		// 読み込めなかったら止める
 		assert(SUCCEEDED(hr));
@@ -49,7 +52,7 @@ namespace EwanEngine {
 
 		};
 		// 実際にシェーダーをコンパイルする
-		IDxcResult* shaderResult = nullptr;
+		ComPtr<IDxcResult> shaderResult;
 		hr = dxcCompiler_->Compile(
 			&shaderSourceBuffer,	// 読み込んだファイル
 			arguments,				// コンパイルオプション
@@ -59,7 +62,7 @@ namespace EwanEngine {
 		);
 		assert(SUCCEEDED(hr));
 		// 警告、エラーが出てないか確認する
-		IDxcBlobUtf8* shaderError = nullptr;
+		ComPtr<IDxcBlobUtf8> shaderError;
 		shaderResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
 		if (shaderError != nullptr && shaderError->GetStringLength() != 0) {
 			EwanEngine::Log(shaderError->GetStringPointer());
@@ -67,7 +70,7 @@ namespace EwanEngine {
 		}
 		// Compile結果を受け取って返す
 		// コンパイル結果から実行用のバイナリ部分を取得
-		IDxcBlob* shaderBlob = nullptr;
+		ComPtr<IDxcBlob> shaderBlob;
 		hr = shaderResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shaderBlob), nullptr);
 		assert(SUCCEEDED(hr));
 		// シェーダーのコンパイルが成功した旨をログに出す

@@ -5,6 +5,7 @@
 #include <wrl.h>
 #include <vector>
 #include <cstdint>
+#include <memory>
 
 // リンクするライブラリ
 #pragma comment(lib, "d3d12.lib")
@@ -350,12 +351,26 @@ namespace EwanEngine {
 		D3D12_VIEWPORT viewport_{};
 		D3D12_RECT scissorRect_{};
 
-		// シングルトン化に伴うコンストラクタの隠蔽
-		DirectXCommon() = default;
+		// シングルトン化に伴うデストラクタの隠蔽。消せるのは instance（unique_ptr）だけ
 		~DirectXCommon() = default;
+		friend struct std::default_delete<DirectXCommon>;
+
+		/// <summary>
+		/// Destroy() でいつでも消せるよう unique_ptr で持つ（関数内 static だと、終了時のリーク検出より後に消える）
+		/// </summary>
+		static std::unique_ptr<DirectXCommon> instance;
+
+	public:
+		/// <summary>
+		/// 作れるのは GetInstance だけ、という印（パスキー）。外からは作れないので、コンストラクタを公開しても勝手には作れない。
+		/// make_unique はコンストラクタが公開されていないと使えないため、この形にしている
+		/// </summary>
+		class ConstructionKey {
+			ConstructionKey() = default;
+			friend class DirectXCommon;
+		};
+		explicit DirectXCommon(ConstructionKey) {}
 		DirectXCommon(const DirectXCommon&) = delete;
 		DirectXCommon& operator=(const DirectXCommon&) = delete;
-
-		static DirectXCommon* instance;
 	};
 }

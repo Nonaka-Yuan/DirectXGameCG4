@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <limits>
 #include <memory>
-#include <new>
 #include <vector>
 #include <Windows.h>
 #include "EwanEngine/Base/Logger.h"
@@ -188,14 +187,11 @@ namespace EwanEngine {
         }
 
         // 6. 永続管理用となる戻り値の作成（ローカル配列データをヒープメモリへディープコピー）
-        SoundData soundData = {};
-        soundData.pBuffer = new (std::nothrow) BYTE[mediaData.size()];
-        if (soundData.pBuffer == nullptr) {
-            return fail("out of memory", E_OUTOFMEMORY);
-        }
+        SoundData soundData;
+        soundData.pBuffer = std::make_unique_for_overwrite<BYTE[]>(mediaData.size());
         memcpy(&soundData.wfex, waveFormat.get(), formatSize);
         soundData.bufferSize = static_cast<unsigned int>(mediaData.size());
-        memcpy(soundData.pBuffer, mediaData.data(), soundData.bufferSize);
+        memcpy(soundData.pBuffer.get(), mediaData.data(), soundData.bufferSize);
 
         // 7. MediaFoundation の一時オブジェクトは ComPtr / unique_ptr が解放する
         return soundData;
@@ -203,8 +199,7 @@ namespace EwanEngine {
 
     // 音生バッファの明示的解放
     void Audio::SoundUnload(SoundData* soundData) {
-        delete[] soundData->pBuffer;
-        soundData->pBuffer = nullptr;
+        soundData->pBuffer.reset();
         soundData->bufferSize = 0;
         soundData->wfex = {};
     }
@@ -223,22 +218,21 @@ namespace EwanEngine {
         HRESULT hr;
         IXAudio2SourceVoice* pSourceVoice = nullptr;
 
-        // 再生終了を検知するためのコールバックを生成（破棄はUpdate()側で行う）
-        VoiceCallback* callback = new VoiceCallback();
+        // 再生終了を検知するためのコールバックを生成（破棄はUpdate()側で行う）。
+        // 途中で失敗して return したときは、unique_ptr がボイスごと片付ける
+        auto callback = std::make_unique<VoiceCallback>();
 
         // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
         hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format, 0,
-            XAUDIO2_DEFAULT_FREQ_RATIO, callback);
+            XAUDIO2_DEFAULT_FREQ_RATIO, callback.get());
         if (FAILED(hr) || pSourceVoice == nullptr) {
-            // 対応していない形式など。コールバックを残さない
-            delete callback;
-            return 0;
+            return 0; // 対応していない形式など
         }
         callback->voice = pSourceVoice;
 
         // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
-        buf.pAudioData = soundData.pBuffer;
+        buf.pAudioData = soundData.pBuffer.get();
         buf.AudioBytes = soundData.bufferSize;
         buf.Flags = XAUDIO2_END_OF_STREAM; // 単発ストリームの終端フラグ
 
@@ -251,33 +245,29 @@ namespace EwanEngine {
         // 再生用ボイスに音声バッファを送信し、即座に発音開始
         hr = pSourceVoice->SubmitSourceBuffer(&buf);
         if (FAILED(hr)) {
-            pSourceVoice->DestroyVoice();
-            delete callback;
-            return 0;
+            return 0; // ボイスは callback と一緒に壊れる
         }
-
-        // 鳴らせることが決まってから、番号を配って管理に載せる
-        callback->handle = nextHandle_++;
-        activeVoices_.push_back(callback);
 
         pSourceVoice->SetVolume(volume);
         hr = pSourceVoice->Start(0);
         if (FAILED(hr)) {
-            // 開始できなかったときは、管理から外して片付ける（鳴らない音を持ち続けない）
-            StopVoice(callback->handle);
-            return 0;
+            return 0; // 開始できなかった音は管理に載せない（鳴らない音を持ち続けない）
         }
 
-        return callback->handle;
+        // 鳴らせることが決まってから、番号を配って管理に載せる
+        const VoiceHandle handle = nextHandle_++;
+        callback->handle = handle;
+        activeVoices_.push_back(std::move(callback));
+        return handle;
     }
 
     Audio::VoiceCallback* Audio::FindVoice(VoiceHandle handle) const {
         if (handle == 0) {
             return nullptr;
         }
-        for (VoiceCallback* callback : activeVoices_) {
+        for (const std::unique_ptr<VoiceCallback>& callback : activeVoices_) {
             if (callback->handle == handle) {
-                return callback;
+                return callback.get();
             }
         }
         return nullptr;
@@ -292,31 +282,32 @@ namespace EwanEngine {
             // **その場で破棄します。** フラグだけ立てて Update() に任せると、
             // 終了処理のように「もう Update が回らない」場面で音のデータだけ先に
             // 解放され、XAudio2 のスレッドが解放済みのメモリを読みに行きます
-            DestroyVoice(activeVoices_[i]);
-
-            activeVoices_[i] = activeVoices_.back();
-            activeVoices_.pop_back();
+            RemoveVoiceAt(i);
             return;
         }
         // 見つからない＝もう鳴っていない。**番号を持ち続けても安全**
     }
 
     void Audio::StopAllVoices() {
-        for (VoiceCallback* callback : activeVoices_) {
-            DestroyVoice(callback);
-        }
+        // 要素が消えるときに、それぞれのボイスも壊れる
         activeVoices_.clear();
     }
 
-    void Audio::DestroyVoice(VoiceCallback* callback) {
-        if (callback->voice != nullptr) {
-            callback->voice->Stop(0);
+    void Audio::RemoveVoiceAt(size_t index) {
+        // 削除した要素を末尾と入れ替えて縮める（順序は問わないため高速なswap&pop）。
+        // pop_back で unique_ptr が消え、デストラクタがボイスを壊す
+        std::swap(activeVoices_[index], activeVoices_.back());
+        activeVoices_.pop_back();
+    }
+
+    Audio::VoiceCallback::~VoiceCallback() {
+        if (voice != nullptr) {
+            voice->Stop(0);
             // 積んであるバッファを外してから壊す。**音のデータへの参照をここで切ります**
-            callback->voice->FlushSourceBuffers();
-            callback->voice->DestroyVoice();
-            callback->voice = nullptr;
+            voice->FlushSourceBuffers();
+            voice->DestroyVoice();
+            voice = nullptr;
         }
-        delete callback;
     }
 
     void Audio::SetVoiceVolume(VoiceHandle handle, float volume) {
@@ -334,14 +325,9 @@ namespace EwanEngine {
     // 再生完了済みソースボイスの後始末（毎フレーム呼び出し）
     void Audio::Update() {
         for (size_t i = 0; i < activeVoices_.size(); ) {
-            VoiceCallback* callback = activeVoices_[i];
-            if (callback->isFinished) {
+            if (activeVoices_[i]->isFinished) {
                 // メインスレッドからであればStop/DestroyVoiceの呼び出しは安全
-                DestroyVoice(callback);
-
-                // 削除した要素を末尾と入れ替えて縮める（順序は問わないため高速なswap&pop）
-                activeVoices_[i] = activeVoices_.back();
-                activeVoices_.pop_back();
+                RemoveVoiceAt(i);
             } else {
                 ++i;
             }
