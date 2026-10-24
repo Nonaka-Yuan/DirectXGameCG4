@@ -36,9 +36,49 @@ void EnemyManager::Initialize() {
 	}
 }
 
+void EnemyManager::Retire(std::unique_ptr<Enemy> enemy) {
+	if (!enemy) {
+		return;
+	}
+	// 片付けたフレームの描画（1回目）ではまだ命令が GPU に渡っていない。
+	// エンジンは描画のたびに GPU を待ち終えるので、2回目の描画の頭なら捨ててよい
+	retired_.push_back({ std::move(enemy), 2 });
+}
+
+template <typename Predicate>
+void EnemyManager::RetireIf(Predicate finished) {
+	auto keep = enemies_.begin();
+	for (auto it = enemies_.begin(); it != enemies_.end(); ++it) {
+		if (finished(**it)) {
+			Retire(std::move(*it));
+		} else {
+			if (keep != it) {
+				*keep = std::move(*it);
+			}
+			++keep;
+		}
+	}
+	enemies_.erase(keep, enemies_.end());
+}
+
+void EnemyManager::RetireAll() {
+	for (std::unique_ptr<Enemy>& enemy : enemies_) {
+		Retire(std::move(enemy));
+	}
+	enemies_.clear();
+}
+
+void EnemyManager::ReleaseRetired() {
+	for (RetiredEnemy& retired : retired_) {
+		--retired.drawsLeft;
+	}
+	retired_.erase(std::remove_if(retired_.begin(), retired_.end(),
+		[](const RetiredEnemy& retired) { return retired.drawsLeft <= 0; }), retired_.end());
+}
+
 void EnemyManager::Reset(const Stage& stage) {
 	isBossDefeated_ = false;
-	enemies_.clear();
+	RetireAll();
 	pendingShots_.clear();
 	for (Bullet& bullet : bullets_) {
 		bullet.lifeTimer = 0;
@@ -177,21 +217,20 @@ void EnemyManager::ResolveHits(Player& player, const PlayerLevel& level) {
 }
 
 void EnemyManager::Update(const Stage& stage, Player& player, PlayerLevel& level, const Camera& camera) {
-	EnemyContext context{ stage, player, GetCameraView(camera), pendingShots_ };
+	EnemyContext context{ stage, player, GetCameraView(camera), pendingShots_, camera };
 
 	SpawnEnemies(context);
 
 	for (std::unique_ptr<Enemy>& enemy : enemies_) {
 		enemy->Update(context);
-		enemy->UpdateCommon();
-		// 画面から大きく離れたら消す（ボスは消さない）
-		const float x = enemy->GetPosition().x;
-		if (!enemy->IsBoss() && (x < context.view.left - despawnMargin_ || x > context.view.right + despawnMargin_)) {
-			enemy.reset();
-		}
+		enemy->UpdateCommon(camera);
 	}
-	enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(),
-		[](const std::unique_ptr<Enemy>& enemy) { return !enemy || enemy->IsFinished(); }), enemies_.end());
+	// 去った・落ちた敵と、画面から大きく離れた敵を片付ける（ボスは離れても消さない）
+	RetireIf([&](const Enemy& enemy) {
+		const float x = enemy.GetPosition().x;
+		const bool isFarAway = !enemy.IsBoss() && (x < context.view.left - despawnMargin_ || x > context.view.right + despawnMargin_);
+		return enemy.IsFinished() || isFarAway;
+	});
 
 	FireShots();
 	UpdateBullets(stage);
@@ -207,11 +246,11 @@ void EnemyManager::Update(const Stage& stage, Player& player, PlayerLevel& level
 			isBossDefeated_ = true;
 		}
 	}
-	enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(),
-		[](const std::unique_ptr<Enemy>& enemy) { return enemy->IsFinished(); }), enemies_.end());
+	RetireIf([](const Enemy& enemy) { return enemy.IsFinished(); });
 }
 
 void EnemyManager::Draw(const Camera& camera) {
+	ReleaseRetired();
 	Model::PreDraw();
 	for (std::unique_ptr<Enemy>& enemy : enemies_) {
 		enemy->Draw(*enemyModel_, camera);
@@ -259,7 +298,7 @@ void EnemyManager::DrawImGui() {
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 600);
 	if (ImGui::Button("Reload enemies.json")) {
 		// 出ている敵は古い表の中を指しているので、表を読み直す前に全部片付け、置き場所から出し直す
-		enemies_.clear();
+		RetireAll();
 		pendingShots_.clear();
 		for (Bullet& bullet : bullets_) {
 			bullet.lifeTimer = 0;

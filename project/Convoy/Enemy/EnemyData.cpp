@@ -31,7 +31,8 @@ namespace {
 		data.behavior = EnemyBehavior::kBoss;
 		data.hp = 20;
 		data.halfSize = { 1.6f, 3.0f };
-		data.color = { 0.35f, 0.4f, 0.45f, 1.0f };
+		// モデルを使うときは色はモデルに掛ける色になるので白（予兆のときだけ色を付ける）
+		data.color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		data.walkSpeed = 0.05f;
 		data.shotCount = 1;
 		data.bulletSpeed = 0.3f;
@@ -141,6 +142,42 @@ namespace {
 		Read(json, "shockwaveLifeFrames", data.shockwaveLifeFrames);
 		Read(json, "shockwaveDamage", data.shockwaveDamage);
 
+		Read(json, "meleeClipStartup", data.meleeClipStartup);
+		Read(json, "meleeClipActive", data.meleeClipActive);
+		Read(json, "meleeClipTotal", data.meleeClipTotal);
+		Read(json, "shotClipFire", data.shotClipFire);
+		Read(json, "shotClipTotal", data.shotClipTotal);
+		Read(json, "slamClipHold", data.slamClipHold);
+		Read(json, "slamClipTotal", data.slamClipTotal);
+		Read(json, "runAnimSpeed", data.runAnimSpeed);
+
+		if (json.contains("model") && json["model"].is_object()) {
+			const nlohmann::json& model = json["model"];
+			Read(model, "name", data.model.name);
+			Read(model, "scale", data.model.scale);
+			Read(model, "yawRightDegrees", data.model.yawRightDegrees);
+			Read(model, "footOffset", data.model.footOffset);
+			Read(model, "muzzleJoint", data.model.muzzleJoint);
+			Read(model, "muzzleForward", data.model.muzzleForward);
+			Read(model, "meleeWeapon", data.model.meleeWeapon);
+			Read(model, "shotWeapon", data.model.shotWeapon);
+			Read(model, "defaultWeapon", data.model.defaultWeapon);
+			if (model.contains("clips") && model["clips"].is_object()) {
+				for (auto it = model["clips"].begin(); it != model["clips"].end(); ++it) {
+					data.model.clips[it.key()] = it.value().get<std::string>();
+				}
+			}
+			static const std::set<std::string> kKnownModelKeys = {
+				"name", "scale", "yawRightDegrees", "footOffset", "clips", "muzzleJoint", "muzzleForward",
+				"meleeWeapon", "shotWeapon", "defaultWeapon",
+			};
+			for (auto it = model.begin(); it != model.end(); ++it) {
+				if (!it.key().starts_with("_") && !kKnownModelKeys.contains(it.key())) {
+					Warn("'" + type + "': unknown key 'model." + it.key() + "' (typo?)");
+				}
+			}
+		}
+
 		// 打ち間違えたキーは黙って無視されるので、知らないキーを知らせる（"_" で始まるキーはメモ書き用）
 		static const std::set<std::string> kKnownKeys = {
 			"behavior", "hp", "halfWidth", "halfHeight", "color", "contactDamage", "exp",
@@ -154,6 +191,8 @@ namespace {
 			"slamEvery", "slamWhenPlayerVehicle", "slamWindupFrames", "slamRiseSpeed", "slamHeight",
 			"slamTrackFrames", "slamTrackSpeed", "slamHangFrames", "slamFallSpeed", "slamRecoverFrames",
 			"shockwaveSpeed", "shockwaveHalfWidth", "shockwaveHalfHeight", "shockwaveLifeFrames", "shockwaveDamage",
+			"meleeClipStartup", "meleeClipActive", "meleeClipTotal", "shotClipFire", "shotClipTotal",
+			"slamClipHold", "slamClipTotal", "runAnimSpeed", "model",
 		};
 		for (auto it = json.begin(); it != json.end(); ++it) {
 			if (!it.key().starts_with("_") && !kKnownKeys.contains(it.key())) {

@@ -66,9 +66,33 @@ private:
 	/// <summary>当たり判定をまとめて行う</summary>
 	void ResolveHits(Player& player, const PlayerLevel& level);
 
+	/// <summary>
+	/// 敵を片付ける。すぐには捨てず、GPU が使い終わってから（次の描画の頭で）捨てる。
+	/// </summary>
+	/// <remarks>
+	/// モデルのある敵は、Update の中でスキニングの命令をこのフレームの描画命令に積む。
+	/// 同じフレームのうちに捨てると、命令がまだ使うリソースが消えて D3D12 のエラーになる
+	/// （OBJECT_DELETED_WHILE_STILL_IN_USE。ボスを倒した瞬間に起きた）
+	/// </remarks>
+	void Retire(std::unique_ptr<Enemy> enemy);
+	/// <summary>finished を満たす敵を enemies_ から外して Retire する</summary>
+	template <typename Predicate>
+	void RetireIf(Predicate finished);
+	/// <summary>出ている敵を全部 Retire する</summary>
+	void RetireAll();
+	/// <summary>描画の頭で呼ぶ。GPU が使い終わった片付け待ちの敵を捨てる</summary>
+	void ReleaseRetired();
+
 	EnemyTable table_;
 	std::vector<Spawn> spawns_;
 	std::vector<std::unique_ptr<Enemy>> enemies_;
+
+	/// <summary>片付け待ちの敵。drawsLeft 回の描画のあとで捨てる</summary>
+	struct RetiredEnemy {
+		std::unique_ptr<Enemy> enemy;
+		int drawsLeft;
+	};
+	std::vector<RetiredEnemy> retired_;
 	/// <summary>今フレームに敵が撃ちたい弾</summary>
 	std::vector<EnemyShot> pendingShots_;
 	/// <summary>敵1体分の攻撃の当たりを集める入れ物（毎フレーム作り直さないよう持っておく）</summary>

@@ -51,6 +51,68 @@ void BossEnemy::Enter(State state) {
 	state_ = state;
 	timer_ = 0;
 	ResetBodyColor();
+	PlayStateClip();
+}
+
+float BossEnemy::ClipSpeed(int clipFrames, int stateFrames) {
+	return static_cast<float>(clipFrames) / static_cast<float>((std::max)(1, stateFrames));
+}
+
+void BossEnemy::PlayStateClip() {
+	if (!HasModel()) {
+		return;
+	}
+	const EnemyModelData& model = data_->model;
+	switch (state_) {
+	case State::kIntro:
+		ShowWeapon(model.defaultWeapon);
+		PlayClip("idle", true);
+		break;
+	case State::kWalk:
+		// 地上か空中かで変わるので、毎フレーム Update で選ぶ
+		ShowWeapon(model.defaultWeapon);
+		break;
+	case State::kMeleeWindup:
+		// 溜めのあいだに、クリップの「振りかぶり」（当たりが出る前まで）を流す
+		ShowWeapon(model.meleeWeapon);
+		PlayClip("melee", false, ClipSpeed(data_->meleeClipStartup, ScaledFrames(data_->meleeWindupFrames)), true);
+		break;
+	case State::kMeleeActive:
+		SetClipSpeed(ClipSpeed(data_->meleeClipActive, data_->meleeActiveFrames));
+		break;
+	case State::kShotWindup:
+		// 溜めのあいだに、クリップの「弾が出るまで」を流す
+		ShowWeapon(model.shotWeapon);
+		PlayClip("shot", false, ClipSpeed(data_->shotClipFire, ScaledFrames(data_->shotWindupFrames)), true);
+		break;
+	case State::kSlamWindup:
+		// 溜めのあいだに大剣を頭上へ振りかぶる（クリップの 0〜slamClipHold）
+		ShowWeapon(model.meleeWeapon);
+		PlayClip("slam", false, ClipSpeed(data_->slamClipHold, ScaledFrames(data_->slamWindupFrames)), true);
+		break;
+	case State::kSlamRise:
+	case State::kSlamTrack:
+	case State::kSlamHang:
+	case State::kSlamFall:
+		// 跳んでから着地まで、振りかぶった姿勢で止める
+		SetClipSpeed(0.0f);
+		break;
+	case State::kRecover:
+		// 近接・撃つのあとは、同じクリップの残りを隙の長さで流しきる
+		switch (recoverKind_) {
+		case RecoverKind::kMelee:
+			SetClipSpeed(ClipSpeed(data_->meleeClipTotal - data_->meleeClipStartup - data_->meleeClipActive, ScaledFrames(recoverFrames_)));
+			break;
+		case RecoverKind::kShot:
+			SetClipSpeed(ClipSpeed(data_->shotClipTotal - data_->shotClipFire, ScaledFrames(recoverFrames_)));
+			break;
+		case RecoverKind::kSlam:
+			// 着地と同時に叩きつけ、残り（立ち直りまで）を隙の長さで流しきる
+			SetClipSpeed(ClipSpeed(data_->slamClipTotal - data_->slamClipHold, ScaledFrames(recoverFrames_)));
+			break;
+		}
+		break;
+	}
 }
 
 bool BossEnemy::IsAngry() const {
@@ -100,8 +162,9 @@ void BossEnemy::ChooseRangedAttack(const EnemyContext& context) {
 }
 
 void BossEnemy::Fire(EnemyContext& context) {
-	// 顔のあたり（体の上の方）から、プレイヤーの体の中心へ
-	const Vector2 from = { position_.x + facing_ * data_->halfSize.x, position_.y + data_->halfSize.y * 1.4f };
+	// 銃口（モデルの銃を持つ手）から。モデルが無ければ顔のあたり（体の上の方）から。プレイヤーの体の中心へ撃つ
+	Vector2 from = { position_.x + facing_ * data_->halfSize.x, position_.y + data_->halfSize.y * 1.4f };
+	TryGetMuzzle(from);
 	const Vector2 to = context.player.GetCenter();
 	const float baseAngle = std::atan2(to.y - from.y, to.x - from.x);
 
@@ -187,6 +250,12 @@ void BossEnemy::Update(EnemyContext& context) {
 		// 怒っているときは歩きも速く（時間の倍率の逆数）
 		const float speedScale = IsAngry() ? 1.0f / data_->angryTimeScale : 1.0f;
 		velocity_.x = facing_ * data_->walkSpeed * speedScale;
+		// 地上は歩くクリップ（歩く速さに合わせる）、跳んでいるあいだは落ちるクリップ
+		if (isGrounded_) {
+			PlayClip("run", true, data_->runAnimSpeed * speedScale);
+		} else {
+			PlayClip("fall", true);
+		}
 
 		// 段差に当たった・プレイヤーが上の足場にいるならジャンプして追う
 		const bool playerAbove = player.y > position_.y + data_->jumpTriggerHeight && std::fabs(dx) < data_->jumpTriggerRange;
@@ -218,6 +287,7 @@ void BossEnemy::Update(EnemyContext& context) {
 		SetBodyColor(kMeleeWindupColor);
 		if (timer_ >= data_->meleeActiveFrames) {
 			recoverFrames_ = data_->meleeRecoverFrames;
+			recoverKind_ = RecoverKind::kMelee;
 			Enter(State::kRecover);
 		}
 		break;
@@ -229,6 +299,7 @@ void BossEnemy::Update(EnemyContext& context) {
 		if (timer_ >= ScaledFrames(data_->shotWindupFrames)) {
 			Fire(context);
 			recoverFrames_ = data_->shotRecoverFrames;
+			recoverKind_ = RecoverKind::kShot;
 			Enter(State::kRecover);
 		}
 		break;
@@ -310,10 +381,12 @@ void BossEnemy::Update(EnemyContext& context) {
 	if (state_ == State::kSlamFall && hit.hitFloor) {
 		SpawnShockwaves();
 		recoverFrames_ = data_->slamRecoverFrames;
+		recoverKind_ = RecoverKind::kSlam;
 		Enter(State::kRecover);
 	}
 
 	UpdateShockwaves(context.stage);
+	SetModelFacing(facing_);
 
 	if (position_.y < -kFallLimit) {
 		Finish();

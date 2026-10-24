@@ -15,6 +15,38 @@ enum class EnemyBehavior {
 };
 
 /// <summary>
+/// 敵の見た目のモデル（glTF。resources/<name>/<name>.glb）と、そのアニメーションの使い方。
+/// </summary>
+/// <remarks>name が空なら、モデルを使わず当たりの大きさの球で描く。</remarks>
+struct EnemyModelData {
+	/// <summary>モデル名。resources/<name>/<name>.glb を読む（クリップも同じファイル）</summary>
+	std::string name;
+	/// <summary>モデルの大きさ（当たりの高さに見た目を合わせる）</summary>
+	float scale = 1.0f;
+	/// <summary>右を向くときの回転（度）。左を向くときは逆。モデルが奥（+Z）を向いて作られていれば 90</summary>
+	float yawRightDegrees = 90.0f;
+	/// <summary>モデルの原点から足元までの高さ（モデルの単位）。原点が足元なら 0</summary>
+	float footOffset = 0.0f;
+	/// <summary>状態ごとのクリップ名（"idle" → "Idle" のような対応）。どの状態の名前を使うかは動き方ごとに決まっている</summary>
+	std::unordered_map<std::string, std::string> clips;
+	/// <summary>弾を出すボーン。空か見つからなければ体の前から</summary>
+	std::string muzzleJoint;
+	/// <summary>銃口のボーンから、向いている側へ弾の出る位置をずらす量（モデルの単位）</summary>
+	float muzzleForward = 0.0f;
+	/// <summary>攻撃ごとに出す武器（サブメッシュ名）。近接・射撃のときだけ出し、それ以外は defaultWeapon を出す</summary>
+	std::string meleeWeapon;
+	std::string shotWeapon;
+	std::string defaultWeapon;
+
+	/// <summary>クリップ名。無ければ空</summary>
+	const std::string& Clip(const std::string& key) const {
+		static const std::string kEmpty;
+		const auto it = clips.find(key);
+		return (it != clips.end()) ? it->second : kEmpty;
+	}
+};
+
+/// <summary>
 /// 敵1種類分の数値。resources/enemies/enemies.json に種類名をキーにして並べる。
 /// </summary>
 /// <remarks>
@@ -24,6 +56,9 @@ enum class EnemyBehavior {
 /// </remarks>
 struct EnemyData {
 	EnemyBehavior behavior = EnemyBehavior::kWalker;
+
+	/// <summary>見た目のモデル。name が空なら球で描く</summary>
+	EnemyModelData model;
 
 	// --- 共通 ---
 	/// <summary>耐久。弾1発で1減る</summary>
@@ -131,6 +166,24 @@ struct EnemyData {
 	float shockwaveHalfHeight = 1.1f;
 	int shockwaveLifeFrames = 150;
 	int shockwaveDamage = 1;
+
+	// --- boss のアニメーションの合わせ方（モデルのクリップのフレーム数。60fps） ---
+	/// <summary>近接のクリップで、当たりが出始めるフレームと当たりの長さ、全体の長さ。溜め・当たり・隙にこの区間が収まるよう再生速度を変える</summary>
+	int meleeClipStartup = 12;
+	int meleeClipActive = 12;
+	int meleeClipTotal = 80;
+	/// <summary>撃つクリップで、弾が出るフレームと全体の長さ</summary>
+	int shotClipFire = 10;
+	int shotClipTotal = 59;
+	/// <summary>
+	/// 叩きつけのクリップ（大剣を振りかぶって地面へ叩きつける技）の合わせ方。
+	/// 溜めのあいだに 0〜slamClipHold（振りかぶり）を流し、跳んでから着地までは slamClipHold で止める（頭上に掲げたまま落ちてくる）。
+	/// 着地したら残り（叩きつけ〜立ち直り。slamClipTotal まで）を着地後の隙の長さで流しきる
+	/// </summary>
+	int slamClipHold = 8;
+	int slamClipTotal = 120;
+	/// <summary>歩くクリップの再生速度（歩く速さに合わせる）</summary>
+	float runAnimSpeed = 0.6f;
 };
 
 /// <summary>
