@@ -104,6 +104,8 @@ void MainScene::RestartStage(bool snapCamera) {
 	}
 	// 敵はカメラが映している範囲を見て出るので、カメラを合わせてから出し直す
 	enemies_.Reset(stage_);
+	// 最初のフレームから姿勢（スキニング）を作っておく。作る前に描くと形が崩れる
+	player_.UpdateAnimation(camera_);
 }
 
 void MainScene::Finalize() {
@@ -180,6 +182,7 @@ void MainScene::UpdatePlaying() {
 	}
 
 	followCamera_.Update(camera_, player_, stage_);
+	player_.UpdateAnimation(camera_);
 
 	if (phase_ == Phase::kPlaying) {
 		// ボスを倒した

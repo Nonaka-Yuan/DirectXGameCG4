@@ -622,6 +622,19 @@ namespace EwanEngine {
 		void RestartAnimation();
 
 		/// <summary>
+		/// 全身のクリップの再生速度。1 で等速、2 で倍速、0 で止まる。既定は 1。
+		/// </summary>
+		/// <remarks>
+		/// PlayAnimation でクリップを替えても戻りません（替えた先にも効き続ける）。
+		/// クリップごとに速さを変えたいときは、PlayAnimation の前後で毎回入れてください。
+		/// </remarks>
+		void SetAnimationSpeed(float speed) { animationSpeed_ = speed; }
+		float GetAnimationSpeed() const { return animationSpeed_; }
+
+		/// <summary>重ねているレイヤーの再生速度。考え方は SetAnimationSpeed と同じ。既定は 1</summary>
+		void SetAnimationLayerSpeed(float speed) { layerAnimationSpeed_ = speed; }
+
+		/// <summary>
 		/// ボーンにアニメーションの上から追加の回転を掛けます（上半身の追従など）。
 		/// </summary>
 		/// <param name="jointName">ボーン名。モデルが持っていない名前は無視されます</param>
@@ -811,6 +824,9 @@ namespace EwanEngine {
 
 		float animationTime_ = 0.0f;
 		bool hasAnimation_ = false;
+		/// <summary>再生速度（全身・レイヤー）。1 で等速</summary>
+		float animationSpeed_ = 1.0f;
+		float layerAnimationSpeed_ = 1.0f;
 
 		/// <summary>今流しているクリップの識別子（パス+クリップ名）。二重再生の抑止に使う</summary>
 		std::string currentClipKey_;

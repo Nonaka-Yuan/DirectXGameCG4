@@ -25,6 +25,12 @@ public:
 
 	void Draw(const EwanEngine::Camera& camera);
 
+	/// <summary>
+	/// 見た目（モデルとアニメーション）を今の状態に合わせて進める。
+	/// Update とカメラの更新のあと、ゲームの更新1回につき1回呼ぶ（アニメーションは1回につき 1/60 秒進む）
+	/// </summary>
+	void UpdateAnimation(const EwanEngine::Camera& camera);
+
 	void DrawImGui();
 
 	/// <summary>足元を position に置き直し、動きを止める。開始時・落下時・エディタから戻ったときに使う</summary>
@@ -85,6 +91,9 @@ private:
 	/// <summary>弾を1発撃つ。出せる枠が無ければ何もしない</summary>
 	void Shoot();
 
+	/// <summary>弾を出す位置。左腕のブラスターの砲身の先（モデルの姿勢から）。取れなければ体の中心の前</summary>
+	MyMath::Vector3 GetMuzzlePosition() const;
+
 	/// <summary>突進を始める</summary>
 	void StartRush();
 
@@ -94,14 +103,47 @@ private:
 	/// </summary>
 	void TryTransform(const Stage& stage);
 
+	/// <summary>今の状態（形・地上か・速さ・突進）に合うクリップを選んで流す。変形のクリップを流している間は何もしない</summary>
+	void SelectAnimation();
+
 	/// <summary>形ごとの当たりの大きさ（半分）</summary>
 	const MyMath::Vector2& GetHalfSize(Mode mode) const { return mode == kHumanoid ? humanoidHalfSize_ : vehicleHalfSize_; }
 
 	/// <summary>位置と形を見た目（transform_）に反映する</summary>
 	void UpdateTransform();
 
+	/// <summary>モデル（resources/convoy/convoy.glb）の置き場所。足元・向き・大きさを合わせる</summary>
 	EwanEngine::WorldTransform transform_;
 	std::unique_ptr<EwanEngine::Model> model_;
+
+	// --- 見た目（モデル） ---
+	/// <summary>モデルの大きさ。モデルのロボットの高さ（約 3.45）を、人型の当たりの高さ 3.0 に合わせる</summary>
+	float modelScale_ = 0.87f;
+	/// <summary>モデルの原点から足元までの高さ（モデルの単位）。足元がちょうど床に来るように持ち上げる</summary>
+	float modelFootOffset_ = 0.45f;
+	/// <summary>右を向くときのモデルの回転（度）。左を向くときは逆。モデルは奥（+Z）を向いて作られている</summary>
+	float modelYawRightDegrees_ = 90.0f;
+	/// <summary>変形のクリップの再生速度。元は約2秒あるので、ゲームの変形（一瞬）に合わせて速くする</summary>
+	float transformAnimSpeed_ = 4.0f;
+	/// <summary>ジャンプのクリップの再生速度（元は約1.6秒、ゲームのジャンプは約0.6秒）</summary>
+	float jumpAnimSpeed_ = 2.0f;
+	/// <summary>走る・車で走るクリップの、最高速度のときの再生速度（遅いほどゆっくり流す）</summary>
+	float runAnimSpeed_ = 1.2f;
+	float driveAnimSpeed_ = 1.0f;
+	/// <summary>突進中の車のクリップの再生速度</summary>
+	float rushAnimSpeed_ = 2.5f;
+	/// <summary>これより遅ければ止まっている姿勢にする</summary>
+	float moveAnimThreshold_ = 0.02f;
+	/// <summary>撃ったあと、左腕を構えた形のままにするフレーム数（ジャンプ中に撃ったとき）</summary>
+	int blasterHoldFrames_ = 40;
+	int blasterTimer_ = 0;
+	/// <summary>変形のクリップを流している最中か（終わるまで他のクリップに替えない）</summary>
+	bool isTransformAnimPlaying_ = false;
+
+	/// <summary>当たりの四角を楕円で見せる（調整用。モデルの代わりに描く）</summary>
+	bool showHitbox_ = false;
+	EwanEngine::WorldTransform hitboxTransform_;
+	std::unique_ptr<EwanEngine::Model> hitboxModel_;
 
 	/// <summary>足元の中心。当たり判定はこれと GetHalfSize() で決まる四角</summary>
 	MyMath::Vector2 position_ = { 0.0f, 0.0f };
@@ -141,16 +183,35 @@ private:
 	/// <summary>乗り物形態の最高速度の倍率（人型に対して）</summary>
 	float vehicleSpeedScale_ = 1.5f;
 
-	/// <summary>弾の見た目。全弾で1つを共有する</summary>
-	std::unique_ptr<EwanEngine::Model> bulletModel_;
+	/// <summary>弾の見た目（エネルギー弾）。全弾で共有する。芯はライティング無し、光は加算合成</summary>
+	std::unique_ptr<EwanEngine::Model> bulletCoreModel_;
+	std::unique_ptr<EwanEngine::Model> bulletGlowModel_;
+	EwanEngine::ObjectColor bulletCoreColor_;
+	EwanEngine::ObjectColor bulletGlowColor_;
+	EwanEngine::ObjectColor bulletHaloColor_;
+	std::array<EwanEngine::ObjectColor, PlayerBullet::kTrailCount> bulletTrailColors_;
+	PlayerBulletLook bulletLook_;
+	/// <summary>弾の色。芯・内側の光・外側のにじみ・残像（先頭。後ろほど薄くなる）。光はアルファで濃さが決まる</summary>
+	MyMath::Vector4 bulletCoreColorValue_ = { 0.85f, 0.97f, 1.0f, 1.0f };
+	MyMath::Vector4 bulletGlowColorValue_ = { 0.2f, 0.6f, 1.0f, 0.9f };
+	MyMath::Vector4 bulletHaloColorValue_ = { 0.1f, 0.35f, 1.0f, 0.35f };
+	MyMath::Vector4 bulletTrailColorValue_ = { 0.2f, 0.55f, 1.0f, 0.5f };
+	/// <summary>色の値を ObjectColor に送る（ImGui で変えたときも）</summary>
+	void ApplyBulletColors();
 	std::array<PlayerBullet, kMaxBullets> bullets_;
 	/// <summary>弾の速さ（1フレームあたり）。ロックマンのバスターのように、人より十分速い</summary>
 	float bulletSpeed_ = 0.5f;
 	/// <summary>弾が飛ぶフレーム数。速さ×これ＝射程</summary>
 	int bulletLifeFrames_ = 40;
-	/// <summary>弾の大きさ（球の半径）</summary>
-	float bulletScale_ = 0.25f;
-	/// <summary>弾が出る位置。体の中心から横へどれだけ離すか</summary>
+	/// <summary>
+	/// 弾の大きさ（当たりの半径）。腕の先（足元から約 2.4）から撃っても、背の低い敵（walker は 1.8）に届く大きさにする
+	/// </summary>
+	float bulletScale_ = 0.7f;
+	/// <summary>弾を腕の先（ブラスターの砲身の先）から出すか。false なら下の muzzleOffset で体の中心から</summary>
+	bool useArmMuzzle_ = true;
+	/// <summary>砲身のボーン（根元）から先端までの長さ（モデルの単位。モデルの大きさが掛かる）</summary>
+	float muzzleTipForward_ = 0.19f;
+	/// <summary>弾が出る位置（腕の先が取れないとき）。体の中心から横へどれだけ離すか</summary>
 	float muzzleOffsetX_ = 1.0f;
 	/// <summary>弾が出る位置。体の中心から上へどれだけ離すか</summary>
 	float muzzleOffsetY_ = 0.2f;
