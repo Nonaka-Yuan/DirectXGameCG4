@@ -88,6 +88,11 @@
     <ClCompile Include="Enemy\FlyerEnemy.cpp" />
     <ClCompile Include="Enemy\WalkerEnemy.cpp" />
     <ClCompile Include="Scene\MainScene.cpp" />
+    <ClCompile Include="Scene\TitleScene.cpp" />
+    <ClCompile Include="Scene\ResultScene.cpp" />
+    <ClCompile Include="Scene\Menu.cpp" />
+    <ClCompile Include="Scene\FadeTransition.cpp" />
+    <ClCompile Include="GameFonts.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ConvoyGame.h" />
@@ -108,6 +113,11 @@
     <ClInclude Include="Enemy\FlyerEnemy.h" />
     <ClInclude Include="Enemy\WalkerEnemy.h" />
     <ClInclude Include="Scene\MainScene.h" />
+    <ClInclude Include="Scene\TitleScene.h" />
+    <ClInclude Include="Scene\ResultScene.h" />
+    <ClInclude Include="Scene\Menu.h" />
+    <ClInclude Include="Scene\FadeTransition.h" />
+    <ClInclude Include="GameFonts.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EwanEngine\EwanEngine.vcxproj">

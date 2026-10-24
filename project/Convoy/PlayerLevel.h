@@ -17,6 +17,9 @@ public:
 	/// <summary>レベル1・経験値0に戻す</summary>
 	void Reset();
 
+	/// <summary>レベルを決める（経験値は0から）。やり直しでレベルを持ち越すときに使う</summary>
+	void SetLevel(int level);
+
 	/// <summary>経験値を足す。レベルが上がったら true</summary>
 	bool AddExp(int exp);
 

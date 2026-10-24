@@ -108,6 +108,14 @@ namespace EwanEngine {
 		void FreeSrvIndex(uint32_t index);
 
 		/// <summary>
+		/// このフレームのGPUの処理が終わるまで resource を持っておきます（終わったら手放します）。
+		/// </summary>
+		/// <remarks>
+		/// 転送用の中間バッファのように、命令を積んだ後はもう要らないが、GPUが読み終わるまでは消せないものに使います。
+		/// </remarks>
+		void ReleaseAfterGpu(Microsoft::WRL::ComPtr<ID3D12Resource> resource);
+
+		/// <summary>
 		/// 今使われているSRV枠の数（予約枠を除く）。返却待ちのものは使用中に数えません。
 		/// </summary>
 		/// <remarks>**片付け漏れの確認用です。** ゲームを作り直しても、この数が元に戻れば漏れていません。</remarks>
@@ -310,6 +318,9 @@ namespace EwanEngine {
 
 		/// <summary>pendingSrvIndices_ を freeSrvIndices_ へ移します（PostDraw のフェンス待ちの後に呼ぶ）。</summary>
 		void RecycleSrvIndices();
+
+		/// <summary>ReleaseAfterGpu で預かったもの。フェンス待ちの後に手放す</summary>
+		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> pendingReleases_;
 
 		// オフスクリーン・レンダリングターゲット資源
 		Microsoft::WRL::ComPtr<ID3D12Resource> offscreenResource_;

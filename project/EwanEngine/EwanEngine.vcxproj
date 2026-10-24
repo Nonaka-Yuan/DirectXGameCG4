@@ -69,8 +69,10 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="2D\Particle2D.cpp" />
+    <ClCompile Include="2D\Font.cpp" />
     <ClCompile Include="2D\ShapeDrawer.cpp" />
     <ClCompile Include="2D\Sprite.cpp" />
+    <ClCompile Include="2D\Text.cpp" />
     <ClCompile Include="3D\AxisIndicator.cpp" />
     <ClCompile Include="3D\Camera.cpp" />
     <ClCompile Include="3D\DirectionalLight.cpp" />
@@ -144,8 +146,10 @@
   <ItemGroup>
     <ClInclude Include="2D\GPUParticle.h" />
     <ClInclude Include="2D\Particle2D.h" />
+    <ClInclude Include="2D\Font.h" />
     <ClInclude Include="2D\ShapeDrawer.h" />
     <ClInclude Include="2D\Sprite.h" />
+    <ClInclude Include="2D\Text.h" />
     <ClInclude Include="3D\AxisIndicator.h" />
     <ClInclude Include="3D\Camera.h" />
     <ClInclude Include="3D\DirectionalLight.h" />

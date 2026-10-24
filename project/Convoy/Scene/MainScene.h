@@ -4,6 +4,7 @@
 #include <string>
 #include "../Enemy/EnemyManager.h"
 #include "../FollowCamera.h"
+#include "../GameFonts.h"
 #include "../HudNumber.h"
 #include "../Player.h"
 #include "../PlayerLevel.h"
@@ -15,10 +16,21 @@
 /// </summary>
 /// <remarks>
 /// ステージに次のステージ（next）があれば、右端に着いたところで暗転して移る（ボス部屋への移動）。
-/// やられたら今いるステージの開始位置から。ボスを倒したら少し待って最初のステージへ戻る（クリア画面ができるまでの仮）。
+/// やられたら少し止まってからゲームオーバー、ボスを倒したら少し待ってからクリアの結果（ResultScene）を上に重ねる。
 /// </remarks>
 class MainScene : public EwanEngine::IScene {
 public:
+	/// <summary>どこから始めるか（ゲームオーバーからのリトライで、やられたステージ・レベル・時間を持ち越す）</summary>
+	struct Start {
+		/// <summary>始めるステージ。空なら最初のステージ</summary>
+		std::string stagePath;
+		int level = 1;
+		/// <summary>ここまでにかかった時間（フレーム）。クリアの時間はこれに足していく</summary>
+		int playFrames = 0;
+	};
+
+	explicit MainScene(GameFonts& fonts, const Start& start = {}) : fonts_(fonts), start_(start) {}
+
 	void Initialize() override;
 	void Finalize() override;
 	void Update() override;
@@ -49,9 +61,16 @@ private:
 		kFadeOut,
 		/// <summary>明るくしていく</summary>
 		kFadeIn,
-		/// <summary>ボスを倒した。少し待ってから最初のステージへ</summary>
+		/// <summary>ボスを倒した。少し待ってからクリアの結果を出す（そのあいだも動ける）</summary>
 		kCleared,
+		/// <summary>やられた。少し止まってからゲームオーバーの結果を出す</summary>
+		kDefeated,
+		/// <summary>結果を上に重ねた。もう何もしない（結果の画面が次のシーンへ切り替える）</summary>
+		kResult,
 	};
+
+	/// <summary>結果の画面を上に重ねる</summary>
+	void ShowResult(bool isClear);
 
 	/// <summary>プレイヤーを開始位置に戻し、敵を置き場所から出し直す。snapCamera が false ならカメラは補間で戻る</summary>
 	void RestartStage(bool snapCamera);
@@ -74,6 +93,9 @@ private:
 	/// <summary>暗転の幕の濃さ（0〜1）</summary>
 	float GetFadeAlpha() const;
 
+	GameFonts& fonts_;
+	Start start_;
+
 	Stage stage_;
 	Player player_;
 	EnemyManager enemies_;
@@ -90,8 +112,12 @@ private:
 	std::string pendingStage_;
 	/// <summary>暗くする・明るくする長さ（フレーム）</summary>
 	int fadeFrames_ = 30;
-	/// <summary>ボスを倒してから最初のステージへ戻るまで</summary>
+	/// <summary>ボスを倒してからクリアの結果を出すまで</summary>
 	int clearWaitFrames_ = 180;
+	/// <summary>やられてからゲームオーバーの結果を出すまで</summary>
+	int defeatWaitFrames_ = 60;
+	/// <summary>始めてからの時間（フレーム）。リトライでは持ち越す</summary>
+	int playFrames_ = 0;
 
 	/// <summary>レベルの数字（ThrustLimit の数字の絵）</summary>
 	HudNumber levelNumber_;

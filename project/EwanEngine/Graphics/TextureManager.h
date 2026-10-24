@@ -59,6 +59,23 @@ namespace EwanEngine {
 		uint32_t LoadFromMemory(const std::string& key, const void* data, size_t byteSize);
 
 		/// <summary>
+		/// RGBA（1ピクセル4バイト、R8G8B8A8_UNORM）のピクセル列からテクスチャを作ります。ミップマップは作りません。
+		/// </summary>
+		/// <param name="key">キャッシュ用の一意な識別名。読み込み済みならそのハンドルを返します（中身は書き換えません）</param>
+		/// <remarks>
+		/// 文字の置き場（`Font`）のように、プログラムで描いた絵に使います。後から `UpdatePixels` で中身を差し替えられます。
+		/// </remarks>
+		uint32_t CreateFromPixels(const std::string& key, const void* rgba, uint32_t width, uint32_t height);
+
+		/// <summary>
+		/// `CreateFromPixels` で作ったテクスチャの中身を、同じ大きさのピクセル列で丸ごと差し替えます。
+		/// </summary>
+		/// <remarks>
+		/// 転送の命令を今のコマンドリストに積むので、**このテクスチャを使う描画より前に呼んでください。**
+		/// </remarks>
+		void UpdatePixels(uint32_t textureHandle, const void* rgba);
+
+		/// <summary>
 		/// コマンドリストへの設定に必要な、SRVのGPU記述子ハンドルを取得します。
 		/// </summary>
 		/// <param name="textureHandle">Load関数から取得したテクスチャハンドル</param>
@@ -109,6 +126,9 @@ namespace EwanEngine {
 		/// <param name="byteSize">バイト列のサイズ</param>
 		/// <returns>読み込まれた、またはミップマップ生成済みのイメージデータ</returns>
 		DirectX::ScratchImage LoadTextureMemory(const void* data, size_t byteSize);
+
+		/// <summary>RGBA のピクセル列を1枚の絵にします</summary>
+		static DirectX::ScratchImage MakeImageFromPixels(const void* rgba, uint32_t width, uint32_t height);
 
 		/// <summary>
 		/// 読み込み済みのイメージからGPUリソースとSRVを作成し、管理用コンテナに登録します。

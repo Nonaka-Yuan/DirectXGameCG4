@@ -12,6 +12,8 @@
 #include "EwanEngine\3D\PrimitiveDrawer.h"
 #include "EwanEngine\3D\Primitive.h"
 #include "EwanEngine\2D\Sprite.h"
+#include "EwanEngine\2D\Font.h"
+#include "EwanEngine\2D\Text.h"
 #include "EwanEngine\2D\ShapeDrawer.h"
 #include "EwanEngine\2D\Particle2D.h"
 #include "EwanEngine\2D\GPUParticle.h"

@@ -60,6 +60,12 @@
     <ClCompile Include="2D\Sprite.cpp">
       <Filter>2D</Filter>
     </ClCompile>
+    <ClCompile Include="2D\Font.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
+    <ClCompile Include="2D\Text.cpp">
+      <Filter>2D</Filter>
+    </ClCompile>
     <ClCompile Include="3D\AxisIndicator.cpp">
       <Filter>3D</Filter>
     </ClCompile>
@@ -205,6 +211,12 @@
       <Filter>2D</Filter>
     </ClInclude>
     <ClInclude Include="2D\Sprite.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="2D\Font.h">
+      <Filter>2D</Filter>
+    </ClInclude>
+    <ClInclude Include="2D\Text.h">
       <Filter>2D</Filter>
     </ClInclude>
     <ClInclude Include="3D\AxisIndicator.h">

@@ -454,6 +454,11 @@ namespace EwanEngine {
 
 		// 6. GPUが止まった今なら、このフレームで破棄されたSRV枠を安全に再利用枠へ戻せる
 		RecycleSrvIndices();
+		pendingReleases_.clear();
+	}
+
+	void DirectXCommon::ReleaseAfterGpu(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
+		pendingReleases_.push_back(std::move(resource));
 	}
 
 	// 現在積まれている命令を即時終了・実行し、GPUの完了までCPUスレッドを同期的フリーズさせる関数
@@ -475,6 +480,7 @@ namespace EwanEngine {
 		assert(SUCCEEDED(hr));
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
 		assert(SUCCEEDED(hr));
+		pendingReleases_.clear();
 	}
 
 	// 動的なウィンドウサイズ変更（解像度リサイズ）への対応処理

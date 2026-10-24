@@ -26,6 +26,21 @@
     <ClCompile Include="Scene\MainScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\TitleScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ResultScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\Menu.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\FadeTransition.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="GameFonts.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
     <ClCompile Include="Player.cpp">
       <Filter>Character</Filter>
     </ClCompile>
@@ -76,6 +91,21 @@
     <ClInclude Include="ConvoyGame.h" />
     <ClInclude Include="Scene\MainScene.h">
       <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\TitleScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ResultScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\Menu.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\FadeTransition.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="GameFonts.h">
+      <Filter>Hud</Filter>
     </ClInclude>
     <ClInclude Include="Player.h">
       <Filter>Character</Filter>

@@ -2,6 +2,7 @@
 #include "Base/AssetPath.h"
 #include "externals/DirectXTex/d3dx12.h"
 #include <cassert>
+#include <cstring>
 
 #pragma comment(lib, "DirectXTex.lib")
 
@@ -85,6 +86,47 @@ namespace EwanEngine {
 		// 2. 新しいテクスチャの読み込み・リソース作成・転送
 		DirectX::ScratchImage mipImages = LoadTextureMemory(data, byteSize);
 		return RegisterTexture(key, mipImages);
+	}
+
+	uint32_t TextureManager::CreateFromPixels(const std::string& key, const void* rgba, uint32_t width, uint32_t height) {
+		auto it = textureHandleMap_.find(key);
+		if (it != textureHandleMap_.end()) {
+			return it->second;
+		}
+		return RegisterTexture(key, MakeImageFromPixels(rgba, width, height));
+	}
+
+	void TextureManager::UpdatePixels(uint32_t textureHandle, const void* rgba) {
+		assert(textureHandle < textures_.size());
+		TextureData& data = textures_[textureHandle];
+		DirectX::ScratchImage image = MakeImageFromPixels(rgba, data.width, data.height);
+
+		// 読む状態から書き込み先へ戻して転送する（転送の最後で読む状態へ戻る）
+		D3D12_RESOURCE_BARRIER barrier{};
+		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		barrier.Transition.pResource = data.resource.Get();
+		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_GENERIC_READ;
+		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		dxCommon_->GetCommandList()->ResourceBarrier(1, &barrier);
+
+		// 前の転送の中間バッファは、GPU が読み終わってから手放す（同じフレームで2回書き換えても壊れないように）
+		dxCommon_->ReleaseAfterGpu(data.intermediateResource);
+		data.intermediateResource = UploadTextureData(data.resource, image);
+	}
+
+	DirectX::ScratchImage TextureManager::MakeImageFromPixels(const void* rgba, uint32_t width, uint32_t height) {
+		DirectX::ScratchImage image{};
+		HRESULT hr = image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, 1);
+		assert(SUCCEEDED(hr));
+		(void)hr;
+		const DirectX::Image* dst = image.GetImage(0, 0, 0);
+		const uint8_t* src = static_cast<const uint8_t*>(rgba);
+		const size_t rowBytes = static_cast<size_t>(width) * 4;
+		for (uint32_t y = 0; y < height; ++y) {
+			std::memcpy(dst->pixels + y * dst->rowPitch, src + y * rowBytes, rowBytes);
+		}
+		return image;
 	}
 
 	uint32_t TextureManager::RegisterTexture(const std::string& key, const DirectX::ScratchImage& mipImages) {

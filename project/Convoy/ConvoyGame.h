@@ -1,5 +1,6 @@
 #pragma once
 #include "EwanEngine.h"
+#include "GameFonts.h"
 
 /// <summary>
 /// Convoy 本体。エンジン（`EwanEngine::Run`）に差し込まれて回ります。
@@ -24,5 +25,7 @@ public:
 	bool WantsQuit() const override { return scenes_.WantsQuit(); }
 
 private:
+	/// <summary>文字のフォント。どのシーンでも使うのでゲームが持つ（シーンより先に作り、後に消す）</summary>
+	GameFonts fonts_;
 	EwanEngine::SceneManager scenes_;
 };

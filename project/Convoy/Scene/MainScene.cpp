@@ -1,4 +1,5 @@
 #include "MainScene.h"
+#include "ResultScene.h"
 #include <algorithm>
 
 #ifdef _DEBUG
@@ -70,7 +71,12 @@ void MainScene::Initialize() {
 #ifdef _DEBUG
 	editor_.SetEnemyTypes(enemies_.GetTypeNames());
 #endif
-	ChangeStage(kStagePath);
+	ChangeStage(start_.stagePath.empty() ? kStagePath : start_.stagePath);
+	// リトライではレベルを持ち越す（ChangeStage が最初のステージで1に戻した後に入れる）
+	if (start_.level > 1) {
+		level_.SetLevel(start_.level);
+	}
+	playFrames_ = start_.playFrames;
 	phase_ = Phase::kPlaying;
 }
 
@@ -153,30 +159,51 @@ void MainScene::Update() {
 		break;
 
 	case Phase::kCleared:
-		// 倒したあとも少しのあいだは動ける。待ち終わったら最初のステージへ（クリア画面ができるまでの仮）
+		// 倒したあとも少しのあいだは動ける。待ち終わったらクリアの結果
 		UpdatePlaying();
 		if (phase_ == Phase::kCleared && ++phaseTimer_ >= clearWaitFrames_) {
-			BeginStageTransition(kStagePath);
+			ShowResult(true);
 		}
+		break;
+
+	case Phase::kDefeated:
+		// やられた瞬間で止めて見せてから、ゲームオーバーの結果
+		if (++phaseTimer_ >= defeatWaitFrames_) {
+			ShowResult(false);
+		}
+		break;
+
+	case Phase::kResult:
 		break;
 	}
 }
 
+void MainScene::ShowResult(bool isClear) {
+	ResultScene::Info info;
+	info.kind = isClear ? ResultScene::Kind::kClear : ResultScene::Kind::kGameOver;
+	info.level = level_.GetLevel();
+	info.playFrames = playFrames_;
+	info.retryStage = currentStagePath_;
+	// やられたらレベル1に戻す設定（level.json の resetOnDeath）なら、リトライも1から
+	info.retryLevel = level_.ResetsOnDeath() ? 1 : level_.GetLevel();
+	Scenes().Push(std::make_unique<ResultScene>(fonts_, info));
+	phase_ = Phase::kResult;
+	phaseTimer_ = 0;
+}
+
 void MainScene::UpdatePlaying() {
+	++playFrames_;
 	player_.Update(stage_);
 	enemies_.Update(stage_, player_, level_, camera_);
 	level_.Update();
 
-	// やられたら今のステージの開始位置から。ミスの演出・残機ができたら置き換える
+	// やられたら少し止まってからゲームオーバー。ボスを倒したあとなら（落ちたなど）そのままクリア
 	if (player_.IsDefeated()) {
 		if (phase_ == Phase::kCleared) {
-			// ボスを倒したあとなら、やり直さずに（ボスを出し直さずに）最初のステージへ
-			BeginStageTransition(kStagePath);
+			ShowResult(true);
 		} else {
-			if (level_.ResetsOnDeath()) {
-				level_.Reset();
-			}
-			RestartStage(true);
+			phase_ = Phase::kDefeated;
+			phaseTimer_ = 0;
 		}
 		return;
 	}

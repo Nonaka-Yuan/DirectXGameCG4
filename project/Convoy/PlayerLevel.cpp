@@ -70,6 +70,11 @@ void PlayerLevel::Reset() {
 	levelUpTimer_ = 0;
 }
 
+void PlayerLevel::SetLevel(int level) {
+	Reset();
+	level_ = std::clamp(level, 1, maxLevel_);
+}
+
 bool PlayerLevel::AddExp(int exp) {
 	if (IsMaxLevel() || exp <= 0) {
 		return false;
