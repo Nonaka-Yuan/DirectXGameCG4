@@ -273,6 +273,8 @@ void MainScene::Draw() {
 	stage_.Draw(camera_);
 	enemies_.Draw(camera_);
 	player_.Draw(camera_);
+	// 敵の弾は加算合成の光なので、不透明なものを全部描いたあと
+	enemies_.DrawEffects(camera_);
 
 	// HUD。積み荷はこのフレームの分だけにする（描画1回につき1回積む）
 	ShapeDrawer* shapes = ShapeDrawer::GetInstance();

@@ -35,6 +35,12 @@
     <ClCompile Include="PlayerLevel.cpp">
       <Filter>Character</Filter>
     </ClCompile>
+    <ClCompile Include="RushEffect.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="EnergyOrb.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
     <ClCompile Include="HudNumber.cpp">
       <Filter>Hud</Filter>
     </ClCompile>
@@ -78,6 +84,12 @@
       <Filter>Character</Filter>
     </ClInclude>
     <ClInclude Include="PlayerLevel.h">
+      <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="RushEffect.h">
+      <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="EnergyOrb.h">
       <Filter>Character</Filter>
     </ClInclude>
     <ClInclude Include="HudNumber.h">

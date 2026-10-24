@@ -28,10 +28,15 @@ void EnemyManager::Initialize() {
 	table_.Load(kTablePath);
 
 	enemyModel_ = Model::CreateSphere();
-	bulletModel_ = Model::CreateSphere();
-	bulletModel_->SetColor({ 1.0f, 0.35f, 0.2f, 1.0f });
+	// 敵の弾はオレンジ〜赤のエネルギー弾（プレイヤーの青と見分けられるように）
+	bulletVisual_.Initialize({
+		{ 1.0f, 0.95f, 0.8f, 1.0f },
+		{ 1.0f, 0.45f, 0.1f, 0.9f },
+		{ 1.0f, 0.15f, 0.05f, 0.4f },
+		{ 1.0f, 0.4f, 0.1f, 0.5f },
+	});
 	for (Bullet& bullet : bullets_) {
-		bullet.transform.Initialize();
+		bullet.orb.Initialize();
 		bullet.lifeTimer = 0;
 	}
 }
@@ -128,6 +133,7 @@ void EnemyManager::FireShots() {
 			bullet.velocity = shot.velocity;
 			bullet.damage = shot.damage;
 			bullet.lifeTimer = bulletLifeFrames_;
+			bullet.orb.Reset({ shot.position.x, shot.position.y, 0.0f });
 			break;
 		}
 		// 枠が全部埋まっていたら、その弾は出さない
@@ -147,10 +153,7 @@ void EnemyManager::UpdateBullets(const Stage& stage) {
 			bullet.lifeTimer = 0;
 			continue;
 		}
-		bullet.transform.scale_ = { bulletRadius_, bulletRadius_, bulletRadius_ };
-		bullet.transform.translation_ = { bullet.position.x, bullet.position.y, 0.0f };
-		bullet.transform.UpdateMatrix();
-		bullet.transform.TransferMatrix();
+		bullet.orb.Update({ bullet.position.x, bullet.position.y, 0.0f }, bulletRadius_, bulletVisual_.look);
 	}
 }
 
@@ -256,9 +259,14 @@ void EnemyManager::Draw(const Camera& camera) {
 		enemy->Draw(*enemyModel_, camera);
 		enemy->DrawExtra(*enemyModel_, camera);
 	}
+	Model::PostDraw();
+}
+
+void EnemyManager::DrawEffects(const Camera& camera) {
+	Model::PreDraw();
 	for (Bullet& bullet : bullets_) {
 		if (bullet.IsActive()) {
-			bulletModel_->Draw(bullet.transform, camera);
+			bullet.orb.Draw(bulletVisual_.look, camera);
 		}
 	}
 	Model::PostDraw();
@@ -296,6 +304,7 @@ void EnemyManager::DrawImGui() {
 	ImGui::DragFloat("Despawn margin", &despawnMargin_, 0.1f, 0.0f, 50.0f);
 	ImGui::DragFloat("Bullet radius", &bulletRadius_, 0.01f, 0.05f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 600);
+	bulletVisual_.DrawImGui("Bullet look");
 	if (ImGui::Button("Reload enemies.json")) {
 		// 出ている敵は古い表の中を指しているので、表を読み直す前に全部片付け、置き場所から出し直す
 		RetireAll();

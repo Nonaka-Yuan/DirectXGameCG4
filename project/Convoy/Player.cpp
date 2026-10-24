@@ -49,27 +49,16 @@ void Player::Initialize() {
 	model_ = Model::CreateFromGLTF(kModelName);
 	hitboxTransform_.Initialize();
 	hitboxModel_ = Model::CreateSphere();
+	rushEffect_.Initialize();
 	Respawn({ 0.0f, 0.0f });
 
-	// 弾の見た目。芯は光源の影響を受けない明るい球、光は加算合成で重ねる
-	bulletCoreModel_ = Model::CreateSphere();
-	bulletCoreModel_->SetLightingMode(Model::LightingMode::kNone);
-	bulletGlowModel_ = Model::CreateSphere();
-	bulletGlowModel_->SetLightingMode(Model::LightingMode::kNone);
-	bulletGlowModel_->SetBlendMode(BlendMode::kAdd);
-	bulletCoreColor_.Initialize();
-	bulletGlowColor_.Initialize();
-	bulletHaloColor_.Initialize();
-	for (ObjectColor& color : bulletTrailColors_) {
-		color.Initialize();
-	}
-	bulletLook_.coreModel = bulletCoreModel_.get();
-	bulletLook_.glowModel = bulletGlowModel_.get();
-	bulletLook_.coreColor = &bulletCoreColor_;
-	bulletLook_.glowColor = &bulletGlowColor_;
-	bulletLook_.haloColor = &bulletHaloColor_;
-	bulletLook_.trailColors = bulletTrailColors_.data();
-	ApplyBulletColors();
+	// 弾の見た目。青いエネルギー弾（敵の弾はオレンジ）
+	bulletVisual_.Initialize({
+		{ 0.85f, 0.97f, 1.0f, 1.0f },
+		{ 0.2f, 0.6f, 1.0f, 0.9f },
+		{ 0.1f, 0.35f, 1.0f, 0.35f },
+		{ 0.2f, 0.55f, 1.0f, 0.5f },
+	});
 	for (PlayerBullet& bullet : bullets_) {
 		bullet.Initialize();
 	}
@@ -212,19 +201,6 @@ bool Player::IsShootTriggered() const {
 	return false;
 }
 
-void Player::ApplyBulletColors() {
-	bulletCoreColor_.SetColor(bulletCoreColorValue_);
-	bulletGlowColor_.SetColor(bulletGlowColorValue_);
-	bulletHaloColor_.SetColor(bulletHaloColorValue_);
-	// 残像は後ろほど薄く
-	for (int i = 0; i < PlayerBullet::kTrailCount; ++i) {
-		const float fade = 1.0f - static_cast<float>(i) / static_cast<float>(PlayerBullet::kTrailCount);
-		Vector4 color = bulletTrailColorValue_;
-		color.w *= fade;
-		bulletTrailColors_[i].SetColor(color);
-	}
-}
-
 Vector3 Player::GetMuzzlePosition() const {
 	// 砲身のボーンの位置（直前に計算した姿勢）。モデル空間の行列にモデルの置き場所を掛けてワールドへ
 	Matrix4x4 joint;
@@ -261,6 +237,7 @@ void Player::StartRush() {
 	rushCooldownTimer_ = rushFrames_ + rushCooldownFrames_;
 	velocityX_ = facing_ * rushSpeed_;
 	isInvincible_ = true;
+	rushEffect_.Start(GetCenter(), facing_);
 }
 
 void Player::TryTransform(const Stage& stage) {
@@ -337,6 +314,8 @@ void Player::UpdateAnimation(const Camera& camera) {
 	SelectAnimation();
 	UpdateTransform();
 	model_->Update(transform_, camera);
+	// 突進の演出は、このフレームのモデルの置き場所を覚えて残像にする
+	rushEffect_.Update(IsRushing(), GetCenter(), GetHalfSize(), facing_, transform_);
 }
 
 void Player::UpdateTransform() {
@@ -450,7 +429,7 @@ void Player::Update(const Stage& stage) {
 		Shoot();
 	}
 	for (PlayerBullet& bullet : bullets_) {
-		bullet.Update(bulletLook_);
+		bullet.Update(bulletVisual_.look);
 		// ブロックに当たったら消える
 		if (bullet.IsActive() && stage.IsSolidAt(bullet.GetPosition())) {
 			bullet.Deactivate();
@@ -472,8 +451,10 @@ void Player::Draw(const Camera& camera) {
 		}
 	}
 	for (PlayerBullet& bullet : bullets_) {
-		bullet.Draw(bulletLook_, camera);
+		bullet.Draw(bulletVisual_.look, camera);
 	}
+	// 加算合成の演出は、不透明なものを描いたあと
+	rushEffect_.Draw(*model_, camera);
 	Model::PostDraw();
 }
 
@@ -483,6 +464,7 @@ void Player::DrawImGui() {
 	ImGui::Begin("Player");
 	ImGui::Text("x = %.2f  vx = %.3f", position_.x, velocityX_);
 	ImGui::Text("mode = %s", mode_ == kHumanoid ? "Humanoid" : "Vehicle");
+	rushEffect_.DrawImGui();
 	if (ImGui::CollapsingHeader("Model")) {
 		ImGui::Checkbox("Show hitbox (instead of model)", &showHitbox_);
 		ImGui::DragFloat("Model scale", &modelScale_, 0.005f, 0.1f, 5.0f);
@@ -510,23 +492,7 @@ void Player::DrawImGui() {
 	ImGui::DragFloat("Bullet speed", &bulletSpeed_, 0.01f, 0.0f, 2.0f);
 	ImGui::DragInt("Bullet life", &bulletLifeFrames_, 1, 1, 300);
 	ImGui::DragFloat("Bullet radius", &bulletScale_, 0.01f, 0.05f, 2.0f);
-	if (ImGui::CollapsingHeader("Bullet look")) {
-		bool changed = false;
-		changed |= ImGui::ColorEdit4("Core color", &bulletCoreColorValue_.x);
-		changed |= ImGui::ColorEdit4("Glow color", &bulletGlowColorValue_.x);
-		changed |= ImGui::ColorEdit4("Halo color", &bulletHaloColorValue_.x);
-		changed |= ImGui::ColorEdit4("Trail color", &bulletTrailColorValue_.x);
-		if (changed) {
-			ApplyBulletColors();
-		}
-		ImGui::DragFloat("Core scale", &bulletLook_.coreScale, 0.01f, 0.0f, 3.0f);
-		ImGui::DragFloat("Glow scale", &bulletLook_.glowScale, 0.01f, 0.0f, 3.0f);
-		ImGui::DragFloat("Halo scale", &bulletLook_.haloScale, 0.01f, 0.0f, 5.0f);
-		ImGui::DragFloat("Pulse amount", &bulletLook_.pulseAmount, 0.005f, 0.0f, 1.0f);
-		ImGui::DragFloat("Pulse speed", &bulletLook_.pulseSpeed, 0.01f, 0.0f, 3.0f);
-		ImGui::DragFloat("Trail scale", &bulletLook_.trailScale, 0.01f, 0.0f, 3.0f);
-		ImGui::DragInt("Pop frames", &bulletLook_.popFrames, 1, 0, 30);
-	}
+	bulletVisual_.DrawImGui("Bullet look");
 	ImGui::Checkbox("Muzzle at arm tip", &useArmMuzzle_);
 	ImGui::DragFloat("Muzzle tip forward", &muzzleTipForward_, 0.005f, -1.0f, 2.0f);
 	{

@@ -1,5 +1,6 @@
 #pragma once
 #include "Enemy.h"
+#include "EnergyOrb.h"
 #include "EnemyData.h"
 #include "EwanEngine.h"
 #include <array>
@@ -28,7 +29,11 @@ public:
 	/// <summary>level はダメージ（弾・突進）を決め、倒した敵の経験値を受け取る</summary>
 	void Update(const Stage& stage, Player& player, PlayerLevel& level, const EwanEngine::Camera& camera);
 
+	/// <summary>敵の体を描く（不透明）</summary>
 	void Draw(const EwanEngine::Camera& camera);
+
+	/// <summary>敵の弾を描く（加算合成の光なので、プレイヤーなど不透明なものを全部描いたあとに呼ぶ）</summary>
+	void DrawEffects(const EwanEngine::Camera& camera);
 
 	void DrawImGui();
 
@@ -50,7 +55,8 @@ private:
 	};
 
 	struct Bullet {
-		EwanEngine::WorldTransform transform;
+		/// <summary>見た目（オレンジのエネルギー弾）</summary>
+		EnergyOrb orb;
 		MyMath::Vector2 position = { 0.0f, 0.0f };
 		MyMath::Vector2 velocity = { 0.0f, 0.0f };
 		int lifeTimer = 0;
@@ -102,7 +108,8 @@ private:
 	std::array<Bullet, kMaxBullets> bullets_;
 
 	std::unique_ptr<EwanEngine::Model> enemyModel_;
-	std::unique_ptr<EwanEngine::Model> bulletModel_;
+	/// <summary>敵の弾の見た目（ボス・flyer 共通のオレンジのエネルギー弾）</summary>
+	EnergyOrb::Shared bulletVisual_;
 
 	/// <summary>置き場所が画面の端からこれだけ外にあるうちに出す（画面の外から歩いて入ってくるように）</summary>
 	float spawnMargin_ = 2.0f;

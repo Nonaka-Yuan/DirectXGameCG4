@@ -1,6 +1,7 @@
 #pragma once
 #include "EwanEngine.h"
 #include "PlayerBullet.h"
+#include "RushEffect.h"
 #include <array>
 #include <memory>
 
@@ -140,6 +141,9 @@ private:
 	/// <summary>変形のクリップを流している最中か（終わるまで他のクリップに替えない）</summary>
 	bool isTransformAnimPlaying_ = false;
 
+	/// <summary>突進の演出（残像・前の光の盾・流れる線・出だしの光）</summary>
+	RushEffect rushEffect_;
+
 	/// <summary>当たりの四角を楕円で見せる（調整用。モデルの代わりに描く）</summary>
 	bool showHitbox_ = false;
 	EwanEngine::WorldTransform hitboxTransform_;
@@ -183,21 +187,8 @@ private:
 	/// <summary>乗り物形態の最高速度の倍率（人型に対して）</summary>
 	float vehicleSpeedScale_ = 1.5f;
 
-	/// <summary>弾の見た目（エネルギー弾）。全弾で共有する。芯はライティング無し、光は加算合成</summary>
-	std::unique_ptr<EwanEngine::Model> bulletCoreModel_;
-	std::unique_ptr<EwanEngine::Model> bulletGlowModel_;
-	EwanEngine::ObjectColor bulletCoreColor_;
-	EwanEngine::ObjectColor bulletGlowColor_;
-	EwanEngine::ObjectColor bulletHaloColor_;
-	std::array<EwanEngine::ObjectColor, PlayerBullet::kTrailCount> bulletTrailColors_;
-	PlayerBulletLook bulletLook_;
-	/// <summary>弾の色。芯・内側の光・外側のにじみ・残像（先頭。後ろほど薄くなる）。光はアルファで濃さが決まる</summary>
-	MyMath::Vector4 bulletCoreColorValue_ = { 0.85f, 0.97f, 1.0f, 1.0f };
-	MyMath::Vector4 bulletGlowColorValue_ = { 0.2f, 0.6f, 1.0f, 0.9f };
-	MyMath::Vector4 bulletHaloColorValue_ = { 0.1f, 0.35f, 1.0f, 0.35f };
-	MyMath::Vector4 bulletTrailColorValue_ = { 0.2f, 0.55f, 1.0f, 0.5f };
-	/// <summary>色の値を ObjectColor に送る（ImGui で変えたときも）</summary>
-	void ApplyBulletColors();
+	/// <summary>弾の見た目（青いエネルギー弾）。全弾で共有する</summary>
+	EnergyOrb::Shared bulletVisual_;
 	std::array<PlayerBullet, kMaxBullets> bullets_;
 	/// <summary>弾の速さ（1フレームあたり）。ロックマンのバスターのように、人より十分速い</summary>
 	float bulletSpeed_ = 0.5f;

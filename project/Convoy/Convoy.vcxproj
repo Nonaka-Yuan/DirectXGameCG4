@@ -75,6 +75,8 @@
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="PlayerBullet.cpp" />
     <ClCompile Include="PlayerLevel.cpp" />
+    <ClCompile Include="RushEffect.cpp" />
+    <ClCompile Include="EnergyOrb.cpp" />
     <ClCompile Include="HudNumber.cpp" />
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="StageEditor.cpp" />
@@ -92,6 +94,8 @@
     <ClInclude Include="Player.h" />
     <ClInclude Include="PlayerBullet.h" />
     <ClInclude Include="PlayerLevel.h" />
+    <ClInclude Include="RushEffect.h" />
+    <ClInclude Include="EnergyOrb.h" />
     <ClInclude Include="HudNumber.h" />
     <ClInclude Include="Stage.h" />
     <ClInclude Include="StageEditor.h" />
