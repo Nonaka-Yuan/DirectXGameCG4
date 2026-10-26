@@ -162,6 +162,14 @@ namespace {
 			Read(model, "meleeWeapon", data.model.meleeWeapon);
 			Read(model, "shotWeapon", data.model.shotWeapon);
 			Read(model, "defaultWeapon", data.model.defaultWeapon);
+			Read(model, "aim", data.model.aim);
+			Read(model, "aimDegrees", data.model.aimDegrees);
+			Read(model, "aimPivot", data.model.aimPivot);
+			Read(model, "aimTurnDegrees", data.model.aimTurnDegrees);
+			Read(model, "idleSpeed", data.model.idleSpeed);
+			if (!data.model.aim.empty() && data.model.aim != "player" && data.model.aim != "fixed") {
+				Warn("'" + type + "': model.aim must be \"player\" or \"fixed\" (got '" + data.model.aim + "')");
+			}
 			if (model.contains("clips") && model["clips"].is_object()) {
 				for (auto it = model["clips"].begin(); it != model["clips"].end(); ++it) {
 					data.model.clips[it.key()] = it.value().get<std::string>();
@@ -169,7 +177,7 @@ namespace {
 			}
 			static const std::set<std::string> kKnownModelKeys = {
 				"name", "scale", "yawRightDegrees", "footOffset", "clips", "muzzleJoint", "muzzleForward",
-				"meleeWeapon", "shotWeapon", "defaultWeapon",
+				"meleeWeapon", "shotWeapon", "defaultWeapon", "aim", "aimDegrees", "aimPivot", "aimTurnDegrees", "idleSpeed",
 			};
 			for (auto it = model.begin(); it != model.end(); ++it) {
 				if (!it.key().starts_with("_") && !kKnownModelKeys.contains(it.key())) {

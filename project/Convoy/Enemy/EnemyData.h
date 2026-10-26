@@ -38,6 +38,21 @@ struct EnemyModelData {
 	std::string shotWeapon;
 	std::string defaultWeapon;
 
+	/// <summary>
+	/// モデルの前（+Z。Blender の -Y）をどこへ向けるか。空なら左右の向き（yawRightDegrees）で回す。
+	/// "player" ならプレイヤーの方へ、"fixed" なら aimDegrees の方へ向ける。
+	/// </summary>
+	/// <remarks>向けるときは footOffset を使わず、当たりの中心から前へ aimPivot だけ戻した所にモデルの原点を置く。</remarks>
+	std::string aim;
+	/// <summary>aim が "fixed" のときの向き（度）。0 で右、90 で上、-90 で下</summary>
+	float aimDegrees = -90.0f;
+	/// <summary>モデルの原点から前へ aimPivot（モデルの単位）の所を、当たりの中心に合わせる</summary>
+	float aimPivot = 0.0f;
+	/// <summary>向きを変える速さ（度/フレーム）。0 ならすぐ向く</summary>
+	float aimTurnDegrees = 0.0f;
+	/// <summary>"idle" のクリップの再生速度（出てきたときからずっと流す）</summary>
+	float idleSpeed = 1.0f;
+
 	/// <summary>クリップ名。無ければ空</summary>
 	const std::string& Clip(const std::string& key) const {
 		static const std::string kEmpty;

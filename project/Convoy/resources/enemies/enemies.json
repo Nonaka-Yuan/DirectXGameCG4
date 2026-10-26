@@ -2,20 +2,44 @@
   "_readme": "敵の種類ごとの数値。キーが種類名で、ステージの enemies[].type と合わせる。behavior は walker / flyer。書かなかった項目はコードの既定値。知らないキーは出力ウィンドウに [EnemyTable] と警告が出る。速さ・距離はワールド単位（1マス=2）/フレーム、時間はフレーム（60Hz）",
   "walker": {
     "behavior": "walker",
+    "_model": "見た目は resources/mark09/mark09.glb（Convoy/tools/export_mark09_model.py で Mark.09_actions.blend から書き出す）。脚を開いて下へ向け、コマのように回る。aimPivot は脚の先が足元に来る値（脚の長さ 4.59 - halfHeight / scale）",
+    "model": {
+      "name": "mark09",
+      "scale": 0.4,
+      "aim": "fixed",
+      "aimDegrees": -90.0,
+      "aimPivot": 2.34,
+      "clips": {
+        "idle": "Open"
+      },
+      "idleSpeed": 1.0
+    },
     "hp": 1,
     "halfWidth": 0.9,
     "halfHeight": 0.9,
-    "color": [0.6, 0.35, 0.2, 1.0],
+    "color": [2.0, 0.3, 0.24, 1.0],
     "contactDamage": 1,
     "walkSpeed": 0.06,
     "turnAtEdge": false
   },
   "flyer": {
     "behavior": "flyer",
+    "_model": "見た目は walker と同じ mark09.glb。脚を閉じた槍の形で、脚の先をプレイヤーへ向けながらゆっくり回る。aimPivot は槍の真ん中が当たりの中心に来る値",
+    "model": {
+      "name": "mark09",
+      "scale": 0.42,
+      "aim": "player",
+      "aimPivot": 2.4,
+      "aimTurnDegrees": 6.0,
+      "clips": {
+        "idle": "Closed"
+      },
+      "idleSpeed": 1.0
+    },
     "hp": 2,
     "halfWidth": 1.0,
     "halfHeight": 0.6,
-    "color": [0.55, 0.25, 0.75, 1.0],
+    "color": [2.0, 0.3, 0.24, 1.0],
     "contactDamage": 1,
     "flySpeed": 0.25,
     "hoverHeight": 4.0,

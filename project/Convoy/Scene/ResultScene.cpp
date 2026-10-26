@@ -124,8 +124,8 @@ void ResultScene::Draw() {
 	heading_.SetColor({ accent.x, accent.y, accent.z, headingIn });
 	heading_.Update();
 
-	// 上下の線は真ん中から左右へ伸びる
-	const float lineWidth = (heading_.GetSize().x + 160.0f) * headingIn;
+	// 上下の線は最初から伸びきった長さ（見出しが縮みきったときの幅に合わせる）。濃さだけ見出しと一緒に上げる
+	const float lineWidth = heading_.GetSize().x / heading_.GetScale() + 160.0f;
 	for (Sprite* line : { lineTop_.get(), lineBottom_.get() }) {
 		line->SetSize({ lineWidth, kLineThickness });
 		line->SetColor({ accent.x, accent.y, accent.z, 0.8f * headingIn });

@@ -54,7 +54,7 @@ public:
 	virtual void Update(EnemyContext& context) = 0;
 
 	/// <summary>当たったときの点滅と、続けて当たらないための待ちを進め、見た目（球かモデル）を位置に合わせる</summary>
-	void UpdateCommon(const EwanEngine::Camera& camera);
+	void UpdateCommon(const EnemyContext& context);
 
 	/// <summary>体を描く。data にモデルがあればそのモデル、無ければ sphere（当たりの大きさの球）</summary>
 	void Draw(EwanEngine::Model& sphere, const EwanEngine::Camera& camera);
@@ -120,11 +120,18 @@ private:
 	/// <summary>当たりの位置と大きさに合わせた球を置く・モデルを置く</summary>
 	void UpdateTransforms();
 
+	/// <summary>data.model.aim のときの向きを、狙う方へ回す（first なら回しきる）</summary>
+	void UpdateAim(const EnemyContext* context, bool first);
+
 	EwanEngine::WorldTransform transform_;
 	EwanEngine::ObjectColor color_;
 	std::unique_ptr<EwanEngine::Model> model_;
 	EwanEngine::WorldTransform modelTransform_;
 	float modelFacing_ = 1.0f;
+	/// <summary>data.model.aim のときに、モデルの前が向いている角度（ラジアン。0 で右）</summary>
+	float aimAngle_ = 0.0f;
+	/// <summary>まだ一度も狙っていない（最初は回さずに向ける）</summary>
+	bool isAimFresh_ = true;
 	/// <summary>クリップの入っているファイル（モデルと同じ）</summary>
 	std::string animationDirectory_;
 	std::string animationFile_;

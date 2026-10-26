@@ -226,7 +226,7 @@ void EnemyManager::Update(const Stage& stage, Player& player, PlayerLevel& level
 
 	for (std::unique_ptr<Enemy>& enemy : enemies_) {
 		enemy->Update(context);
-		enemy->UpdateCommon(camera);
+		enemy->UpdateCommon(context);
 	}
 	// 去った・落ちた敵と、画面から大きく離れた敵を片付ける（ボスは離れても消さない）
 	RetireIf([&](const Enemy& enemy) {

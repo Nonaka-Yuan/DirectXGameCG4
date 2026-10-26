@@ -2,6 +2,9 @@
 #include "BossEnemy.h"
 #include "FlyerEnemy.h"
 #include "WalkerEnemy.h"
+#include "../Player.h"
+#include <algorithm>
+#include <cmath>
 #include <numbers>
 
 using namespace EwanEngine;
@@ -37,8 +40,45 @@ void Enemy::Initialize(const EnemyData& data, const Vector2& position) {
 		animationDirectory_ = "resources/" + data.model.name;
 		animationFile_ = data.model.name + ".glb";
 		ShowWeapon(data.model.defaultWeapon);
+		// 待機のクリップがあれば出てきたときから流しておく（ボスなどは自分の Update で別のクリップに切り替える）
+		if (!data.model.Clip("idle").empty()) {
+			PlayClip("idle", true, data.model.idleSpeed);
+		}
 	}
+	isAimFresh_ = true;
+	UpdateAim(nullptr, true);
 	UpdateTransforms();
+}
+
+void Enemy::UpdateAim(const EnemyContext* context, bool first) {
+	const EnemyModelData& spec = data_->model;
+	if (spec.aim.empty()) {
+		return;
+	}
+	float target = spec.aimDegrees * std::numbers::pi_v<float> / 180.0f;
+	if (spec.aim == "player") {
+		if (!context) {
+			return;
+		}
+		const Vector2 playerCenter = context->player.GetCenter();
+		const Vector2 center = GetCenter();
+		const Vector2 to = { playerCenter.x - center.x, playerCenter.y - center.y };
+		if (to.x == 0.0f && to.y == 0.0f) {
+			return;
+		}
+		target = std::atan2(to.y, to.x);
+	}
+	if (first || isAimFresh_ || spec.aimTurnDegrees <= 0.0f) {
+		aimAngle_ = target;
+		isAimFresh_ = false;
+		return;
+	}
+	// 近いほうの回り方で、1フレームに aimTurnDegrees まで
+	constexpr float kPi = std::numbers::pi_v<float>;
+	float diff = std::remainder(target - aimAngle_, 2.0f * kPi);
+	const float step = spec.aimTurnDegrees * kPi / 180.0f;
+	diff = std::clamp(diff, -step, step);
+	aimAngle_ = std::remainder(aimAngle_ + diff, 2.0f * kPi);
 }
 
 void Enemy::UpdateTransforms() {
@@ -54,13 +94,23 @@ void Enemy::UpdateTransforms() {
 		const EnemyModelData& spec = data_->model;
 		const float yaw = spec.yawRightDegrees * std::numbers::pi_v<float> / 180.0f;
 		modelTransform_.scale_ = { spec.scale, spec.scale, spec.scale };
-		modelTransform_.rotation_ = { 0.0f, modelFacing_ > 0.0f ? yaw : -yaw, 0.0f };
-		modelTransform_.translation_ = { position_.x, position_.y + spec.footOffset * spec.scale, 0.0f };
+		if (spec.aim.empty()) {
+			modelTransform_.rotation_ = { 0.0f, modelFacing_ > 0.0f ? yaw : -yaw, 0.0f };
+			modelTransform_.translation_ = { position_.x, position_.y + spec.footOffset * spec.scale, 0.0f };
+		} else {
+			// 前（+Z）を Y まわりに 90 度で右（+X）へ向けてから、Z まわりに狙う角度だけ回す
+			modelTransform_.rotation_ = { 0.0f, std::numbers::pi_v<float> * 0.5f, aimAngle_ };
+			const Vector2 forward = { std::cos(aimAngle_), std::sin(aimAngle_) };
+			const float pivot = spec.aimPivot * spec.scale;
+			modelTransform_.translation_ = { center.x - forward.x * pivot, center.y - forward.y * pivot, 0.0f };
+		}
 		modelTransform_.UpdateMatrix();
 	}
 }
 
-void Enemy::UpdateCommon(const Camera& camera) {
+void Enemy::UpdateCommon(const EnemyContext& context) {
+	const Camera& camera = context.camera;
+	UpdateAim(&context, false);
 	if (hitCooldown_ > 0) {
 		--hitCooldown_;
 	}

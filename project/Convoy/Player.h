@@ -197,7 +197,7 @@ private:
 	/// <summary>
 	/// 弾の大きさ（当たりの半径）。腕の先（足元から約 2.4）から撃っても、背の低い敵（walker は 1.8）に届く大きさにする
 	/// </summary>
-	float bulletScale_ = 0.7f;
+	float bulletScale_ = 1.0f;
 	/// <summary>弾を腕の先（ブラスターの砲身の先）から出すか。false なら下の muzzleOffset で体の中心から</summary>
 	bool useArmMuzzle_ = true;
 	/// <summary>砲身のボーン（根元）から先端までの長さ（モデルの単位。モデルの大きさが掛かる）</summary>

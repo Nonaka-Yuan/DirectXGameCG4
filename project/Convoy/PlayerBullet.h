@@ -31,7 +31,7 @@ public:
 
 private:
 	MyMath::Vector3 position_ = { 0.0f, 0.0f, 0.0f };
-	float radius_ = 0.5f;
+	float radius_ = 1.0f;
 	/// <summary>1フレームあたりの横の速さ（向きの符号つき）</summary>
 	float velocityX_ = 0.0f;
 	/// <summary>残りフレーム数。0 のとき未使用（撃てる枠）</summary>
