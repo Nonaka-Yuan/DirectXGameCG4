@@ -109,6 +109,13 @@ public:
 	const std::string& GetNextStage() const { return nextStage_; }
 	void SetNextStage(const std::string& path) { nextStage_ = path; }
 
+	/// <summary>空（キューブマップの DDS）。ファイルに無ければ夜の街（kDefaultSkybox）</summary>
+	const std::string& GetSkyboxPath() const { return skyboxPath_; }
+	void SetSkyboxPath(const std::string& path) { skyboxPath_ = path; }
+
+	/// <summary>ステージのファイルで空を決めていないときの空</summary>
+	static constexpr const char* kDefaultSkybox = "resources/skybox/night_city.dds";
+
 	/// <summary>四角（中心・半分の大きさ）の右端が、ステージの右端に着いているか</summary>
 	bool IsAtRightEnd(const MyMath::Vector2& center, const MyMath::Vector2& halfSize) const;
 
@@ -127,6 +134,7 @@ private:
 	std::vector<EnemySpawn> enemySpawns_;
 	MyMath::Vector2 playerStart_ = { 3.0f, 2.0f };
 	std::string nextStage_;
+	std::string skyboxPath_ = kDefaultSkybox;
 
 	std::unique_ptr<EwanEngine::Model> blockModel_;
 	/// <summary>
@@ -134,5 +142,9 @@ private:
 	/// エディタで置くたびに作り直すと重いので、減っても捨てずに取っておき、先頭 blockCount_ 個だけ使う
 	/// </summary>
 	std::vector<std::unique_ptr<EwanEngine::WorldTransform>> blockTransforms_;
+	/// <summary>そのブロックの上が空いているか（足場。上の縁が光る絵で描く）。blockTransforms_ と同じ並び</summary>
+	std::vector<bool> blockIsSurface_;
 	size_t blockCount_ = 0;
+	/// <summary>足場のブロックの絵（上の縁にシアンの光る線）。ふつうのブロックはモデルの絵（block.dds）</summary>
+	uint32_t surfaceTexture_ = 0;
 };

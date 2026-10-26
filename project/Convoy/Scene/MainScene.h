@@ -51,8 +51,9 @@ private:
 	/// </remarks>
 	std::unique_ptr<EwanEngine::DirectionalLight> directionalLight_;
 
-	/// <summary>空。エンジンの既定の空を使います（`DefaultEnvironmentMapPath()`）</summary>
+	/// <summary>空。ステージのファイルが決める（無ければ夜の街）。ステージが変わって空も変わるときだけ作り直す</summary>
 	std::unique_ptr<EwanEngine::Skybox> skybox_;
+	std::string skyboxPath_;
 
 	/// <summary>今の場面。暗転のあいだはゲームを止める</summary>
 	enum class Phase {

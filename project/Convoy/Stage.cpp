@@ -17,8 +17,9 @@ namespace {
 }
 
 void Stage::Initialize() {
+	// 絵は Convoy/tools/generate_environment.js で作る（鋼の板。色は絵が持つのでモデルの色は白のまま）
 	blockModel_ = Model::CreateFromOBJ("block");
-	blockModel_->SetColor({ 0.55f, 0.45f, 0.35f, 1.0f });
+	surfaceTexture_ = TextureManager::GetInstance()->Load("resources/block/block_top.dds");
 	CreateEmpty(64, 12);
 }
 
@@ -32,6 +33,7 @@ void Stage::CreateEmpty(int width, int height) {
 	enemySpawns_.clear();
 	playerStart_ = TileFootPosition(2, 1);
 	nextStage_.clear();
+	skyboxPath_ = kDefaultSkybox;
 	RebuildBlocks();
 }
 
@@ -95,6 +97,11 @@ bool Stage::Load(const std::string& path) {
 			nextStage = json["next"].get<std::string>();
 		}
 
+		std::string skybox = kDefaultSkybox;
+		if (json.contains("skybox")) {
+			skybox = json["skybox"].get<std::string>();
+		}
+
 		// 全部読めてから入れ替える（途中で失敗したら元のまま）
 		width_ = width;
 		height_ = height;
@@ -102,6 +109,7 @@ bool Stage::Load(const std::string& path) {
 		enemySpawns_ = std::move(enemies);
 		playerStart_ = playerStart;
 		nextStage_ = std::move(nextStage);
+		skyboxPath_ = std::move(skybox);
 	} catch (const nlohmann::json::exception&) {
 		return false;
 	}
@@ -136,6 +144,9 @@ bool Stage::Save(const std::string& path) const {
 	if (!nextStage_.empty()) {
 		json["next"] = nextStage_;
 	}
+	if (skyboxPath_ != kDefaultSkybox) {
+		json["skybox"] = skyboxPath_;
+	}
 
 	const std::filesystem::path filePath(path);
 	if (filePath.has_parent_path()) {
@@ -162,6 +173,11 @@ void Stage::RebuildBlocks() {
 				transform->Initialize();
 				blockTransforms_.push_back(std::move(transform));
 			}
+			if (blockIsSurface_.size() <= blockCount_) {
+				blockIsSurface_.resize(blockCount_ + 1);
+			}
+			// 上が空いていれば足場（上の段がステージの外でも空いている扱い）
+			blockIsSurface_[blockCount_] = GetTile(x, y + 1) != Tile::kBlock;
 			WorldTransform& transform = *blockTransforms_[blockCount_];
 			// 箱のモデルは -1〜+1 なので、スケール = マスの半分の大きさ
 			const float half = kTileSize * 0.5f;
@@ -177,7 +193,11 @@ void Stage::RebuildBlocks() {
 void Stage::Draw(const Camera& camera) {
 	Model::PreDraw();
 	for (size_t i = 0; i < blockCount_; ++i) {
-		blockModel_->Draw(*blockTransforms_[i], camera);
+		if (blockIsSurface_[i]) {
+			blockModel_->Draw(*blockTransforms_[i], camera, surfaceTexture_);
+		} else {
+			blockModel_->Draw(*blockTransforms_[i], camera);
+		}
 	}
 	Model::PostDraw();
 }

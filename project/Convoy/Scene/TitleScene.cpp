@@ -1,6 +1,7 @@
 #include "TitleScene.h"
 #include "FadeTransition.h"
 #include "MainScene.h"
+#include "../Stage.h"
 #include <algorithm>
 #include <numbers>
 
@@ -61,7 +62,7 @@ void TitleScene::Initialize() {
 	Model::SetDefaultDirectionalLight(directionalLight_.get());
 
 	skybox_ = std::make_unique<Skybox>();
-	skybox_->Initialize(DefaultEnvironmentMapPath());
+	skybox_->Initialize(Stage::kDefaultSkybox);
 
 	model_ = Model::CreateFromGLTF(kModelName);
 	model_->PlayAnimation(kAnimationDirectory, kAnimationFile, kIdleClip, Model::AnimationPlayback::Loop);

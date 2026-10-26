@@ -55,9 +55,6 @@ void MainScene::Initialize() {
 	directionalLight_->data->intensity = 1.0f;
 	Model::SetDefaultDirectionalLight(directionalLight_.get());
 
-	skybox_ = std::make_unique<Skybox>();
-	skybox_->Initialize(DefaultEnvironmentMapPath());
-
 	// ステージのファイルが無ければ、空のステージ（一番下の段だけ床）で始まる
 	stage_.Initialize();
 	player_.Initialize();
@@ -85,6 +82,11 @@ void MainScene::ChangeStage(const std::string& path) {
 		OutputDebugStringA(("[MainScene] failed to load stage " + path + "\n").c_str());
 	}
 	currentStagePath_ = path;
+	if (!skybox_ || skyboxPath_ != stage_.GetSkyboxPath()) {
+		skyboxPath_ = stage_.GetSkyboxPath();
+		skybox_ = std::make_unique<Skybox>();
+		skybox_->Initialize(skyboxPath_);
+	}
 	// 最初のステージから始めるとき（起動・クリア後・やり直し）はレベルも1から
 	if (path == kStagePath) {
 		level_.Reset();
