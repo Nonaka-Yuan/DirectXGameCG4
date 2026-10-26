@@ -83,7 +83,7 @@ void TitleScene::Initialize() {
 	}
 
 	logo_.SetFont(fonts_.title.get());
-	logo_.SetText("CONVOY");
+	logo_.SetText("BEE");
 	logo_.SetAnchor({ 0.0f, 0.5f });
 	logo_.SetLetterSpacing(kLogoLetterSpacing);
 	logo_.SetShadow({ 6.0f, 8.0f }, { 0.0f, 0.0f, 0.0f, 0.55f });
