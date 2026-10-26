@@ -19,7 +19,7 @@ public:
 
 	void Initialize() override;
 	void Finalize() override;
-	void Update() override { scenes_.Update(); }
+	void Update() override;
 	void Draw() override { scenes_.Draw(); }
 	void DrawImGui() override { scenes_.DrawImGui(); }
 	bool WantsQuit() const override { return scenes_.WantsQuit(); }

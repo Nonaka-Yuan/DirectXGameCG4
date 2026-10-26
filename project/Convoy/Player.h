@@ -83,10 +83,10 @@ private:
 	/// <summary>ジャンプのボタンを押し続けているか</summary>
 	bool IsJumpHeld() const;
 
-	/// <summary>変形のボタン（スペース・パッドのX）を押した瞬間か</summary>
+	/// <summary>変形のボタン（スペース・パッドのY）を押した瞬間か</summary>
 	bool IsTransformTriggered() const;
 
-	/// <summary>射撃のボタン（J・パッドのB）を押した瞬間か。乗り物形態では突進のボタンになる</summary>
+	/// <summary>射撃のボタン（J・パッドのX）を押した瞬間か。乗り物形態では突進のボタンになる</summary>
 	bool IsShootTriggered() const;
 
 	/// <summary>弾を1発撃つ。出せる枠が無ければ何もしない</summary>

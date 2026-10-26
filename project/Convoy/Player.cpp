@@ -183,7 +183,7 @@ bool Player::IsTransformTriggered() const {
 	XINPUT_STATE pad = {};
 	XINPUT_STATE previous = {};
 	if (input->GetJoystickState(0, pad) && input->GetJoystickStatePrevious(0, previous)) {
-		return (pad.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0 && (previous.Gamepad.wButtons & XINPUT_GAMEPAD_X) == 0;
+		return (pad.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0 && (previous.Gamepad.wButtons & XINPUT_GAMEPAD_Y) == 0;
 	}
 	return false;
 }
@@ -196,7 +196,7 @@ bool Player::IsShootTriggered() const {
 	XINPUT_STATE pad = {};
 	XINPUT_STATE previous = {};
 	if (input->GetJoystickState(0, pad) && input->GetJoystickStatePrevious(0, previous)) {
-		return (pad.Gamepad.wButtons & XINPUT_GAMEPAD_B) != 0 && (previous.Gamepad.wButtons & XINPUT_GAMEPAD_B) == 0;
+		return (pad.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0 && (previous.Gamepad.wButtons & XINPUT_GAMEPAD_X) == 0;
 	}
 	return false;
 }

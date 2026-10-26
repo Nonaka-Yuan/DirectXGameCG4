@@ -24,15 +24,11 @@ namespace {
 	constexpr Vector2 kBossGaugeSize = { 800.0f, 28.0f };
 	constexpr float kBossGaugeTop = 40.0f;
 	constexpr Vector4 kBossGaugeColor = { 1.0f, 0.3f, 0.25f, 1.0f };
-	/// <summary>レベル表示（画面右上）。数字の高さ・右上の余白・「LV」の文字</summary>
-	constexpr float kLevelDigitHeight = 64.0f;
-	constexpr Vector2 kLevelMargin = { 40.0f, 32.0f };
-	/// <summary>「LV」の字の高さ（数字に対する比）・線の太さ（字の高さに対する比）・字の幅（同）</summary>
-	constexpr float kLevelLabelScale = 0.6f;
-	constexpr float kLevelLabelStroke = 0.18f;
-	constexpr float kLevelLabelWidth = 0.6f;
-	/// <summary>「LV」と数字の間・L と V の間（字の高さに対する比）</summary>
-	constexpr float kLevelLabelGap = 0.35f;
+	/// <summary>パワー表示（体力の目盛りの右隣）。目盛りとの間・「パワー」と数字の間・数字の高さ・数字の下端の目盛りの下端からのずれ</summary>
+	constexpr float kPowerGap = 28.0f;
+	constexpr float kPowerLabelGap = 12.0f;
+	constexpr float kPowerDigitHeight = 48.0f;
+	constexpr float kPowerDigitDrop = 6.0f;
 	constexpr Vector4 kLevelColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 	/// <summary>レベルが上がった瞬間の色と、大きくなる割合</summary>
 	constexpr Vector4 kLevelUpColor = { 1.0f, 0.9f, 0.2f, 1.0f };
@@ -61,6 +57,11 @@ void MainScene::Initialize() {
 	enemies_.Initialize();
 	level_.Load(kLevelPath);
 	levelNumber_.Initialize(kNumbersPath);
+	powerLabel_.SetFont(fonts_.caption.get());
+	powerLabel_.SetText("パワー");
+	powerLabel_.SetAnchor({ 0.0f, 0.5f });
+	powerLabel_.SetShadow({ 2.0f, 3.0f }, { 0.0f, 0.0f, 0.0f, 0.6f });
+	controlGuide_.Initialize(fonts_);
 	whiteTexture_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 	fadeSprite_ = Sprite::Create(whiteTexture_, { 0.0f, 0.0f });
 	// Sprite の基準点は既定で中心。左上 (0, 0) から画面全体を覆うように
@@ -245,45 +246,34 @@ void MainScene::QueueHud() {
 		shapes->DrawGauge(Quad::FromRect(leftTop, kBossGaugeSize), bossRate, kBossGaugeColor);
 	}
 
-	QueueLevel();
+	QueuePower();
+	controlGuide_.Queue(*shapes);
 }
 
-void MainScene::QueueLevel() {
-	ShapeDrawer* shapes = ShapeDrawer::GetInstance();
-	const float screenWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
+void MainScene::QueuePower() {
+	// 体力の目盛りの右端から少し空けて並べる
+	const int maxHp = player_.GetMaxHp();
+	const float pipsRight = kHpPipOrigin.x + maxHp * kHpPipSize.x + (maxHp - 1) * kHpPipGap;
+	const float centerY = kHpPipOrigin.y + kHpPipSize.y * 0.5f;
 
-	// 上がった瞬間は黄色く光り、少し大きくなって戻る（下端を揃えたまま上に伸びる）
+	// 上がった瞬間は黄色く光り、数字が少し大きくなって戻る（下端を揃えたまま上に伸びる）
 	const float flash = level_.GetLevelUpFlash();
-	const float height = kLevelDigitHeight * (1.0f + kLevelUpPop * flash);
 	const Vector4 color = {
 		kLevelColor.x + (kLevelUpColor.x - kLevelColor.x) * flash,
 		kLevelColor.y + (kLevelUpColor.y - kLevelColor.y) * flash,
 		kLevelColor.z + (kLevelUpColor.z - kLevelColor.z) * flash,
 		1.0f,
 	};
-	const float bottom = kLevelMargin.y + kLevelDigitHeight;
 
-	// --- 数字（右揃え） ---
-	const float numberLeft = levelNumber_.Set(level_.GetLevel(), { screenWidth - kLevelMargin.x, bottom - height }, height, color);
+	powerLabel_.SetPosition({ pipsRight + kPowerGap, centerY });
+	powerLabel_.SetColor(color);
+	powerLabel_.Update();
 
-	// --- 「LV」。数字の素材に文字が無いので四角で組む。数字の左に、下端を揃えて置く ---
-	const float labelHeight = height * kLevelLabelScale;
-	const float stroke = labelHeight * kLevelLabelStroke;
-	const float labelWidth = labelHeight * kLevelLabelWidth;
-	const float gap = labelHeight * kLevelLabelGap;
-	const float top = bottom - labelHeight;
-
-	// V：上の両端から下の真ん中へ、2本の斜めの線
-	const float vRight = numberLeft - gap;
-	const float vLeft = vRight - labelWidth;
-	const float vCenter = (vLeft + vRight) * 0.5f;
-	shapes->DrawQuad({ { vLeft, top }, { vLeft + stroke, top }, { vCenter + stroke * 0.5f, bottom }, { vCenter - stroke * 0.5f, bottom } }, color);
-	shapes->DrawQuad({ { vRight - stroke, top }, { vRight, top }, { vCenter + stroke * 0.5f, bottom }, { vCenter - stroke * 0.5f, bottom } }, color);
-
-	// L：縦の線と、下の横の線
-	const float lLeft = vLeft - gap * 0.5f - labelWidth * 0.8f;
-	shapes->DrawQuad(Quad::FromRect({ lLeft, top }, { stroke, labelHeight }), color);
-	shapes->DrawQuad(Quad::FromRect({ lLeft, bottom - stroke }, { labelWidth * 0.8f, stroke }), color);
+	const float height = kPowerDigitHeight * (1.0f + kLevelUpPop * flash);
+	const float bottom = kHpPipOrigin.y + kHpPipSize.y + kPowerDigitDrop;
+	const float left = pipsRight + kPowerGap + powerLabel_.GetSize().x + kPowerLabelGap;
+	const int power = level_.GetLevel();
+	levelNumber_.Set(power, { left + levelNumber_.Measure(power, height), bottom - height }, height, color);
 }
 
 float MainScene::GetFadeAlpha() const {
@@ -313,6 +303,7 @@ void MainScene::Draw() {
 #else
 	const bool showsHud = true;
 #endif
+	showsHud_ = showsHud;
 	if (showsHud) {
 		QueueHud();
 	} else {
@@ -331,6 +322,10 @@ void MainScene::Draw() {
 	Sprite::PreDraw();
 	shapes->ExecuteDraw();
 	levelNumber_.Draw();
+	if (showsHud_) {
+		powerLabel_.Draw();
+		controlGuide_.Draw();
+	}
 	if (fade > 0.0f) {
 		fadeSprite_->Draw(whiteTexture_);
 	}

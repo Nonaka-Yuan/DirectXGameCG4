@@ -78,6 +78,8 @@
     <ClCompile Include="RushEffect.cpp" />
     <ClCompile Include="EnergyOrb.cpp" />
     <ClCompile Include="HudNumber.cpp" />
+    <ClCompile Include="ControlGuide.cpp" />
+    <ClCompile Include="InputDevice.cpp" />
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="StageEditor.cpp" />
     <ClCompile Include="FollowCamera.cpp" />
@@ -102,6 +104,8 @@
     <ClInclude Include="RushEffect.h" />
     <ClInclude Include="EnergyOrb.h" />
     <ClInclude Include="HudNumber.h" />
+    <ClInclude Include="ControlGuide.h" />
+    <ClInclude Include="InputDevice.h" />
     <ClInclude Include="Stage.h" />
     <ClInclude Include="StageEditor.h" />
     <ClInclude Include="FollowCamera.h" />

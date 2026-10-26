@@ -1,6 +1,7 @@
 #include "TitleScene.h"
 #include "FadeTransition.h"
 #include "MainScene.h"
+#include "../InputDevice.h"
 #include "../Stage.h"
 #include <algorithm>
 #include <numbers>
@@ -23,12 +24,15 @@ namespace {
 	constexpr float kTileSize = 2.0f;
 
 	// --- 文字の置き場所（描画先のピクセル。1920x1080 を基準） ---
-	constexpr float kLeft = 170.0f;
+	constexpr float kLeft = 250.0f;
 	constexpr float kLogoY = 330.0f;
 	constexpr float kLogoLetterSpacing = 18.0f;
 	constexpr Vector2 kMenuCenter = { 470.0f, 640.0f };
 	constexpr float kMenuSpacing = 100.0f;
 	constexpr float kHintY = 1000.0f;
+	/// <summary>決定の案内。最後に触ったのがキーボードかパッドかで切り替える</summary>
+	constexpr const char* kHintKeyboard = "Space　決定";
+	constexpr const char* kHintPad = "A　決定";
 	constexpr Vector4 kAccentColor = { 0.3f, 0.85f, 1.0f, 1.0f };
 	/// <summary>左側の暗い帯。濃いところの幅（画面の幅に対する比）・濃さと、そこから薄くなっていく幅（ピクセル）</summary>
 	constexpr float kShadeWidthRate = 0.4f;
@@ -84,15 +88,14 @@ void TitleScene::Initialize() {
 	}
 
 	logo_.SetFont(fonts_.title.get());
-	logo_.SetText("BEE");
+	logo_.SetText("ビーの謎");
 	logo_.SetAnchor({ 0.0f, 0.5f });
 	logo_.SetLetterSpacing(kLogoLetterSpacing);
 	logo_.SetShadow({ 6.0f, 8.0f }, { 0.0f, 0.0f, 0.0f, 0.55f });
 
 	hint_.SetFont(fonts_.caption.get());
-	hint_.SetText("↑↓ / W・S：えらぶ　　J・Space・Enter：けってい");
 	hint_.SetAnchor({ 0.0f, 0.5f });
-	hint_.SetPosition({ kLeft, kHintY });
+	hint_.SetPosition({ kLeft + 100.0f, kHintY });
 	hint_.SetShadow({ 2.0f, 3.0f }, { 0.0f, 0.0f, 0.0f, 0.6f });
 
 	menu_.Initialize(fonts_.menu.get(), { "スタート", "おわる" }, kMenuCenter, kMenuSpacing);
@@ -176,18 +179,19 @@ void TitleScene::Draw() {
 
 	// ロゴは左から滑り込みながら出る
 	const float logoIn = EaseOutCubic(frame / kLogoInFrames);
-	logo_.SetPosition({ kLeft - 60.0f * (1.0f - logoIn), kLogoY });
+	logo_.SetPosition({ 150.0f - 60.0f * (1.0f - logoIn), kLogoY });
 	logo_.SetColor({ 1.0f, 1.0f, 1.0f, logoIn });
 	logo_.Update();
 
 	// ロゴの下の線は左から伸びる
-	logoLine_->SetPosition({ kLeft, kLogoY + logo_.GetSize().y * 0.42f });
+	logoLine_->SetPosition({ kLeft - 100.0f, kLogoY + logo_.GetSize().y * 0.42f });
 	logoLine_->SetSize({ logo_.GetSize().x * logoIn, 8.0f });
 	logoLine_->SetColor(kAccentColor);
 	logoLine_->Update();
 
 	const float menuIn = EaseOutCubic((frame - kMenuDelayFrames) / kMenuInFrames);
 	menu_.SetAlpha(menuIn);
+	hint_.SetText(InputDevice::IsUsingPad() ? kHintPad : kHintKeyboard);
 	hint_.SetColor({ 1.0f, 1.0f, 1.0f, 0.75f * menuIn });
 	hint_.Update();
 

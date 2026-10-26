@@ -18,6 +18,9 @@ public:
 	/// <summary>value を右揃えで並べる。height は字の高さ（ピクセル）。並べた左端の x を返す</summary>
 	float Set(int value, const MyMath::Vector2& rightTop, float height, const MyMath::Vector4& color);
 
+	/// <summary>value を height の高さで並べたときの幅（左揃えで置きたいときに、右端を出すのに使う）</summary>
+	float Measure(int value, float height) const;
+
 	/// <summary>何も出さない</summary>
 	void Hide() { count_ = 0; }
 

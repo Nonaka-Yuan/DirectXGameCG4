@@ -78,6 +78,18 @@ float HudNumber::Set(int value, const Vector2& rightTop, float height, const Vec
 	return x + height * kSpacing;
 }
 
+float HudNumber::Measure(int value, float height) const {
+	value = (std::max)(0, value);
+	float width = 0.0f;
+	int count = 0;
+	do {
+		width += DigitWidth(value % 10, height);
+		value /= 10;
+		++count;
+	} while (value > 0 && count < kMaxDigits);
+	return width + height * kSpacing * (count - 1);
+}
+
 void HudNumber::Draw() {
 	for (int i = 0; i < count_; ++i) {
 		sprites_[i]->Draw(texture_);

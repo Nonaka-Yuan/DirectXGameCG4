@@ -5,6 +5,7 @@
 #include "../Enemy/EnemyManager.h"
 #include "../FollowCamera.h"
 #include "../GameFonts.h"
+#include "../ControlGuide.h"
 #include "../HudNumber.h"
 #include "../Player.h"
 #include "../PlayerLevel.h"
@@ -85,11 +86,11 @@ private:
 	/// <summary>ゲームが動いているときの1フレーム</summary>
 	void UpdatePlaying();
 
-	/// <summary>体力ゲージ・レベルの表示を並べる（四角は ShapeDrawer に積み、数字は levelNumber_ に置く）</summary>
+	/// <summary>体力ゲージ・パワー・操作の案内を並べる（四角は ShapeDrawer に積み、数字は levelNumber_、文字は Text に置く）</summary>
 	void QueueHud();
 
-	/// <summary>右上のレベル表示（「LV」と数字）</summary>
-	void QueueLevel();
+	/// <summary>体力の右隣のパワー（レベル）表示（「パワー」と数字）</summary>
+	void QueuePower();
 
 	/// <summary>暗転の幕の濃さ（0〜1）</summary>
 	float GetFadeAlpha() const;
@@ -122,6 +123,12 @@ private:
 
 	/// <summary>レベルの数字（ThrustLimit の数字の絵）</summary>
 	HudNumber levelNumber_;
+	/// <summary>パワーの数字の左の「パワー」</summary>
+	EwanEngine::Text powerLabel_;
+	/// <summary>右上の操作の案内。キーボードかパッドかで表記が変わる</summary>
+	ControlGuide controlGuide_;
+	/// <summary>このフレームで HUD を描くか（エディタ中は描かない）</summary>
+	bool showsHud_ = true;
 	/// <summary>暗転の幕。数字より手前に出すので、ShapeDrawer ではなく Sprite で描く</summary>
 	std::unique_ptr<EwanEngine::Sprite> fadeSprite_;
 	uint32_t whiteTexture_ = 0;

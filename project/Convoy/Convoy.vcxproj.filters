@@ -59,6 +59,12 @@
     <ClCompile Include="HudNumber.cpp">
       <Filter>Hud</Filter>
     </ClCompile>
+    <ClCompile Include="ControlGuide.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="InputDevice.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
     <ClCompile Include="Stage.cpp">
       <Filter>Stage</Filter>
     </ClCompile>
@@ -123,6 +129,12 @@
       <Filter>Character</Filter>
     </ClInclude>
     <ClInclude Include="HudNumber.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="ControlGuide.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="InputDevice.h">
       <Filter>Hud</Filter>
     </ClInclude>
     <ClInclude Include="Stage.h">
