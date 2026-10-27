@@ -21,7 +21,7 @@ public:
 	void Finalize() override;
 	void Update() override;
 	void Draw() override { scenes_.Draw(); }
-	void DrawImGui() override { scenes_.DrawImGui(); }
+	void DrawImGui() override;
 	bool WantsQuit() const override { return scenes_.WantsQuit(); }
 
 private:

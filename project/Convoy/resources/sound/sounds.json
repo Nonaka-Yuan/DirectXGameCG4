@@ -1,0 +1,247 @@
+{
+  "_category": "\"bgm\" と書いたものだけBGM扱い（loop と、BGM側の総量が効きます）。他は全部SE",
+  "_comment": "音の表。コードに書くのは id だけで、パスと音量はここで決める（ビルドし直さずに音源を差し替えられる）。音源は ThrustLimit から使い回したものと、まだ無いもの（path が空。鳴らないだけで落ちない）がある",
+  "_cooldownFrames": "前に鳴らしてから空けるフレーム数。フレームをまたいで連射される音（マシンガン・被弾・足音）用。0で無制限",
+  "_ids": {
+    "bgm_boss": "ボス戦の曲（まだ無いので、入れるまではステージの曲のまま）",
+    "bgm_clear": "クリアの結果の曲",
+    "bgm_gameover": "ゲームオーバーの結果の曲",
+    "bgm_stage": "ステージの曲",
+    "bgm_title": "タイトルの曲",
+    "se_boss_down": "ボスを倒した",
+    "se_boss_jump": "ボスが叩きつけで跳ぶ",
+    "se_boss_melee": "ボスの近接攻撃",
+    "se_boss_slam": "ボスの叩きつけの着地（衝撃波）",
+    "se_damage": "プレイヤーの被弾",
+    "se_enemy_down": "敵を倒した",
+    "se_enemy_hit": "敵に当たった（倒しきれなかった）。ThrustLimit に無い",
+    "se_enemy_shot": "敵の弾（ボス・flyer 共通）",
+    "se_jump": "ジャンプ",
+    "se_land": "着地",
+    "se_player_down": "プレイヤーがやられた・落ちた",
+    "se_power_up": "パワーが上がった（ThrustLimit に無い）",
+    "se_rush": "突進",
+    "se_rush_bounce": "突進が弾かれた（金属の跳ね返り。ThrustLimit に無い）",
+    "se_shot": "プレイヤーの射撃",
+    "se_transform": "変形（ガシャンという機械音。ThrustLimit に無い）",
+    "se_ui_cursor": "メニューのカーソル移動",
+    "se_ui_decide": "メニューの決定"
+  },
+  "_master": "SE と BGM の総量。ImGui の Sound パネルから触って Save Volumes で戻せる",
+  "_maxDistance": "PlayAt で座標を渡したときだけ効きます。この距離を越えたら鳴らしません。**1対多数なので、画面外の敵の射撃で音が埋まるのを防ぐため**です。エンジンにパンが無いので左右の定位は付きません。0で距離を無視",
+  "_maxPerFrame": "同じ音を1フレームに何回まで鳴らすか。**バルカンは1トリガーで12発出ます。**重ねると潰れて濁るので、ここで打ち切ります。0で無制限",
+  "_missing": "**path が空でも、ファイルが無くても落ちません。** その id が鳴らないだけです（起動時に出力ウィンドウへ [SoundPlayer] missing file と出ます）。音源が揃う前に id だけ先に書いておけます",
+  "master": {
+    "bgm": 0.7,
+    "se": 0.9
+  },
+  "sounds": {
+    "bgm_boss": {
+      "category": "bgm",
+      "cooldownFrames": 0,
+      "loop": true,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "resources/sound/BGM/bgm_battle.mp3",
+      "volume": 1
+    },
+    "bgm_clear": {
+      "category": "bgm",
+      "cooldownFrames": 0,
+      "loop": true,
+      "maxDistance": 0,
+      "maxPerFrame": 2,
+      "path": "resources/sound/BGM/bgm_result_clear.mp3",
+      "volume": 1
+    },
+    "bgm_gameover": {
+      "category": "bgm",
+      "cooldownFrames": 0,
+      "loop": true,
+      "maxDistance": 0,
+      "maxPerFrame": 2,
+      "path": "resources/sound/BGM/bgm_result_failed.mp3",
+      "volume": 1
+    },
+    "bgm_stage": {
+      "category": "bgm",
+      "cooldownFrames": 0,
+      "loop": true,
+      "maxDistance": 0,
+      "maxPerFrame": 2,
+      "path": "resources/sound/BGM/bgm_battle.mp3",
+      "volume": 1
+    },
+    "bgm_title": {
+      "category": "bgm",
+      "cooldownFrames": 0,
+      "loop": true,
+      "maxDistance": 0,
+      "maxPerFrame": 2,
+      "path": "resources/sound/BGM/bgm_title.mp3",
+      "volume": 1
+    },
+    "se_boss_down": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 320,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Battle/explosion.mp3",
+      "volume": 1
+    },
+    "se_boss_jump": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 180,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/locomocation/BD.mp3",
+      "volume": 0.8
+    },
+    "se_boss_melee": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 180,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Melee/glaze_Melee.wav",
+      "volume": 0.8
+    },
+    "se_boss_slam": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 320,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Battle/explosion.mp3",
+      "volume": 1
+    },
+    "se_damage": {
+      "category": "se",
+      "cooldownFrames": 1,
+      "loop": false,
+      "maxDistance": 240,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Battle/damaged.mp3",
+      "volume": 0.8
+    },
+    "se_enemy_down": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 320,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Battle/explosion.mp3",
+      "volume": 1
+    },
+    "se_enemy_hit": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "",
+      "volume": 1
+    },
+    "se_enemy_shot": {
+      "category": "se",
+      "cooldownFrames": 3,
+      "loop": false,
+      "maxDistance": 200,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/Mainshot/Mark.09_Mainshot.mp3",
+      "volume": 0.6
+    },
+    "se_jump": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 160,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/locomocation/jump.mp3",
+      "volume": 0.7
+    },
+    "se_land": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 140,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/locomocation/landing.mp3",
+      "volume": 0.6
+    },
+    "se_player_down": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 200,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/locomocation/down.mp3",
+      "volume": 0.8
+    },
+    "se_power_up": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "",
+      "volume": 1
+    },
+    "se_rush": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 180,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/locomocation/BD.mp3",
+      "volume": 0.8
+    },
+    "se_rush_bounce": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "",
+      "volume": 1
+    },
+    "se_shot": {
+      "category": "se",
+      "cooldownFrames": 3,
+      "loop": false,
+      "maxDistance": 220,
+      "maxPerFrame": 2,
+      "path": "resources/sound/SE/Mainshot/OO_Mainshot.wav",
+      "volume": 0.9
+    },
+    "se_transform": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "",
+      "volume": 1
+    },
+    "se_ui_cursor": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/UI/cursur_Move.mp3",
+      "volume": 0.7
+    },
+    "se_ui_decide": {
+      "category": "se",
+      "cooldownFrames": 0,
+      "loop": false,
+      "maxDistance": 0,
+      "maxPerFrame": 1,
+      "path": "resources/sound/SE/UI/decition.wav",
+      "volume": 0.9
+    }
+  }
+}

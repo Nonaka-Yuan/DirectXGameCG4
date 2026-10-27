@@ -16,6 +16,9 @@
     <Filter Include="Hud">
       <UniqueIdentifier>{5b2d9e41-7a3c-4f18-9c6e-0d4a8b3f2e71}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Sound">
+      <UniqueIdentifier>{3c6f2a91-5d84-4e17-b2a8-9f0e1d7c4b52}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Enemy">
       <UniqueIdentifier>{8e3b1f6a-2d7c-4a95-b0e4-6c9f1a2d5e73}</UniqueIdentifier>
     </Filter>
@@ -64,6 +67,12 @@
     </ClCompile>
     <ClCompile Include="InputDevice.cpp">
       <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound\SoundPlayer.cpp">
+      <Filter>Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound\SoundTable.cpp">
+      <Filter>Sound</Filter>
     </ClCompile>
     <ClCompile Include="Stage.cpp">
       <Filter>Stage</Filter>
@@ -136,6 +145,12 @@
     </ClInclude>
     <ClInclude Include="InputDevice.h">
       <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="Sound\SoundPlayer.h">
+      <Filter>Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Sound\SoundTable.h">
+      <Filter>Sound</Filter>
     </ClInclude>
     <ClInclude Include="Stage.h">
       <Filter>Stage</Filter>
