@@ -10,6 +10,7 @@
 #include "../Player.h"
 #include "../PlayerLevel.h"
 #include "../Stage.h"
+#include "../StageArrow.h"
 #include "../StageEditor.h"
 
 /// <summary>
@@ -99,6 +100,8 @@ private:
 	Start start_;
 
 	Stage stage_;
+	/// <summary>次のステージがあるとき、右端の手前に出す「→」</summary>
+	StageArrow stageArrow_;
 	Player player_;
 	EnemyManager enemies_;
 	/// <summary>敵を倒すと上がるレベルと攻撃力。やられたとき（resetOnDeath が true のとき）と、最初のステージから始めるときに1へ戻る</summary>

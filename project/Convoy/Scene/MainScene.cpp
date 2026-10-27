@@ -54,6 +54,7 @@ void MainScene::Initialize() {
 
 	// ステージのファイルが無ければ、空のステージ（一番下の段だけ床）で始まる
 	stage_.Initialize();
+	stageArrow_.Initialize();
 	player_.Initialize();
 	enemies_.Initialize();
 	level_.Load(kLevelPath);
@@ -125,6 +126,8 @@ void MainScene::Finalize() {
 }
 
 void MainScene::Update() {
+	// 目印はエディタでブロックを置き直しても付いてくるよう、毎フレーム置き直す
+	stageArrow_.Update(stage_);
 #ifdef _DEBUG
 	if (Input::GetInstance()->TriggerKey(DIK_F1)) {
 		isEditing_ = !isEditing_;
@@ -294,6 +297,9 @@ void MainScene::Draw() {
 	skybox_->Draw(camera_);
 
 	stage_.Draw(camera_);
+	Model::PreDraw();
+	stageArrow_.Draw(camera_);
+	Model::PostDraw();
 	enemies_.Draw(camera_);
 	player_.Draw(camera_);
 	// 敵の弾は加算合成の光なので、不透明なものを全部描いたあと

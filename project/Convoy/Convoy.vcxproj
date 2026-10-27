@@ -83,6 +83,7 @@
     <ClCompile Include="Sound\SoundPlayer.cpp" />
     <ClCompile Include="Sound\SoundTable.cpp" />
     <ClCompile Include="Stage.cpp" />
+    <ClCompile Include="StageArrow.cpp" />
     <ClCompile Include="StageEditor.cpp" />
     <ClCompile Include="FollowCamera.cpp" />
     <ClCompile Include="Enemy\BossEnemy.cpp" />
@@ -111,6 +112,7 @@
     <ClInclude Include="Sound\SoundPlayer.h" />
     <ClInclude Include="Sound\SoundTable.h" />
     <ClInclude Include="Stage.h" />
+    <ClInclude Include="StageArrow.h" />
     <ClInclude Include="StageEditor.h" />
     <ClInclude Include="FollowCamera.h" />
     <ClInclude Include="CameraView.h" />
