@@ -12,10 +12,13 @@
 /// </remarks>
 class ConvoyGame : public EwanEngine::IGame {
 public:
-	const wchar_t* GetTitle() const override { return L"Convoy"; }
+	const wchar_t* GetTitle() const override { return L"ビーの謎"; }
 
 	/// <summary>`Convoy/resources` を持つフォルダが作業ディレクトリになります</summary>
 	const wchar_t* GetAssetFolder() const override { return L"Convoy"; }
+
+	/// <summary>起動したらフルスクリーン（F11 でウィンドウに戻せる）</summary>
+	bool StartsFullscreen() const override { return true; }
 
 	void Initialize() override;
 	void Finalize() override;

@@ -44,6 +44,12 @@ namespace EwanEngine {
 
 		/// <summary>true を返すとアプリが終わります</summary>
 		virtual bool WantsQuit() const { return false; }
+
+		/// <summary>
+		/// 起動したときに枠なしのフルスクリーンで始めるか。
+		/// </summary>
+		/// <remarks>始まった後は F11 でウィンドウと切り替えられます（ゲームを作り直しても今の状態のまま）。</remarks>
+		virtual bool StartsFullscreen() const { return false; }
 	};
 
 	using GameFactory = std::function<std::unique_ptr<IGame>()>;

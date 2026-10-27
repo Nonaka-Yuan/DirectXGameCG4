@@ -156,6 +156,11 @@ namespace EwanEngine {
 
 		StartGame(*game);
 
+		// 起動時だけ。ゲームの作り直し（Restart Game）では今の状態を変えない
+		if (game->StartsFullscreen() && !winApp->IsFullscreen()) {
+			winApp->ToggleFullscreen();
+		}
+
 #ifndef _DEBUG
 		// 製品版はパネルが無いので、ウィンドウの中ではずっと消したままにします。
 		// （Debugでは「Game」パネルの上に居るあいだだけ消します。下のループを見てください）
