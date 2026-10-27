@@ -52,7 +52,7 @@
       "maxDistance": 0,
       "maxPerFrame": 2,
       "path": "resources/sound/BGM/bgm_result_clear.mp3",
-      "volume": 1
+      "volume": 0.2
     },
     "bgm_gameover": {
       "category": "bgm",
@@ -61,7 +61,7 @@
       "maxDistance": 0,
       "maxPerFrame": 2,
       "path": "resources/sound/BGM/bgm_result_failed.mp3",
-      "volume": 1
+      "volume": 0.2
     },
     "bgm_stage": {
       "category": "bgm",
@@ -79,7 +79,7 @@
       "maxDistance": 0,
       "maxPerFrame": 2,
       "path": "resources/sound/BGM/bgm_title.mp3",
-      "volume": 1
+      "volume": 0.2
     },
     "se_boss_down": {
       "category": "se",
@@ -97,7 +97,7 @@
       "maxDistance": 180,
       "maxPerFrame": 1,
       "path": "resources/sound/SE/locomocation/BD.mp3",
-      "volume": 0.8
+      "volume": 0.0
     },
     "se_boss_melee": {
       "category": "se",
@@ -196,7 +196,7 @@
       "maxDistance": 180,
       "maxPerFrame": 1,
       "path": "resources/sound/SE/locomocation/BD.mp3",
-      "volume": 0.8
+      "volume": 0.0
     },
     "se_rush_bounce": {
       "category": "se",
@@ -222,7 +222,7 @@
       "loop": false,
       "maxDistance": 0,
       "maxPerFrame": 1,
-      "path": "",
+      "path": "resources/sound/SE/locomocation/transform.mp3",
       "volume": 1
     },
     "se_ui_cursor": {

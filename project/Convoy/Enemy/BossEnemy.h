@@ -1,5 +1,6 @@
 #pragma once
 #include "Enemy.h"
+#include "../EnergyOrb.h"
 #include <array>
 
 /// <summary>
@@ -23,6 +24,7 @@ public:
 	void OnSpawn(const EnemyContext& context) override;
 	void Update(EnemyContext& context) override;
 	void DrawExtra(EwanEngine::Model& model, const EwanEngine::Camera& camera) override;
+	void DrawEffects(const EwanEngine::Camera& camera) override;
 	void CollectAttackBoxes(std::vector<EnemyAttackBox>& out) const override;
 
 private:
@@ -51,9 +53,9 @@ private:
 		kRecover,
 	};
 
-	/// <summary>地面を左右へ這う衝撃波。position は当たりの中心</summary>
+	/// <summary>地面を左右へ這う衝撃波。position は当たりの中心。見た目はプレイヤーの弾と同じエネルギー弾の赤</summary>
 	struct Shockwave {
-		EwanEngine::WorldTransform transform;
+		EnergyOrb orb;
 		MyMath::Vector2 position = { 0.0f, 0.0f };
 		/// <summary>這っている地面の高さ（足元）</summary>
 		float groundY = 0.0f;
@@ -122,10 +124,11 @@ private:
 
 	std::array<Shockwave, 2> shockwaves_;
 
-	/// <summary>近接攻撃の振り・落下地点の印・衝撃波の見た目</summary>
+	/// <summary>近接攻撃の振り・落下地点の印の見た目</summary>
 	EwanEngine::WorldTransform swingTransform_;
 	EwanEngine::WorldTransform markerTransform_;
 	EwanEngine::ObjectColor swingColor_;
 	EwanEngine::ObjectColor markerColor_;
-	EwanEngine::ObjectColor shockwaveColor_;
+	/// <summary>衝撃波の見た目（プレイヤーの弾の EnergyOrb を赤くしたもの）</summary>
+	EnergyOrb::Shared shockwaveVisual_;
 };

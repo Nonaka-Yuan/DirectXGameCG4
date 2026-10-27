@@ -1,5 +1,6 @@
 #include "MainScene.h"
 #include "ResultScene.h"
+#include "Sound/SoundPlayer.h"
 #include <algorithm>
 
 #ifdef _DEBUG
@@ -182,6 +183,7 @@ void MainScene::Update() {
 }
 
 void MainScene::ShowResult(bool isClear) {
+	SoundPlayer::GetInstance()->PlayBgm(isClear ? "bgm_clear" : "bgm_gameover");
 	ResultScene::Info info;
 	info.kind = isClear ? ResultScene::Kind::kClear : ResultScene::Kind::kGameOver;
 	info.level = level_.GetLevel();
@@ -206,6 +208,7 @@ void MainScene::UpdatePlaying() {
 			ShowResult(true);
 		} else {
 			phase_ = Phase::kDefeated;
+			SoundPlayer::GetInstance()->StopBgm(60);
 			phaseTimer_ = 0;
 		}
 		return;
@@ -218,6 +221,7 @@ void MainScene::UpdatePlaying() {
 		// ボスを倒した
 		if (enemies_.IsBossDefeated()) {
 			phase_ = Phase::kCleared;
+			SoundPlayer::GetInstance()->StopBgm(60);
 			phaseTimer_ = 0;
 			return;
 		}

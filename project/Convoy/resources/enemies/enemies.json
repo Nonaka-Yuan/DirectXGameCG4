@@ -85,7 +85,7 @@
     "slamClipHold": 8,
     "slamClipTotal": 120,
     "runAnimSpeed": 0.6,
-    "hp": 20,
+    "hp": 40,
     "halfWidth": 1.6,
     "halfHeight": 3.0,
     "color": [1.0, 1.0, 1.0, 1.0],

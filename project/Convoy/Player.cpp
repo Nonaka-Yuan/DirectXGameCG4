@@ -1,5 +1,6 @@
 #include "Player.h"
 #include "Stage.h"
+#include "Sound/SoundPlayer.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -112,9 +113,11 @@ bool Player::TakeDamage(int damage, float sourceX) {
 		return false;
 	}
 	hp_ -= damage;
+	SoundPlayer::GetInstance()->Play("se_damage");
 	if (hp_ <= 0) {
 		hp_ = 0;
 		isDefeated_ = true;
+		SoundPlayer::GetInstance()->Play("se_player_down");
 		return true;
 	}
 	damageInvincibleTimer_ = damageInvincibleFrames_;
@@ -224,6 +227,7 @@ void Player::Shoot() {
 			continue;
 		}
 		bullet.Fire(GetMuzzlePosition(), facing_ * bulletSpeed_, bulletLifeFrames_, bulletScale_);
+		SoundPlayer::GetInstance()->Play("se_shot");
 		// 左腕を構えた形にして、撃ち終わってもしばらくそのままにする（立ち・走りは元から構えているので、効くのはジャンプ中）
 		blasterTimer_ = blasterHoldFrames_;
 		model_->SetAnimationLayerSpeed(1.0f);
@@ -238,17 +242,39 @@ void Player::StartRush() {
 	velocityX_ = facing_ * rushSpeed_;
 	isInvincible_ = true;
 	rushEffect_.Start(GetCenter(), facing_);
+	SoundPlayer::GetInstance()->Play("se_rush");
 }
 
 void Player::TryTransform(const Stage& stage) {
 	const Mode next = (mode_ == Mode::kHumanoid) ? Mode::kVehicle : Mode::kHumanoid;
-	// 足元を揃えたまま大きさを変えるので、中心は変わったあとの高さで求める
+	// 足元を揃えたまま大きさを変える。大きくなってブロックにぶつかるなら、空いている方へずらして変形する
+	// （壁際なら壁から離れる側へ、天井が近ければ空中では下へ伸ばす）。どこへずらしても入らないときだけ変形しない
+	const Vector2& half = GetHalfSize();
 	const Vector2& nextHalf = GetHalfSize(next);
-	const Vector2 nextCenter = { position_.x, position_.y + nextHalf.y };
-	if (stage.Overlaps(nextCenter, nextHalf)) {
+	const float growX = (std::max)(0.0f, nextHalf.x - half.x);
+	const float growDown = isGrounded_ ? 0.0f : (std::max)(0.0f, (nextHalf.y - half.y) * 2.0f);
+	const Vector2 offsets[] = {
+		{ 0.0f, 0.0f },
+		{ growX, 0.0f },
+		{ -growX, 0.0f },
+		{ 0.0f, -growDown },
+		{ growX, -growDown },
+		{ -growX, -growDown },
+	};
+	bool fits = false;
+	for (const Vector2& offset : offsets) {
+		const Vector2 nextCenter = { position_.x + offset.x, position_.y + offset.y + nextHalf.y };
+		if (!stage.Overlaps(nextCenter, nextHalf)) {
+			position_ = { position_.x + offset.x, position_.y + offset.y };
+			fits = true;
+			break;
+		}
+	}
+	if (!fits) {
 		return;
 	}
 	mode_ = next;
+	SoundPlayer::GetInstance()->Play("se_transform");
 
 	// 変形のクリップを速めて1回流す。終わるまで他のクリップに替えない（当たりの形は今すぐ替わる）
 	isTransformAnimPlaying_ = true;
@@ -398,6 +424,7 @@ void Player::Update(const Stage& stage) {
 	// --- ジャンプ（人型のみ） ---
 	if (!isKnockedBack && mode_ == Mode::kHumanoid && isGrounded_ && IsJumpTriggered()) {
 		velocityY_ = jumpSpeed_;
+		SoundPlayer::GetInstance()->Play("se_jump");
 	}
 
 	// 立っていても重力はかけ続ける。床で止められたら着地、止められなければ足場から落ちる
@@ -416,6 +443,10 @@ void Player::Update(const Stage& stage) {
 	position_ = { center.x, center.y - half.y };
 	velocityX_ = velocity.x;
 	velocityY_ = velocity.y;
+	// 着地の音は、空中から床に着いたフレームだけ（立っているあいだ毎フレーム鳴らさない）
+	if (!isGrounded_ && hit.hitFloor) {
+		SoundPlayer::GetInstance()->Play("se_land");
+	}
 	isGrounded_ = hit.hitFloor;
 
 	// 穴に落ちたらやられ

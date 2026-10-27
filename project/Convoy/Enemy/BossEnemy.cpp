@@ -1,6 +1,7 @@
 #include "BossEnemy.h"
 #include "Player.h"
 #include "Stage.h"
+#include "Sound/SoundPlayer.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -17,7 +18,11 @@ namespace {
 	constexpr Vector4 kSlamWindupColor = { 0.9f, 0.1f, 0.1f, 1.0f };
 	constexpr Vector4 kSwingColor = { 1.0f, 0.4f, 0.1f, 1.0f };
 	constexpr Vector4 kMarkerColor = { 1.0f, 0.1f, 0.1f, 1.0f };
-	constexpr Vector4 kShockwaveColor = { 1.0f, 0.75f, 0.3f, 1.0f };
+	/// <summary>
+	/// 衝撃波の大きさ。当たり（shockwaveHalfWidth × shockwaveHalfHeight）の縦と横の平均を球の半径にする
+	/// （エネルギー弾は丸いので、当たりの縦長に合わせきれない）
+	/// </summary>
+	constexpr float kShockwaveOrbRate = 0.5f;
 	/// <summary>予兆の点滅の周期（フレーム）</summary>
 	constexpr int kBlinkPeriod = 6;
 	/// <summary>落下地点の印の厚み</summary>
@@ -33,10 +38,15 @@ BossEnemy::BossEnemy() {
 	swingColor_.SetColor(kSwingColor);
 	markerColor_.Initialize();
 	markerColor_.SetColor(kMarkerColor);
-	shockwaveColor_.Initialize();
-	shockwaveColor_.SetColor(kShockwaveColor);
+	// 衝撃波はプレイヤーの弾（青）と同じ作りの赤いエネルギー弾。敵の弾（オレンジ）より赤く
+	shockwaveVisual_.Initialize({
+		{ 1.0f, 0.85f, 0.8f, 1.0f },
+		{ 1.0f, 0.15f, 0.08f, 0.9f },
+		{ 1.0f, 0.03f, 0.03f, 0.4f },
+		{ 1.0f, 0.12f, 0.08f, 0.5f },
+	});
 	for (Shockwave& wave : shockwaves_) {
-		wave.transform.Initialize();
+		wave.orb.Initialize();
 		wave.lifeTimer = 0;
 	}
 }
@@ -189,6 +199,7 @@ void BossEnemy::SpawnShockwaves() {
 			position_.y + data_->shockwaveHalfHeight,
 		};
 		wave.lifeTimer = data_->shockwaveLifeFrames;
+		wave.orb.Reset({ wave.position.x, wave.position.y, 0.0f });
 	}
 }
 
@@ -209,10 +220,8 @@ void BossEnemy::UpdateShockwaves(const Stage& stage) {
 			continue;
 		}
 
-		wave.transform.scale_ = { data_->shockwaveHalfWidth, data_->shockwaveHalfHeight, 0.6f };
-		wave.transform.translation_ = { wave.position.x, wave.position.y, 0.0f };
-		wave.transform.UpdateMatrix();
-		wave.transform.TransferMatrix();
+		const float radius = (data_->shockwaveHalfWidth + data_->shockwaveHalfHeight) * kShockwaveOrbRate;
+		wave.orb.Update({ wave.position.x, wave.position.y, 0.0f }, radius, shockwaveVisual_.look);
 	}
 }
 
@@ -278,6 +287,7 @@ void BossEnemy::Update(EnemyContext& context) {
 		SetBodyColor(blink ? kMeleeWindupColor : data_->color);
 		if (timer_ >= ScaledFrames(data_->meleeWindupFrames)) {
 			Enter(State::kMeleeActive);
+			SoundPlayer::GetInstance()->Play("se_boss_melee");
 		}
 		break;
 
@@ -309,6 +319,7 @@ void BossEnemy::Update(EnemyContext& context) {
 		if (timer_ >= ScaledFrames(data_->slamWindupFrames)) {
 			slamLaunchY_ = position_.y;
 			Enter(State::kSlamRise);
+			SoundPlayer::GetInstance()->Play("se_boss_jump");
 		}
 		break;
 
@@ -380,6 +391,7 @@ void BossEnemy::Update(EnemyContext& context) {
 	// 叩きつけの着地。左右に衝撃波を出して、長めの隙
 	if (state_ == State::kSlamFall && hit.hitFloor) {
 		SpawnShockwaves();
+		SoundPlayer::GetInstance()->Play("se_boss_slam");
 		recoverFrames_ = data_->slamRecoverFrames;
 		recoverKind_ = RecoverKind::kSlam;
 		Enter(State::kRecover);
@@ -395,7 +407,7 @@ void BossEnemy::Update(EnemyContext& context) {
 
 void BossEnemy::DrawExtra(Model& model, const Camera& camera) {
 	// 近接攻撃の振りの当たりを、横に平たい楕円で見せる（溜めのあいだは出さない。予兆は体の色で出している）
-	if (state_ == State::kMeleeActive) {
+	/*if (state_ == State::kMeleeActive) {
 		Vector2 center;
 		Vector2 halfSize;
 		MeleeBox(center, halfSize);
@@ -404,7 +416,7 @@ void BossEnemy::DrawExtra(Model& model, const Camera& camera) {
 		swingTransform_.UpdateMatrix();
 		swingTransform_.TransferMatrix();
 		model.Draw(swingTransform_, camera, &swingColor_);
-	}
+	}*/
 
 	// 叩きつけの落下地点。体の幅の、薄く平たい楕円を地面に置く
 	if (hasSlamMarker_) {
@@ -415,9 +427,12 @@ void BossEnemy::DrawExtra(Model& model, const Camera& camera) {
 		model.Draw(markerTransform_, camera, &markerColor_);
 	}
 
+}
+
+void BossEnemy::DrawEffects(const Camera& camera) {
 	for (Shockwave& wave : shockwaves_) {
 		if (wave.IsActive()) {
-			model.Draw(wave.transform, camera, &shockwaveColor_);
+			wave.orb.Draw(shockwaveVisual_.look, camera);
 		}
 	}
 }

@@ -234,10 +234,13 @@ bool Stage::IsSolidAt(const Vector3& position) const {
 }
 
 Stage::TileRange Stage::RangeOf(const Vector2& center, const Vector2& halfSize) {
+	// 両側とも少し内側で取る。ブロックにぴったり接しているだけのとき（床の上に立っている・壁に付いている）は
+	// 重なりに数えない。押し戻した位置は浮動小数の誤差で境目をわずかに越えることがあり、
+	// 片側だけだと、足場の上で足元の段が「横の壁」や「重なり」に数えられてしまう
 	return {
-		ToTile(center.x - halfSize.x),
+		ToTile(center.x - halfSize.x + kEdgeEpsilon),
 		ToTile(center.x + halfSize.x - kEdgeEpsilon),
-		ToTile(center.y - halfSize.y),
+		ToTile(center.y - halfSize.y + kEdgeEpsilon),
 		ToTile(center.y + halfSize.y - kEdgeEpsilon),
 	};
 }

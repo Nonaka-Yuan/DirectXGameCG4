@@ -2,6 +2,7 @@
 #include "CameraView.h"
 #include "Player.h"
 #include "PlayerLevel.h"
+#include "Sound/SoundPlayer.h"
 #include "Stage.h"
 #include <algorithm>
 #include <cmath>
@@ -134,6 +135,7 @@ void EnemyManager::FireShots() {
 			bullet.damage = shot.damage;
 			bullet.lifeTimer = bulletLifeFrames_;
 			bullet.orb.Reset({ shot.position.x, shot.position.y, 0.0f });
+			SoundPlayer::GetInstance()->Play("se_enemy_shot");
 			break;
 		}
 		// 枠が全部埋まっていたら、その弾は出さない
@@ -264,6 +266,9 @@ void EnemyManager::Draw(const Camera& camera) {
 
 void EnemyManager::DrawEffects(const Camera& camera) {
 	Model::PreDraw();
+	for (const std::unique_ptr<Enemy>& enemy : enemies_) {
+		enemy->DrawEffects(camera);
+	}
 	for (Bullet& bullet : bullets_) {
 		if (bullet.IsActive()) {
 			bullet.orb.Draw(bulletVisual_.look, camera);

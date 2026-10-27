@@ -3,6 +3,7 @@
 #include "FlyerEnemy.h"
 #include "WalkerEnemy.h"
 #include "../Player.h"
+#include "Sound/SoundPlayer.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -188,6 +189,7 @@ void Enemy::TakeDamage(int damage) {
 		return;
 	}
 	hp_ -= damage;
+	SoundPlayer::GetInstance()->Play(hp_ > 0 ? "se_enemy_hit" : (IsBoss() ? "se_boss_down" : "se_enemy_down"));
 	hitCooldown_ = kHitCooldownFrames;
 	flashTimer_ = kFlashFrames;
 	color_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });

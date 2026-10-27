@@ -3,8 +3,8 @@
   "expPerLevel": 1,
   "maxLevel": 9,
   "bulletDamageBase": 1,
-  "bulletDamagePerLevel": 0.5,
+  "bulletDamagePerLevel": 0.3,
   "rushDamageBase": 3,
-  "rushDamagePerLevel": 0.5,
+  "rushDamagePerLevel": 0.3,
   "resetOnDeath": true
 }

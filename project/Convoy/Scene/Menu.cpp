@@ -1,4 +1,5 @@
 #include "Menu.h"
+#include "Sound/SoundPlayer.h"
 #include <cmath>
 #include <numbers>
 
@@ -89,10 +90,12 @@ int Menu::Update(bool acceptsInput) {
 		// 端まで行ったら反対の端へ回る
 		selected_ = (selected_ + move + count) % count;
 		timer_ = 0;
+		SoundPlayer::GetInstance()->Play("se_ui_cursor");
 	}
 
 	if (input->TriggerKey(DIK_J) || input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) ||
 		IsPadTriggered(XINPUT_GAMEPAD_A) || IsPadTriggered(XINPUT_GAMEPAD_START)) {
+		SoundPlayer::GetInstance()->Play("se_ui_decide");
 		return selected_;
 	}
 	return -1;

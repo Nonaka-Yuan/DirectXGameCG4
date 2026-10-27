@@ -2,6 +2,7 @@
 #include "FadeTransition.h"
 #include "MainScene.h"
 #include "../InputDevice.h"
+#include "Sound/SoundPlayer.h"
 #include "../Stage.h"
 #include <algorithm>
 #include <numbers>
@@ -111,6 +112,7 @@ void TitleScene::Initialize() {
 		shades_.push_back(std::move(shade));
 	}
 	hasDecided_ = false;
+	SoundPlayer::GetInstance()->PlayBgm("bgm_title");
 }
 
 void TitleScene::Finalize() {

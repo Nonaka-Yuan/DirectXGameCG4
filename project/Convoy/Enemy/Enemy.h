@@ -61,6 +61,8 @@ public:
 
 	/// <summary>体のほかに描くもの（ボスの近接攻撃の振りなど）。model は球</summary>
 	virtual void DrawExtra(EwanEngine::Model& model, const EwanEngine::Camera& camera) { (void)model; (void)camera; }
+	/// <summary>加算合成の演出（ボスの衝撃波など）。不透明なものを全部描いたあとに呼ばれる（Model::PreDraw 済み）</summary>
+	virtual void DrawEffects(const EwanEngine::Camera& camera) { (void)camera; }
 
 	/// <summary>体とは別の攻撃の当たり（近接攻撃・衝撃波など）。今出ているものを out に足す</summary>
 	virtual void CollectAttackBoxes(std::vector<EnemyAttackBox>& out) const { (void)out; }
