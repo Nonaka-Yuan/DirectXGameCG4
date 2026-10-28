@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
 
@@ -37,27 +38,15 @@ namespace EwanEngine {
 		/// <returns>現在の色データ（MyMath::Vector4）への常時参照</returns>
 		const MyMath::Vector4& GetColor() const { return color_; }
 
-		/// <summary>
-		/// 色情報用の定数バッファ（GPUリソース）を取得します。
-		/// </summary>
-		/// <returns>ID3D12Resourceポインタ（Modelクラスの描画コマンド積立などで使用）</returns>
-		ID3D12Resource* GetConstBuffer() const { return constBuffer_.Get(); }
+		/// <summary>GPU の番地（このフレームのリングに写した先）</summary>
+		D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return constant_.GpuAddress(); }
 
 	private:
-		// 定数バッファ
-		Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer_;
-		// マッピング済みアドレス
-		MyMath::Vector4* constMap_ = nullptr;
+		// GPU へ送る値（フレームごとのリングに写す）
+		FrameConstant<MyMath::Vector4> constant_;
 		// 色データ (初期値は真っ白)
 		MyMath::Vector4 color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-		/// <summary>
-		/// 色情報用の定数バッファを生成します。
-		/// </summary>
-		/// <remarks>
-		/// 256バイトアラインメントに調整したバッファを生成し、常時マッピングを行います。
-		/// </remarks>
-		void CreateConstBuffer();
 
 		/// <summary>
 		/// 設定されている色データを定数バッファに転送（コピー）します。

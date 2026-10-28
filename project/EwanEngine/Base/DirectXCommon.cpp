@@ -29,6 +29,8 @@ namespace EwanEngine {
 		InitializeRenderTargets();
 		InitializeDepthStencil();
 		InitializeFence();
+		// 毎フレーム変わる定数の置き場所（フレームごとに 4MB。足りなければその枠だけ増える）
+		uploadRing_.Initialize(device_.Get(), kFramesInFlight, 4 * 1024 * 1024);
 
 		// 標準ビューポートの設定
 		viewport_.Width = (FLOAT)width_;
@@ -273,10 +275,13 @@ namespace EwanEngine {
 		hr = device_->CreateCommandQueue(&commandQueueDesc, IID_PPV_ARGS(&commandQueue_));
 		EW_CHECK_HR(hr);
 
-		hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator_));
-		EW_CHECK_HR(hr);
+		// フレームごとにアロケータを持つ（GPU が前のフレームを描いている間に、次のフレームを記録できるように）
+		for (auto& allocator : commandAllocators_) {
+			hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator));
+			EW_CHECK_HR(hr);
+		}
 
-		hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commandAllocator_.Get(), nullptr, IID_PPV_ARGS(&commandList_));
+		hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commandAllocators_[0].Get(), nullptr, IID_PPV_ARGS(&commandList_));
 		EW_CHECK_HR(hr);
 	}
 
@@ -425,27 +430,46 @@ namespace EwanEngine {
 		// デバイスが落ちたことが一番最初に分かるのはここ（重すぎるシェーダで TDR になった、など）
 		EW_CHECK_HR(swapChain_->Present(presentSyncInterval_, presentFlags));
 
-		// 4. Fence同期システムによる、GPU処理待ち（1フレームの完了同期）
+		// 4. このフレームの終わりにフェンスを打つ（GPU がここまで来たら、このフレームの物は全部捨ててよい）
 		fenceValue_++;
 		commandQueue_->Signal(fence_.Get(), fenceValue_);
-		if (fence_->GetCompletedValue() < fenceValue_) {
-			fence_->SetEventOnCompletion(fenceValue_, fenceEvent_);
-			WaitForSingleObject(fenceEvent_, INFINITE);
-		}
+		frameFenceValues_[frameIndex_] = fenceValue_;
 
-		// 5. 次のフレームのコマンド記録を即座に開始できるよう、アロケータとリストを即時リセット
-		hr = commandAllocator_->Reset();
+		// 5. 次の枠へ。**待つのは、その枠を前に使ったフレーム（2つ前）だけ。** 直前のフレームは GPU が描いていてよい
+		frameIndex_ = (frameIndex_ + 1) % kFramesInFlight;
+		WaitForFenceValue(frameFenceValues_[frameIndex_]);
+
+		hr = commandAllocators_[frameIndex_]->Reset();
 		EW_CHECK_HR(hr);
-		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
+		hr = commandList_->Reset(commandAllocators_[frameIndex_].Get(), nullptr);
 		EW_CHECK_HR(hr);
 
-		// 6. GPUが止まった今なら、このフレームで破棄されたSRV枠を安全に再利用枠へ戻せる
-		RecycleSrvIndices();
-		pendingReleases_.clear();
+		// 6. その枠のフレームは GPU が終えたので、そこで預かった物を返す・捨てる。リングも頭から使い直す
+		RecycleFrame(frameIndex_);
+		uploadRing_.BeginFrame(frameIndex_);
+		++frameNumber_;
+	}
+
+	void DirectXCommon::WaitForFenceValue(uint64_t value) {
+		if (value == 0 || fence_->GetCompletedValue() >= value) { return; }
+		fence_->SetEventOnCompletion(value, fenceEvent_);
+		WaitForSingleObject(fenceEvent_, INFINITE);
+	}
+
+	void DirectXCommon::RecycleFrame(uint32_t frameIndex) {
+		auto& srv = pendingSrvIndices_[frameIndex];
+		freeSrvIndices_.insert(freeSrvIndices_.end(), srv.begin(), srv.end());
+		srv.clear();
+		pendingReleases_[frameIndex].clear();
+		deferredDeletes_[frameIndex].clear();
+	}
+
+	void DirectXCommon::DeferDelete(std::shared_ptr<void> object) {
+		if (object) { deferredDeletes_[frameIndex_].push_back(std::move(object)); }
 	}
 
 	void DirectXCommon::ReleaseAfterGpu(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
-		pendingReleases_.push_back(std::move(resource));
+		pendingReleases_[frameIndex_].push_back(std::move(resource));
 	}
 
 	void DirectXCommon::ReportDeviceRemoved() const {
@@ -494,16 +518,22 @@ namespace EwanEngine {
 
 		fenceValue_++;
 		commandQueue_->Signal(fence_.Get(), fenceValue_);
-		if (fence_->GetCompletedValue() < fenceValue_) {
-			fence_->SetEventOnCompletion(fenceValue_, fenceEvent_);
-			WaitForSingleObject(fenceEvent_, INFINITE);
+		WaitForFenceValue(fenceValue_);
+
+		// GPU が全部終わったので、どの枠で預かった物も捨ててよい
+		for (uint32_t i = 0; i < kFramesInFlight; ++i) {
+			frameFenceValues_[i] = 0;
+			RecycleFrame(i);
 		}
 
-		hr = commandAllocator_->Reset();
+		hr = commandAllocators_[frameIndex_]->Reset();
 		EW_CHECK_HR(hr);
-		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
+		hr = commandList_->Reset(commandAllocators_[frameIndex_].Get(), nullptr);
 		EW_CHECK_HR(hr);
-		pendingReleases_.clear();
+
+		// リングも頭から。フレームの番号を進めて、前に写した定数を写し直させる（同じ場所が上書きされるため）
+		uploadRing_.BeginFrame(frameIndex_);
+		++frameNumber_;
 	}
 
 	// 動的なウィンドウサイズ変更（解像度リサイズ）への対応処理
@@ -619,19 +649,9 @@ namespace EwanEngine {
 
 		// この場で freeSrvIndices_ に入れると、GPUがまだ読んでいる可能性のある
 		// ディスクリプタを同じフレーム内で上書きしてしまう。1フレーム寝かせる
-		pendingSrvIndices_.push_back(index);
+		pendingSrvIndices_[frameIndex_].push_back(index);
 	}
 
-	void DirectXCommon::RecycleSrvIndices() {
-		if (pendingSrvIndices_.empty()) {
-			return;
-		}
-
-		// PostDraw のフェンス待ちを抜けた時点でGPUはこのフレームを完全に処理し終えているので、
-		// ここまで来た枠はもう誰からも参照されていない
-		freeSrvIndices_.insert(freeSrvIndices_.end(), pendingSrvIndices_.begin(), pendingSrvIndices_.end());
-		pendingSrvIndices_.clear();
-	}
 
 	// GPU構造化バッファ(StructuredBuffer)用SRVの構築
 	void DirectXCommon::CreateBufferSRV(
@@ -724,6 +744,8 @@ namespace EwanEngine {
 
 	// OSハンドルリソースの明示的解放
 	void DirectXCommon::Finalize() {
+		for (uint32_t i = 0; i < kFramesInFlight; ++i) { RecycleFrame(i); }
+		uploadRing_.Finalize();
 		if (fenceEvent_) {
 			CloseHandle(fenceEvent_);
 			fenceEvent_ = nullptr;

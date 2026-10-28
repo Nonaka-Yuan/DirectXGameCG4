@@ -57,7 +57,7 @@ namespace EwanEngine {
 		// この機体専用に確保したSRV枠を返す。共有部（入力頂点・ウェイト）は ModelResource が返します。
 		// これを忘れると、敵を沸かせ続けたときに128枠のヒープが一方通行で埋まります
 		if (hasSkeleton_) {
-			dxCommon->FreeSrvIndex(paletteSrvIndex_);
+			for (const auto& copy : skinCluster_.palettes) { dxCommon->FreeSrvIndex(copy.srvIndex); }
 			dxCommon->FreeSrvIndex(outputUavIndex_);
 		}
 	}
@@ -134,8 +134,7 @@ namespace EwanEngine {
 		}
 
 		// マテリアルバッファの初期化。機体ごとに色やUVを変えられるよう個別に持つ
-		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = materialConstant.Data();
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
@@ -164,8 +163,8 @@ namespace EwanEngine {
 				subMesh.textureHandle = info.textureHandle;
 
 				// サブメッシュ専用マテリアル定数バッファ
-				subMesh.materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-				subMesh.materialResource->Map(0, nullptr, reinterpret_cast<void**>(&subMesh.materialData));
+				subMesh.materialConstant = std::make_unique<FrameConstant<Material>>();
+				subMesh.materialData = subMesh.materialConstant->Data();
 				subMesh.materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 				subMesh.materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 				subMesh.materialData->shininess = 32.0f;
@@ -245,8 +244,7 @@ namespace EwanEngine {
 		vertexResource->Unmap(0, nullptr);
 
 		// マテリアルの割り当て
-		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = materialConstant.Data();
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		UpdateUVTransform();
@@ -303,6 +301,8 @@ namespace EwanEngine {
 	void Model::PrepareDraw(WorldTransform& worldTransform) {
 		// スケルトンの有無によってワールド行列の適用方法やスキニングの実行を分ける
 		if (hasSkeleton_) {
+			// 今のフレームの枠のパレットに書く（前のフレームの分は GPU が読んでいるかもしれない）
+			skinCluster_.SelectFrame(DirectXCommon::GetInstance()->GetFrameIndex());
 			EwanEngine::Update(skeleton_);
 			EwanEngine::Update(skinCluster_, skeleton_);
 			DispatchSkinning(); // GPUスキニングのコンピュートシェーダを実行
@@ -380,18 +380,18 @@ namespace EwanEngine {
 
 		// ★共通の定数バッファ（Transform/Light/Camera/ObjectColor/環境マップ）は
 		//   サブメッシュ間で共有するので、ループの外で1回だけセットする
-		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetConstBuffer()->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetGpuAddress());
 
 		// 平行光源の適用
 		DirectionalLight* lightToUse = directionalLight_ ? directionalLight_ : defaultDirectionalLight_;
 		if (lightToUse) {
 			commandList->SetGraphicsRootConstantBufferView(3, lightToUse->GetGPUVirtualAddress());
 		}
-		commandList->SetGraphicsRootConstantBufferView(4, camera.GetConstBuffer()->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(4, camera.GetGpuAddress());
 
 		// オブジェクトカラーの適用
 		ObjectColor* colorToUse = objectColor ? objectColor : defaultObjectColor_.get();
-		commandList->SetGraphicsRootConstantBufferView(5, colorToUse->GetConstBuffer()->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(5, colorToUse->GetGpuAddress());
 
 		// 点光源の適用
 		PointLight* pointLight = pointLight_ ? pointLight_ : defaultPointLight_;
@@ -415,14 +415,14 @@ namespace EwanEngine {
 				if (!subMesh.visible) {
 					continue;
 				}
-				commandList->SetGraphicsRootConstantBufferView(0, subMesh.materialResource->GetGPUVirtualAddress());
+				commandList->SetGraphicsRootConstantBufferView(0, subMesh.materialConstant->GpuAddress());
 				uint32_t texToUse = overrideTexture ? textureHandle : subMesh.textureHandle;
 				commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(texToUse));
 				commandList->DrawIndexedInstanced(subMesh.indexCount, 1, subMesh.indexOffset, 0, 0);
 			}
 		} else {
 			// 従来通り：単一メッシュ・単一マテリアル
-			commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+			commandList->SetGraphicsRootConstantBufferView(0, materialConstant.GpuAddress());
 			commandList->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle));
 
 			if (indexCount_ > 0) {

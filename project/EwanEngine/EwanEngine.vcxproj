@@ -111,6 +111,7 @@
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
+    <ClCompile Include="Graphics\FrameUploadRing.cpp" />
     <ClCompile Include="Framework\EngineContext.cpp" />
     <ClCompile Include="3D\ModelAnimation.cpp" />
     <ClCompile Include="3D\ModelMaterial.cpp" />
@@ -210,6 +211,8 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
+    <ClInclude Include="Graphics\FrameConstant.h" />
+    <ClInclude Include="Graphics\FrameUploadRing.h" />
     <ClInclude Include="Framework\EngineContext.h" />
     <ClInclude Include="3D\ModelInternal.h" />
     <ClInclude Include="Graphics\RenderQueue.h" />

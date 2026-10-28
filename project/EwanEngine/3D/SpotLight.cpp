@@ -1,4 +1,4 @@
-#include "Base/GpuCheck.h"
+﻿#include "Base/GpuCheck.h"
 #include "SpotLight.h"
 #include <cassert>
 #include <cmath>
@@ -7,26 +7,9 @@
 namespace EwanEngine {
 	// クラスの初期化処理
 	void SpotLight::Initialize(ID3D12Device* device) {
-		D3D12_HEAP_PROPERTIES uploadHeapProperties{};
-		uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-		D3D12_RESOURCE_DESC resourceDesc{};
-		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-		resourceDesc.Width = (sizeof(ConstBufferData) + 0xff) & ~0xff; // 256バイトアライメント
-		resourceDesc.Height = 1;
-		resourceDesc.DepthOrArraySize = 1;
-		resourceDesc.MipLevels = 1;
-		resourceDesc.SampleDesc.Count = 1;
-		resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-		HRESULT hr = device->CreateCommittedResource(
-			&uploadHeapProperties, D3D12_HEAP_FLAG_NONE,
-			&resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-			IID_PPV_ARGS(&constantBuffer));
-		EW_CHECK_HR(hr);
-
-		// 常にマッピングしておく
-		constantBuffer->Map(0, nullptr, reinterpret_cast<void**>(&data));
+		// 専用の定数バッファは持たない。値は CPU 側に置き、描くときにそのフレームのリングへ写す（FrameConstant）
+		(void)device;
+		data = constant_.Data();
 
 		// ライトの初期設定
 		data->color = { 1.0f, 1.0f, 1.0f, 1.0f };

@@ -2,6 +2,8 @@
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/GpuResource.h"
+#include "Base/DirectXCommon.h"
+#include "Graphics/FrameConstant.h"
 #include "Animation/Animator.h"
 #include "Animation/Skeleton.h"
 #include <d3d12.h>
@@ -93,9 +95,26 @@ namespace EwanEngine {
 	/// </remarks>
 	struct SkinCluster {
 		std::vector<MyMath::Matrix4x4> inverseBindPoseMatrices;
-		Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
+		/// <summary>
+		/// 骨の行列（パレット）はフレームごとに別の場所に持つ。CPU が次のフレームの姿勢を書いている間も、
+		/// GPU は前のフレームの姿勢を読んでいてよいように
+		/// </summary>
+		struct PaletteCopy {
+			Microsoft::WRL::ComPtr<ID3D12Resource> resource;
+			std::span<WellForGPU> mapped;
+			std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> srvHandle;
+			uint32_t srvIndex = 0;
+		};
+		std::array<PaletteCopy, DirectXCommon::kFramesInFlight> palettes;
+
+		/// <summary>今のフレームで書く・読むもの（SelectFrame で切り替わる）</summary>
 		std::span<WellForGPU> mappedPalette;
 		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
+
+		void SelectFrame(uint32_t frameIndex) {
+			mappedPalette = palettes[frameIndex].mapped;
+			paletteSrvHandle = palettes[frameIndex].srvHandle;
+		}
 	};
 
 	struct ModelData {
@@ -218,7 +237,8 @@ namespace EwanEngine {
 			/// </remarks>
 			bool visible = true;
 
-			Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
+			/// <summary>マテリアルの値（GPU へはフレームごとのリングに写す）。サブメッシュは vector の中を動くので、場所の動かないヒープに置く</summary>
+			std::unique_ptr<FrameConstant<Material>> materialConstant;
 			Material* materialData = nullptr;
 
 			// サブメッシュ単位のUVパラメータ（materialData->uvTransformの再計算元）
@@ -759,7 +779,8 @@ namespace EwanEngine {
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 		UINT indexCount_ = 0;
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
+		/// <summary>マテリアルの値（GPU へはフレームごとのリングに写す）。materialData はここを指す</summary>
+		FrameConstant<Material> materialConstant;
 		Material* materialData = nullptr;
 
 		UINT vertexCount = 0;
@@ -896,8 +917,6 @@ namespace EwanEngine {
 		/// </summary>
 		SkinCluster skinCluster_;
 
-		/// <summary>パレットSRVの枠。デストラクタで返却するため保持します</summary>
-		uint32_t paletteSrvIndex_ = 0;
 
 		/// <summary>
 		/// この機体専用のパレットバッファとそのSRVを作り、共有部を resource_ から借りた SkinCluster を返します。

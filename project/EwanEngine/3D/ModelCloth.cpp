@@ -92,8 +92,7 @@ namespace EwanEngine {
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
 		vertexBufferView.StrideInBytes = sizeof(VertexData);
 
-		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = materialConstant.Data();
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;
@@ -162,8 +161,7 @@ namespace EwanEngine {
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
 		vertexBufferView.StrideInBytes = sizeof(VertexData);
 
-		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = materialConstant.Data();
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->lightingMode = static_cast<int32_t>(LightingMode::kHalfLambert);
 		materialData->shininess = 32.0f;

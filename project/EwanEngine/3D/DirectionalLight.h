@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
 
@@ -39,7 +40,7 @@ namespace EwanEngine {
 		/// </summary>
 		/// <returns>定数バッファのGPU仮想アドレス</returns>
 		D3D12_GPU_VIRTUAL_ADDRESS GetGPUVirtualAddress() const {
-			return constantBuffer->GetGPUVirtualAddress();
+			return constant_.GpuAddress();
 		}
 
 		/// <summary>
@@ -49,6 +50,6 @@ namespace EwanEngine {
 		ConstBufferData* data = nullptr;
 
 	private:
-		Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer;
+		FrameConstant<ConstBufferData> constant_;
 	};
 }

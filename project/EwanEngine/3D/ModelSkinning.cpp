@@ -65,22 +65,18 @@ namespace EwanEngine {
 
 		const size_t jointCount = skeleton_.joints.size();
 
-		// 1. palette用のResourceを確保。ここだけは体ごとに違う姿勢が入るので共有できない
-		skinCluster.paletteResource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * jointCount);
-		WellForGPU* mappedPalette = nullptr;
-		skinCluster.paletteResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedPalette));
-		skinCluster.mappedPalette = { mappedPalette, jointCount }; // spanを使ってアクセスするようになる
-
-		// パレット用SRVビューの生成
-		paletteSrvIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferSRV(
-			skinCluster.paletteResource.Get(),
-			paletteSrvIndex_,
-			static_cast<UINT>(jointCount),
-			sizeof(WellForGPU)
-		);
-		skinCluster.paletteSrvHandle.first = dxCommon->GetSrvCPUHandle(paletteSrvIndex_);
-		skinCluster.paletteSrvHandle.second = dxCommon->GetSrvGPUHandle(paletteSrvIndex_);
+		// 1. palette用のResourceを確保。ここだけは体ごとに違う姿勢が入るので共有できない。
+		//    GPU が前のフレームの姿勢を読んでいる間に次の姿勢を書けるよう、フレームの数だけ持つ
+		for (auto& copy : skinCluster.palettes) {
+			copy.resource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * jointCount);
+			WellForGPU* mapped = nullptr;
+			copy.resource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+			copy.mapped = { mapped, jointCount };
+			copy.srvIndex = dxCommon->AllocateSrvIndex();
+			dxCommon->CreateBufferSRV(copy.resource.Get(), copy.srvIndex, static_cast<UINT>(jointCount), sizeof(WellForGPU));
+			copy.srvHandle = { dxCommon->GetSrvCPUHandle(copy.srvIndex), dxCommon->GetSrvGPUHandle(copy.srvIndex) };
+		}
+		skinCluster.SelectFrame(dxCommon->GetFrameIndex());
 
 		// 2. 逆バインド行列はジョイント数ぶんの小さな配列なので複製で済ませる。
 		//    頂点ウェイトのバッファは resource_ が持ったままで、ここには持ち込まない

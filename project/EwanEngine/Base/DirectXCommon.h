@@ -6,6 +6,8 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include <array>
+#include "Graphics/FrameUploadRing.h"
 #include "Graphics/GpuResource.h"
 
 // リンクするライブラリ
@@ -79,6 +81,38 @@ namespace EwanEngine {
 		void WaitForGPU();
 
 		/// <summary>
+		/// 同時に GPU に積んでおけるフレームの数。CPU は2フレーム先まで記録を進め、GPU はその間に前のフレームを描く。
+		/// </summary>
+		/// <remarks>
+		/// **「更新の頭では GPU が止まっている」とは限りません。** 前のフレームはまだ描いている最中かもしれない。
+		/// GPU が使っているかもしれない物は、すぐ捨てずに DeferDelete / ReleaseAfterGpu / FreeSrvIndex に渡してください。
+		/// 毎フレーム変わる定数は FrameConstant（リングに写す）を使ってください。
+		/// </remarks>
+		static constexpr uint32_t kFramesInFlight = 2;
+
+		/// <summary>今記録しているフレームの通し番号（1から増え続ける）。FrameConstant が「このフレームで写したか」を見るのに使う</summary>
+		uint64_t GetFrameNumber() const { return frameNumber_; }
+
+		/// <summary>今記録しているフレームの枠（0 .. kFramesInFlight-1）。フレームごとに複製を持つ物が、どれを書くか選ぶのに使う</summary>
+		uint32_t GetFrameIndex() const { return frameIndex_; }
+
+		/// <summary>今のフレームのリングから切り出す（定数バッファにそのまま使える 256 バイト境界）</summary>
+		FrameUploadRing::Allocation AllocateUpload(size_t size) { return uploadRing_.Allocate(size); }
+
+		/// <summary>今のフレームのリングの使用量</summary>
+		size_t GetUploadBytesThisFrame() const { return uploadRing_.GetUsedBytes(); }
+
+		/// <summary>
+		/// GPU が使い終わるまで持っておいてから捨てます（モデル・描画の分身など、GPU の物を持つ物を消すとき）。
+		/// 今のフレームの GPU の仕事が終わったと分かった時点で解放されます
+		/// </summary>
+		void DeferDelete(std::shared_ptr<void> object);
+		template <class T>
+		void DeferDelete(std::unique_ptr<T> object) {
+			if (object) { DeferDelete(std::shared_ptr<void>(std::move(object))); }
+		}
+
+		/// <summary>
 		/// デバイスが落ちたときの理由と DRED（GPU が最後にどの命令まで進んでいたか・どこのメモリで落ちたか）をログに書きます。
 		/// EW_CHECK_HR から呼ばれます
 		/// </summary>
@@ -129,7 +163,7 @@ namespace EwanEngine {
 		uint32_t GetSrvInUseCount() const {
 			return nextSrvIndex_ - kReservedSrvCount
 				- static_cast<uint32_t>(freeSrvIndices_.size())
-				- static_cast<uint32_t>(pendingSrvIndices_.size());
+				- static_cast<uint32_t>(PendingSrvCount());
 		}
 
 		/// <summary>
@@ -284,7 +318,14 @@ namespace EwanEngine {
 
 		// コマンドオブジェクト
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;
-		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator_;
+		/// <summary>フレームごとのコマンドアロケータ（参考記事の FrameResourceManager）。GPU がそのフレームを終えてから使い直す</summary>
+		std::array<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, kFramesInFlight> commandAllocators_;
+		/// <summary>そのフレームの最後に打ったフェンスの値（これが終われば、そのフレームの物は全部捨ててよい）</summary>
+		std::array<uint64_t, kFramesInFlight> frameFenceValues_{};
+		/// <summary>今記録しているフレームの枠（0 .. kFramesInFlight-1）</summary>
+		uint32_t frameIndex_ = 0;
+		uint64_t frameNumber_ = 1;
+		FrameUploadRing uploadRing_;
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
 
 		// 画面出力オブジェクト
@@ -321,13 +362,19 @@ namespace EwanEngine {
 		std::vector<uint32_t> freeSrvIndices_;
 
 		/// <summary>このフレーム中に返却された枠。GPUの完了を待ってから freeSrvIndices_ へ移す</summary>
-		std::vector<uint32_t> pendingSrvIndices_;
+		/// <summary>フレームの枠ごとの「GPU が終わったら返す」SRV 枠</summary>
+		std::array<std::vector<uint32_t>, kFramesInFlight> pendingSrvIndices_;
+		size_t PendingSrvCount() const { size_t n = 0; for (const auto& v : pendingSrvIndices_) { n += v.size(); } return n; }
 
-		/// <summary>pendingSrvIndices_ を freeSrvIndices_ へ移します（PostDraw のフェンス待ちの後に呼ぶ）。</summary>
-		void RecycleSrvIndices();
+		/// <summary>その枠のフレームの GPU の仕事が終わった後に呼ぶ。返す・捨てるを全部実行する</summary>
+		void RecycleFrame(uint32_t frameIndex);
+		/// <summary>フェンスがこの値に届くまで待つ</summary>
+		void WaitForFenceValue(uint64_t value);
 
 		/// <summary>ReleaseAfterGpu で預かったもの。フェンス待ちの後に手放す</summary>
-		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> pendingReleases_;
+		std::array<std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>>, kFramesInFlight> pendingReleases_;
+		/// <summary>DeferDelete で預かったもの（枠ごと）</summary>
+		std::array<std::vector<std::shared_ptr<void>>, kFramesInFlight> deferredDeletes_;
 
 		// オフスクリーン・レンダリングターゲット資源
 		GpuResource offscreenResource_;

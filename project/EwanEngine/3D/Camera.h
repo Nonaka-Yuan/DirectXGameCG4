@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <type_traits>
@@ -75,15 +76,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Initialize();
 
-		/// <summary>
-		/// カメラのデータ転送用定数バッファ（256バイトアライメント）を生成します。
-		/// </summary>
-		void CreateConstBuffer();
 
-		/// <summary>
-		/// 定数バッファをマッピングし、書き込み用のアドレスを保持します。
-		/// </summary>
-		void Map();
 
 		/// <summary>
 		/// ビュー行列と射影行列の両方を最新のパラメータで更新します。
@@ -106,17 +99,12 @@ namespace EwanEngine {
 		/// </summary>
 		void TransferMatrix();
 
-		/// <summary>
-		/// 確保されている定数バッファのリソースを取得します。
-		/// </summary>
-		/// <returns>定数バッファを管理するComPtrへの定数参照</returns>
-		const Microsoft::WRL::ComPtr<ID3D12Resource>& GetConstBuffer() const { return constBuffer_; }
+		/// <summary>GPU の番地（このフレームのリングに写した先）</summary>
+		D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return constant_.GpuAddress(); }
 
 	private:
-		// 定数バッファ
-		Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer_;
-		// マッピング済みアドレス
-		ConstBufferDataCamera* constMap = nullptr;
+		// GPU へ送る値（フレームごとのリングに写す）
+		FrameConstant<ConstBufferDataCamera> constant_;
 
 		// コピー禁止
 		Camera(const Camera&) = delete;

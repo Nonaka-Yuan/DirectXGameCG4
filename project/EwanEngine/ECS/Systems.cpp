@@ -134,10 +134,16 @@ namespace EwanEngine {
 	}
 
 	RenderSystem::RenderSystem() = default;
-	RenderSystem::~RenderSystem() = default;
+	RenderSystem::~RenderSystem() {
+		// シーンの読み直しやスクリプトの入れ替えで壊されるとき、前のフレームはまだ GPU が描いているかもしれない。
+		// 分身とカメラ・光は GPU が使い終わってから捨てる
+		DirectXCommon* dx = DirectXCommon::GetInstance();
+		for (auto& [id, proxy] : proxies_) { dx->DeferDelete(std::move(proxy)); }
+		dx->DeferDelete(std::move(gpu_));
+	}
 
 	void RenderSystem::Update(World& world) {
-		// ここは更新の頭（前のフレームの GPU の仕事は終わっている）。分身を捨ててよいのはここだけ
+		// 前のフレームはまだ GPU が描いているかもしれないので、分身やモデルはすぐ捨てずに DeferDelete に渡す
 		std::unordered_set<EntityId> alive;
 		world.ForEach<MeshRendererComponent>([&](Entity& entity, MeshRendererComponent& mesh) {
 			alive.insert(entity.GetId());
@@ -150,13 +156,18 @@ namespace EwanEngine {
 			if (proxy->loadedName != mesh.model) {
 				// 読めなくても同じ名前で毎フレーム探し直さないよう、名前は覚えておく
 				proxy->loadedName = mesh.model;
+				DirectXCommon::GetInstance()->DeferDelete(std::move(proxy->model));
 				proxy->model = LoadModelByName(mesh.model, proxy->directory, proxy->file);
 				if (!proxy->model) {
 					Log("[ECS] model not found: " + mesh.model + " (entity " + entity.GetName() + ")\n");
 				}
 			}
 		});
-		std::erase_if(proxies_, [&](const auto& pair) { return !alive.contains(pair.first); });
+		for (auto it = proxies_.begin(); it != proxies_.end();) {
+			if (alive.contains(it->first)) { ++it; continue; }
+			DirectXCommon::GetInstance()->DeferDelete(std::move(it->second));
+			it = proxies_.erase(it);
+		}
 
 		// アニメーションの時間は、ロジックの更新1回につき1フレームぶん進める（描画の回数に左右されない）
 		world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {

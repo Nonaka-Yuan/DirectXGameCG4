@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <type_traits> 
@@ -40,16 +41,6 @@ namespace EwanEngine {
 		void Initialize();
 
 		/// <summary>
-		/// 定数バッファを生成します。
-		/// </summary>
-		void CreateConstBuffer();
-
-		/// <summary>
-		/// 定数バッファをCPUアドレス空間にマッピングし、いつでも書き込めるポインタ（constMap_）を保持します。
-		/// </summary>
-		void Map();
-
-		/// <summary>
 		/// 現在の scale_, rotation_, translation_ からアフィン変換行列を再計算します。
 		/// parent_ が設定されている場合は、自動的に親のワールド行列を乗算して階層構造を適用します。
 		/// </summary>
@@ -68,17 +59,12 @@ namespace EwanEngine {
 		/// <param name="overrideWorldMatrix">転送して上書きしたい4x4行列</param>
 		void TransferMatrix(const MyMath::Matrix4x4& overrideWorldMatrix);
 
-		/// <summary>
-		/// 生成された定数バッファリソースのComPtrを取得します。
-		/// </summary>
-		/// <returns>ID3D12ResourceのComPtr参照</returns>
-		const Microsoft::WRL::ComPtr<ID3D12Resource>& GetConstBuffer() const { return constBuffer_; }
+		/// <summary>GPU の番地（このフレームのリングに写した先）。描く直前に聞いてください</summary>
+		D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return constant_.GpuAddress(); }
 
 	private:
-		// 定数バッファ（GPUリソース）
-		Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer_;
-		// マッピング済みのCPU書き込み用アドレス
-		ConstBufferDataWorldTransform* constMap_ = nullptr;
+		// GPU へ送る値。フレームごとのリングに写す（物ごとの専用バッファは持たない）
+		FrameConstant<ConstBufferDataWorldTransform> constant_;
 
 		// コピー禁止仕様
 		WorldTransform(const WorldTransform&) = delete;

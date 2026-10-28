@@ -1,4 +1,5 @@
-#include "SceneManager.h"
+﻿#include "SceneManager.h"
+#include "Base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
 #include <Windows.h>
 #include <algorithm>
@@ -290,9 +291,9 @@ namespace EwanEngine {
 	}
 
 	void SceneManager::CollectRetired() {
-		// 外したフレームより番号が進んでいれば、そのフレームのGPUの仕事は PostDraw で待ち終わっている
+		// GPU は最大 kFramesInFlight フレーム遅れて描いている。外したフレームからそれだけ進めば、もう誰も使っていない
 		const uint64_t now = FrameTimer::GetInstance()->GetFrameCount();
-		std::erase_if(retired_, [now](const Retired& retired) { return retired.frame < now; });
+		std::erase_if(retired_, [now](const Retired& retired) { return retired.frame + DirectXCommon::kFramesInFlight <= now; });
 	}
 
 	size_t SceneManager::FirstUpdated() const {
