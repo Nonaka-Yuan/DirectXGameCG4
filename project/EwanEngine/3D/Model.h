@@ -1,6 +1,7 @@
-#pragma once
+﻿#pragma once
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Graphics/GpuResource.h"
 #include "Animation/Animator.h"
 #include "Animation/Skeleton.h"
 #include <d3d12.h>
@@ -877,7 +878,7 @@ namespace EwanEngine {
 		/// <summary>このモデルの合成方法。既定は不透明と同じ kNormal</summary>
 		BlendMode blendMode_ = BlendMode::kNormal;
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> outputVerticesResource_;
+		GpuResource outputVerticesResource_;
 		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};
 		uint32_t outputUavIndex_ = 0;
 

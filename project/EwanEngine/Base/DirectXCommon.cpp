@@ -79,12 +79,13 @@ namespace EwanEngine {
 
 	// RenderTexture（描画先にもテクスチャにもなるリソース）と、そのRTV・SRVの生成
 	void DirectXCommon::CreateRenderTexture(
-		Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
+		GpuResource& target,
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
 		uint32_t srvIndex) {
 
 		// リサイズ時は同じ変数を作り直すので、先に古いリソースを手放す
-		resource.Reset();
+		target.Reset();
+		Microsoft::WRL::ComPtr<ID3D12Resource> resource;
 
 		// 1. テクスチャリソースの作成（描画先：D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET を有効化）
 		D3D12_RESOURCE_DESC resourceDesc{};
@@ -128,6 +129,9 @@ namespace EwanEngine {
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 		srvDesc.Texture2D.MipLevels = 1;
 		device_->CreateShaderResourceView(resource.Get(), &srvDesc, GetSrvCPUHandle(srvIndex));
+
+		// 作ったときの状態ごと覚える（以後の遷移は TransitionNow / BarrierBatch で）
+		target.Attach(std::move(resource), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	}
 
 	// シーンを描き込むオフスクリーンレンダリングターゲットのセットアップ
@@ -159,12 +163,7 @@ namespace EwanEngine {
 	// オフスクリーン描画の前処理切り替え
 	void DirectXCommon::PreDrawToOffscreen() {
 		// 1. リソースバリア: 読み込み専用(SRV)から書き込みターゲット(RTV)へ排他遷移
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = offscreenResource_.Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), offscreenResource_, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 		// 2. レンダーターゲット出力をメイン画面からオフスクリーンSurfaceへ、深度バッファは共有のものをバインド
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
@@ -184,23 +183,13 @@ namespace EwanEngine {
 	// オフスクリーン描画の終了処理
 	void DirectXCommon::PostDrawToOffscreen() {
 		// リソースバリア: 書き込み完了に伴い、次のメイン描画でテクスチャサンプリング可能な「SRV」へ復帰遷移
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = offscreenResource_.Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), offscreenResource_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	}
 
 	// ポストエフェクト結果への描画の前処理切り替え
 	void DirectXCommon::PreDrawToPostEffect() {
 		// 1. リソースバリア: 読み込み専用(SRV)から書き込みターゲット(RTV)へ排他遷移
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = postEffectResource_.Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 		// 2. 全画面パスは画面全体を必ず塗りつぶすため、深度バッファはバインドしない。
 		//    オフスクリーンとバックバッファでDSVを共有している構成なので、ここで巻き込まないのが一番安全
@@ -219,12 +208,7 @@ namespace EwanEngine {
 	// ポストエフェクト結果への描画の終了処理
 	void DirectXCommon::PostDrawToPostEffect() {
 		// リソースバリア: Swapchainへのコピーと ImGui::Image の両方がテクスチャとして読むのでSRVへ戻す
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = postEffectResource_.Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	}
 
 	// グラフィックスコアとなるDXGI、ハードウェアアダプタ、およびD3D12Deviceの生成初期化
@@ -338,7 +322,7 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvStartHandle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 
 		for (uint32_t i = 0; i < 2; ++i) {
-			hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i]));
+			hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i].resource));
 			EW_CHECK_HR(hr);
 
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
@@ -401,12 +385,7 @@ namespace EwanEngine {
 		UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
 		// 1. リソースバリア遷移: 前フレームの画面表示(Present)から今回の書き込み(RenderTarget)へ排他ロック
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = backBuffers_[backBufferIndex].Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), backBuffers_[backBufferIndex], D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 		// 2. アクティブなRTVとDSVのディスクリプタハンドルを設定
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
@@ -433,12 +412,7 @@ namespace EwanEngine {
 		UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
 		// 1. リソースバリア遷移: レンダリング完了に伴い、RenderTargetから「画面表示(Present)」状態へ引き渡し
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = backBuffers_[backBufferIndex].Get();
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
-		commandList_->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList_.Get(), backBuffers_[backBufferIndex], D3D12_RESOURCE_STATE_PRESENT);
 
 		// 2. コマンドリストの蓄積命令を完了し、キュー（GPU）へ一斉投入して実行
 		HRESULT hr = commandList_->Close();
@@ -562,7 +536,7 @@ namespace EwanEngine {
 			D3D12_CPU_DESCRIPTOR_HANDLE base = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 
 			for (uint32_t i = 0; i < 2; ++i) {
-				hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i]));
+				hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i].resource));
 				EW_CHECK_HR(hr);
 
 				D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};

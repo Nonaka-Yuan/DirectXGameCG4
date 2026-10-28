@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <dxgidebug.h>
@@ -6,6 +6,7 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include "Graphics/GpuResource.h"
 
 // リンクするライブラリ
 #pragma comment(lib, "d3d12.lib")
@@ -189,7 +190,7 @@ namespace EwanEngine {
 
 		/// <summary>パイプラインステート(PSO)構築時に必要な、バックバッファのリソース設定情報を取得します。</summary>
 		const D3D12_RESOURCE_DESC GetBackBufferDesc() const {
-			return backBuffers_[0]->GetDesc();
+			return backBuffers_[0].resource->GetDesc();
 		}
 
 		ID3D12DescriptorHeap* GetSrvHeap() const { return srvDescriptorHeap.Get(); }
@@ -213,7 +214,7 @@ namespace EwanEngine {
 		/// <param name="rtvHandle">RTVを書き込むディスクリプタ位置</param>
 		/// <param name="srvIndex">共通SRVヒープ上の配置先インデックス</param>
 		void CreateRenderTexture(
-			Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
+			GpuResource& target,
 			D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
 			uint32_t srvIndex);
 
@@ -288,7 +289,7 @@ namespace EwanEngine {
 
 		// 画面出力オブジェクト
 		Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain_;
-		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> backBuffers_;
+		std::vector<GpuResource> backBuffers_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_;
 
 		// 深度バッファオブジェクト
@@ -329,7 +330,7 @@ namespace EwanEngine {
 		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> pendingReleases_;
 
 		// オフスクリーン・レンダリングターゲット資源
-		Microsoft::WRL::ComPtr<ID3D12Resource> offscreenResource_;
+		GpuResource offscreenResource_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapOffscreen_;
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleOffscreen_{};
 
@@ -337,7 +338,7 @@ namespace EwanEngine {
 		uint32_t srvIndexSurface_ = 3;
 
 		// ポストエフェクト結果用レンダーターゲット資源（深度は持たない）
-		Microsoft::WRL::ComPtr<ID3D12Resource> postEffectResource_;
+		GpuResource postEffectResource_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapPostEffect_;
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandlePostEffect_{};
 

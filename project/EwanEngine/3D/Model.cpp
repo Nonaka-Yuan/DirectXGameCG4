@@ -1,4 +1,4 @@
-#include "Model.h"
+﻿#include "Model.h"
 #include "ModelResource.h"
 #include "Base/AssetPath.h"
 #include "Graphics/TextureManager.h"
@@ -195,11 +195,12 @@ namespace EwanEngine {
 
 		// ③ 出力先（UAV）。中身はVertexDataと同じレイアウト。
 		//    スキニング結果は体ごとに違うので、これだけは個別に確保する
-		outputVerticesResource_ = dxCommon->CreateUAVBufferResource(sizeof(VertexData) * vertexCount);
+		// UAV のバッファは COMMON で作られる（前の状態は GpuResource が覚える）
+		outputVerticesResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(VertexData) * vertexCount), D3D12_RESOURCE_STATE_COMMON);
 		outputUavIndex_ = dxCommon->AllocateSrvIndex();
 		dxCommon->CreateBufferUAV(outputVerticesResource_.Get(), outputUavIndex_, vertexCount, sizeof(VertexData));
 
-		outputVertexBufferView_.BufferLocation = outputVerticesResource_->GetGPUVirtualAddress();
+		outputVertexBufferView_.BufferLocation = outputVerticesResource_.Get()->GetGPUVirtualAddress();
 		outputVertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount;
 		outputVertexBufferView_.StrideInBytes = sizeof(VertexData);
 
@@ -212,14 +213,8 @@ namespace EwanEngine {
 	void Model::DispatchSkinning() {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
-		// 前フレームの描画で頂点バッファ状態になっているので、UAVに戻す
-		D3D12_RESOURCE_BARRIER toUAV{};
-		toUAV.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		toUAV.Transition.pResource = outputVerticesResource_.Get();
-		toUAV.Transition.StateBefore = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-		toUAV.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		toUAV.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		commandList->ResourceBarrier(1, &toUAV);
+		// 書き込み先（UAV）にする。前の状態（初回は COMMON、2回目からは頂点バッファ）は覚えてある
+		TransitionNow(commandList, outputVerticesResource_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 		// パイプラインステートの設定
 		commandList->SetComputeRootSignature(ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kSkinning));
@@ -239,19 +234,11 @@ namespace EwanEngine {
 		uint32_t threadGroupCount = (vertexCount + 1023) / 1024;
 		commandList->Dispatch(threadGroupCount, 1, 1);
 
-		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す
-		D3D12_RESOURCE_BARRIER uavBarrier{};
-		uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-		uavBarrier.UAV.pResource = outputVerticesResource_.Get();
-		commandList->ResourceBarrier(1, &uavBarrier);
-
-		D3D12_RESOURCE_BARRIER toVBV{};
-		toVBV.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		toVBV.Transition.pResource = outputVerticesResource_.Get();
-		toVBV.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		toVBV.Transition.StateAfter = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-		toVBV.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		commandList->ResourceBarrier(1, &toVBV);
+		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す（1回のバリアにまとめて出す）
+		BarrierBatch barriers;
+		barriers.Uav(outputVerticesResource_);
+		barriers.Transition(outputVerticesResource_, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+		barriers.Flush(commandList);
 	}
 
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {

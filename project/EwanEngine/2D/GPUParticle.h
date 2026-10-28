@@ -1,4 +1,5 @@
-#pragma once
+﻿#pragma once
+#include "Graphics/GpuResource.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <memory>
@@ -203,9 +204,8 @@ namespace EwanEngine {
 
 		// DEFAULTヒープはCPUから書き込めないため、Compute Shaderを
 		// ディスパッチしてGPU上でパーティクルの初期値(scale, color等)を書き込む。
-		// isFirstTime=false は Clear() からの撃ち直し。リソースの状態が
-		// 生成直後(COMMON)ではなく毎フレームの待ち状態なので、遷移だけが変わる。
-		void InitializeParticlesOnGPU(bool isFirstTime);
+		// 生成直後でも Clear() からの撃ち直しでも呼べる（前の状態は GpuResource が覚えている）
+		void InitializeParticlesOnGPU();
 
 		void UpdatePerViewData(const Camera& camera);
 		void UpdateEmitterData();
@@ -235,7 +235,7 @@ namespace EwanEngine {
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
 
 		// パーティクル本体（DEFAULTヒープ、UAV+SRV両対応）
-		Microsoft::WRL::ComPtr<ID3D12Resource> particleResource_;
+		GpuResource particleResource_;
 		uint32_t particleUavIndex_ = 0; // GPU初期化Compute Shader用（u0）。将来の毎フレーム更新にも流用予定
 		uint32_t particleSrvIndex_ = 0; // VSからの読み取り用（t0）
 		D3D12_GPU_DESCRIPTOR_HANDLE particleUavHandleGPU_{};
@@ -268,11 +268,11 @@ namespace EwanEngine {
 
 		// FreeList（死んでいる=未使用のParticleのIndexをスタックとして管理する。
 		// DEFAULTヒープ、UAVのみ、Compute Shaderからしか使わない）
-		Microsoft::WRL::ComPtr<ID3D12Resource> freeListIndexResource_; // u1: int32_t 1個（スタックポインタ）
+		GpuResource freeListIndexResource_; // u1: int32_t 1個（スタックポインタ）
 		uint32_t freeListIndexUavIndex_ = 0;
 		D3D12_GPU_DESCRIPTOR_HANDLE freeListIndexUavHandleGPU_{};
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> freeListResource_;      // u2: uint32_t × kMaxParticleCount（スタック本体）
+		GpuResource freeListResource_;      // u2: uint32_t × kMaxParticleCount（スタック本体）
 		uint32_t freeListUavIndex_ = 0;
 		D3D12_GPU_DESCRIPTOR_HANDLE freeListUavHandleGPU_{};
 	};

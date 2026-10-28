@@ -1,4 +1,4 @@
-﻿#include "TextureManager.h"
+#include "TextureManager.h"
 #include "Base/GpuCheck.h"
 #include "Base/AssetPath.h"
 #include "externals/DirectXTex/d3dx12.h"
@@ -102,14 +102,8 @@ namespace EwanEngine {
 		TextureData& data = textures_[textureHandle];
 		DirectX::ScratchImage image = MakeImageFromPixels(rgba, data.width, data.height);
 
-		// 読む状態から書き込み先へ戻して転送する（転送の最後で読む状態へ戻る）
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Transition.pResource = data.resource.Get();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_GENERIC_READ;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
-		dxCommon_->GetCommandList()->ResourceBarrier(1, &barrier);
+		// 転送先にしてから書く（UploadTextureData の最後で読む状態へ戻る）。前の状態は覚えてあるので書かない
+		TransitionNow(dxCommon_->GetCommandList(), data.resource, D3D12_RESOURCE_STATE_COPY_DEST);
 
 		UploadTextureData(data.resource, image);
 	}
@@ -134,7 +128,7 @@ namespace EwanEngine {
 		TextureData textureData;
 		textureData.width = static_cast<uint32_t>(metadata.width);
 		textureData.height = static_cast<uint32_t>(metadata.height);
-		textureData.resource = CreateTextureResource(metadata);
+		textureData.resource.Attach(CreateTextureResource(metadata), D3D12_RESOURCE_STATE_COPY_DEST);
 		UploadTextureData(textureData.resource, mipImages);
 
 		// 3. SRVの作成
@@ -278,7 +272,7 @@ namespace EwanEngine {
 	}
 
 	void TextureManager::UploadTextureData(
-		Microsoft::WRL::ComPtr<ID3D12Resource> texture,
+		GpuResource& texture,
 		const DirectX::ScratchImage& mipImages) {
 		auto device = dxCommon_->GetDevice();
 		auto commandList = dxCommon_->GetCommandList();
@@ -290,14 +284,7 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource = dxCommon_->CreateBufferResource(intermediateSize);
 		UpdateSubresources(commandList, texture.Get(), intermediateResource.Get(), 0, 0, UINT(subResources.size()), subResources.data());
 
-		D3D12_RESOURCE_BARRIER barrier{};
-		barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-		barrier.Transition.pResource = texture.Get();
-		barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_GENERIC_READ;
-		commandList->ResourceBarrier(1, &barrier);
+		TransitionNow(commandList, texture, D3D12_RESOURCE_STATE_GENERIC_READ);
 
 		// 転送用のバッファは、この転送を GPU が終えたら要らない。持ち続けるとテクスチャと同じ大きさの
 		// CPU 側メモリがずっと無駄になるので、GPU が読み終わったところで手放す

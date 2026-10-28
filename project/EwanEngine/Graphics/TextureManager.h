@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Base/DirectXCommon.h"
 #include <string>
 #include <unordered_map>
@@ -152,7 +152,7 @@ namespace EwanEngine {
 		/// <param name="mipImages">転送元となるイメージデータ</param>
 		/// <remarks>中間(アップロード)バッファは GPU が読み終わったら自動で手放します（ReleaseAfterGpu）</remarks>
 		void UploadTextureData(
-			Microsoft::WRL::ComPtr<ID3D12Resource> texture,
+			GpuResource& texture,
 			const DirectX::ScratchImage& mipImages);
 
 	private:
@@ -164,7 +164,7 @@ namespace EwanEngine {
 		/// </summary>
 		struct TextureData {
 			/// <summary>GPU側のテクスチャリソース本体 (Default Heap)</summary>
-			Microsoft::WRL::ComPtr<ID3D12Resource> resource;
+			GpuResource resource;
 			/// <summary>DirectXCommon内で割り当てられたSRVインデックス</summary>
 			uint32_t srvIndex;
 			/// <summary>CPU側記述子ハンドル</summary>

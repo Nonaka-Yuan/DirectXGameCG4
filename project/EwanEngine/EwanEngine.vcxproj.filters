@@ -403,6 +403,9 @@
     <ClInclude Include="Base\GpuCheck.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="Graphics\GpuResource.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>
     </ClInclude>
