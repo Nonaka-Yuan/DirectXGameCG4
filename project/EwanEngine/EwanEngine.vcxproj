@@ -111,6 +111,11 @@
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
+    <ClCompile Include="3D\ModelAnimation.cpp" />
+    <ClCompile Include="3D\ModelMaterial.cpp" />
+    <ClCompile Include="3D\ModelCloth.cpp" />
+    <ClCompile Include="3D\ModelSkinning.cpp" />
+    <ClCompile Include="3D\ModelLoader.cpp" />
     <ClCompile Include="Base\GpuCheck.cpp" />
     <ClCompile Include="ECS\IComponent.cpp" />
     <ClCompile Include="ECS\JsonInspector.cpp" />
@@ -204,6 +209,7 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
+    <ClInclude Include="3D\ModelInternal.h" />
     <ClInclude Include="Graphics\RenderQueue.h" />
     <ClInclude Include="Graphics\GpuResource.h" />
     <ClInclude Include="Base\GpuCheck.h" />

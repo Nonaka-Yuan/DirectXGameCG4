@@ -82,6 +82,9 @@ namespace EwanEngine {
 		std::unique_ptr<Model> model;
 		/// <summary>今読んであるもの。部品の model と違えば読み直す</summary>
 		std::string loadedName;
+		/// <summary>読んだファイルの場所（アニメーションも同じファイルから引く）</summary>
+		std::string directory;
+		std::string file;
 		WorldTransform transform;
 		ObjectColor color;
 		MyMath::Vector4 sentColor = { -1.0f, -1.0f, -1.0f, -1.0f };
@@ -95,13 +98,15 @@ namespace EwanEngine {
 
 	namespace {
 		/// <summary>"engine:cube" → エンジンの resources/cube/cube.obj、"Name" → ゲームの resources/Name/Name.glb か .obj</summary>
-		std::unique_ptr<Model> LoadModelByName(const std::string& name) {
+		std::unique_ptr<Model> LoadModelByName(const std::string& name, std::string& outDirectory, std::string& outFile) {
 			constexpr std::string_view kEnginePrefix = "engine:";
 			if (name.starts_with(kEnginePrefix)) {
 				const std::string base = name.substr(kEnginePrefix.size());
 				const std::string dir = EngineAsset("resources/" + base);
 				for (const char* ext : { ".obj", ".glb", ".gltf" }) {
 					if (std::filesystem::exists(dir + "/" + base + ext)) {
+						outDirectory = dir;
+						outFile = base + ext;
 						return Model::CreateFromFile(dir, base + ext);
 					}
 				}
@@ -110,6 +115,8 @@ namespace EwanEngine {
 			const std::string dir = "resources/" + name;
 			for (const char* ext : { ".glb", ".gltf", ".obj" }) {
 				if (std::filesystem::exists(dir + "/" + name + ext)) {
+					outDirectory = dir;
+					outFile = name + ext;
 					return Model::CreateFromFile(dir, name + ext);
 				}
 			}
@@ -143,13 +150,25 @@ namespace EwanEngine {
 			if (proxy->loadedName != mesh.model) {
 				// 読めなくても同じ名前で毎フレーム探し直さないよう、名前は覚えておく
 				proxy->loadedName = mesh.model;
-				proxy->model = LoadModelByName(mesh.model);
+				proxy->model = LoadModelByName(mesh.model, proxy->directory, proxy->file);
 				if (!proxy->model) {
 					Log("[ECS] model not found: " + mesh.model + " (entity " + entity.GetName() + ")\n");
 				}
 			}
 		});
 		std::erase_if(proxies_, [&](const auto& pair) { return !alive.contains(pair.first); });
+
+		// アニメーションの時間は、ロジックの更新1回につき1フレームぶん進める（描画の回数に左右されない）
+		world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
+			auto it = proxies_.find(entity.GetId());
+			if (it == proxies_.end() || !it->second->model) { return; }
+			Proxy& proxy = *it->second;
+			// 同じクリップ・同じ再生方法なら何もしない（毎フレーム呼んでよい作りになっている）
+			proxy.model->PlayAnimation(proxy.directory, proxy.file, animation.clip,
+				animation.loop ? Model::AnimationPlayback::Loop : Model::AnimationPlayback::Once);
+			proxy.model->SetAnimationSpeed(animation.speed);
+			proxy.model->AdvanceAnimation();
+		});
 
 		if (!gpu_) {
 			gpu_ = std::make_unique<GpuState>();
@@ -217,6 +236,14 @@ namespace EwanEngine {
 			});
 		queue.Sort();
 
+		// --- 描く前の準備をまとめて。行列を GPU へ送り、スキニングならコンピュートで頂点を変形する ---
+		// コンピュートは PSO を差し替えるので、描き始める前に全部済ませる（途中に挟むと、まとめた PSO の設定が崩れる）
+		for (const auto& entry : queue.Items()) {
+			Proxy& proxy = *entry.payload.proxy;
+			proxy.transform.matWorld_ = *entry.payload.world;
+			proxy.model->PrepareDraw(proxy.transform);
+		}
+
 		// --- 描く。パイプラインが変わった所だけ設定し直す ---
 		Model::PreDraw();
 		uint32_t boundPipeline = UINT32_MAX;
@@ -229,8 +256,7 @@ namespace EwanEngine {
 				boundPipeline = pipeline;
 				++pipelineChanges;
 			}
-			// 行列と色を GPU へ送るのは描画側の仕事（Update は GPU を知らない）
-			proxy.transform.TransferMatrix(*entry.payload.world);
+			// 色を GPU へ送るのも描画側の仕事（Update は GPU を知らない）
 			const MyMath::Vector4& c = entry.payload.mesh->color;
 			const MyMath::Vector4& s = proxy.sentColor;
 			if (c.x != s.x || c.y != s.y || c.z != s.z || c.w != s.w) {

@@ -112,6 +112,18 @@ namespace EwanEngine {
 		}
 #endif
 	}
+	// ---------------- Animation ----------------
+	// 編集欄は書かない（Save の JSON から自動で出る）
+
+	void AnimationComponent::Load(const json& j) {
+		clip = j.value("clip", clip);
+		speed = j.value("speed", speed);
+		loop = j.value("loop", loop);
+	}
+
+	json AnimationComponent::Save() const {
+		return { { "clip", clip }, { "speed", speed }, { "loop", loop } };
+	}
 	// ---------------- Camera ----------------
 
 	void CameraComponent::Load(const json& j) {

@@ -9,9 +9,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <assimp/Importer.hpp>
-#include <assimp/scene.h>
-#include <assimp/postprocess.h>
+// assimp は ModelLoader.cpp だけで使う（公開ヘッダに出すと、Model を使う所すべてに assimp が入る）
+struct aiNode;
 #include <functional>
 #include <span>
 #include <array> 
@@ -330,6 +329,21 @@ namespace EwanEngine {
 		/// <param name="worldTransform">モデルの配置情報を管理するワールド変換クラス</param>
 		/// <param name="camera">描画に使用するカメラクラス</param>
 		void Update(WorldTransform& worldTransform, const Camera& camera);
+
+		/// <summary>
+		/// アニメーションの時間を1フレームぶん進めて、骨の姿勢を作ります（GPU は触らない）。
+		/// **ロジックの更新1回につき1回**呼んでください（描画ごとに呼ぶと、描画の回数で速さが変わる）
+		/// </summary>
+		void AdvanceAnimation();
+
+		/// <summary>
+		/// 描く直前の準備。骨の行列をまとめ、スキニングならコンピュートシェーダで頂点を変形し、行列を GPU へ送ります。
+		/// worldTransform.matWorld_ に置いた行列が基準になります。**コンピュートは PSO を差し替えるので、描き始める前にまとめて呼ぶこと**
+		/// </summary>
+		void PrepareDraw(WorldTransform& worldTransform);
+
+		/// <summary>骨（スキニング）を持っているか</summary>
+		bool HasSkeleton() const { return hasSkeleton_; }
 
 		/// <summary>
 		/// 3Dオブジェクト描画前の共通パイプライン設定（ルートシグネチャ、パイプラインステート、トポロジの設定）を行います。

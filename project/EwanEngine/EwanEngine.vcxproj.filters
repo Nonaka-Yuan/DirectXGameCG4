@@ -193,6 +193,21 @@
     <ClCompile Include="Base\GpuCheck.cpp">
       <Filter>Base</Filter>
     </ClCompile>
+    <ClCompile Include="3D\ModelLoader.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ModelSkinning.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ModelCloth.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ModelMaterial.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
+    <ClCompile Include="3D\ModelAnimation.cpp">
+      <Filter>3D</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -408,6 +423,9 @@
     </ClInclude>
     <ClInclude Include="Graphics\RenderQueue.h">
       <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="3D\ModelInternal.h">
+      <Filter>3D</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>

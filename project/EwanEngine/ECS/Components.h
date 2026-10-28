@@ -69,6 +69,23 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	/// <summary>
+	/// 同じエンティティの MeshRenderer のモデルに入っているアニメーションを流す。
+	/// </summary>
+	/// <remarks>
+	/// アニメーションは**見た目だけ**の担当です（ゲームの挙動はアニメーションの長さを根拠にしない決まり）。
+	/// なので再生は描画側（RenderSystem）がやります。ここに置くのは「どれを・どの速さで・繰り返すか」だけ。
+	/// `clip` が空ならモデルの最初のクリップ。時間はロジックの更新1回ごとに1フレームぶん進みます。
+	/// </remarks>
+	class AnimationComponent : public IComponent {
+	public:
+		std::string clip;
+		float speed = 1.0f;
+		bool loop = true;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+	};
 	/// <summary>カメラ。同じエンティティの Transform の位置と向きから見ます。`active` の最初の1つが使われます</summary>
 	class CameraComponent : public IComponent {
 	public:
