@@ -1,4 +1,4 @@
-#include "Particle2D.h"
+﻿#include "Particle2D.h"
 #include "base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
 #include "3D/PrimitiveDrawer.h"
@@ -234,7 +234,7 @@ namespace EwanEngine {
 		drawer->DrawLine3d(center, accEnd, accColor);
 	}
 
-	void Particle2D::EmitParticle(const Vector3& position, const Vector3& velocity, const Vector2& scale, float rotation, float rotationSpeed, float lifeTime, const Vector4& color, EasingType easingType) {
+	void Particle2D::EmitParticle(const Vector3& position, const Vector3& velocity, const Vector2& scale, float rotation, float rotationSpeed, int lifeFrames, const Vector4& color, EasingType easingType) {
 		// パーティクルプールから非アクティブな(空いている)要素を探索
 		for (auto& p : particles_) {
 			if (!p.isActive) {
@@ -244,8 +244,8 @@ namespace EwanEngine {
 				p.scale = scale;
 				p.rotation = rotation;
 				p.rotationSpeed = rotationSpeed;
-				p.lifeTime = lifeTime;
-				p.currentTime = 0.0f; // 経過時間をリセット
+				p.lifeFrames = (std::max)(1, lifeFrames);
+				p.ageFrames = 0; // 経過フレームをリセット
 				p.color = color;
 				p.easingType = easingType;
 				p.isActive = true;
@@ -254,28 +254,26 @@ namespace EwanEngine {
 		}
 	}
 
-	void Particle2D::Emit2D(const Vector2& position, const Vector2& velocity, const Vector2& scale, float lifeTime, const Vector4& color) {
+	void Particle2D::Emit2D(const Vector2& position, const Vector2& velocity, const Vector2& scale, int lifeFrames, const Vector4& color) {
 		// 2D座標をZ=0の3Dベクトルに変換して単発生成関数を呼び出し
 		EmitParticle(
 			{ position.x, position.y, 0.0f },
 			{ velocity.x, velocity.y, 0.0f },
-			scale, 0.0f, 0.0f, lifeTime, color
+			scale, 0.0f, 0.0f, lifeFrames, color
 		);
 	}
 
-	void Particle2D::Emit3D(const Vector3& position, const Vector3& velocity, const Vector2& scale, float lifeTime, const Vector4& color) {
+	void Particle2D::Emit3D(const Vector3& position, const Vector3& velocity, const Vector2& scale, int lifeFrames, const Vector4& color) {
 		// 回転なしのパラメータで3D空間用のパーティクルを単発生成
 		EmitParticle(
-			position, velocity, scale, 0.0f, 0.0f, lifeTime, color
+			position, velocity, scale, 0.0f, 0.0f, lifeFrames, color
 		);
 	}
 
 	void Particle2D::UpdateEmitter(Emitter& emitter) {
-		emitter.frequencyTime += kFixedDeltaTime;
-
-		// 設定した頻度（秒）を超えたら発生処理を行う
-		if (emitter.frequencyTime >= emitter.frequency) {
-			emitter.frequencyTime -= emitter.frequency; // 時間を消費（超過分は次回へキャリーオーバー）
+		// 決めたフレーム数ごとに出す（整数で数えるので、何フレーム目に出るかがぶれない）
+		if (++emitter.frameCounter >= (std::max)(1, emitter.intervalFrames)) {
+			emitter.frameCounter = 0;
 
 			// 指定範囲のランダムなfloatを返すラムダ式
 			auto GetRandomFloat = [this](float minVal, float maxVal) {
@@ -313,7 +311,9 @@ namespace EwanEngine {
 				Vector2 scale = GetRandomVector2(emitter.minScale, emitter.maxScale);
 				float rotation = GetRandomFloat(emitter.minRotation, emitter.maxRotation);
 				float rotSpeed = GetRandomFloat(emitter.minRotationSpeed, emitter.maxRotationSpeed);
-				float lifeTime = GetRandomFloat(emitter.minLifeTime, emitter.maxLifeTime);
+				// 寿命はフレーム数。最小〜最大の間を一様に（両端を含む）
+				const int lifeSpan = (std::max)(0, emitter.maxLifeFrames - emitter.minLifeFrames);
+				const int lifeFrames = emitter.minLifeFrames + (std::min)(lifeSpan, static_cast<int>(distColor_(mt_) * static_cast<float>(lifeSpan + 1)));
 				Vector4 color = GetRandomVector4(emitter.minColor, emitter.maxColor);
 
 				EmitParticle(
@@ -322,7 +322,7 @@ namespace EwanEngine {
 					scale,
 					rotation,
 					rotSpeed,
-					lifeTime,
+					lifeFrames,
 					color,
 					emitter.easingType
 				);
@@ -369,23 +369,23 @@ namespace EwanEngine {
 				continue;
 			}
 
-			// 経過時間をフレームレート(1/60秒)ベースで加算
-			p.currentTime += 1.0f / 60.0f;
+			// 経過はフレームで数える（秒の float を足し続けると、何フレーム目に消えるかがぶれる）
+			++p.ageFrames;
 
 			// 寿命を迎えたパーティクルは非アクティブ化してスキップ
-			if (p.currentTime >= p.lifeTime) {
+			if (p.ageFrames >= p.lifeFrames) {
 				p.isActive = false;
 				continue;
 			}
 
 			// イージングを利用したアルファフェードアウトの計算
-			float t = p.currentTime / p.lifeTime;
+			const float t = static_cast<float>(p.ageFrames) / static_cast<float>(p.lifeFrames);
 			float alphaRate = CalculateEasing(t, p.easingType);
 			p.color.w = 1.0f - alphaRate; // 時間経過とともに透明化していく
 
-			// 速度と回転速度を現在位置・回転角に反映
-			p.position += p.velocity * (1.0f / 60.0f);
-			p.rotation += p.rotationSpeed * (1.0f / 60.0f);
+			// 速度と回転速度は「1フレームあたり」
+			p.position += p.velocity;
+			p.rotation += p.rotationSpeed;
 		}
 
 		// 定数バッファ等の定型データをマテリアルへ同期

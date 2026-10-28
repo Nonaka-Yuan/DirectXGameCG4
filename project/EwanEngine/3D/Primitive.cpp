@@ -1,4 +1,4 @@
-#include "Primitive.h"
+﻿#include "Primitive.h"
 #include "Base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
@@ -365,14 +365,14 @@ namespace EwanEngine {
 	}
 
 	// 指定した時間をかけてスケールとアルファ値を補間しながらアニメーションを再生
-	void Primitive::Play(float duration, float startScale, float endScale, float startAlpha, float endAlpha) {
-		duration_ = (std::max)(0.0001f, duration);
+	void Primitive::Play(int durationFrames, float startScale, float endScale, float startAlpha, float endAlpha) {
+		durationFrames_ = (std::max)(1, durationFrames);
 		startScale_ = startScale;
 		endScale_ = endScale;
 		startAlpha_ = startAlpha;
 		endAlpha_ = endAlpha;
 
-		currentTime_ = 0.0f;
+		elapsedFrames_ = 0;
 		scale_ = startScale_;
 		currentAlpha_ = startAlpha_;
 		UpdateObjectColor();
@@ -392,9 +392,9 @@ namespace EwanEngine {
 			return;
 		}
 
-		currentTime_ += kFixedDeltaTime;
-
-		float t = (std::min)(1.0f, currentTime_ / duration_);
+		// 経過はフレームで数える（何フレーム目に終わるかがぶれない）
+		++elapsedFrames_;
+		const float t = (std::min)(1.0f, static_cast<float>(elapsedFrames_) / static_cast<float>(durationFrames_));
 
 		scale_ = startScale_ + (endScale_ - startScale_) * t;
 		currentAlpha_ = startAlpha_ + (endAlpha_ - startAlpha_) * t;

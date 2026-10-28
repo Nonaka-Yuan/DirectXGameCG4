@@ -1,4 +1,5 @@
 ﻿#include "Model.h"
+#include "Base/FrameTimer.h"
 #include "ModelResource.h"
 #include "Base/AssetPath.h"
 #include "Graphics/TextureManager.h"
@@ -743,7 +744,7 @@ namespace EwanEngine {
 		// アニメーション時間の進行。再生時刻は体ごとに独立しているので、
 		// 同じクリップを共有していても各機体は別々のポーズになる
 		if (hasAnimation_) {
-			animationTime_ += animationSpeed_ / 60.0f;
+			animationTime_ += animationSpeed_ * kFixedDeltaTime; // 再生位置は見た目だけなので秒。60 は直書きせず FrameTimer の定数から
 
 			if (playback_ == AnimationPlayback::Loop) {
 				// duration が0のクリップで0除算にならないよう保険をかける
@@ -1323,7 +1324,7 @@ void Model::SetSubMeshTexture(size_t index, uint32_t textureHandle) {
 		}
 
 		// 進め方は下のクリップと同じ規則。時刻だけ別に持っている
-		upperLayer_.time += layerAnimationSpeed_ / 60.0f;
+		upperLayer_.time += layerAnimationSpeed_ * kFixedDeltaTime;
 		if (upperLayer_.playback == AnimationPlayback::Loop) {
 			if (upperLayer_.animation->duration > 0.0f) {
 				upperLayer_.time = std::fmod(upperLayer_.time, upperLayer_.animation->duration);

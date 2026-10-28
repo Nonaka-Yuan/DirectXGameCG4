@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "3D/ObjectColor.h"
 #include "3D/Camera.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -153,12 +153,12 @@ namespace EwanEngine {
 		/// <summary>
 		/// 指定した時間をかけてスケールとアルファ値を補間しながらアニメーションを再生します。
 		/// </summary>
-		/// <param name="duration">アニメーションの総再生時間（秒）</param>
+		/// <param name="durationFrames">アニメーションの総再生時間（フレーム数）</param>
 		/// <param name="startScale">開始時のスケール値</param>
 		/// <param name="endScale">終了時のスケール値</param>
 		/// <param name="startAlpha">開始時のアルファ（透明度）値</param>
 		/// <param name="endAlpha">終了時のアルファ（透明度）値</param>
-		void Play(float duration, float startScale = 0.5f, float endScale = 2.0f, float startAlpha = 1.0f, float endAlpha = 0.0f);
+		void Play(int durationFrames, float startScale = 0.5f, float endScale = 2.0f, float startAlpha = 1.0f, float endAlpha = 0.0f);
 
 		/// <summary>
 		/// 再生中のアニメーションを途中で止めます。
@@ -170,7 +170,7 @@ namespace EwanEngine {
 		void Stop() {
 			isPlaying_ = false;
 			finished_ = true;
-			currentTime_ = 0.0f;
+			elapsedFrames_ = 0;
 		}
 
 		/// <summary>
@@ -415,8 +415,8 @@ namespace EwanEngine {
 
 		bool isPlaying_ = false;
 		bool finished_ = true;
-		float duration_ = 1.0f;
-		float currentTime_ = 0.0f;
+		int durationFrames_ = 60;
+		int elapsedFrames_ = 0;
 		float startScale_ = 1.0f;
 		float endScale_ = 1.0f;
 		float startAlpha_ = 1.0f;

@@ -1,4 +1,4 @@
-#include "ClothUtility.h"
+﻿#include "ClothUtility.h"
 #include "2D/Particle2D.h"
 #include "3D/PrimitiveDrawer.h"
 #include "3D/Model.h"
@@ -171,15 +171,16 @@ namespace EwanEngine {
 
         // 速度・色はUpdateWindParticle()で毎フレーム同期するため、ここでは初期値のみ設定
         windEmitter.count = 3;
-        windEmitter.frequency = 0.05f;
+        windEmitter.intervalFrames = 3;
         windEmitter.minScale = { 0.5f, 0.5f };
         windEmitter.maxScale = { 3.0f, 3.0f };
         windEmitter.minRotation = 0.0f;
         windEmitter.maxRotation = std::numbers::pi_v<float> *2.0f;
-        windEmitter.minRotationSpeed = -1.0f;
-        windEmitter.maxRotationSpeed = 1.0f;
-        windEmitter.minLifeTime = 0.5f;
-        windEmitter.maxLifeTime = 1.5f;
+        // パーティクルの速さは1フレームあたり、寿命はフレーム数
+        windEmitter.minRotationSpeed = -1.0f * kFixedDeltaTime;
+        windEmitter.maxRotationSpeed = 1.0f * kFixedDeltaTime;
+        windEmitter.minLifeFrames = 30;
+        windEmitter.maxLifeFrames = 90;
         // 淡い青白色：風の流れを視覚的に表現
         windEmitter.minColor = { 0.6f, 0.85f, 1.0f, 0.1f };
         windEmitter.maxColor = { 0.9f, 1.0f,  1.0f, 0.35f };
@@ -240,7 +241,11 @@ namespace EwanEngine {
                 normDir.z * maxStr + spread,
             };
 
-            windEmitter.frequency = (std::max)(0.01f, 1.0f / (windField.frequency + 1.0f));
+            // 風の強さは1秒あたりで決めてあるので、パーティクルに渡すときに1フレームあたりへ直す
+            windEmitter.minVelocity *= kFixedDeltaTime;
+            windEmitter.maxVelocity *= kFixedDeltaTime;
+            // ゆらぎが速いほど細かく出す（秒の間隔をフレーム数に直す）
+            windEmitter.intervalFrames = (std::max)(1, static_cast<int>(kFixedUpdateRate / (windField.frequency + 1.0f)));
 
             windParticleEffect->UpdateEmitter(windEmitter);
         }
@@ -606,8 +611,8 @@ namespace EwanEngine {
                 ImGui::DragInt("Emit Count", reinterpret_cast<int*>(&windEmitter.count), 1, 1, 20);
                 ImGui::DragFloat2("Min Scale", &windEmitter.minScale.x, 0.1f, 0.0f, 20.0f);
                 ImGui::DragFloat2("Max Scale", &windEmitter.maxScale.x, 0.1f, 0.0f, 20.0f);
-                ImGui::DragFloat("Min LifeTime", &windEmitter.minLifeTime, 0.05f, 0.1f, 5.0f);
-                ImGui::DragFloat("Max LifeTime", &windEmitter.maxLifeTime, 0.05f, 0.1f, 5.0f);
+                ImGui::DragInt("Min Life (frames)", &windEmitter.minLifeFrames, 1, 1, 600);
+                ImGui::DragInt("Max Life (frames)", &windEmitter.maxLifeFrames, 1, 1, 600);
                 ImGui::TreePop();
             }
             ImGui::Separator();

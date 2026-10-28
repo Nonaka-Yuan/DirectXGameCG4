@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <d3d12.h>
 #include <wrl.h>
 #include <memory>
@@ -51,8 +51,9 @@ namespace EwanEngine {
 			MyMath::Vector2 scale = { 1.0f, 1.0f };
 			float rotation = 0.0f;
 			float rotationSpeed = 0.0f;
-			float lifeTime = 0.0f;
-			float currentTime = 0.0f;
+			/// <summary>寿命と経過（どちらもフレーム数）</summary>
+			int lifeFrames = 1;
+			int ageFrames = 0;
 			MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 			bool isActive = false;
 			EasingType easingType = EasingType::EaseIn;
@@ -75,11 +76,11 @@ namespace EwanEngine {
 		struct Emitter {
 			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
 			uint32_t count = 1; // 発生数
-			float frequency = 0.1f; // 発生頻度
-			float frequencyTime = 0.0f; // 頻度用時刻
+			int intervalFrames = 6; // 何フレームごとに出すか
+			int frameCounter = 0;   // 前に出してからのフレーム数
 
-			MyMath::Vector3 minVelocity = { -1.0f, -1.0f, -1.0f }; // 最小初速
-			MyMath::Vector3 maxVelocity = { 1.0f,  1.0f,  1.0f }; // 最大初速
+			MyMath::Vector3 minVelocity = { -0.016f, -0.016f, -0.016f }; // 最小初速（1フレームあたり）
+			MyMath::Vector3 maxVelocity = { 0.016f,  0.016f,  0.016f }; // 最大初速（1フレームあたり）
 
 			MyMath::Vector2 minScale = { 1.0f, 1.0f };             // 最小サイズ
 			MyMath::Vector2 maxScale = { 1.0f, 1.0f };             // 最大サイズ
@@ -87,11 +88,11 @@ namespace EwanEngine {
 			float minRotation = 0.0f;                              // 最小初期回転角（ラジアン）
 			float maxRotation = 0.0f;                              // 最大初期回転角（ラジアン）
 
-			float minRotationSpeed = 0.0f;                         // 最小回転速度
-			float maxRotationSpeed = 0.0f;                         // 最大回転速度
+			float minRotationSpeed = 0.0f;                         // 最小回転速度（1フレームあたり）
+			float maxRotationSpeed = 0.0f;                         // 最大回転速度（1フレームあたり）
 
-			float minLifeTime = 1.0f;                              // 最小寿命（秒）
-			float maxLifeTime = 1.0f;                              // 最大寿命（秒）
+			int minLifeFrames = 60;                                // 最小寿命（フレーム）
+			int maxLifeFrames = 60;                                // 最大寿命（フレーム）
 
 			MyMath::Vector4 minColor = { 1.0f, 1.0f, 1.0f, 1.0f }; // 最小色（ランダム範囲）
 			MyMath::Vector4 maxColor = { 1.0f, 1.0f, 1.0f, 1.0f }; // 最大色（ランダム範囲）
@@ -132,14 +133,14 @@ namespace EwanEngine {
 		/// 詳細なパラメータを指定してパーティクルを単発発生させます。
 		/// </summary>
 		/// <param name="position">発生位置</param>
-		/// <param name="velocity">初速度</param>
+		/// <param name="velocity">初速度（1フレームあたり）</param>
 		/// <param name="scale">スケール</param>
 		/// <param name="rotation">初期回転角（ラジアン）</param>
 		/// <param name="rotationSpeed">回転速度</param>
-		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="lifeFrames">寿命（フレーム数）</param>
 		/// <param name="color">パーティクルの色</param>
 		/// <param name="easingType">寿命に応じたアルファ値のイージングタイプ</param>
-		void EmitParticle(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float rotation, float rotationSpeed, float lifeTime, const MyMath::Vector4& color, EasingType easingType = EasingType::EaseIn);
+		void EmitParticle(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float rotation, float rotationSpeed, int lifeFrames, const MyMath::Vector4& color, EasingType easingType = EasingType::EaseIn);
 
 		/// <summary>
 		/// 2D空間向けにパーティクルを単発発生させます。
@@ -147,9 +148,9 @@ namespace EwanEngine {
 		/// <param name="position">発生位置(2D)</param>
 		/// <param name="velocity">初速度(2D)</param>
 		/// <param name="scale">スケール(2D)</param>
-		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="lifeFrames">寿命（フレーム数）</param>
 		/// <param name="color">パーティクルの色</param>
-		void Emit2D(const MyMath::Vector2& position, const MyMath::Vector2& velocity, const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color);
+		void Emit2D(const MyMath::Vector2& position, const MyMath::Vector2& velocity, const MyMath::Vector2& scale, int lifeFrames, const MyMath::Vector4& color);
 
 		/// <summary>
 		/// 3D空間向けにパーティクルを単発発生させます。
@@ -157,9 +158,9 @@ namespace EwanEngine {
 		/// <param name="position">発生位置(3D)</param>
 		/// <param name="velocity">初速度(3D)</param>
 		/// <param name="scale">スケール(2D)</param>
-		/// <param name="lifeTime">寿命（秒）</param>
+		/// <param name="lifeFrames">寿命（フレーム数）</param>
 		/// <param name="color">パーティクルの色</param>
-		void Emit3D(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, float lifeTime, const MyMath::Vector4& color);
+		void Emit3D(const MyMath::Vector3& position, const MyMath::Vector3& velocity, const MyMath::Vector2& scale, int lifeFrames, const MyMath::Vector4& color);
 
 		/// <summary>
 		/// エミッターの設定に基づいて継続的にパーティクルを発生させます。

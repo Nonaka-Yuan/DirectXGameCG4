@@ -1,5 +1,6 @@
 #pragma once
 #include "Math/MyMath.h"
+#include "Base/FrameTimer.h"
 #include "3D/Model.h"
 #include "2D/Particle2D.h"
 #include <memory>
@@ -51,7 +52,7 @@ namespace EwanEngine {
     /// シミュレーションパラメータやデバッグ描画のオプション[cite: 8]
     /// </summary>
     struct ClothSimulationData {
-        float dt = 0.016f;                          // 1フレームあたりのシミュレーション時間[cite: 8]
+        float dt = kFixedDeltaTime;                 // 1フレームあたりのシミュレーション時間（更新は60Hz固定なので、その1回ぶん）
         MyMath::Vector3 gravity = { 0.0f, -9.8f, 0.0f }; // 重力加速度[cite: 8]
 
         MyMath::Vector2 size = { 4.0f, 4.0f };       // 布の縦横サイズ[cite: 8]
