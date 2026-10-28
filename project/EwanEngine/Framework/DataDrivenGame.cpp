@@ -1,0 +1,27 @@
+#include "DataDrivenGame.h"
+#include "ECS/EcsScene.h"
+#include "ECS/Registry.h"
+#include "Scripting/ScriptHost.h"
+
+namespace EwanEngine {
+
+	void DataDrivenGame::Initialize() {
+		// 登録はシーンを読む前に全部済ませる（C++ のエンジン → ゲームの C++ → ゲームの C#）
+		RegisterBuiltinEcs();
+		if (desc_.registerGame) { desc_.registerGame(); }
+		if (!desc_.scriptAssembly.empty()) {
+			// 読めなくても止めない。C# のシステムは JSON の上で「未登録」になり、C++ の分だけで動く
+			ScriptHost::LoadGame(desc_.scriptAssembly);
+		}
+
+		const std::string path = desc_.startScene;
+		scenes_.Register("start", [path] { return std::make_unique<EcsScene>(path); });
+		scenes_.Start("start");
+	}
+
+	void DataDrivenGame::Finalize() {
+		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
+		scenes_.Clear();
+		ScriptHost::UnloadGame();
+	}
+}

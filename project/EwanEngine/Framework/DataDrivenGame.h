@@ -1,0 +1,47 @@
+#pragma once
+#include "IGame.h"
+#include "Scene/SceneManager.h"
+#include <functional>
+#include <string>
+
+namespace EwanEngine {
+
+	/// <summary>
+	/// 最初のシーンの JSON を開くだけのゲーム。**ゲーム側にコードを書かずに始めるための入口**です。
+	/// </summary>
+	/// <remarks>
+	/// ゲーム固有のコンポーネントやシステムがあるときは `registerGame` で登録します
+	/// （エンジンの分を登録した後、シーンを読む前に呼ばれます）。
+	/// </remarks>
+	class DataDrivenGame : public IGame {
+	public:
+		struct Desc {
+			std::wstring title;
+			/// <summary>`<これ>/resources` を持つフォルダの名前</summary>
+			std::wstring assetFolder;
+			/// <summary>最初に開くシーン（ゲームのフォルダからの相対パス）</summary>
+			std::string startScene = "resources/scenes/main.json";
+			/// <summary>
+			/// ゲームの C# の dll の名前（拡張子なし。例 "Sandbox.Scripts"）。空なら C# を使わない
+			/// </summary>
+			std::wstring scriptAssembly;
+			std::function<void()> registerGame;
+		};
+
+		explicit DataDrivenGame(Desc desc) : desc_(std::move(desc)) {}
+
+		const wchar_t* GetTitle() const override { return desc_.title.c_str(); }
+		const wchar_t* GetAssetFolder() const override { return desc_.assetFolder.c_str(); }
+
+		void Initialize() override;
+		void Finalize() override;
+		void Update() override { scenes_.Update(); }
+		void Draw() override { scenes_.Draw(); }
+		void DrawImGui() override { scenes_.DrawImGui(); }
+		bool WantsQuit() const override { return scenes_.WantsQuit(); }
+
+	private:
+		Desc desc_;
+		SceneManager scenes_;
+	};
+}

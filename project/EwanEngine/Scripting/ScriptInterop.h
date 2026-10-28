@@ -1,0 +1,62 @@
+#pragma once
+#include <cstdint>
+
+/// C++ と C# の境目。**ここの並びと型は Managed/Interop.cs と1対1です。片方だけ変えると壊れます。**
+/// 境目を渡るのは int / float / uint64_t / ポインタだけ。クラスはどちらの側も相手に見せません。
+/// 文字列は、C++ → C# は UTF-8（終端 0）、ファイルのパスだけ UTF-16（wchar_t）。
+
+namespace EwanEngine::ScriptInterop {
+
+	struct TransformData {
+		float px, py, pz;
+		float rx, ry, rz;
+		float sx, sy, sz;
+	};
+
+	struct ActionData {
+		int32_t down, pressed, released, doubleTap, singleTap;
+		float axisX, axisY, tapX, tapY;
+	};
+
+	/// <summary>C# から呼ばれる C++ の関数の表。`world` は World* を void* にしたもの</summary>
+	struct NativeApi {
+		void (*Log)(const char* utf8);
+		int32_t (*EntityCount)(void* world);
+		uint64_t (*EntityAt)(void* world, int32_t index);
+		int32_t (*HasComponent)(void* world, uint64_t id, const char* component);
+		/// <summary>名前を書き、必要な長さ（終端なし）を返す</summary>
+		int32_t (*GetName)(void* world, uint64_t id, char* buffer, int32_t size);
+		int32_t (*GetTransform)(void* world, uint64_t id, TransformData* out);
+		int32_t (*SetTransform)(void* world, uint64_t id, const TransformData* in);
+		int32_t (*GetAction)(void* world, uint64_t id, const char* action, ActionData* out);
+		/// <summary>JSON を書き、必要な長さ（終端なし）を返す。部品が無ければ -1。buffer が null なら長さだけ</summary>
+		int32_t (*GetComponentJson)(void* world, uint64_t id, const char* component, char* buffer, int32_t size);
+		/// <summary>書いたキーだけ変える（merge patch）。部品が無い・JSON が壊れていれば 0</summary>
+		int32_t (*SetComponentJson)(void* world, uint64_t id, const char* component, const char* json);
+	};
+
+	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>
+	struct ManagedApi {
+		int32_t (*LoadGame)(const wchar_t* dllPath);
+		void (*UnloadGame)();
+		int32_t (*GetSystemCount)();
+		int32_t (*GetSystemName)(int32_t index, char* buffer, int32_t size);
+		int32_t (*CreateSystem)(const char* name);
+		void (*DestroySystem)(int32_t handle);
+		void (*UpdateSystem)(int32_t handle, void* world);
+		void (*DrawSystem)(int32_t handle, void* world);
+
+		// ---- C# の部品（Behaviour） ----
+		int32_t (*GetComponentTypeCount)();
+		int32_t (*GetComponentTypeName)(int32_t index, char* buffer, int32_t size);
+		/// <summary>キー → 型名の JSON（インスペクタ用）。必要な長さを返す</summary>
+		int32_t (*GetComponentSchema)(int32_t index, char* buffer, int32_t size);
+		int32_t (*CreateComponent)(const char* name);
+		void (*DestroyComponent)(int32_t handle);
+		/// <summary>JSON（UTF-8）を読ませる。失敗は 0</summary>
+		int32_t (*LoadComponent)(int32_t handle, const char* json);
+		/// <summary>JSON を書き、必要な長さを返す。buffer が null なら長さだけ。無い番号は -1</summary>
+		int32_t (*SaveComponent)(int32_t handle, char* buffer, int32_t size);
+		void (*UpdateBehaviour)(int32_t handle, void* world, uint64_t entity);
+	};
+}

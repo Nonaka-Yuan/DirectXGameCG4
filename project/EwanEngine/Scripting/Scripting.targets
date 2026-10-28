@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  C# のスクリプトを使うゲームの vcxproj が読むもの。
+
+    <PropertyGroup><ScriptProject>$(ProjectDir)scripts\Sandbox.Scripts.csproj</ScriptProject></PropertyGroup>
+    <Import Project="..\EwanEngine\Scripting\Scripting.targets" />
+
+  C++ のビルドの後で、ゲームの C# を（参照しているエンジンの C# ごと）ビルドして exe の隣の scripts\ に置き、
+  nethost.dll を exe の隣に写します。
+  PostBuildEvent を使わないのは、Common.props の PostBuildEvent（dxcompiler の写し）を上書きして消してしまうため。
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="BuildGameScripts" AfterTargets="Build" Condition="'$(ScriptProject)' != ''">
+    <Exec Command="dotnet build &quot;$(ScriptProject)&quot; -c $(Configuration) -o &quot;$(OutDir)scripts&quot; -nologo -v q" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\externals\nethost\nethost.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

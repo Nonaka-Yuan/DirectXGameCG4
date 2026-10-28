@@ -1,0 +1,121 @@
+#include "SceneSerializer.h"
+#include "Registry.h"
+#include "Base/Logger.h"
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+
+using nlohmann::json;
+using nlohmann::ordered_json;
+
+namespace EwanEngine {
+
+	namespace {
+		/// <summary>
+		/// 小数を有効数字6桁に丸めます。float を double で書き出すと 0.3 が 0.30000001192092896 になり、
+		/// 手で読み書きする JSON として読めなくなるため（float の精度は7桁弱なので、6桁なら値は変わらない）
+		/// </summary>
+		void RoundFloats(json& j) {
+			if (j.is_number_float()) {
+				char buffer[32];
+				std::snprintf(buffer, sizeof(buffer), "%.6g", j.get<double>());
+				j = std::strtod(buffer, nullptr);
+			} else if (j.is_structured()) {
+				for (json& child : j) { RoundFloats(child); }
+			}
+		}
+	}
+
+	bool SceneSerializer::Load(const std::string& path, World& world, Scene& scene) {
+		world.Clear();
+		scene.systemNames.clear();
+		scene.systems.clear();
+
+		std::ifstream file(path);
+		if (!file.is_open()) {
+			Log("[ECS] scene not found: " + path + "\n");
+			return false;
+		}
+		// 第3引数 false: 壊れていても例外にせず discarded を返させる
+		const json root = json::parse(file, nullptr, false);
+		if (root.is_discarded() || !root.is_object()) {
+			Log("[ECS] scene is not valid JSON: " + path + "\n");
+			return false;
+		}
+
+		// value() はコピーを返す。**範囲 for に直接書かず、いったん変数に受けます**
+		// （`x.value(...).items()` と書くと、items() を呼んだ時点で元の json が消え、消えた map を辿って落ちる）
+		const json systems = root.value("systems", json::array());
+		for (const json& name : systems) {
+			if (!name.is_string()) { continue; }
+			// 知らない名前も順番ごと覚えておく（保存で消さない）。回すのは知っているものだけ
+			scene.systemNames.push_back(name.get<std::string>());
+			const SystemRegistry::Info* info = SystemRegistry::FindByName(name.get<std::string>());
+			if (!info) {
+				Log("[ECS] unknown system: " + name.get<std::string>() + "\n");
+				continue;
+			}
+			scene.systems.push_back(info->create());
+		}
+
+		const json entities = root.value("entities", json::array());
+		for (const json& e : entities) {
+			if (!e.is_object()) { continue; }
+			Entity& entity = world.Create(e.value("name", std::string("Entity")));
+			const json components = e.value("components", json::object());
+			if (!components.is_object()) { continue; }
+			for (const auto& [typeName, data] : components.items()) {
+				const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
+				if (!info) {
+					// 中身はそのまま持っておき、保存で書き戻す
+					Log("[ECS] unknown component: " + typeName + " (entity " + entity.GetName() + ")\n");
+					entity.GetUnregistered().emplace_back(typeName, data);
+					continue;
+				}
+				std::unique_ptr<IComponent> component = info->create();
+				// 中身が {} 以外（null など）だと value() が例外を投げるので、既定値のまま作る
+				component->Load(data.is_object() ? data : json::object());
+				entity.AddRaw(info->id, std::move(component));
+			}
+		}
+		return true;
+	}
+
+	bool SceneSerializer::Save(const std::string& path, const World& world, const Scene& scene) {
+		// 並びを書いた順のまま残したいので ordered_json（json だとキーが辞書順に並び替わる）
+		ordered_json root;
+		root["systems"] = scene.systemNames;
+		root["entities"] = ordered_json::array();
+		for (const auto& entity : world.GetEntities()) {
+			ordered_json e;
+			e["name"] = entity->GetName();
+			ordered_json components = ordered_json::object();
+			for (ComponentTypeId type : entity->GetComponentTypes()) {
+				const ComponentRegistry::Info* info = ComponentRegistry::FindById(type);
+				if (!info) { continue; }
+				// コンポーネント側は普通の json を返す。中身の並びは辞書順でかまわない
+				json data = entity->GetRaw(type)->Save();
+				RoundFloats(data);
+				components[info->name] = ordered_json::parse(data.dump());
+			}
+			// 読めなかった部品は、読んだときの中身のまま後ろに付ける（丸めもしない。手を付けていないので）
+			for (const auto& [typeName, data] : entity->GetUnregistered()) {
+				if (!components.contains(typeName)) {
+					components[typeName] = ordered_json::parse(data.dump());
+				}
+			}
+			e["components"] = std::move(components);
+			root["entities"].push_back(std::move(e));
+		}
+
+		std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+		std::ofstream file(path);
+		if (!file.is_open()) {
+			Log("[ECS] cannot write scene: " + path + "\n");
+			return false;
+		}
+		file << root.dump(2) << "\n";
+		return true;
+	}
+}

@@ -13,4 +13,5 @@
   <Project Path="externals/DirectXTex/DirectXTex_Desktop_2022_Win10.vcxproj" Id="371b9fa9-4c90-4ac6-a123-aced756d6c77" />
   <Project Path="ThrustLimit/ThrustLimit.vcxproj" Id="9a9aaa32-02dc-4e74-a510-91c855fc3af1" />
   <Project Path="Convoy/Convoy.vcxproj" Id="ca719286-708e-436f-8530-6f2685556909" />
+  <Project Path="Sandbox/Sandbox.vcxproj" Id="5d2e8b41-7c3a-4f19-b6e2-0a9c4d1f3e87" />
 </Solution>

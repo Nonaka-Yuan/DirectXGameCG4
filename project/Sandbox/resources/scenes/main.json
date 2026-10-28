@@ -1,0 +1,101 @@
+{
+  "systems": [
+    "PlayerInput",
+    "InputCommand",
+    "CommandMove",
+    "Behaviours",
+    "Transform",
+    "Camera",
+    "Render"
+  ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "direction": [ 0.3, -1.0, 0.5 ],
+          "intensity": 1.0
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [ 0.0, -0.05, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 20.0, 0.1, 20.0 ]
+        }
+      }
+    },
+    {
+      "name": "Box",
+      "components": {
+        "InputCommand": {
+          "map": "resources/input/default.json"
+        },
+        "PlayerInput": {
+          "pad": 0,
+          "enabled": true
+        },
+        "CommandMove": {
+          "action": "Move",
+          "speed": 0.365,
+          "cameraRelative": true,
+          "faceMove": true
+        },
+        "BoxHop": {
+          "jumpSpeed": 0.22,
+          "gravity": 0.012,
+          "spinFrames": 24,
+          "jumpAction": "Jump"
+        },
+        "MeshRenderer": {
+          "color": [ 0.95, 0.55, 0.2, 1.0 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [ 5.14318, 0.5, 0.444623 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    {
+      "name": "BoxNose",
+      "components": {
+        "MeshRenderer": {
+          "color": [ 0.2, 0.2, 0.25, 1.0 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "parent": "Box",
+          "position": [ 0.0, 0.2, 0.55 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 0.3, 0.3, 0.3 ]
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000.0,
+          "fov": 45.0,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [ 0.0, 6.0, -10.0 ],
+          "rotation": [ 28.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    }
+  ]
+}

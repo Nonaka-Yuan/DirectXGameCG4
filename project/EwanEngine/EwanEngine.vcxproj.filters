@@ -25,6 +25,15 @@
     <Filter Include="externals\imgui">
       <UniqueIdentifier>{9e81dd8e-5481-49e1-900a-3423ffaf3dbe}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ECS">
+      <UniqueIdentifier>{6b1c2e7a-3f4d-4a8e-9c21-5e7d0f3a9b42}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ECS\Input">
+      <UniqueIdentifier>{a3f5c1d2-8e4b-4c7a-b9d6-2f1e0c3b5a74}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scripting">
+      <UniqueIdentifier>{c7e2a9b4-1d3f-4e85-a6c0-9b8d7f2e1a36}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Framework">
       <UniqueIdentifier>{3b600cd2-d122-47af-b1d6-e7641163edf2}</UniqueIdentifier>
     </Filter>
@@ -138,6 +147,54 @@
     <ClCompile Include="EwanEngine.cpp" />
     <ClCompile Include="Debug\LivePP.cpp">
       <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Entity.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\World.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Registry.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Components.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Systems.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\BuiltinEcs.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneSerializer.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneEditor.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Input\InputMap.cpp">
+      <Filter>ECS\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Input\InputComponents.cpp">
+      <Filter>ECS\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Input\InputSystems.cpp">
+      <Filter>ECS\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripting\ScriptHost.cpp">
+      <Filter>Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\IComponent.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\JsonInspector.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\EcsScene.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\DataDrivenGame.cpp">
+      <Filter>Framework</Filter>
     </ClCompile>
     <ClCompile Include="Framework\Application.cpp">
       <Filter>Framework</Filter>
@@ -293,6 +350,57 @@
       <Filter>Debug</Filter>
     </ClInclude>
     <ClInclude Include="Framework\Application.h">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\IComponent.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Entity.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\World.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\ISystem.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Registry.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Components.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Systems.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneSerializer.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneEditor.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Input\InputMap.h">
+      <Filter>ECS\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Input\InputComponents.h">
+      <Filter>ECS\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Input\InputSystems.h">
+      <Filter>ECS\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripting\ScriptHost.h">
+      <Filter>Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripting\ScriptInterop.h">
+      <Filter>Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\JsonInspector.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\EcsScene.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\DataDrivenGame.h">
       <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="Framework\IGame.h">

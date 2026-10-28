@@ -1,0 +1,119 @@
+#pragma once
+#include "ECS/IComponent.h"
+#include "InputMap.h"
+#include "Math/MyMath.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace EwanEngine {
+
+	/// <summary>
+	/// 操作1つぶんの、このフレームの状態。
+	/// </summary>
+	/// <remarks>
+	/// **入力元（人間・AI）が書くのは `source` だけ。** 残りは `InputCommandSystem` が `source` から作ります。
+	/// 使う側（動かすシステム）は `down` から下だけを読んでください。
+	/// </remarks>
+	struct InputActionState {
+		/// <summary>入力元が毎フレーム書く生の値。判定のあと空に戻るので、書かなかったフレームは「何も押していない」</summary>
+		struct Source {
+			bool down = false;
+			MyMath::Vector2 axis = { 0.0f, 0.0f };
+		} source;
+
+		// ---- ここから下は InputCommandSystem が作る ----
+		/// <summary>押している（2軸は半分より倒している）</summary>
+		bool down = false;
+		/// <summary>2軸の値（長さ1まで）。ボタンは押していれば (0, 1)</summary>
+		MyMath::Vector2 axis = { 0.0f, 0.0f };
+		/// <summary>押した瞬間（2軸は別の方向へ入れ直した瞬間も）</summary>
+		bool pressed = false;
+		bool released = false;
+		/// <summary>猶予フレーム内の2回目（2軸は同じ方向の2回目）</summary>
+		bool doubleTap = false;
+		/// <summary>1回目のあと2回目が来ないまま猶予が過ぎた。押した瞬間より `doubleTap` フレームぶん遅れて立つ</summary>
+		bool singleTap = false;
+		/// <summary>doubleTap / singleTap の方向（2軸のみ。8方向に丸めた単位ベクトル）</summary>
+		MyMath::Vector2 tapDirection = { 0.0f, 0.0f };
+
+		/// <summary>判定のための前フレームまでの記憶</summary>
+		struct Memory {
+			bool down = false;
+			int direction = -1;
+			int tapDirection = -1;
+			int framesLeft = 0;
+		} memory;
+
+		/// <summary>インスペクタで1フレームだけの判定を見るための回数（ゲームの挙動には使わない）</summary>
+		struct Counts {
+			int pressed = 0;
+			int doubleTap = 0;
+			int singleTap = 0;
+		} counts;
+	};
+
+	/// <summary>
+	/// そのフレームの操作（AIも人間もここにだけ書く）。どの操作があるかは `map` の JSON が決めます。
+	/// </summary>
+	class InputCommandComponent : public IComponent {
+	public:
+		std::string map = "resources/input/default.json";
+
+		struct Runtime {
+			std::shared_ptr<InputMap> map;
+			std::string loadedPath;
+			/// <summary>map の actions と同じ並び</summary>
+			std::vector<InputActionState> actions;
+			bool reloadRequested = false;
+		} runtime;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+		void Inspect() override;
+
+		/// <summary>名前で引きます。無い名前なら nullptr（JSON の書き間違いでも落ちない）</summary>
+		const InputActionState* Find(const std::string& name) const;
+		InputActionState* Find(const std::string& name);
+
+		/// <summary>無い名前なら既定値（押していない）</summary>
+		bool Down(const std::string& name) const;
+		bool Pressed(const std::string& name) const;
+		MyMath::Vector2 Axis(const std::string& name) const;
+
+		/// <summary>入力元が使う。無い名前は無視</summary>
+		void WriteDown(const std::string& name, bool down);
+		void WriteAxis(const std::string& name, const MyMath::Vector2& axis);
+	};
+
+	/// <summary>キーボードとパッドから同じエンティティの InputCommand に書く（人間の入力元）</summary>
+	class PlayerInputComponent : public IComponent {
+	public:
+		/// <summary>XInput のパッド番号（0〜3）。キーボードはどの番号でも読みます</summary>
+		int pad = 0;
+		bool enabled = true;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+		void Inspect() override;
+	};
+
+	/// <summary>
+	/// InputCommand の2軸で地面の上を動く。
+	/// </summary>
+	class CommandMoveComponent : public IComponent {
+	public:
+		/// <summary>読む操作の名前（InputCommand の map にあるもの）</summary>
+		std::string action = "Move";
+		/// <summary>1フレームに進む距離</summary>
+		float speed = 0.1f;
+		/// <summary>true: 前は画面の奥（active なカメラから見た向き）。false: 前は常に +Z</summary>
+		bool cameraRelative = true;
+		/// <summary>進む向きへ体を向ける（Y 軸回り）</summary>
+		bool faceMove = true;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+		void Inspect() override;
+	};
+}

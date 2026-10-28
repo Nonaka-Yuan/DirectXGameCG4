@@ -1,0 +1,62 @@
+using System.Runtime.InteropServices;
+
+namespace EwanEngine.Interop;
+
+// C++ と C# の境目。**ここの並びと型は ScriptInterop.h と1対1です。片方だけ変えると壊れます。**
+// 境目を渡るのは int / float / ulong / ポインタだけ。クラスはどちらの側も相手に見せません。
+
+/// <summary>C++ → C# に渡される、C++ の関数の表</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct NativeApi
+{
+    public delegate* unmanaged<byte*, void> Log;
+    public delegate* unmanaged<nint, int> EntityCount;
+    public delegate* unmanaged<nint, int, ulong> EntityAt;
+    public delegate* unmanaged<nint, ulong, byte*, int> HasComponent;
+    public delegate* unmanaged<nint, ulong, byte*, int, int> GetName;
+    public delegate* unmanaged<nint, ulong, TransformData*, int> GetTransform;
+    public delegate* unmanaged<nint, ulong, TransformData*, int> SetTransform;
+    public delegate* unmanaged<nint, ulong, byte*, ActionData*, int> GetAction;
+    public delegate* unmanaged<nint, ulong, byte*, byte*, int, int> GetComponentJson;
+    public delegate* unmanaged<nint, ulong, byte*, byte*, int> SetComponentJson;
+}
+
+/// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ManagedApi
+{
+    public delegate* unmanaged<char*, int> LoadGame;
+    public delegate* unmanaged<void> UnloadGame;
+    public delegate* unmanaged<int> GetSystemCount;
+    public delegate* unmanaged<int, byte*, int, int> GetSystemName;
+    public delegate* unmanaged<byte*, int> CreateSystem;
+    public delegate* unmanaged<int, void> DestroySystem;
+    public delegate* unmanaged<int, nint, void> UpdateSystem;
+    public delegate* unmanaged<int, nint, void> DrawSystem;
+
+    // ---- C# の部品（Behaviour） ----
+    public delegate* unmanaged<int> GetComponentTypeCount;
+    public delegate* unmanaged<int, byte*, int, int> GetComponentTypeName;
+    /// <summary>キー → 型名の JSON（インスペクタ用）</summary>
+    public delegate* unmanaged<int, byte*, int, int> GetComponentSchema;
+    public delegate* unmanaged<byte*, int> CreateComponent;
+    public delegate* unmanaged<int, void> DestroyComponent;
+    public delegate* unmanaged<int, byte*, int> LoadComponent;
+    public delegate* unmanaged<int, byte*, int, int> SaveComponent;
+    public delegate* unmanaged<int, nint, ulong, void> UpdateBehaviour;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct TransformData
+{
+    public float PX, PY, PZ;
+    public float RX, RY, RZ;
+    public float SX, SY, SZ;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct ActionData
+{
+    public int Down, Pressed, Released, DoubleTap, SingleTap;
+    public float AxisX, AxisY, TapX, TapY;
+}

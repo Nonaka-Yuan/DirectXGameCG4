@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    エンジンの C# 側（ゲームのスクリプトが参照する API と、C++ からの入口）。
+    C++ の ScriptHost が hostfxr で .NET を起動し、最初にこれを読みます。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- C++ から起動するのに runtimeconfig.json が要る（ライブラリは既定では作られない） -->
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>EwanEngine</RootNamespace>
+  </PropertyGroup>
+</Project>

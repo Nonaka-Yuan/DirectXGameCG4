@@ -1,0 +1,184 @@
+#include "InputSystems.h"
+#include "InputComponents.h"
+#include "ECS/Components.h"
+#include "ECS/World.h"
+#include <cmath>
+#include <numbers>
+
+using MyMath::Vector2;
+using MyMath::Vector3;
+
+namespace EwanEngine {
+
+	namespace {
+		/// <summary>map の名前が変わった・読み直しを頼まれたときに読みます。状態は全部まっさらに戻る</summary>
+		void EnsureMap(InputCommandComponent& command) {
+			auto& rt = command.runtime;
+			if (rt.loadedPath == command.map && !rt.reloadRequested) { return; }
+			rt.reloadRequested = false;
+			rt.loadedPath = command.map;
+			rt.map = InputMap::Load(command.map);
+			rt.actions.assign(rt.map ? rt.map->GetActions().size() : 0, InputActionState{});
+		}
+
+		/// <summary>8方向に丸めた番号（右が0、反時計回り）。倒していなければ -1</summary>
+		int QuantizeDirection(const Vector2& v) {
+			if (v.x * v.x + v.y * v.y < 0.25f) { return -1; }
+			const float step = std::numbers::pi_v<float> / 4.0f;
+			const int index = static_cast<int>(std::lround(std::atan2(v.y, v.x) / step));
+			return (index % 8 + 8) % 8;
+		}
+
+		Vector2 DirectionVector(int index) {
+			if (index < 0) { return { 0.0f, 0.0f }; }
+			const float angle = static_cast<float>(index) * std::numbers::pi_v<float> / 4.0f;
+			return { std::cos(angle), std::sin(angle) };
+		}
+
+		/// <summary>
+		/// 1つの操作の判定。ボタンは「方向が1つしかない2軸」として同じ道を通します。
+		/// </summary>
+		void Evaluate(const InputActionDef& def, InputActionState& s) {
+			const bool isAxis = def.type == InputActionType::Axis2;
+			s.axis = isAxis ? s.source.axis : (s.source.down ? Vector2{ 0.0f, 1.0f } : Vector2{ 0.0f, 0.0f });
+			const int direction = isAxis ? QuantizeDirection(s.axis) : (s.source.down ? 0 : -1);
+			s.down = direction != -1;
+
+			// 2軸は「別の方向へ入れ直した」も押した瞬間に数える（ステップの方向入れ直し）
+			s.pressed = direction != -1 && direction != s.memory.direction;
+			s.released = !s.down && s.memory.down;
+			s.doubleTap = false;
+			s.singleTap = false;
+
+			if (def.doubleTapFrames > 0) {
+				auto& m = s.memory;
+				if (s.pressed) {
+					if (m.framesLeft > 0 && direction == m.tapDirection) {
+						s.doubleTap = true;
+						s.tapDirection = DirectionVector(direction);
+						// 3回目がすぐ次のダブルタップにならないよう、数え直し
+						m.framesLeft = 0;
+						m.tapDirection = -1;
+					} else {
+						// 待っている間に別の方向を入れたら、前のは単押しで確定させてから数え直す
+						if (m.framesLeft > 0) {
+							s.singleTap = true;
+							s.tapDirection = DirectionVector(m.tapDirection);
+						}
+						m.tapDirection = direction;
+						m.framesLeft = def.doubleTapFrames;
+					}
+				} else if (m.framesLeft > 0 && --m.framesLeft == 0) {
+					s.singleTap = true;
+					s.tapDirection = DirectionVector(m.tapDirection);
+					m.tapDirection = -1;
+				}
+			}
+
+			// ボタンに方向は無い（内部で使った番号0は外へ見せない）
+			if (!isAxis) { s.tapDirection = { 0.0f, 0.0f }; }
+
+			s.memory.down = s.down;
+			s.memory.direction = direction;
+			if (s.pressed) { ++s.counts.pressed; }
+			if (s.doubleTap) { ++s.counts.doubleTap; }
+			if (s.singleTap) { ++s.counts.singleTap; }
+
+			// 書かなかった入力元のフレームは「何も押していない」にする
+			s.source = {};
+		}
+	}
+
+	// ---------------- PlayerInput ----------------
+
+	void PlayerInputSystem::Update(World& world) {
+		world.ForEach<PlayerInputComponent, InputCommandComponent>(
+			[&](Entity&, PlayerInputComponent& player, InputCommandComponent& command) {
+				EnsureMap(command);
+				if (!player.enabled || !command.runtime.map) { return; }
+
+				const auto& defs = command.runtime.map->GetActions();
+				for (size_t i = 0; i < defs.size(); ++i) {
+					InputActionState::Source& source = command.runtime.actions[i].source;
+					for (const InputBinding& binding : defs[i].bindings) {
+						if (defs[i].type == InputActionType::Axis2) {
+							// キーボードとパッドを同時に触ったら足す（長さは最後に1へ丸める）
+							const Vector2 v = ReadAxis2(binding, player.pad);
+							source.axis.x += v.x;
+							source.axis.y += v.y;
+						} else {
+							source.down = source.down || ReadButton(binding, player.pad);
+						}
+					}
+					const float length = std::sqrt(source.axis.x * source.axis.x + source.axis.y * source.axis.y);
+					if (length > 1.0f) { source.axis = { source.axis.x / length, source.axis.y / length }; }
+				}
+			});
+	}
+
+	// ---------------- InputCommand ----------------
+
+	void InputCommandSystem::Update(World& world) {
+		world.ForEach<InputCommandComponent>([&](Entity&, InputCommandComponent& command) {
+			EnsureMap(command);
+			if (!command.runtime.map) { return; }
+			const auto& defs = command.runtime.map->GetActions();
+			for (size_t i = 0; i < defs.size(); ++i) {
+				Evaluate(defs[i], command.runtime.actions[i]);
+			}
+		});
+	}
+
+	// ---------------- CommandMove ----------------
+
+	namespace {
+		/// <summary>active なカメラの右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
+		void GetCameraBasis(World& world, Vector2& right, Vector2& forward) {
+			right = { 1.0f, 0.0f };
+			forward = { 0.0f, 1.0f };
+			bool found = false;
+			world.ForEach<TransformComponent, CameraComponent>(
+				[&](Entity&, TransformComponent& transform, CameraComponent& camera) {
+					if (found || !camera.active || !transform.runtime.initialized) { return; }
+					found = true;
+					// 行ベクトルの流儀なので、ワールド行列の1行目が右、3行目が前
+					const auto& m = transform.runtime.world.matWorld_.m;
+					Vector2 r = { m[0][0], m[0][2] };
+					Vector2 f = { m[2][0], m[2][2] };
+					const float rl = std::sqrt(r.x * r.x + r.y * r.y);
+					const float fl = std::sqrt(f.x * f.x + f.y * f.y);
+					// 真下を向いたカメラは前が地面に落ちないので、そのときは世界の向きのまま
+					if (rl > 1e-4f && fl > 1e-4f) {
+						right = { r.x / rl, r.y / rl };
+						forward = { f.x / fl, f.y / fl };
+					}
+				});
+		}
+	}
+
+	void CommandMoveSystem::Update(World& world) {
+		Vector2 camRight;
+		Vector2 camForward;
+		GetCameraBasis(world, camRight, camForward);
+
+		world.ForEach<TransformComponent, InputCommandComponent, CommandMoveComponent>(
+			[&](Entity&, TransformComponent& transform, InputCommandComponent& command, CommandMoveComponent& move) {
+				const Vector2 input = command.Axis(move.action);
+				if (input.x == 0.0f && input.y == 0.0f) { return; }
+
+				const Vector2 right = move.cameraRelative ? camRight : Vector2{ 1.0f, 0.0f };
+				const Vector2 forward = move.cameraRelative ? camForward : Vector2{ 0.0f, 1.0f };
+				const Vector3 dir = {
+					right.x * input.x + forward.x * input.y,
+					0.0f,
+					right.y * input.x + forward.y * input.y,
+				};
+				transform.position.x += dir.x * move.speed;
+				transform.position.z += dir.z * move.speed;
+				if (move.faceMove) {
+					// Y 軸回りに yaw だけ回すと、前（+Z）が (sin, cos) を向く
+					transform.rotation.y = std::atan2(dir.x, dir.z);
+				}
+			});
+	}
+}

@@ -1,0 +1,388 @@
+#include "ScriptHost.h"
+#include "ScriptInterop.h"
+#include "Base/Logger.h"
+#include "ECS/Components.h"
+#include "ECS/ISystem.h"
+#include "ECS/JsonInspector.h"
+#include "ECS/Input/InputComponents.h"
+#include "ECS/Registry.h"
+#include "ECS/World.h"
+#include <Windows.h>
+#include <cstring>
+#include <filesystem>
+#include <memory>
+
+#include "externals/nethost/nethost.h"
+#include "externals/nethost/hostfxr.h"
+#include "externals/nethost/coreclr_delegates.h"
+
+using namespace EwanEngine::ScriptInterop;
+using nlohmann::json;
+
+namespace EwanEngine {
+
+	namespace {
+		bool g_runtimeStarted = false;
+		bool g_runtimeFailed = false;
+		ManagedApi g_managed{};
+		std::vector<std::string> g_systemNames;
+
+		/// <summary>exe の置き場所（scripts/ と nethost.dll はここ）</summary>
+		std::filesystem::path ExeDirectory() {
+			wchar_t buffer[MAX_PATH] = {};
+			GetModuleFileNameW(nullptr, buffer, MAX_PATH);
+			return std::filesystem::path(buffer).parent_path();
+		}
+
+		// ---------------- C# から呼ばれる C++ の関数 ----------------
+
+		World& AsWorld(void* world) { return *static_cast<World*>(world); }
+
+		Entity* FindEntity(void* world, uint64_t id) {
+			return world ? AsWorld(world).Find(id) : nullptr;
+		}
+
+		IComponent* FindComponent(void* world, uint64_t id, const char* component) {
+			Entity* entity = FindEntity(world, id);
+			const ComponentRegistry::Info* info = component ? ComponentRegistry::FindByName(component) : nullptr;
+			return (entity && info) ? entity->GetRaw(info->id) : nullptr;
+		}
+
+		/// <summary>buffer に書けるだけ書き（終端 0 付き）、必要な長さを返す</summary>
+		int32_t CopyOut(const std::string& s, char* buffer, int32_t size) {
+			if (buffer && size > 0) {
+				const size_t n = (std::min)(s.size(), static_cast<size_t>(size - 1));
+				std::memcpy(buffer, s.data(), n);
+				buffer[n] = '\0';
+			}
+			return static_cast<int32_t>(s.size());
+		}
+
+		const NativeApi kNativeApi = {
+			.Log = [](const char* utf8) {
+				Log(std::string(utf8 ? utf8 : "") + "\n");
+			},
+			.EntityCount = [](void* world) -> int32_t {
+				return world ? static_cast<int32_t>(AsWorld(world).GetEntities().size()) : 0;
+			},
+			.EntityAt = [](void* world, int32_t index) -> uint64_t {
+				if (!world || index < 0) { return kInvalidEntity; }
+				const auto& entities = AsWorld(world).GetEntities();
+				return static_cast<size_t>(index) < entities.size() ? entities[index]->GetId() : kInvalidEntity;
+			},
+			.HasComponent = [](void* world, uint64_t id, const char* component) -> int32_t {
+				return FindComponent(world, id, component) ? 1 : 0;
+			},
+			.GetName = [](void* world, uint64_t id, char* buffer, int32_t size) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				return entity ? CopyOut(entity->GetName(), buffer, size) : -1;
+			},
+			.GetTransform = [](void* world, uint64_t id, TransformData* out) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				TransformComponent* t = entity ? entity->Get<TransformComponent>() : nullptr;
+				if (!t || !out) { return 0; }
+				*out = { t->position.x, t->position.y, t->position.z,
+					t->rotation.x, t->rotation.y, t->rotation.z,
+					t->scale.x, t->scale.y, t->scale.z };
+				return 1;
+			},
+			.SetTransform = [](void* world, uint64_t id, const TransformData* in) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				TransformComponent* t = entity ? entity->Get<TransformComponent>() : nullptr;
+				if (!t || !in) { return 0; }
+				t->position = { in->px, in->py, in->pz };
+				t->rotation = { in->rx, in->ry, in->rz };
+				t->scale = { in->sx, in->sy, in->sz };
+				return 1;
+			},
+			.GetAction = [](void* world, uint64_t id, const char* action, ActionData* out) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				InputCommandComponent* command = entity ? entity->Get<InputCommandComponent>() : nullptr;
+				const InputActionState* s = (command && action) ? command->Find(action) : nullptr;
+				if (!s || !out) { return 0; }
+				*out = { s->down, s->pressed, s->released, s->doubleTap, s->singleTap,
+					s->axis.x, s->axis.y, s->tapDirection.x, s->tapDirection.y };
+				return 1;
+			},
+			.GetComponentJson = [](void* world, uint64_t id, const char* component, char* buffer, int32_t size) -> int32_t {
+				IComponent* c = FindComponent(world, id, component);
+				return c ? CopyOut(c->Save().dump(), buffer, size) : -1;
+			},
+			.SetComponentJson = [](void* world, uint64_t id, const char* component, const char* text) -> int32_t {
+				IComponent* c = FindComponent(world, id, component);
+				if (!c || !text) { return 0; }
+				const json patch = json::parse(text, nullptr, false);
+				if (patch.is_discarded() || !patch.is_object()) { return 0; }
+				// 書いたキーだけ変えるため、今の値に重ねてから読ませる
+				json current = c->Save();
+				current.merge_patch(patch);
+				c->Load(current);
+				return 1;
+			},
+		};
+
+		// ---------------- .NET の起動 ----------------
+
+		/// <summary>
+		/// hostfxr で .NET を起動し、エンジンの C# の入口（Host.Initialize）を呼びます。1プロセスに1回だけ。
+		/// </summary>
+		bool StartRuntime() {
+			if (g_runtimeStarted) { return true; }
+			if (g_runtimeFailed) { return false; }
+			g_runtimeFailed = true; // 途中で失敗したら、二度と試さない（毎回ログが出ないように）
+
+			const std::filesystem::path dir = ExeDirectory();
+			const std::filesystem::path engineDll = dir / L"scripts" / L"EwanEngine.Scripting.dll";
+			const std::filesystem::path runtimeConfig = dir / L"scripts" / L"EwanEngine.Scripting.runtimeconfig.json";
+			if (!std::filesystem::exists(engineDll) || !std::filesystem::exists(runtimeConfig)) {
+				Log("[Script] scripts/EwanEngine.Scripting.dll not found next to the exe\n");
+				return false;
+			}
+
+			// nethost は「入っている .NET の hostfxr.dll の場所」を教えてくれるだけの小さな dll。
+			// 起動時に自動で読ませず、ここで読む（C# を使わないゲームは nethost.dll が無くても起動できるように）
+			HMODULE nethost = LoadLibraryW((dir / L"nethost.dll").c_str());
+			if (!nethost) {
+				Log("[Script] nethost.dll not found next to the exe\n");
+				return false;
+			}
+			using GetHostfxrPathFn = int(NETHOST_CALLTYPE*)(char_t*, size_t*, const get_hostfxr_parameters*);
+			auto getHostfxrPath = reinterpret_cast<GetHostfxrPathFn>(GetProcAddress(nethost, "get_hostfxr_path"));
+
+			wchar_t hostfxrPath[MAX_PATH] = {};
+			size_t size = MAX_PATH;
+			const std::wstring assemblyPath = engineDll.wstring();
+			get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), assemblyPath.c_str(), nullptr };
+			if (!getHostfxrPath || getHostfxrPath(hostfxrPath, &size, &params) != 0) {
+				Log("[Script] .NET runtime not found (install the .NET 10 runtime)\n");
+				return false;
+			}
+
+			HMODULE hostfxr = LoadLibraryW(hostfxrPath);
+			if (!hostfxr) {
+				Log("[Script] cannot load hostfxr.dll\n");
+				return false;
+			}
+			auto initialize = reinterpret_cast<hostfxr_initialize_for_runtime_config_fn>(
+				GetProcAddress(hostfxr, "hostfxr_initialize_for_runtime_config"));
+			auto getDelegate = reinterpret_cast<hostfxr_get_runtime_delegate_fn>(
+				GetProcAddress(hostfxr, "hostfxr_get_runtime_delegate"));
+			auto close = reinterpret_cast<hostfxr_close_fn>(GetProcAddress(hostfxr, "hostfxr_close"));
+			if (!initialize || !getDelegate || !close) {
+				Log("[Script] hostfxr.dll is missing functions\n");
+				return false;
+			}
+
+			hostfxr_handle context = nullptr;
+			// 0 と 1（もう起動していた）と 2 は成功。失敗は負の値
+			const int rc = initialize(runtimeConfig.c_str(), nullptr, &context);
+			if (rc < 0 || !context) {
+				Log("[Script] cannot start .NET (hostfxr_initialize_for_runtime_config failed)\n");
+				if (context) { close(context); }
+				return false;
+			}
+
+			load_assembly_fn loadAssembly = nullptr;
+			get_function_pointer_fn getFunctionPointer = nullptr;
+			getDelegate(context, hdt_load_assembly, reinterpret_cast<void**>(&loadAssembly));
+			getDelegate(context, hdt_get_function_pointer, reinterpret_cast<void**>(&getFunctionPointer));
+			close(context);
+			if (!loadAssembly || !getFunctionPointer) {
+				Log("[Script] cannot get .NET delegates\n");
+				return false;
+			}
+
+			// エンジンの C# は既定の読み込み口へ（ゲームの C# は C# 側で、捨てられる読み込み口へ読む）
+			if (loadAssembly(assemblyPath.c_str(), nullptr, nullptr) != 0) {
+				Log("[Script] cannot load EwanEngine.Scripting.dll\n");
+				return false;
+			}
+			using InitializeFn = int(CORECLR_DELEGATE_CALLTYPE*)(const NativeApi*, ManagedApi*);
+			InitializeFn hostInitialize = nullptr;
+			if (getFunctionPointer(L"EwanEngine.Host, EwanEngine.Scripting", L"Initialize",
+				UNMANAGEDCALLERSONLY_METHOD, nullptr, nullptr, reinterpret_cast<void**>(&hostInitialize)) != 0 || !hostInitialize) {
+				Log("[Script] EwanEngine.Host.Initialize not found\n");
+				return false;
+			}
+			if (hostInitialize(&kNativeApi, &g_managed) != 0) {
+				Log("[Script] EwanEngine.Host.Initialize failed\n");
+				return false;
+			}
+
+			g_runtimeFailed = false;
+			g_runtimeStarted = true;
+			Log("[Script] .NET started\n");
+			return true;
+		}
+
+		// ---------------- C# のシステムを C++ の ISystem に見せる ----------------
+
+		/// <summary>中身は C# 側の番号だけ。Update / Draw をそのまま C# へ流します</summary>
+		class ManagedSystem : public ISystem {
+		public:
+			explicit ManagedSystem(int32_t handle) : handle_(handle) {}
+			~ManagedSystem() override {
+				if (handle_ != 0 && g_managed.DestroySystem) { g_managed.DestroySystem(handle_); }
+			}
+			void Update(World& world) override { g_managed.UpdateSystem(handle_, &world); }
+			void Draw(World& world) override { g_managed.DrawSystem(handle_, &world); }
+
+		private:
+			int32_t handle_;
+		};
+
+		/// <summary>C# で作れなかった名前のための空のシステム（シーンは読める・何もしない）</summary>
+		class NullSystem : public ISystem {};
+
+		// ---------------- C# の部品（Behaviour）を C++ の IComponent に見せる ----------------
+
+		/// <summary>
+		/// 中身は C# 側の番号だけ。保存・読み込み・インスペクタは JSON で C# とやり取りします。
+		/// </summary>
+		class ManagedComponent : public IComponent {
+		public:
+			ManagedComponent(int32_t handle, std::shared_ptr<const json> schema)
+				: handle_(handle), schema_(std::move(schema)) {}
+			~ManagedComponent() override {
+				if (handle_ != 0 && g_managed.DestroyComponent) { g_managed.DestroyComponent(handle_); }
+			}
+
+			void Load(const json& data) override {
+				// C# で作れなかったときも、読んだ値は持っておいて保存で書き戻す（消さない）
+				fallback_ = data;
+				if (handle_ != 0) { g_managed.LoadComponent(handle_, data.dump().c_str()); }
+			}
+
+			json Save() const override {
+				if (handle_ == 0) { return fallback_.is_object() ? fallback_ : json::object(); }
+				const int32_t length = g_managed.SaveComponent(handle_, nullptr, 0);
+				if (length < 0) { return json::object(); }
+				std::string text(static_cast<size_t>(length) + 1, '\0');
+				g_managed.SaveComponent(handle_, text.data(), length + 1);
+				text.resize(static_cast<size_t>(length));
+				json result = json::parse(text, nullptr, false);
+				return result.is_object() ? result : json::object();
+			}
+
+			void Inspect() override {
+				// 欄の型は C# から貰ったスキーマで決める（JSON だけだと 1.0f が整数の欄に見える）
+				json data = Save();
+				if (InspectJson(data, schema_.get())) { Load(data); }
+			}
+
+			void Update(World& world, EntityId entity) {
+				if (handle_ != 0) { g_managed.UpdateBehaviour(handle_, &world, entity); }
+			}
+
+		private:
+			int32_t handle_;
+			std::shared_ptr<const json> schema_;
+			json fallback_;
+		};
+
+		/// <summary>
+		/// 付いている Behaviour の Update を、エンティティの順・付けた順に呼びます。
+		/// シーンの JSON の "systems" に "Behaviours" と書いた位置で回ります。
+		/// </summary>
+		class BehaviourSystem : public ISystem {
+		public:
+			void Update(World& world) override {
+				// 先に並べてから呼ぶ（Update の中で部品が足し引きされても、回している配列が壊れない）
+				std::vector<std::pair<EntityId, ComponentTypeId>> targets;
+				for (const auto& entity : world.GetEntities()) {
+					for (ComponentTypeId type : entity->GetComponentTypes()) {
+						if (dynamic_cast<ManagedComponent*>(entity->GetRaw(type))) {
+							targets.emplace_back(entity->GetId(), type);
+						}
+					}
+				}
+				for (const auto& [id, type] : targets) {
+					Entity* entity = world.Find(id);
+					auto* component = entity ? dynamic_cast<ManagedComponent*>(entity->GetRaw(type)) : nullptr;
+					if (component) { component->Update(world, id); }
+				}
+			}
+		};
+
+		constexpr const char* kBehaviourSystemName = "Behaviours";
+		std::vector<std::string> g_componentNames;
+
+		std::string ReadString(int32_t (*fn)(int32_t, char*, int32_t), int32_t index) {
+			const int32_t length = fn(index, nullptr, 0);
+			if (length < 0) { return {}; }
+			std::string text(static_cast<size_t>(length) + 1, '\0');
+			fn(index, text.data(), length + 1);
+			text.resize(static_cast<size_t>(length));
+			return text;
+		}
+	}
+
+	bool ScriptHost::LoadGame(const std::wstring& assemblyName) {
+		if (!StartRuntime()) { return false; }
+		UnloadGame();
+
+		const std::filesystem::path dll = ExeDirectory() / L"scripts" / (assemblyName + L".dll");
+		if (!std::filesystem::exists(dll)) {
+			Log("[Script] game scripts not found: " + dll.string() + "\n");
+			return false;
+		}
+		if (g_managed.LoadGame(dll.c_str()) != 0) { return false; }
+
+		const int32_t systemCount = g_managed.GetSystemCount();
+		for (int32_t i = 0; i < systemCount; ++i) {
+			const std::string systemName = ReadString(g_managed.GetSystemName, i);
+			if (SystemRegistry::FindByName(systemName)) {
+				// C++ と同じ名前は C++ を優先（後から C# で上書きされて挙動が変わらないように）
+				Log("[Script] C# system '" + systemName + "' has the same name as a C++ system and was ignored\n");
+				continue;
+			}
+			SystemRegistry::RegisterFactory(systemName, [systemName]() -> std::unique_ptr<ISystem> {
+				const int32_t handle = g_managed.CreateSystem(systemName.c_str());
+				if (handle == 0) { return std::make_unique<NullSystem>(); }
+				return std::make_unique<ManagedSystem>(handle);
+			});
+			g_systemNames.push_back(systemName);
+		}
+
+		const int32_t componentCount = g_managed.GetComponentTypeCount();
+		for (int32_t i = 0; i < componentCount; ++i) {
+			const std::string componentName = ReadString(g_managed.GetComponentTypeName, i);
+			if (ComponentRegistry::FindByName(componentName)) {
+				Log("[Script] C# component '" + componentName + "' has the same name as a C++ component and was ignored\n");
+				continue;
+			}
+			json schema = json::parse(ReadString(g_managed.GetComponentSchema, i), nullptr, false);
+			auto sharedSchema = std::make_shared<const json>(schema.is_object() ? schema : json::object());
+			ComponentRegistry::RegisterFactory(componentName, [componentName, sharedSchema]() -> std::unique_ptr<IComponent> {
+				// 作れなくても（0）部品は作る。値を持っておき、保存で消さないため
+				return std::make_unique<ManagedComponent>(g_managed.CreateComponent(componentName.c_str()), sharedSchema);
+			});
+			g_componentNames.push_back(componentName);
+		}
+		// Behaviour を回すシステム。C# を読んでいる間だけ登録する（読んでいなければ JSON 上は「未登録」で残る）
+		SystemRegistry::Register<BehaviourSystem>(kBehaviourSystemName);
+
+		Log("[Script] loaded " + std::to_string(g_systemNames.size()) + " C# system(s) and "
+			+ std::to_string(g_componentNames.size()) + " C# component(s) from " + dll.filename().string() + "\n");
+		return true;
+	}
+
+	void ScriptHost::UnloadGame() {
+		for (const std::string& name : g_systemNames) {
+			SystemRegistry::Unregister(name);
+		}
+		g_systemNames.clear();
+		for (const std::string& name : g_componentNames) {
+			ComponentRegistry::Unregister(name);
+		}
+		g_componentNames.clear();
+		SystemRegistry::Unregister(kBehaviourSystemName);
+		if (g_runtimeStarted && g_managed.UnloadGame) {
+			g_managed.UnloadGame();
+		}
+	}
+
+	const std::vector<std::string>& ScriptHost::GetSystemNames() {
+		return g_systemNames;
+	}
+}

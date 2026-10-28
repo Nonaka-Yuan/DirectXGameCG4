@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sandbox の C# スクリプト。ビルドは Sandbox.vcxproj が（Scripting.targets 経由で）やります -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Sandbox</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\EwanEngine\Scripting\Managed\EwanEngine.Scripting.csproj" />
+  </ItemGroup>
+</Project>
