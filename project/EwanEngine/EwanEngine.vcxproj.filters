@@ -208,6 +208,9 @@
     <ClCompile Include="3D\ModelAnimation.cpp">
       <Filter>3D</Filter>
     </ClCompile>
+    <ClCompile Include="Framework\EngineContext.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -426,6 +429,9 @@
     </ClInclude>
     <ClInclude Include="3D\ModelInternal.h">
       <Filter>3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\EngineContext.h">
+      <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>

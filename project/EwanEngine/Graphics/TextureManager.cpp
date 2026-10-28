@@ -1,4 +1,5 @@
 #include "TextureManager.h"
+#include "externals/DirectXTex/DirectXTex.h"
 #include "Base/GpuCheck.h"
 #include "Base/AssetPath.h"
 #include "externals/DirectXTex/d3dx12.h"

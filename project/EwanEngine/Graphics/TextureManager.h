@@ -5,7 +5,11 @@
 #include <vector>
 #include <wrl.h>
 #include <d3d12.h>
-#include "externals/DirectXTex/DirectXTex.h"
+// DirectXTex は TextureManager.cpp だけで使う。ヘッダでは名前だけ（使う側に DirectXTex を巻き込まない）
+namespace DirectX {
+	class ScratchImage;
+	struct TexMetadata;
+}
 
 namespace EwanEngine {
 
