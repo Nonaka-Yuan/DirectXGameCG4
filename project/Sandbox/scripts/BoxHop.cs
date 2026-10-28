@@ -1,3 +1,4 @@
+using System.Numerics;
 using EwanEngine;
 
 namespace Sandbox;
@@ -22,6 +23,8 @@ public sealed class BoxHop : Behaviour
     float velocityY;
     bool inAir;
     int spinFrame = -1;
+    /// <summary>回転し始めたときの向き（Y 軸回り）。回っている間はこの向きのまま前に転がる</summary>
+    float spinYaw;
 
     public override void Start()
     {
@@ -57,14 +60,19 @@ public sealed class BoxHop : Behaviour
 
         if (spinFrame >= 0)
         {
-            // 前後に1回転（X 軸回り）。終わったら元の角度へ戻す
-            ++spinFrame;
-            t.Rotation.X = MathF.Tau * spinFrame / Math.Max(spinFrames, 1);
-            if (spinFrame >= spinFrames)
+            // 前に1回転（自分の X 軸回り）。向いている方角はそのまま。終わったら方角だけの回転に戻す
+            if (spinFrame == 0)
             {
-                t.Rotation.X = 0.0f;
-                spinFrame = -1;
+                Vector3 f = t.Forward;
+                spinYaw = MathF.Atan2(f.X, f.Z);
             }
+            ++spinFrame;
+            float angle = MathF.Tau * spinFrame / Math.Max(spinFrames, 1);
+            Quaternion yaw = Rotations.AxisAngle(Vector3.UnitY, spinYaw);
+            t.Rotation = spinFrame >= spinFrames
+                ? yaw
+                : Rotations.Then(Rotations.AxisAngle(Vector3.UnitX, angle), yaw);
+            if (spinFrame >= spinFrames) { spinFrame = -1; }
         }
 
         Transform = t;

@@ -359,6 +359,22 @@ namespace EwanEngine {
 		/// <param name="objectColor">適用するカラーオブジェクト（省略時はデフォルトカラーを使用）</param>
 		void Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor = nullptr);
 
+		/// <summary>このモデルが使うパイプライン（布かどうかで変わる）。描画キューのソートキーに使います</summary>
+		PipelineType GetPipelineType() const;
+
+		/// <summary>ルートシグネチャと PSO だけを設定します。`Draw` はこれと `DrawBound` を続けて呼ぶだけ</summary>
+		void BindPipeline() const;
+
+		/// <summary>
+		/// パイプラインを設定せずに描きます。**同じパイプラインのモデルを続けて描くとき**、描画キューが
+		/// `BindPipeline` を変わり目だけで呼び、残りはこちらで描きます（設定し直しの無駄を省く）
+		/// </summary>
+		void DrawBound(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor = nullptr);
+		void DrawBound(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor = nullptr);
+
+		/// <summary>形とテクスチャの共有リソース（同じファイルのモデルは同じものを指す）。描画キューで同じものをまとめるのに使います</summary>
+		const void* GetSharedResourceKey() const { return resource_.get(); }
+
 		/// <summary>
 		/// 全てのインスタンスに共通で適用されるデフォルトの平行光源を設定します。
 		/// </summary>

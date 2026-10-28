@@ -104,7 +104,7 @@ public readonly unsafe struct Entity
             return new Transform
             {
                 Position = new Vector3(d.PX, d.PY, d.PZ),
-                Rotation = new Vector3(d.RX, d.RY, d.RZ),
+                Rotation = new Quaternion(d.QX, d.QY, d.QZ, d.QW),
                 Scale = new Vector3(d.SX, d.SY, d.SZ),
             };
         }
@@ -113,7 +113,7 @@ public readonly unsafe struct Entity
             var d = new TransformData
             {
                 PX = value.Position.X, PY = value.Position.Y, PZ = value.Position.Z,
-                RX = value.Rotation.X, RY = value.Rotation.Y, RZ = value.Rotation.Z,
+                QX = value.Rotation.X, QY = value.Rotation.Y, QZ = value.Rotation.Z, QW = value.Rotation.W,
                 SX = value.Scale.X, SY = value.Scale.Y, SZ = value.Scale.Z,
             };
             Host.Api->SetTransform(World.Ptr, Id, &d);
@@ -171,9 +171,82 @@ public readonly unsafe struct Entity
 public struct Transform
 {
     public Vector3 Position;
-    /// <summary>ラジアン（JSON とインスペクタは度）</summary>
-    public Vector3 Rotation;
+    /// <summary>回転（クォータニオン）。オイラー角で扱いたいときは <see cref="EulerRadians"/> か <see cref="Rotations"/></summary>
+    public Quaternion Rotation;
     public Vector3 Scale;
+
+    /// <summary>ラジアンのオイラー角（X → Y → Z の順に回す。エンジンの JSON・インスペクタと同じ決まり）</summary>
+    public Vector3 EulerRadians
+    {
+        readonly get => Rotations.ToEuler(Rotation);
+        set => Rotation = Rotations.FromEuler(value);
+    }
+
+    /// <summary>このエンティティの前（ローカルの +Z）がワールドでどちらを向いているか</summary>
+    public readonly Vector3 Forward => Rotations.Rotate(Rotation, Vector3.UnitZ);
+}
+
+/// <summary>
+/// エンジンと同じ決まりのクォータニオンの計算。
+/// </summary>
+/// <remarks>
+/// System.Numerics の Quaternion の掛け算や CreateFromYawPitchRoll は、回す順と向きの決まりがエンジンと違うので、
+/// **回転を組み合わせるときはこちらを使ってください。** 「a を回してから b を回す」は <c>Then(a, b)</c>。
+/// </remarks>
+public static class Rotations
+{
+    /// <summary>軸の回りに angle ラジアン</summary>
+    public static Quaternion AxisAngle(Vector3 axis, float angle)
+    {
+        Vector3 n = Vector3.Normalize(axis);
+        float s = MathF.Sin(angle * 0.5f);
+        return new Quaternion(n.X * s, n.Y * s, n.Z * s, MathF.Cos(angle * 0.5f));
+    }
+
+    /// <summary>first を回してから second を回す回転</summary>
+    public static Quaternion Then(Quaternion first, Quaternion second) => Hamilton(second, first);
+
+    /// <summary>オイラー角（ラジアン）→ 回転。X → Y → Z の順に回す（エンジンの MakeQuaternionFromEuler と同じ）</summary>
+    public static Quaternion FromEuler(Vector3 radians)
+    {
+        Quaternion qx = AxisAngle(Vector3.UnitX, radians.X);
+        Quaternion qy = AxisAngle(Vector3.UnitY, radians.Y);
+        Quaternion qz = AxisAngle(Vector3.UnitZ, radians.Z);
+        return Quaternion.Normalize(Then(Then(qx, qy), qz));
+    }
+
+    /// <summary>回転 → オイラー角（ラジアン）。上の逆。Y が ±90度のときは Z を 0 にする</summary>
+    public static Vector3 ToEuler(Quaternion q)
+    {
+        q = Quaternion.Normalize(q);
+        // エンジンの MakeRotateMatrix と同じ並びの要素だけを計算する
+        float m00 = 1 - 2 * (q.Y * q.Y + q.Z * q.Z);
+        float m01 = 2 * (q.X * q.Y + q.W * q.Z);
+        float m02 = 2 * (q.X * q.Z - q.W * q.Y);
+        float m10 = 2 * (q.X * q.Y - q.W * q.Z);
+        float m11 = 1 - 2 * (q.X * q.X + q.Z * q.Z);
+        float m12 = 2 * (q.Y * q.Z + q.W * q.X);
+        float m22 = 1 - 2 * (q.X * q.X + q.Y * q.Y);
+        float sy = Math.Clamp(-m02, -1f, 1f);
+        float y = MathF.Asin(sy);
+        if (MathF.Abs(sy) < 0.9999f) { return new Vector3(MathF.Atan2(m12, m22), y, MathF.Atan2(m01, m00)); }
+        return new Vector3(MathF.Atan2(m10 * sy, m11), y, 0f);
+    }
+
+    /// <summary>ベクトルを回す</summary>
+    public static Vector3 Rotate(Quaternion q, Vector3 v)
+    {
+        Quaternion p = new(v.X, v.Y, v.Z, 0f);
+        Quaternion r = Hamilton(Hamilton(q, p), Quaternion.Conjugate(q));
+        return new Vector3(r.X, r.Y, r.Z);
+    }
+
+    /// <summary>ハミルトン積 a * b（エンジンの MyMath::Multiply と同じ式）</summary>
+    static Quaternion Hamilton(Quaternion a, Quaternion b) => new(
+        a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
+        a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
+        a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W,
+        a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
 }
 
 public struct InputAction

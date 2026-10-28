@@ -139,10 +139,10 @@ namespace EwanEngine {
 			bool found = false;
 			world.ForEach<TransformComponent, CameraComponent>(
 				[&](Entity&, TransformComponent& transform, CameraComponent& camera) {
-					if (found || !camera.active || !transform.runtime.initialized) { return; }
+					if (found || !camera.active || !transform.runtime.computed) { return; }
 					found = true;
 					// 行ベクトルの流儀なので、ワールド行列の1行目が右、3行目が前
-					const auto& m = transform.runtime.world.matWorld_.m;
+					const auto& m = transform.runtime.world.m;
 					Vector2 r = { m[0][0], m[0][2] };
 					Vector2 f = { m[2][0], m[2][2] };
 					const float rl = std::sqrt(r.x * r.x + r.y * r.y);
@@ -177,7 +177,7 @@ namespace EwanEngine {
 				transform.position.z += dir.z * move.speed;
 				if (move.faceMove) {
 					// Y 軸回りに yaw だけ回すと、前（+Z）が (sin, cos) を向く
-					transform.rotation.y = std::atan2(dir.x, dir.z);
+					transform.rotation = MyMath::MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, std::atan2(dir.x, dir.z));
 				}
 			});
 	}

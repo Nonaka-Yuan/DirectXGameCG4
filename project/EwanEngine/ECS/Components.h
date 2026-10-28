@@ -1,37 +1,44 @@
 #pragma once
 #include "IComponent.h"
 #include "Entity.h"
-#include "3D/Camera.h"
-#include "3D/DirectionalLight.h"
-#include "3D/Model.h"
-#include "3D/ObjectColor.h"
-#include "3D/WorldTransform.h"
 #include "Math/MyMath.h"
-#include <memory>
 #include <string>
 
 /// エンジンが最初から持っているコンポーネント。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
-/// どれも「保存する値」と「実行時だけの値（runtime）」に分けてあります。
-/// runtime の方はシステムが初めて触ったときに作るので、JSON にもインスペクタにも出ません。
+/// **ここの部品は GPU の物を持ちません**（MVC の Model）。値と、CPU で計算した結果（runtime）だけです。
+/// 描画に要るバッファやモデルの実体は、描画側（RenderSystem）が自分の持ち物として持ちます。
+/// そのため、このヘッダは DX12 にも assimp にも依存しません。
 
 namespace EwanEngine {
 
 	/// <summary>位置・回転・大きさと親子関係（参考記事の Transform＋シーングラフ）</summary>
+	/// <remarks>
+	/// **回転はクォータニオンで持ちます**（ジンバルロックを避けるため）。JSON とインスペクタは度のオイラー角で見せます。
+	/// オイラー角は X → Y → Z の順に回す決まりです（`MyMath::MakeQuaternionFromEuler`）。
+	/// </remarks>
 	class TransformComponent : public IComponent {
 	public:
 		MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
-		/// <summary>ラジアン。JSON とインスペクタでは度で見せます</summary>
-		MyMath::Vector3 rotation = { 0.0f, 0.0f, 0.0f };
+		/// <summary>回転の正。直接書き換えてかまいません</summary>
+		MyMath::Quaternion rotation = { 0.0f, 0.0f, 0.0f, 1.0f };
 		MyMath::Vector3 scale = { 1.0f, 1.0f, 1.0f };
 		/// <summary>親のエンティティの名前。空なら親なし。番号ではなく名前なのは、JSON を手で書けるように</summary>
 		std::string parent;
 
 		struct Runtime {
-			WorldTransform world;
-			bool initialized = false;
+			/// <summary>ワールド行列（TransformSystem が計算する。親が先）</summary>
+			MyMath::Matrix4x4 world = MyMath::MakeIdentity4x4();
+			bool computed = false;
 			EntityId parentId = kInvalidEntity;
 		} runtime;
+
+		/// <summary>
+		/// 度のオイラー角。最後に度で設定した値が今の回転と同じなら、その値をそのまま返します
+		/// （Unity と同じく、インスペクタで 180 と打ったら 180 のまま見えるように）
+		/// </summary>
+		MyMath::Vector3 GetEulerDegrees() const;
+		void SetEulerDegrees(const MyMath::Vector3& degrees);
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
@@ -39,21 +46,23 @@ namespace EwanEngine {
 
 		/// <summary>ワールド座標での位置（`TransformSystem` が回った後の値）</summary>
 		MyMath::Vector3 GetWorldPosition() const;
+
+	private:
+		MyMath::Vector3 eulerHintDegrees_ = { 0.0f, 0.0f, 0.0f };
 	};
 
-	/// <summary>モデルを描く。`model` は "engine:cube" でエンジンの素材、"Glaze" でゲームの resources/Glaze/</summary>
+	/// <summary>
+	/// モデルを描く。`model` は "engine:cube" でエンジンの素材、"Glaze" でゲームの resources/Glaze/
+	/// </summary>
+	/// <remarks>
+	/// `blend` は "none" / "normal" / "add" / "subtract" / "multiply" / "screen"。
+	/// 色の a が 1 未満か、blend が none / normal 以外なら半透明として奥から描かれます。
+	/// </remarks>
 	class MeshRendererComponent : public IComponent {
 	public:
 		std::string model = "engine:cube";
 		MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
-
-		struct Runtime {
-			std::unique_ptr<Model> model;
-			std::unique_ptr<ObjectColor> color;
-			/// <summary>今読んであるもの。`model` と違えば読み直す</summary>
-			std::string loadedName;
-			MyMath::Vector4 sentColor = { -1.0f, -1.0f, -1.0f, -1.0f };
-		} runtime;
+		std::string blend = "normal";
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
@@ -69,7 +78,10 @@ namespace EwanEngine {
 		bool active = true;
 
 		struct Runtime {
-			std::unique_ptr<Camera> camera;
+			/// <summary>ビュー行列とカメラの位置（CameraSystem が計算する）。射影は画面の縦横比を知る描画側が作る</summary>
+			MyMath::Matrix4x4 view = MyMath::MakeIdentity4x4();
+			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
+			bool valid = false;
 		} runtime;
 
 		void Load(const nlohmann::json& json) override;
@@ -83,10 +95,6 @@ namespace EwanEngine {
 		MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		MyMath::Vector3 direction = { 0.3f, -1.0f, 0.5f };
 		float intensity = 1.0f;
-
-		struct Runtime {
-			std::unique_ptr<DirectionalLight> light;
-		} runtime;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

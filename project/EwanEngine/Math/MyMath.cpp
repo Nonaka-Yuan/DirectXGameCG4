@@ -82,6 +82,26 @@ namespace MyMath {
 		return result;
 	}
 
+	Quaternion MakeQuaternionFromEuler(const Vector3& radians) {
+		// 行ベクトルの流儀では M(qb * qa) = M(qa) * M(qb)。Rx * Ry * Rz と同じにするには qz * qy * qx
+		const Quaternion qx = MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, radians.x);
+		const Quaternion qy = MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, radians.y);
+		const Quaternion qz = MakeRotateAxisAngleQuaternion({ 0.0f, 0.0f, 1.0f }, radians.z);
+		return Normalize(Multiply(qz, Multiply(qy, qx)));
+	}
+
+	Vector3 MakeEulerFromQuaternion(const Quaternion& q) {
+		// Rx * Ry * Rz を展開すると m02 = -sin(y), m12 = sin(x)cos(y), m22 = cos(x)cos(y), m01 = cos(y)sin(z), m00 = cos(y)cos(z)
+		const Matrix4x4 m = MakeRotateMatrix(Normalize(q));
+		const float sy = std::clamp(-m.m[0][2], -1.0f, 1.0f);
+		const float y = std::asin(sy);
+		if (std::abs(sy) < 0.9999f) {
+			return { std::atan2(m.m[1][2], m.m[2][2]), y, std::atan2(m.m[0][1], m.m[0][0]) };
+		}
+		// ジンバルロック（Y が ±90度）。Z を 0 とすると m10 = sin(x)sin(y), m11 = cos(x)
+		return { std::atan2(m.m[1][0] * sy, m.m[1][1]), y, 0.0f };
+	}
+
 	Quaternion Slerp(const Quaternion& q0, const Quaternion& q1, float t) {
 		float dot = q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w;
 		Quaternion q0_copy = q0;

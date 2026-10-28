@@ -9,7 +9,8 @@ namespace EwanEngine::ScriptInterop {
 
 	struct TransformData {
 		float px, py, pz;
-		float rx, ry, rz;
+		/// <summary>回転はクォータニオン（x, y, z, w）。オイラー角は C# 側の Rotations で変換する</summary>
+		float qx, qy, qz, qw;
 		float sx, sy, sz;
 	};
 

@@ -140,6 +140,17 @@ namespace MyMath {
 	Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t);
 	Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const Vector3& translate);
 
+	/// <summary>
+	/// オイラー角（ラジアン）→ クォータニオン。`MakeAffineMatrix(scale, Vector3 rotate, ...)` と同じ回り方
+	/// （X → Y → Z の順に回す）になります。
+	/// </summary>
+	Quaternion MakeQuaternionFromEuler(const Vector3& radians);
+
+	/// <summary>
+	/// クォータニオン → オイラー角（ラジアン）。上の逆。Y が ±90度のとき（ジンバルロック）は Z を 0 にして X に寄せます
+	/// </summary>
+	Vector3 MakeEulerFromQuaternion(const Quaternion& q);
+
 
 	// --- ベクトル・行列関数 --- //
 	Vector3 TransformVectorByMatrix(const Vector3& vector, const Matrix4x4& matrix);

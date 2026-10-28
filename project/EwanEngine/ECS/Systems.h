@@ -1,44 +1,62 @@
 #pragma once
 #include "ISystem.h"
-#include "3D/DirectionalLight.h"
+#include "World.h"
 #include <memory>
+#include <string>
+#include <unordered_map>
 
 /// エンジンが最初から持っているシステム。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
-/// **順番の目安:** 入力（PlayerInput → InputCommand）→ 動かす（CommandMove）→ 行列を作る（Transform）
+/// **順番の目安:** 入力（PlayerInput → InputCommand）→ 動かす（CommandMove、Behaviours）→ 行列を作る（Transform）
 /// → カメラ（Camera）→ 描く（Render）。入力の3つは Input/InputSystems.h。
 /// Transform より前に動かさないと、動いた結果が1フレーム遅れて画面に出ます。
+///
+/// **MVC:** Transform と Camera は CPU で値を計算するだけ（GPU を知らない）。GPU の物を持ち、GPU へ送るのは Render だけ。
 
 namespace EwanEngine {
 
 	/// <summary>
-	/// Transform から行列を作って GPU に送ります。**親を先に計算する**ので、子は親に付いていきます。
+	/// Transform からワールド行列を作ります（CPU だけ）。**親を先に計算する**ので、子は親に付いていきます。
 	/// </summary>
 	class TransformSystem : public ISystem {
 	public:
 		void Update(World& world) override;
 	};
 
-	/// <summary>active なカメラの行列を Transform から作ります。Transform の後に回してください</summary>
+	/// <summary>active なカメラのビュー行列を Transform から作ります（CPU だけ）。Transform の後に回してください</summary>
 	class CameraSystem : public ISystem {
 	public:
 		void Update(World& world) override;
 	};
 
 	/// <summary>
-	/// MeshRenderer を描きます。モデルの読み込み（名前が変わったときの読み直し）は Update でやります。
+	/// 描画（MVC の View）。MeshRenderer を集め、ソートキーで並べ替えてから描きます（参考記事 第5部の RenderQueue）。
 	/// </summary>
 	/// <remarks>
-	/// 光は最初の DirectionalLight を使い、無ければ自分で持っている既定の光を当てます。
-	/// エンジンの `Model::SetDefaultDirectionalLight`（全モデル共通の光）は使いません。
-	/// コンポーネントが消えたときに、消えた光を指したまま残るのを避けるためです。
+	/// - **GPU の物はここが持つ**: エンティティごとの「描画用の分身」（モデル・GPU の行列・色）、カメラ、光。
+	///   部品（Model）には GPU の物を持たせない。
+	/// - **Update**: 分身を作る・捨てる・モデルを読み直す（更新の頭＝GPU が止まっている所なので、捨ててよい）。
+	///   部品の値は読むだけ。
+	/// - **Draw**: 集める → 並べ替える → パイプラインが変わった所だけ設定し直して描く。行列や色を GPU へ送るのもここ。
+	///   部品の値は書き換えない。
 	/// </remarks>
 	class RenderSystem : public ISystem {
 	public:
+		RenderSystem();
+		~RenderSystem() override;
+
 		void Update(World& world) override;
 		void Draw(World& world) override;
 
 	private:
-		std::unique_ptr<DirectionalLight> fallbackLight_;
+		struct Proxy;
+		struct GpuState;
+
+		std::unordered_map<EntityId, std::unique_ptr<Proxy>> proxies_;
+		std::unique_ptr<GpuState> gpu_;
+		/// <summary>共有メッシュ → ソートキーに入れる番号（同じ形が続くように）</summary>
+		std::unordered_map<const void*, uint32_t> meshIds_;
+		int lastDrawn_ = -1;
+		int lastPipelineChanges_ = -1;
 	};
 }

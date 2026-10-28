@@ -805,14 +805,30 @@ namespace EwanEngine {
 		Draw(worldTransform, camera, textureHandle_, objectColor);
 	}
 
-	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
-
+	PipelineType Model::GetPipelineType() const {
 		// 布か通常の3Dオブジェクトかでパイプラインを分ける
-		PipelineType pipelineType = clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
+		return clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
+	}
+
+	void Model::BindPipeline() const {
+		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		const PipelineType pipelineType = GetPipelineType();
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
 		// ブレンドはモデルごとに持つ。PreDraw の引数はここで上書きされるので届かない（SetBlendMode 参照）
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, blendMode_));
+	}
+
+	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
+		BindPipeline();
+		DrawBound(worldTransform, camera, textureHandle, objectColor);
+	}
+
+	void Model::DrawBound(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor) {
+		DrawBound(worldTransform, camera, textureHandle_, objectColor);
+	}
+
+	void Model::DrawBound(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
+		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		// ダミー用静的ライトオブジェクトの初期生成
 		if (!dummyPointLight_) {

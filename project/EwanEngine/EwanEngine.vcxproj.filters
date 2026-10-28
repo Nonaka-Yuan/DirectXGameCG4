@@ -406,6 +406,9 @@
     <ClInclude Include="Graphics\GpuResource.h">
       <Filter>Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Graphics\RenderQueue.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>
     </ClInclude>

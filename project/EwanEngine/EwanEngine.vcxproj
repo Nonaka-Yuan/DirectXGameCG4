@@ -204,6 +204,7 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
+    <ClInclude Include="Graphics\RenderQueue.h" />
     <ClInclude Include="Graphics\GpuResource.h" />
     <ClInclude Include="Base\GpuCheck.h" />
     <ClInclude Include="ECS\JsonInspector.h" />

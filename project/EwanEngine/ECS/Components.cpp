@@ -1,5 +1,6 @@
 #include "Components.h"
 #include "Math/JsonConverter.h"
+#include <cmath>
 #include <numbers>
 
 #ifdef USE_IMGUI
@@ -29,9 +30,23 @@ namespace EwanEngine {
 
 	// ---------------- Transform ----------------
 
+	Vector3 TransformComponent::GetEulerDegrees() const {
+		// 覚えている度の値が今の回転と同じなら、それを返す（同じ回転を表す度は何通りもあるので、打った値を保つ）
+		const MyMath::Quaternion fromHint = MyMath::MakeQuaternionFromEuler(Scaled(eulerHintDegrees_, kDegToRad));
+		const float dot = fromHint.x * rotation.x + fromHint.y * rotation.y + fromHint.z * rotation.z + fromHint.w * rotation.w;
+		if (std::abs(dot) > 0.99999f) { return eulerHintDegrees_; }
+		return Scaled(MyMath::MakeEulerFromQuaternion(rotation), kRadToDeg);
+	}
+
+	void TransformComponent::SetEulerDegrees(const Vector3& degrees) {
+		eulerHintDegrees_ = degrees;
+		rotation = MyMath::MakeQuaternionFromEuler(Scaled(degrees, kDegToRad));
+	}
+
 	void TransformComponent::Load(const json& j) {
 		position = ReadVector3(j, "position", position);
-		rotation = Scaled(ReadVector3(j, "rotation", Scaled(rotation, kRadToDeg)), kDegToRad);
+		// JSON は手で書けるよう度のオイラー角（X → Y → Z の順に回す）
+		SetEulerDegrees(ReadVector3(j, "rotation", GetEulerDegrees()));
 		scale = ReadVector3(j, "scale", scale);
 		parent = j.value("parent", parent);
 	}
@@ -39,7 +54,7 @@ namespace EwanEngine {
 	json TransformComponent::Save() const {
 		json j;
 		j["position"] = WriteVector3(position);
-		j["rotation"] = WriteVector3(Scaled(rotation, kRadToDeg));
+		j["rotation"] = WriteVector3(GetEulerDegrees());
 		j["scale"] = WriteVector3(scale);
 		if (!parent.empty()) { j["parent"] = parent; }
 		return j;
@@ -48,9 +63,9 @@ namespace EwanEngine {
 	void TransformComponent::Inspect() {
 #ifdef USE_IMGUI
 		ImGui::DragFloat3("Position", &position.x, 0.05f);
-		Vector3 degrees = Scaled(rotation, kRadToDeg);
+		Vector3 degrees = GetEulerDegrees();
 		if (ImGui::DragFloat3("Rotation (deg)", &degrees.x, 0.5f)) {
-			rotation = Scaled(degrees, kDegToRad);
+			SetEulerDegrees(degrees);
 		}
 		ImGui::DragFloat3("Scale", &scale.x, 0.01f);
 		char buffer[128] = {};
@@ -62,7 +77,7 @@ namespace EwanEngine {
 	}
 
 	Vector3 TransformComponent::GetWorldPosition() const {
-		const auto& m = runtime.world.matWorld_.m;
+		const auto& m = runtime.world.m;
 		return { m[3][0], m[3][1], m[3][2] };
 	}
 
@@ -71,10 +86,11 @@ namespace EwanEngine {
 	void MeshRendererComponent::Load(const json& j) {
 		model = j.value("model", model);
 		color = ReadVector4(j, "color", color);
+		blend = j.value("blend", blend);
 	}
 
 	json MeshRendererComponent::Save() const {
-		return { { "model", model }, { "color", WriteVector4(color) } };
+		return { { "model", model }, { "color", WriteVector4(color) }, { "blend", blend } };
 	}
 
 	void MeshRendererComponent::Inspect() {
@@ -87,12 +103,15 @@ namespace EwanEngine {
 		}
 		ImGui::SetItemTooltip("engine:cube = engine asset\nName = resources/Name/Name.(glb|obj)\nPress Enter to reload");
 		ImGui::ColorEdit4("Color", &color.x);
-		if (!runtime.model) {
-			ImGui::TextDisabled("(not loaded)");
+		static const char* kBlends[] = { "none", "normal", "add", "subtract", "multiply", "screen" };
+		if (ImGui::BeginCombo("Blend", blend.c_str())) {
+			for (const char* b : kBlends) {
+				if (ImGui::Selectable(b, blend == b)) { blend = b; }
+			}
+			ImGui::EndCombo();
 		}
 #endif
 	}
-
 	// ---------------- Camera ----------------
 
 	void CameraComponent::Load(const json& j) {

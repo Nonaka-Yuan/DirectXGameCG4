@@ -50,7 +50,7 @@ internal unsafe struct ManagedApi
 internal struct TransformData
 {
     public float PX, PY, PZ;
-    public float RX, RY, RZ;
+    public float QX, QY, QZ, QW;
     public float SX, SY, SZ;
 }
 

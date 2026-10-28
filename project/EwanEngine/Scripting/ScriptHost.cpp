@@ -89,7 +89,7 @@ namespace EwanEngine {
 				TransformComponent* t = entity ? entity->Get<TransformComponent>() : nullptr;
 				if (!t || !out) { return 0; }
 				*out = { t->position.x, t->position.y, t->position.z,
-					t->rotation.x, t->rotation.y, t->rotation.z,
+					t->rotation.x, t->rotation.y, t->rotation.z, t->rotation.w,
 					t->scale.x, t->scale.y, t->scale.z };
 				return 1;
 			},
@@ -98,7 +98,7 @@ namespace EwanEngine {
 				TransformComponent* t = entity ? entity->Get<TransformComponent>() : nullptr;
 				if (!t || !in) { return 0; }
 				t->position = { in->px, in->py, in->pz };
-				t->rotation = { in->rx, in->ry, in->rz };
+				t->rotation = MyMath::Normalize(MyMath::Quaternion{ in->qx, in->qy, in->qz, in->qw });
 				t->scale = { in->sx, in->sy, in->sz };
 				return 1;
 			},
