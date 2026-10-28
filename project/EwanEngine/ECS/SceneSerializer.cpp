@@ -37,17 +37,27 @@ namespace EwanEngine {
 			Log("[ECS] scene not found: " + path + "\n");
 			return false;
 		}
-		// 第3引数 false: 壊れていても例外にせず discarded を返させる
-		const json root = json::parse(file, nullptr, false);
+		// 第3引数 false: 壊れていても例外にせず discarded を返させる。
+		// ordered_json なのは、部品の並び（＝Behaviour が呼ばれる順・インスペクタの並び）を書いた順のまま保つため
+		const ordered_json root = ordered_json::parse(file, nullptr, false);
 		if (root.is_discarded() || !root.is_object()) {
 			Log("[ECS] scene is not valid JSON: " + path + "\n");
 			return false;
 		}
+		FromJson(root, world, scene);
+		return true;
+	}
+
+	void SceneSerializer::FromJson(const ordered_json& root, World& world, Scene& scene) {
+		world.Clear();
+		scene.systemNames.clear();
+		scene.systems.clear();
+		if (!root.is_object()) { return; }
 
 		// value() はコピーを返す。**範囲 for に直接書かず、いったん変数に受けます**
 		// （`x.value(...).items()` と書くと、items() を呼んだ時点で元の json が消え、消えた map を辿って落ちる）
-		const json systems = root.value("systems", json::array());
-		for (const json& name : systems) {
+		const ordered_json systems = root.value("systems", ordered_json::array());
+		for (const ordered_json& name : systems) {
 			if (!name.is_string()) { continue; }
 			// 知らない名前も順番ごと覚えておく（保存で消さない）。回すのは知っているものだけ
 			scene.systemNames.push_back(name.get<std::string>());
@@ -59,13 +69,15 @@ namespace EwanEngine {
 			scene.systems.push_back(info->create());
 		}
 
-		const json entities = root.value("entities", json::array());
-		for (const json& e : entities) {
+		const ordered_json entities = root.value("entities", ordered_json::array());
+		for (const ordered_json& e : entities) {
 			if (!e.is_object()) { continue; }
 			Entity& entity = world.Create(e.value("name", std::string("Entity")));
-			const json components = e.value("components", json::object());
+			const ordered_json components = e.value("components", ordered_json::object());
 			if (!components.is_object()) { continue; }
-			for (const auto& [typeName, data] : components.items()) {
+			for (const auto& [typeName, ordered] : components.items()) {
+				// 部品の中身は普通の json で渡す（部品の中のキーの並びは意味を持たない）
+				const json data = json::parse(ordered.dump());
 				const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
 				if (!info) {
 					// 中身はそのまま持っておき、保存で書き戻す
@@ -79,10 +91,21 @@ namespace EwanEngine {
 				entity.AddRaw(info->id, std::move(component));
 			}
 		}
-		return true;
 	}
 
 	bool SceneSerializer::Save(const std::string& path, const World& world, const Scene& scene) {
+		const ordered_json root = ToJson(world, scene);
+		std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+		std::ofstream file(path);
+		if (!file.is_open()) {
+			Log("[ECS] cannot write scene: " + path + "\n");
+			return false;
+		}
+		file << root.dump(2) << "\n";
+		return true;
+	}
+
+	ordered_json SceneSerializer::ToJson(const World& world, const Scene& scene) {
 		// 並びを書いた順のまま残したいので ordered_json（json だとキーが辞書順に並び替わる）
 		ordered_json root;
 		root["systems"] = scene.systemNames;
@@ -108,14 +131,6 @@ namespace EwanEngine {
 			e["components"] = std::move(components);
 			root["entities"].push_back(std::move(e));
 		}
-
-		std::filesystem::create_directories(std::filesystem::path(path).parent_path());
-		std::ofstream file(path);
-		if (!file.is_open()) {
-			Log("[ECS] cannot write scene: " + path + "\n");
-			return false;
-		}
-		file << root.dump(2) << "\n";
-		return true;
+		return root;
 	}
 }

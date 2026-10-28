@@ -19,6 +19,17 @@ namespace EwanEngine {
 		scenes_.Start("start");
 	}
 
+	void DataDrivenGame::Update() {
+		// 更新の頭で。スクリプトの入れ替えは物を捨てるので、シーンが回る前のここでやる
+		ScriptHost::Update();
+		scenes_.Update();
+	}
+
+	void DataDrivenGame::DrawImGui() {
+		scenes_.DrawImGui();
+		ScriptHost::DrawImGui();
+	}
+
 	void DataDrivenGame::Finalize() {
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
 		scenes_.Clear();

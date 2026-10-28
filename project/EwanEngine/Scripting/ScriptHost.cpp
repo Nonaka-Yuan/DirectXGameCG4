@@ -1,5 +1,6 @@
 #include "ScriptHost.h"
 #include "ScriptInterop.h"
+#include "Base/AssetPath.h"
 #include "Base/Logger.h"
 #include "ECS/Components.h"
 #include "ECS/ISystem.h"
@@ -9,8 +10,14 @@
 #include "ECS/World.h"
 #include <Windows.h>
 #include <cstring>
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui.h"
+#endif
 
 #include "externals/nethost/nethost.h"
 #include "externals/nethost/hostfxr.h"
@@ -317,6 +324,103 @@ namespace EwanEngine {
 		}
 	}
 
+	namespace {
+		// ---------------- 実行中の入れ替え ----------------
+
+		/// <summary>今動いているゲームの dll の名前（拡張子なし）。空ならゲームの C# を読んでいない</summary>
+		std::wstring g_assemblyName;
+		std::vector<IScriptReloadListener*> g_listeners;
+
+		/// <summary>
+		/// .cs の見張りと裏のビルド。Release では使わない（製品にソースもビルドの道具も無い）。
+		/// </summary>
+		struct HotReload {
+			bool enabled = false;
+			std::filesystem::path projectFile;
+			std::filesystem::path sourceDir;
+			/// <summary>ビルドの出力先。**exe の隣の scripts/ には出さない**（動いているエンジンの C# の dll が掴まれていて上書きできない）</summary>
+			std::filesystem::path outputDir;
+			std::filesystem::file_time_type lastSeen{};
+			int framesUntilCheck = 0;
+			/// <summary>変わったのを見つけてから、書き終わるのを待つ残りフレーム（保存が何回か続くことがある）</summary>
+			int settleFrames = -1;
+			bool rebuildQueued = false;
+
+			HANDLE process = nullptr;
+			enum class Status { Idle, Building, Succeeded, Failed } status = Status::Idle;
+			std::string lastError;
+			int reloadCount = 0;
+		} g_hot;
+
+		constexpr int kCheckIntervalFrames = 30;
+		constexpr int kSettleFrames = 15;
+
+		/// <summary>.cs と .csproj のうち一番新しい書き換え時刻（bin / obj は見ない）</summary>
+		std::filesystem::file_time_type NewestSourceTime(const std::filesystem::path& dir) {
+			std::filesystem::file_time_type newest{};
+			std::error_code ec;
+			for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
+				!ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+				const std::filesystem::path& p = it->path();
+				if (it->is_directory()) {
+					const auto name = p.filename().wstring();
+					if (name == L"bin" || name == L"obj") { it.disable_recursion_pending(); }
+					continue;
+				}
+				const auto ext = p.extension().wstring();
+				if (ext != L".cs" && ext != L".csproj") { continue; }
+				const auto time = it->last_write_time(ec);
+				if (!ec && time > newest) { newest = time; }
+			}
+			return newest;
+		}
+
+		void StartBuild() {
+			std::filesystem::create_directories(g_hot.outputDir);
+			const std::filesystem::path log = g_hot.outputDir / L"build.log";
+#ifdef _DEBUG
+			const wchar_t* configuration = L"Debug";
+#else
+			const wchar_t* configuration = L"Development";
+#endif
+			// 出力は build.log へ。窓は出さない
+			std::wstring command = L"cmd.exe /c dotnet build \"" + g_hot.projectFile.wstring() + L"\" -c " + configuration
+				+ L" -o \"" + g_hot.outputDir.wstring() + L"\" -nologo -v q > \"" + log.wstring() + L"\" 2>&1";
+
+			STARTUPINFOW startup{ sizeof(STARTUPINFOW) };
+			PROCESS_INFORMATION info{};
+			if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info)) {
+				g_hot.status = HotReload::Status::Failed;
+				g_hot.lastError = "cannot start dotnet build";
+				Log("[Script] cannot start dotnet build\n");
+				return;
+			}
+			CloseHandle(info.hThread);
+			g_hot.process = info.hProcess;
+			g_hot.status = HotReload::Status::Building;
+			Log("[Script] scripts changed, building...\n");
+		}
+
+		/// <summary>失敗したビルドのログから、最初の error の行を拾う（ImGui に出す用）</summary>
+		std::string FirstErrorLine(const std::filesystem::path& log) {
+			std::ifstream file(log);
+			std::string line;
+			std::string first;
+			// dotnet build は同じエラーを2回書くことがある（途中と最後）。1回だけ出す
+			std::vector<std::string> seen;
+			while (std::getline(file, line)) {
+				if (line.find(": error ") == std::string::npos) { continue; }
+				if (std::find(seen.begin(), seen.end(), line) != seen.end()) { continue; }
+				seen.push_back(line);
+				Log("[Script] " + line + "\n");
+				if (first.empty()) { first = line; }
+			}
+			return first.empty() ? "build failed (see " + log.string() + ")" : first;
+		}
+
+		bool LoadFromPath(const std::filesystem::path& dll);
+	}
+
 	bool ScriptHost::LoadGame(const std::wstring& assemblyName) {
 		if (!StartRuntime()) { return false; }
 		UnloadGame();
@@ -326,60 +430,186 @@ namespace EwanEngine {
 			Log("[Script] game scripts not found: " + dll.string() + "\n");
 			return false;
 		}
-		if (g_managed.LoadGame(dll.c_str()) != 0) { return false; }
+		if (!LoadFromPath(dll)) { return false; }
+		g_assemblyName = assemblyName;
 
-		const int32_t systemCount = g_managed.GetSystemCount();
-		for (int32_t i = 0; i < systemCount; ++i) {
-			const std::string systemName = ReadString(g_managed.GetSystemName, i);
-			if (SystemRegistry::FindByName(systemName)) {
-				// C++ と同じ名前は C++ を優先（後から C# で上書きされて挙動が変わらないように）
-				Log("[Script] C# system '" + systemName + "' has the same name as a C++ system and was ignored\n");
-				continue;
-			}
-			SystemRegistry::RegisterFactory(systemName, [systemName]() -> std::unique_ptr<ISystem> {
-				const int32_t handle = g_managed.CreateSystem(systemName.c_str());
-				if (handle == 0) { return std::make_unique<NullSystem>(); }
-				return std::make_unique<ManagedSystem>(handle);
-			});
-			g_systemNames.push_back(systemName);
+#ifndef NDEBUG
+		// 見張りの準備。ソースはゲームのフォルダの scripts/<名前>.csproj（無ければ入れ替えなしで動く）
+		g_hot = HotReload{};
+		g_hot.projectFile = GetGameRoot() / L"scripts" / (assemblyName + L".csproj");
+		if (std::filesystem::exists(g_hot.projectFile)) {
+			g_hot.enabled = true;
+			g_hot.sourceDir = g_hot.projectFile.parent_path();
+			g_hot.outputDir = ExeDirectory() / L"scripts" / L"hot";
+			g_hot.lastSeen = NewestSourceTime(g_hot.sourceDir);
 		}
-
-		const int32_t componentCount = g_managed.GetComponentTypeCount();
-		for (int32_t i = 0; i < componentCount; ++i) {
-			const std::string componentName = ReadString(g_managed.GetComponentTypeName, i);
-			if (ComponentRegistry::FindByName(componentName)) {
-				Log("[Script] C# component '" + componentName + "' has the same name as a C++ component and was ignored\n");
-				continue;
-			}
-			json schema = json::parse(ReadString(g_managed.GetComponentSchema, i), nullptr, false);
-			auto sharedSchema = std::make_shared<const json>(schema.is_object() ? schema : json::object());
-			ComponentRegistry::RegisterFactory(componentName, [componentName, sharedSchema]() -> std::unique_ptr<IComponent> {
-				// 作れなくても（0）部品は作る。値を持っておき、保存で消さないため
-				return std::make_unique<ManagedComponent>(g_managed.CreateComponent(componentName.c_str()), sharedSchema);
-			});
-			g_componentNames.push_back(componentName);
-		}
-		// Behaviour を回すシステム。C# を読んでいる間だけ登録する（読んでいなければ JSON 上は「未登録」で残る）
-		SystemRegistry::Register<BehaviourSystem>(kBehaviourSystemName);
-
-		Log("[Script] loaded " + std::to_string(g_systemNames.size()) + " C# system(s) and "
-			+ std::to_string(g_componentNames.size()) + " C# component(s) from " + dll.filename().string() + "\n");
+#endif
 		return true;
 	}
 
+	void ScriptHost::Update() {
+		if (!g_hot.enabled || g_assemblyName.empty()) { return; }
+
+		// --- 見張り（毎フレームは重いので間引く） ---
+		if (--g_hot.framesUntilCheck <= 0) {
+			g_hot.framesUntilCheck = kCheckIntervalFrames;
+			const auto newest = NewestSourceTime(g_hot.sourceDir);
+			if (newest > g_hot.lastSeen) {
+				g_hot.lastSeen = newest;
+				g_hot.settleFrames = kSettleFrames;
+			}
+		}
+		if (g_hot.settleFrames >= 0 && --g_hot.settleFrames < 0) {
+			// ビルド中にまた変わったら、終わってからもう一度
+			if (g_hot.status == HotReload::Status::Building) {
+				g_hot.rebuildQueued = true;
+			} else {
+				StartBuild();
+			}
+		}
+
+		// --- 裏のビルドの終わりを待つ（止まらずに覗くだけ） ---
+		if (g_hot.status != HotReload::Status::Building || WaitForSingleObject(g_hot.process, 0) != WAIT_OBJECT_0) {
+			return;
+		}
+		DWORD exitCode = 1;
+		GetExitCodeProcess(g_hot.process, &exitCode);
+		CloseHandle(g_hot.process);
+		g_hot.process = nullptr;
+
+		if (g_hot.rebuildQueued) {
+			// 結果は古いので捨てて、新しいソースでもう一度
+			g_hot.rebuildQueued = false;
+			StartBuild();
+			return;
+		}
+		if (exitCode != 0) {
+			// 失敗したら今のコードのまま動かし続ける
+			g_hot.status = HotReload::Status::Failed;
+			g_hot.lastError = FirstErrorLine(g_hot.outputDir / L"build.log");
+			return;
+		}
+
+		// --- 入れ替え。ここは更新の頭なので、GPU の物を捨ててよい ---
+		const std::filesystem::path dll = g_hot.outputDir / (g_assemblyName + L".dll");
+		for (IScriptReloadListener* listener : g_listeners) { listener->OnBeforeScriptReload(); }
+		const bool loaded = LoadFromPath(dll);
+		for (IScriptReloadListener* listener : g_listeners) { listener->OnAfterScriptReload(); }
+
+		g_hot.status = loaded ? HotReload::Status::Succeeded : HotReload::Status::Failed;
+		g_hot.lastError = loaded ? "" : "built but could not load " + dll.string();
+		if (loaded) {
+			++g_hot.reloadCount;
+			Log("[Script] reloaded scripts\n");
+		}
+	}
+
+	void ScriptHost::DrawImGui() {
+#ifdef USE_IMGUI
+		if (g_assemblyName.empty()) { return; }
+		ImGui::Begin("Scripts");
+		if (!g_hot.enabled) {
+			ImGui::TextDisabled("hot reload: off (no scripts/*.csproj)");
+		} else {
+			switch (g_hot.status) {
+			case HotReload::Status::Idle: ImGui::TextUnformatted("Watching scripts/ for changes"); break;
+			case HotReload::Status::Building: ImGui::TextUnformatted("Building..."); break;
+			case HotReload::Status::Succeeded: ImGui::Text("Reloaded (%d)", g_hot.reloadCount); break;
+			case HotReload::Status::Failed:
+				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Build failed. Still running the old code.");
+				ImGui::TextWrapped("%s", g_hot.lastError.c_str());
+				break;
+			}
+			if (ImGui::Button("Rebuild now") && g_hot.status != HotReload::Status::Building) {
+				StartBuild();
+			}
+		}
+		ImGui::SeparatorText("C# components");
+		for (const std::string& name : g_componentNames) { ImGui::BulletText("%s", name.c_str()); }
+		ImGui::SeparatorText("C# systems");
+		for (const std::string& name : g_systemNames) { ImGui::BulletText("%s", name.c_str()); }
+		ImGui::End();
+#endif
+	}
+
+	void ScriptHost::AddReloadListener(IScriptReloadListener* listener) {
+		if (std::find(g_listeners.begin(), g_listeners.end(), listener) == g_listeners.end()) {
+			g_listeners.push_back(listener);
+		}
+	}
+
+	void ScriptHost::RemoveReloadListener(IScriptReloadListener* listener) {
+		std::erase(g_listeners, listener);
+	}
+
+	namespace {
+		/// <summary>登録表から C# の名前を外し、C# 側の dll を捨てる（見張りは止めない。入れ替えでも使う）</summary>
+		void UnloadScripts() {
+			for (const std::string& name : g_systemNames) {
+				SystemRegistry::Unregister(name);
+			}
+			g_systemNames.clear();
+			for (const std::string& name : g_componentNames) {
+				ComponentRegistry::Unregister(name);
+			}
+			g_componentNames.clear();
+			SystemRegistry::Unregister(kBehaviourSystemName);
+			if (g_runtimeStarted && g_managed.UnloadGame) {
+				g_managed.UnloadGame();
+			}
+		}
+
+		/// <summary>dll を読んで、C# のシステムと部品を登録表に載せる。前のものは先に外す</summary>
+		bool LoadFromPath(const std::filesystem::path& dll) {
+			UnloadScripts();
+			if (g_managed.LoadGame(dll.c_str()) != 0) { return false; }
+
+			const int32_t systemCount = g_managed.GetSystemCount();
+			for (int32_t i = 0; i < systemCount; ++i) {
+				const std::string systemName = ReadString(g_managed.GetSystemName, i);
+				if (SystemRegistry::FindByName(systemName)) {
+					// C++ と同じ名前は C++ を優先（後から C# で上書きされて挙動が変わらないように）
+					Log("[Script] C# system '" + systemName + "' has the same name as a C++ system and was ignored\n");
+					continue;
+				}
+				SystemRegistry::RegisterFactory(systemName, [systemName]() -> std::unique_ptr<ISystem> {
+					const int32_t handle = g_managed.CreateSystem(systemName.c_str());
+					if (handle == 0) { return std::make_unique<NullSystem>(); }
+					return std::make_unique<ManagedSystem>(handle);
+				});
+				g_systemNames.push_back(systemName);
+			}
+
+			const int32_t componentCount = g_managed.GetComponentTypeCount();
+			for (int32_t i = 0; i < componentCount; ++i) {
+				const std::string componentName = ReadString(g_managed.GetComponentTypeName, i);
+				if (ComponentRegistry::FindByName(componentName)) {
+					Log("[Script] C# component '" + componentName + "' has the same name as a C++ component and was ignored\n");
+					continue;
+				}
+				json schema = json::parse(ReadString(g_managed.GetComponentSchema, i), nullptr, false);
+				auto sharedSchema = std::make_shared<const json>(schema.is_object() ? schema : json::object());
+				ComponentRegistry::RegisterFactory(componentName, [componentName, sharedSchema]() -> std::unique_ptr<IComponent> {
+					// 作れなくても（0）部品は作る。値を持っておき、保存で消さないため
+					return std::make_unique<ManagedComponent>(g_managed.CreateComponent(componentName.c_str()), sharedSchema);
+				});
+				g_componentNames.push_back(componentName);
+			}
+			// Behaviour を回すシステム。C# を読んでいる間だけ登録する（読んでいなければ JSON 上は「未登録」で残る）
+			SystemRegistry::Register<BehaviourSystem>(kBehaviourSystemName);
+
+			Log("[Script] loaded " + std::to_string(g_systemNames.size()) + " C# system(s) and "
+				+ std::to_string(g_componentNames.size()) + " C# component(s) from " + dll.filename().string() + "\n");
+			return true;
+		}
+	}
+
 	void ScriptHost::UnloadGame() {
-		for (const std::string& name : g_systemNames) {
-			SystemRegistry::Unregister(name);
-		}
-		g_systemNames.clear();
-		for (const std::string& name : g_componentNames) {
-			ComponentRegistry::Unregister(name);
-		}
-		g_componentNames.clear();
-		SystemRegistry::Unregister(kBehaviourSystemName);
-		if (g_runtimeStarted && g_managed.UnloadGame) {
-			g_managed.UnloadGame();
-		}
+		UnloadScripts();
+		// ゲームを終えるので見張りも止める。走っているビルドは終わるのを待たずに手放す（結果は使わない）
+		if (g_hot.process) { CloseHandle(g_hot.process); }
+		g_hot = HotReload{};
+		g_assemblyName.clear();
 	}
 
 	const std::vector<std::string>& ScriptHost::GetSystemNames() {

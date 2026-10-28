@@ -1,5 +1,6 @@
 #pragma once
 #include "Scene/IScene.h"
+#include "Scripting/ScriptHost.h"
 #include "SceneEditor.h"
 #include "SceneSerializer.h"
 #include "World.h"
@@ -13,17 +14,25 @@ namespace EwanEngine {
 	/// <remarks>
 	/// 1回の更新: 予約した編集を当てる → JSON の順にシステムの Update → 消す予約を実行。
 	/// 描画: JSON の順にシステムの Draw。
+	///
+	/// スクリプトの入れ替えのときは、今の状態を JSON に写して全部手放し、新しいコードで作り直します
+	/// （インスペクタで変えた値や位置は残る。C# の保存されないフィールドは消える）。
 	/// </remarks>
-	class EcsScene : public IScene {
+	class EcsScene : public IScene, public IScriptReloadListener {
 	public:
 		/// <param name="scenePath">ゲームのフォルダからの相対パス（例: "resources/scenes/main.json"）</param>
 		explicit EcsScene(std::string scenePath);
+		~EcsScene() override;
 
 		void Initialize() override;
+		void Finalize() override;
 		void Update() override;
 		void Draw() override;
 		void DrawImGui() override;
 		const char* GetDebugName() const override { return "EcsScene"; }
+
+		void OnBeforeScriptReload() override;
+		void OnAfterScriptReload() override;
 
 		World& GetWorld() { return world_; }
 
@@ -36,5 +45,7 @@ namespace EwanEngine {
 		SceneEditor editor_;
 		/// <summary>読み直しも GPU の物を捨てるので、更新の頭まで待つ</summary>
 		bool reloadRequested_ = false;
+		/// <summary>スクリプトの入れ替えの間だけ持つ、今の状態の写し</summary>
+		nlohmann::ordered_json reloadSnapshot_;
 	};
 }

@@ -5,13 +5,34 @@ namespace EwanEngine {
 
 	EcsScene::EcsScene(std::string scenePath) : scenePath_(std::move(scenePath)) {}
 
+	EcsScene::~EcsScene() {
+		ScriptHost::RemoveReloadListener(this);
+	}
+
 	void EcsScene::Initialize() {
 		RegisterBuiltinEcs();
+		ScriptHost::AddReloadListener(this);
 		Reload();
+	}
+
+	void EcsScene::Finalize() {
+		ScriptHost::RemoveReloadListener(this);
 	}
 
 	void EcsScene::Reload() {
 		SceneSerializer::Load(scenePath_, world_, scene_);
+	}
+
+	void EcsScene::OnBeforeScriptReload() {
+		// C# の部品とシステムを全部手放す（古いコードを捨てる前に）。状態は JSON に写しておく
+		reloadSnapshot_ = SceneSerializer::ToJson(world_, scene_);
+		scene_.systems.clear();
+		world_.Clear();
+	}
+
+	void EcsScene::OnAfterScriptReload() {
+		SceneSerializer::FromJson(reloadSnapshot_, world_, scene_);
+		reloadSnapshot_ = nlohmann::ordered_json();
 	}
 
 	void EcsScene::Update() {

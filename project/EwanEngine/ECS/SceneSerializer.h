@@ -35,5 +35,10 @@ namespace EwanEngine {
 		static bool Load(const std::string& path, World& world, Scene& scene);
 
 		static bool Save(const std::string& path, const World& world, const Scene& scene);
+
+		/// <summary>ファイルを通さない版。スクリプトの入れ替えで、今の状態を写して戻すのに使います</summary>
+		static nlohmann::ordered_json ToJson(const World& world, const Scene& scene);
+		/// <summary>World と Scene を空にしてから JSON の中身で作り直します</summary>
+		static void FromJson(const nlohmann::ordered_json& root, World& world, Scene& scene);
 	};
 }
