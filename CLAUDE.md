@@ -34,7 +34,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 部品は **保存する値** と **`runtime`（実行時だけ・GPU の物）** を分ける。`runtime` はシステムが初めて触ったときに作る。
 - `Inspect()` を書かなければ、`Save()` の JSON から編集欄が自動で出る（`JsonInspector`）。
 - **システムの順番はシーンの JSON の `"systems"` に書く。** 動かすものは Transform より前（後だと1フレーム遅れる）。
-- **消す・付け外し・読み直しは予約して、更新の頭で実行する。** 更新の頭は前のフレームの GPU の仕事が終わっている所で、ここ以外で GPU の物を捨てると落ちる。
+- **消す・付け外し・読み直しは予約して、更新の頭で実行する。**（ImGui のパネルや C# の入れ替えの途中で構造を変えない）
+- **GPU は最大2フレーム遅れて描いている**（`DirectXCommon::kFramesInFlight`）。「更新の頭なら GPU は止まっている」は**もう成り立たない**。GPU の物を持つ物を消すときは `DeferDelete` / `ReleaseAfterGpu` / `FreeSrvIndex` に渡す。毎フレーム CPU が書く定数は `FrameConstant`（フレームごとのリングに写す）を使う。
 - 登録されていない部品・システムは動かさないが、**保存では消さずに書き戻す。**
 - シーンの JSON は並び順を保って読む（部品の並び＝Behaviour が呼ばれる順）。保存では小数を6桁に丸める。
 
@@ -46,7 +47,15 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | View | システムの `Draw` と描画用の GPU の物 |
 
 - 依存は **Update → 部品の値 → Draw** の一方向。**Update は描画を知らない。Draw は値を読むだけで書き換えない。**
-- **今はみ出しているところ（直す予定）:** `TransformSystem::Update` が行列を GPU に送っている。`Transform` / `MeshRenderer` の `runtime` に GPU の物が入っている。いずれ GPU への転送は Draw 側、GPU の物は描画側の持ち物へ移す。
+- 部品は GPU の物を持たない（`Components.h` は DX12 にも assimp にも依存しない）。GPU の物は `RenderSystem` の「描画用の分身」が持ち、行列や色を GPU へ送るのも `Draw`。`RenderSystem` は描く物を `RenderQueue` に集め、ソートキー（不透明/半透明 → パイプライン → 共有メッシュ → 深度）で並べてから描く。
+
+## 描画の約束（`project/EwanEngine/Graphics/` ほか）
+- パイプラインは `EwanEngine/shaders/pipelines.json` の表から作る。**シェーダを足すときは C++ ではなく表に1つ足す。** PSO は「名前 × ブレンド」で初めて要るときに作る。
+- バリアは `GpuResource`（リソースと今の状態のひと組）と `BarrierBatch` で出す。直接 `ResourceBarrier` を書かない。
+- GPU の失敗は `EW_CHECK_HR`（Release でも止まる。デバイスが落ちたら DRED をログに出す）。
+- サブシステムを作る順・壊す順は `Framework/EngineContext.cpp` の表1つ。新しいコードは `EngineContext::Get()` から取る。
+- 時間は整数フレーム。秒が要る（シェーダ・アニメーションの再生位置・布）ときは `kFixedDeltaTime` からだけ作る。`1/60` を直書きしない。
+- 回転はクォータニオン（JSON とインスペクタは度のオイラー角、X → Y → Z の順）。C# で回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
 
 ### 入力（`ECS/Input/`）
 入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予フレームは `resources/input/*.json`。
@@ -72,7 +81,9 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 ```
 "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:Sandbox /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
 ```
-- 構成は Debug / Development / Release。Debug だけ ImGui あり。エンジンを変えたら ThrustLimit・Convoy もビルドが通るか見る。
+- 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針。ThrustLimit・Convoy は旧 API のままで、エンジンの変更でビルドが通らなくなっている可能性がある）。
+- 画面を撮れないので、`[Render] drawing N mesh(es), M pipeline bind(s)` のログで描けているかを確かめる。スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。終わり方は `Process.CloseMainWindow()` で確かめる（キー入力ではない）。
+- PowerShell の文字列ではバッククォートが特別な記号になる。Markdown を書き換えるときは PowerShell の置き換えを使わない。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` で始まる行がエンジンの報告）。
 - **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いことまでは自分で見る。キー入力が要る確認は手順を書いてユーザーに頼む（自動のキー送信はユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
 - CI（`.github/workflows`）はソリューション全体をビルドする。Sandbox は `dotnet` が要る。
@@ -83,6 +94,10 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - コミットは頼まれたときだけ。
 
 ## これからと、決めていないこと
-- 次の候補: ThrustLimit を ECS に移すための部品（当たり判定・アニメーション・機体の JSON）、MVC からはみ出している2点の修正。
+- **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。ユーザーの画面での確認はまだ。
+- 残り（2フレーム同時に積むようにした影響）: `Sprite` / `Text` / `Particle2D` / `Primitive` / `ShapeDrawer` / `PrimitiveDrawer` / `Skybox` / `GPUParticle` の定数・頂点バッファと、布（`ModelCloth`）の頂点バッファは、まだ CPU が毎フレーム同じ場所に書いている。Sandbox では使っていないが、使うとちらつく可能性がある → `FrameConstant` かリングに移す。
+- ThrustLimit・Convoy はビルドが通らないかもしれない。CI（ソリューション全体をビルド）の前に、直すかソリューションから外すかを決める。
+- 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
+- 次の候補: ThrustLimit を ECS に移すための部品（当たり判定・機体の JSON）。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。
