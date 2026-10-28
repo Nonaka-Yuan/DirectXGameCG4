@@ -1,8 +1,12 @@
-#include "Base/GpuCheck.h"
+﻿#include "Base/GpuCheck.h"
 #include "GraphicsPipeline.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "externals/nlohmann/json.hpp"
 #include <cassert>
+#include <cfloat>
+#include <fstream>
 
 namespace EwanEngine {
 
@@ -72,891 +76,256 @@ namespace EwanEngine {
 		}
 	}
 
+	namespace {
+		using nlohmann::json;
+
+		/// <summary>列挙 → 表の名前。今までの GetPipelineState(PipelineType) を、表を引く形でそのまま使えるように</summary>
+		constexpr const char* kPipelineNames[] = {
+			"Object3d", "Cloth3d", "Sprite", "WaveSprite", "Particle2D",
+			"Skinning", "Skybox", "GPUParticle", "CopyImage", "Grayscale",
+		};
+		static_assert(std::size(kPipelineNames) == static_cast<size_t>(PipelineType::kCount), "PipelineType と名前の数を揃えてください");
+
+		D3D12_SHADER_VISIBILITY ParseVisibility(const std::string& s) {
+			if (s == "vertex") { return D3D12_SHADER_VISIBILITY_VERTEX; }
+			if (s == "pixel") { return D3D12_SHADER_VISIBILITY_PIXEL; }
+			return D3D12_SHADER_VISIBILITY_ALL;
+		}
+
+		D3D12_FILTER ParseFilter(const std::string& s) {
+			if (s == "anisotropic") { return D3D12_FILTER_ANISOTROPIC; }
+			if (s == "point") { return D3D12_FILTER_MIN_MAG_MIP_POINT; }
+			return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+		}
+
+		D3D12_TEXTURE_ADDRESS_MODE ParseAddress(const std::string& s) {
+			if (s == "clamp") { return D3D12_TEXTURE_ADDRESS_MODE_CLAMP; }
+			if (s == "mirror") { return D3D12_TEXTURE_ADDRESS_MODE_MIRROR; }
+			return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+		}
+
+		DXGI_FORMAT ParseFormat(const std::string& s) {
+			if (s == "float4") { return DXGI_FORMAT_R32G32B32A32_FLOAT; }
+			if (s == "float3") { return DXGI_FORMAT_R32G32B32_FLOAT; }
+			if (s == "float2") { return DXGI_FORMAT_R32G32_FLOAT; }
+			if (s == "float") { return DXGI_FORMAT_R32_FLOAT; }
+			if (s == "int4") { return DXGI_FORMAT_R32G32B32A32_SINT; }
+			if (s == "uint4") { return DXGI_FORMAT_R32G32B32A32_UINT; }
+			return DXGI_FORMAT_UNKNOWN;
+		}
+
+		D3D12_CULL_MODE ParseCull(const std::string& s) {
+			if (s == "front") { return D3D12_CULL_MODE_FRONT; }
+			if (s == "none") { return D3D12_CULL_MODE_NONE; }
+			return D3D12_CULL_MODE_BACK;
+		}
+
+		BlendMode ParseBlendName(const std::string& s) {
+			if (s == "none") { return BlendMode::kNone; }
+			if (s == "add") { return BlendMode::kAdd; }
+			if (s == "subtract") { return BlendMode::kSubtract; }
+			if (s == "multiply") { return BlendMode::kMultiply; }
+			if (s == "screen") { return BlendMode::kScreen; }
+			return BlendMode::kNormal;
+		}
+	}
+
+	/// <summary>表の1行ぶん。ルートシグネチャとシェーダは読んだときに作り、PSO はブレンドごとに要るときに作る</summary>
+	struct GraphicsPipeline::Entry {
+		std::string name;
+		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
+		Microsoft::WRL::ComPtr<IDxcBlob> vs;
+		Microsoft::WRL::ComPtr<IDxcBlob> ps;
+		/// <summary>入力レイアウトの文字列（SemanticName が指す先）を持っておく</summary>
+		std::vector<std::string> semantics;
+		std::vector<D3D12_INPUT_ELEMENT_DESC> inputLayout;
+		D3D12_CULL_MODE cull = D3D12_CULL_MODE_BACK;
+		bool depthEnable = true;
+		bool depthWrite = true;
+		/// <summary>作ってよいブレンド（表に無いものを頼まれたら作らずに nullptr）</summary>
+		bool allowedBlends[static_cast<int>(BlendMode::kCount)] = {};
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> pso[static_cast<int>(BlendMode::kCount)];
+	};
+
+	GraphicsPipeline::GraphicsPipeline() = default;
+	GraphicsPipeline::~GraphicsPipeline() = default;
+
 	GraphicsPipeline* GraphicsPipeline::GetInstance() {
 		static GraphicsPipeline instance;
 		return &instance;
 	}
 
 	void GraphicsPipeline::Initialize(ID3D12Device* device) {
-		// --- グラフィックスパイプライン（描画用）の生成 ---
-		CreateObject3dPipeline(device);       // 3Dモデル用 [0]
-		CreateCloth3dPipeline(device);        // 3D布シミュレーション用 [1]
-		CreateSpritePipeline(device);         // 2D標準スプライト用 [2]
-		CreateWaveSpritePipeline(device);     // 水面・波スプライト用 [3]
-		CreateParticle2DPipeline(device);     // 2Dパーティクル用 [4]
-		CreateSkinningPipeline(device);       // 3D骨組みスキニング用 [5]
-		CreateSkyboxPipeline(device);         // 背景スカイボックス用 [6]
-		CreateGPUParticlePipeline(device);    // GPUパーティクル描画用 [7]
-		CreateFullscreenPipeline(device, PipelineType::kCopyImage, EngineAssetW(L"shaders/CopyImage.PS.hlsl"));  // 全画面コピー用 [8]
-		CreateFullscreenPipeline(device, PipelineType::kGrayscale, EngineAssetW(L"shaders/Grayscale.PS.hlsl"));  // 全画面グレースケール用 [9]
+		device_ = device;
+		entries_.clear();
+		byType_.fill(nullptr);
 
-		// コンピュートパイプラインは ComputePipeline クラスが管理する
+		const std::string path = EngineAsset("shaders/pipelines.json");
+		std::ifstream file(path);
+		const json root = file.is_open() ? json::parse(file, nullptr, false) : json();
+		if (root.is_discarded() || !root.is_object()) {
+			Log("[GPU] cannot read " + path + "\n");
+			assert(false && "shaders/pipelines.json が読めません");
+			return;
+		}
+		// value() はコピーを返すので、範囲 for の前に受ける
+		const json pipelines = root.value("pipelines", json::object());
+		for (const auto& [name, desc] : pipelines.items()) {
+			if (desc.is_object()) { Load(name, desc); }
+		}
+		for (size_t i = 0; i < std::size(kPipelineNames); ++i) {
+			byType_[i] = Find(kPipelineNames[i]);
+			if (!byType_[i]) { Log(std::string("[GPU] pipeline '") + kPipelineNames[i] + "' is missing in pipelines.json\n"); }
+		}
+	}
+
+	void GraphicsPipeline::Load(const std::string& name, const nlohmann::json& desc) {
+		auto entry = std::make_unique<Entry>();
+		entry->name = name;
+		ShaderCompiler* compiler = ShaderCompiler::GetInstance();
+		const auto shaderPath = [](const std::string& file) { return EngineAssetW(L"shaders/" + ConvertString(file)); };
+		entry->vs = compiler->Compile(shaderPath(desc.value("vs", std::string())), L"vs_6_0");
+		entry->ps = compiler->Compile(shaderPath(desc.value("ps", std::string())), L"ps_6_0");
+
+		// --- 入力レイアウト ---
+		const json layout = desc.value("inputLayout", json::array());
+		entry->semantics.reserve(layout.size()); // SemanticName が指す先を動かさない
+		for (const json& e : layout) {
+			entry->semantics.push_back(e.value("semantic", std::string()));
+			D3D12_INPUT_ELEMENT_DESC element{};
+			element.SemanticName = entry->semantics.back().c_str();
+			element.Format = ParseFormat(e.value("format", std::string("float4")));
+			element.InputSlot = e.value("slot", 0u);
+			element.AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+			entry->inputLayout.push_back(element);
+		}
+
+		// --- ルートシグネチャ。"srv" は1枚ぶんのディスクリプタテーブル ---
+		const json params = desc.value("rootParameters", json::array());
+		std::vector<D3D12_DESCRIPTOR_RANGE> ranges(params.size());
+		std::vector<D3D12_ROOT_PARAMETER> rootParameters(params.size());
+		for (size_t i = 0; i < params.size(); ++i) {
+			const json& p = params[i];
+			const std::string type = p.value("type", std::string("cbv"));
+			D3D12_ROOT_PARAMETER& rp = rootParameters[i];
+			rp.ShaderVisibility = ParseVisibility(p.value("visibility", std::string("all")));
+			if (type == "cbv") {
+				rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+				rp.Descriptor.ShaderRegister = p.value("register", 0u);
+			} else {
+				ranges[i].RangeType = type == "uav" ? D3D12_DESCRIPTOR_RANGE_TYPE_UAV : D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+				ranges[i].NumDescriptors = p.value("count", 1u);
+				ranges[i].BaseShaderRegister = p.value("register", 0u);
+				ranges[i].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+				rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+				rp.DescriptorTable.pDescriptorRanges = &ranges[i];
+				rp.DescriptorTable.NumDescriptorRanges = 1;
+			}
+		}
+		const json samplerDescs = desc.value("samplers", json::array());
+		std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
+		for (const json& s : samplerDescs) {
+			D3D12_STATIC_SAMPLER_DESC sampler{};
+			sampler.Filter = ParseFilter(s.value("filter", std::string("linear")));
+			sampler.MaxAnisotropy = sampler.Filter == D3D12_FILTER_ANISOTROPIC ? 16 : 0;
+			sampler.AddressU = sampler.AddressV = sampler.AddressW = ParseAddress(s.value("address", std::string("wrap")));
+			sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+			sampler.MaxLOD = D3D12_FLOAT32_MAX;
+			sampler.ShaderRegister = s.value("register", 0u);
+			sampler.ShaderVisibility = ParseVisibility(s.value("visibility", std::string("pixel")));
+			samplers.push_back(sampler);
+		}
+		D3D12_ROOT_SIGNATURE_DESC rootDesc{};
+		// 頂点を入力から読まない（全画面の三角形をシェーダが作る）ものは、入力レイアウトの許可を付けない
+		rootDesc.Flags = entry->inputLayout.empty() ? D3D12_ROOT_SIGNATURE_FLAG_NONE : D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+		rootDesc.pParameters = rootParameters.data();
+		rootDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+		rootDesc.pStaticSamplers = samplers.data();
+		rootDesc.NumStaticSamplers = static_cast<UINT>(samplers.size());
+		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
+		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
+		const HRESULT hr = D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+		if (FAILED(hr) && errorBlob) {
+			Log("[GPU] root signature of '" + name + "': " + static_cast<const char*>(errorBlob->GetBufferPointer()) + "\n");
+		}
+		EW_CHECK_HR(hr);
+		EW_CHECK_HR(device_->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&entry->rootSignature)));
+
+		// --- ラスタライザ・深度・作ってよいブレンド ---
+		entry->cull = ParseCull(desc.value("cull", std::string("back")));
+		const std::string depth = desc.value("depth", std::string("readwrite"));
+		entry->depthEnable = depth != "off";
+		entry->depthWrite = depth == "readwrite";
+		const json blends = desc.value("blends", json("all"));
+		if (blends.is_string() && blends.get<std::string>() == "all") {
+			for (bool& allowed : entry->allowedBlends) { allowed = true; }
+		} else if (blends.is_array()) {
+			for (const json& b : blends) {
+				if (b.is_string()) { entry->allowedBlends[static_cast<int>(ParseBlendName(b.get<std::string>()))] = true; }
+			}
+		}
+		entries_.push_back(std::move(entry));
+	}
+
+	GraphicsPipeline::Entry* GraphicsPipeline::Find(const std::string& name) const {
+		for (const auto& entry : entries_) {
+			if (entry->name == name) { return entry.get(); }
+		}
+		return nullptr;
+	}
+
+	ID3D12PipelineState* GraphicsPipeline::GetOrCreatePso(Entry& entry, BlendMode blendMode) const {
+		const int b = static_cast<int>(blendMode);
+		if (entry.pso[b]) { return entry.pso[b].Get(); }
+		if (!entry.allowedBlends[b]) { return nullptr; }
+
+		// 初めて要るときに作る（全部の組み合わせを起動時に作らない）
+		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
+		psoDesc.pRootSignature = entry.rootSignature.Get();
+		psoDesc.InputLayout = { entry.inputLayout.data(), static_cast<UINT>(entry.inputLayout.size()) };
+		psoDesc.VS = { entry.vs->GetBufferPointer(), entry.vs->GetBufferSize() };
+		psoDesc.PS = { entry.ps->GetBufferPointer(), entry.ps->GetBufferSize() };
+		psoDesc.RasterizerState.CullMode = entry.cull;
+		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+		psoDesc.DepthStencilState.DepthEnable = entry.depthEnable ? TRUE : FALSE;
+		if (entry.depthEnable) {
+			psoDesc.DepthStencilState.DepthWriteMask = entry.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+			psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+			psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+		}
+		psoDesc.NumRenderTargets = 1;
+		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+		psoDesc.SampleDesc.Count = 1;
+		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
+		SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
+		EW_CHECK_HR(device_->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&entry.pso[b])));
+		return entry.pso[b].Get();
+	}
+
+	ID3D12RootSignature* GraphicsPipeline::GetRootSignature(PipelineType type) const {
+		const Entry* entry = byType_[static_cast<int>(type)];
+		return entry ? entry->rootSignature.Get() : nullptr;
+	}
+
+	ID3D12PipelineState* GraphicsPipeline::GetPipelineState(PipelineType type, BlendMode blendMode) const {
+		Entry* entry = byType_[static_cast<int>(type)];
+		return entry ? GetOrCreatePso(*entry, blendMode) : nullptr;
+	}
+
+	ID3D12RootSignature* GraphicsPipeline::GetRootSignature(const std::string& name) const {
+		const Entry* entry = Find(name);
+		return entry ? entry->rootSignature.Get() : nullptr;
+	}
+
+	ID3D12PipelineState* GraphicsPipeline::GetPipelineState(const std::string& name, BlendMode blendMode) const {
+		Entry* entry = Find(name);
+		return entry ? GetOrCreatePso(*entry, blendMode) : nullptr;
 	}
 
 	void GraphicsPipeline::Finalize() {
-		// グラフィックス用リソースの解放
-		for (int i = 0; i < static_cast<int>(PipelineType::kCount); ++i) {
-			rootSignatures_[i].Reset();
-			for (int j = 0; j < static_cast<int>(BlendMode::kCount); ++j) {
-				pipelineStates_[i][j].Reset();
-			}
-		}
-
-		// コンピュート用リソースは ComputePipeline::Finalize() が解放する
-	}
-
-	void GraphicsPipeline::CreateObject3dPipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// 1. シェーダーのコンパイル
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
-
-		// 2. RootSignatureの定義
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		// DescriptorRange: ピクセルシェーダー用メインテクスチャ (t0)
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// DescriptorRange: 環境マップ用テクスチャ (t1)
-		D3D12_DESCRIPTOR_RANGE descriptorRangeEnv[1] = {};
-		descriptorRangeEnv[0].BaseShaderRegister = 1;
-		descriptorRangeEnv[0].NumDescriptors = 1;
-		descriptorRangeEnv[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeEnv[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// ルートパラメーターの設定 (全9個)
-		D3D12_ROOT_PARAMETER rootParameters[9] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Material (Pixel)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b1: WorldTransform (Vertex)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].Descriptor.ShaderRegister = 1;
-
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: Main Texture (Pixel)
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
-
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b2: DirectionalLight (Pixel)
-		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[3].Descriptor.ShaderRegister = 2;
-
-		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b2: Camera (Vertex)
-		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[4].Descriptor.ShaderRegister = 2;
-
-		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b3: PointLight (Pixel)
-		rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[5].Descriptor.ShaderRegister = 3;
-
-		rootParameters[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b4: Fog / Control (Pixel)
-		rootParameters[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[6].Descriptor.ShaderRegister = 4;
-
-		rootParameters[7].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b5: SpotLight (Pixel)
-		rootParameters[7].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[7].Descriptor.ShaderRegister = 5;
-
-		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t1: Environment Map (Pixel)
-		rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangeEnv;
-		rootParameters[8].DescriptorTable.NumDescriptorRanges = 1;
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		// 静的サンプラーの設定（テクスチャの補間方法）
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-
-		// 地面のように「奥へ深く伸びる面」を等方フィルタで引くと、浅い角度のピクセルほど
-		// 参照すべきテクセル範囲が細長くなり、ミップ段が場所ごとに飛んで模様が泳ぐ。
-		// 異方性フィルタは方向ごとに違うミップを引けるので、この揺れが消える
-		staticSamplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
-		staticSamplers[0].MaxAnisotropy = 16;
-		staticSamplers[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		// シリアライズと生成
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kObject3d)]));
-		EW_CHECK_HR(hr);
-
-		// 3. PipelineStateObject (PSO) の作成
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kObject3d)].Get();
-
-		// 頂点レイアウト情報
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[2] = { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		// ラスタライザの設定：3Dなので背面カリングを有効化
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_BACK;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		// 深度（Zバッファ）テストの設定
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		// 全ブレンドモード分のPSOを生成して配列に格納
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kObject3d)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateCloth3dPipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_DESCRIPTOR_RANGE descriptorRangeEnv[1] = {};
-		descriptorRangeEnv[0].BaseShaderRegister = 1;
-		descriptorRangeEnv[0].NumDescriptors = 1;
-		descriptorRangeEnv[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeEnv[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[9] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[0].Descriptor.ShaderRegister = 0;
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[1].Descriptor.ShaderRegister = 1;
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL; rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange; rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[3].Descriptor.ShaderRegister = 2;
-		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[4].Descriptor.ShaderRegister = 2;
-		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[5].Descriptor.ShaderRegister = 3;
-		rootParameters[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[6].Descriptor.ShaderRegister = 4;
-		rootParameters[7].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[7].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[7].Descriptor.ShaderRegister = 5;
-		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL; rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangeEnv; rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeEnv);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kCloth3d)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kCloth3d)].Get();
-
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[2] = { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		// ★Cloth用設定：ひらひら揺れる布は裏面も描画したいため、カリングを無効化（CULL_MODE_NONE）
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kCloth3d)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateSpritePipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// スプライト専用シェーダーをコンパイル
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// Spriteに必要な最小限のパラメーター構成（Material, Transform, Texture）
-		D3D12_ROOT_PARAMETER rootParameters[3] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Material (Pixel)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Transform (Vertex)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].Descriptor.ShaderRegister = 0;
-
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: Texture (Pixel)
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSprite)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kSprite)].Get();
-
-		// スプライトは法線（NORMAL）が不要なため削減したレイアウト構造
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE; // 2Dなのでカリングなし
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		psoDesc.DepthStencilState.DepthEnable = FALSE;           // 2Dなので深度テストはOFF
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		// 通常スプライトでも加算・減算などのブレンドモードが動くようにループ処理
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSprite)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateWaveSpritePipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// 頂点シェーダーは共通、ピクセルシェーダーは波専用(WaveSprite.PS.hlsl)を適用
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Sprite.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/WaveSprite.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		// t0: 背景Surface（バックバッファ等のテクスチャ）
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// t1: 自身のテクスチャ（ノイズマップやuvChecker用など）
-		D3D12_DESCRIPTOR_RANGE descriptorRangeT1[1] = {};
-		descriptorRangeT1[0].BaseShaderRegister = 1;
-		descriptorRangeT1[0].NumDescriptors = 1;
-		descriptorRangeT1[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeT1[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[4] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Material (Pixel)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Transform (Vertex)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].Descriptor.ShaderRegister = 0;
-
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: 背景テクスチャ
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
-
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t1: 自身用個別テクスチャ
-		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[3].DescriptorTable.pDescriptorRanges = descriptorRangeT1;
-		rootParameters[3].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeT1);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kWaveSprite)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kWaveSprite)].Get();
-
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		psoDesc.DepthStencilState.DepthEnable = FALSE;
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		// 全てのブレンドループを回して kWaveSprite へ登録
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kWaveSprite)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateParticle2DPipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		// t0 (Vertex): StructuredBuffer<TransformationMatrix> 
-		D3D12_DESCRIPTOR_RANGE descriptorRangeVS[1] = {};
-		descriptorRangeVS[0].BaseShaderRegister = 0;
-		descriptorRangeVS[0].NumDescriptors = 1;
-		descriptorRangeVS[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeVS[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// t0 (Pixel): Texture2D
-		D3D12_DESCRIPTOR_RANGE descriptorRangePS[1] = {};
-		descriptorRangePS[0].BaseShaderRegister = 0;
-		descriptorRangePS[0].NumDescriptors = 1;
-		descriptorRangePS[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangePS[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[3] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Material (Pixel)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: インスタンス配列バッファ (Vertex)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRangeVS;
-		rootParameters[1].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeVS);
-
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: テクスチャ (Pixel)
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRangePS;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePS);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kParticle2D)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kParticle2D)].Get();
-
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		// 深度テストはON、深度の書き込みはOFF。
-		// このパイプラインは Particle2D と Primitive（3Dのリング・シリンダー）が共用しています。
-		// テストを切ると、**3Dに置いたビームや衝撃波が機体を突き抜けて手前に出ます**。
-		// 書き込みまでONにすると半透明同士が互いを消すので、加算合成の定番どおり書き込みは切ります。
-		//
-		// Particle2D のスクリーン座標モード（k2D）は正射影で z=0 に出るので、
-		// クリア済み（1.0）の深度に対して LESS_EQUAL が通り、今までどおり描かれます。
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kParticle2D)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateSkinningPipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// スキニング用頂点シェーダー + 既存Object3Dのピクセルシェーダー
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/SkinningObject3d.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Object3D.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		D3D12_DESCRIPTOR_RANGE descriptorRangeTexture[1] = {};
-		descriptorRangeTexture[0].BaseShaderRegister = 0;
-		descriptorRangeTexture[0].NumDescriptors = 1;
-		descriptorRangeTexture[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeTexture[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// t0 (Vertex): StructuredBuffer<Well> gMatrixPalette 用
-		D3D12_DESCRIPTOR_RANGE descriptorRangePalette[1] = {};
-		descriptorRangePalette[0].BaseShaderRegister = 0;
-		descriptorRangePalette[0].NumDescriptors = 1;
-		descriptorRangePalette[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangePalette[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_DESCRIPTOR_RANGE descriptorRangeEnv[1] = {};
-		descriptorRangeEnv[0].BaseShaderRegister = 1;
-		descriptorRangeEnv[0].NumDescriptors = 1;
-		descriptorRangeEnv[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeEnv[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// ルートパラメーター設定（Object3Dの設定にマトリクスパレットSRVを追加した構成）
-		D3D12_ROOT_PARAMETER rootParameters[10] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[0].Descriptor.ShaderRegister = 0;
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[1].Descriptor.ShaderRegister = 1;
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL; rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRangeTexture; rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeTexture);
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[3].Descriptor.ShaderRegister = 2;
-		rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[4].Descriptor.ShaderRegister = 2;
-		rootParameters[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[5].Descriptor.ShaderRegister = 3;
-		rootParameters[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[6].Descriptor.ShaderRegister = 4;
-		rootParameters[7].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; rootParameters[7].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[7].Descriptor.ShaderRegister = 5;
-		rootParameters[8].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[8].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; rootParameters[8].DescriptorTable.pDescriptorRanges = descriptorRangePalette; rootParameters[8].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette); // ボーン行列パレット
-		rootParameters[9].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rootParameters[9].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;  rootParameters[9].DescriptorTable.pDescriptorRanges = descriptorRangeEnv; rootParameters[9].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeEnv);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		// 同じ3D世界を描くのでObject3dとフィルタを揃える
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
-		staticSamplers[0].MaxAnisotropy = 16;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSkinning)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kSkinning)].Get();
-
-		// スキニングモデル用の頂点レイアウト情報。影響度(WEIGHT)とボーン番号(INDEX)を別スロット(slot=1)で受け取る
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[5] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[2] = { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[3] = { "WEIGHT",   0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, D3D12_APPEND_ALIGNED_ELEMENT }; // slot=1
-		inputElementDescs[4] = { "INDEX",    0, DXGI_FORMAT_R32G32B32A32_SINT,  1, D3D12_APPEND_ALIGNED_ELEMENT }; // slot=1
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_BACK;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkinning)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	void GraphicsPipeline::CreateSkyboxPipeline(ID3D12Device* device) {
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skybox.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skybox.PS.hlsl"), L"ps_6_0");
-
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[2] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: WVP行列 (Vertex)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: Cubemapテクスチャ (Pixel)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-		rootParameters[1].DescriptorTable.NumDescriptorRanges = 1;
-
-		// スカイボックス用サンプラー：境界線の継ぎ目を防ぐためにクランプ(CLAMP)に設定
-		D3D12_STATIC_SAMPLER_DESC sampler{};
-		sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-		sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		sampler.ShaderRegister = 0;
-		sampler.MaxLOD = D3D12_FLOAT32_MAX;
-
-		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
-		rootSigDesc.NumParameters = _countof(rootParameters);
-		rootSigDesc.pParameters = rootParameters;
-		rootSigDesc.NumStaticSamplers = 1;
-		rootSigDesc.pStaticSamplers = &sampler;
-		rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-			IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSkybox)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_INPUT_ELEMENT_DESC inputElement[1] = {
-			{ "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT }
-		};
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kSkybox)].Get();
-		psoDesc.InputLayout = { inputElement, _countof(inputElement) };
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_BACK; // 内向きに作成されたジオメトリなら通常のBACKでOK
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		// スカイボックスは最奥に描画するため深度値の上書きを行わない（DEPTH_WRITE_MASK_ZERO）
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-		psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-
-		hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkybox)][static_cast<int>(BlendMode::kNormal)]));
-		EW_CHECK_HR(hr);
-	}
-
-	void GraphicsPipeline::CreateGPUParticlePipeline(ID3D12Device* device) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// VSはGPUパーティクル専用、PSは2Dパーティクル共通のシンプルな構成を流用
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/GPUParticle.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Particle2D.PS.hlsl"), L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-		// t0 (Vertex): StructuredBuffer<Particle>
-		D3D12_DESCRIPTOR_RANGE descriptorRangeVS[1] = {};
-		descriptorRangeVS[0].BaseShaderRegister = 0;
-		descriptorRangeVS[0].NumDescriptors = 1;
-		descriptorRangeVS[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangeVS[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		// t0 (Pixel): Texture2D
-		D3D12_DESCRIPTOR_RANGE descriptorRangePS[1] = {};
-		descriptorRangePS[0].BaseShaderRegister = 0;
-		descriptorRangePS[0].NumDescriptors = 1;
-		descriptorRangePS[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRangePS[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[4] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: Material (Pixel)
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: CSが更新したパーティクル構造体配列 (Vertex)
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRangeVS;
-		rootParameters[1].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeVS);
-
-		rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // t0: 描画テクスチャ (Pixel)
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRangePS;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePS);
-
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: PerView (Vertex)
-		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[3].Descriptor.ShaderRegister = 0;
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kGPUParticle)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kGPUParticle)].Get();
-
-		D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-		inputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT };
-		inputElementDescs[1] = { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, D3D12_APPEND_ALIGNED_ELEMENT };
-		psoDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		// 深度テストはON、深度の書き込みはOFF。
-		// テストを切ると、機体の後ろで焚いた噴射が胴体を突き抜けて手前に見えます。
-		// 逆に書き込みまでONにすると、半透明の粒同士が互いを消し合って抜けます
-		// （加算合成の定番の組み合わせで、Skyboxのパイプラインと同じです）。
-		psoDesc.DepthStencilState.DepthEnable = TRUE;
-		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
-		psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kGPUParticle)][i]));
-			EW_CHECK_HR(hr);
-
-		}
-	}
-
-	// 全画面へPixelShaderをかけるパイプラインの生成（CopyImage / Grayscale などで共用）
-	void GraphicsPipeline::CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const std::wstring& pixelShaderPath) {
-		HRESULT hr = S_FALSE;
-		auto shaderCompiler = ShaderCompiler::GetInstance();
-
-		// 頂点シェーダーは全画面処理で共通。変えるのは PixelShader だけ
-		auto vsBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Fullscreen.VS.hlsl"), L"vs_6_0");
-		auto psBlob = shaderCompiler->Compile(pixelShaderPath, L"ps_6_0");
-
-		D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
-		// 頂点バッファを使わない（SV_VertexIDから三角形を作る）ので、InputLayoutの許可は不要
-		descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
-
-		// t0: 入力となるRenderTexture
-		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-		descriptorRange[0].BaseShaderRegister = 0;
-		descriptorRange[0].NumDescriptors = 1;
-		descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_ROOT_PARAMETER rootParameters[1] = {};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
-		rootParameters[0].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
-
-		descriptionRootSignature.pParameters = rootParameters;
-		descriptionRootSignature.NumParameters = _countof(rootParameters);
-
-		// 入力と出力が同じ解像度で1対1に対応するのでPOINTで十分。
-		// AddressModeはCLAMP。他のパイプラインと同じWRAPにすると、
-		// 画面端のピクセルが反対側から回り込んで滲みます
-		D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
-		staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
-		staticSamplers[0].AddressU = staticSamplers[0].AddressV = staticSamplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-		staticSamplers[0].MaxLOD = D3D12_FLOAT32_MAX;
-		staticSamplers[0].ShaderRegister = 0;
-		staticSamplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		descriptionRootSignature.pStaticSamplers = staticSamplers;
-		descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		EW_CHECK_HR(hr);
-		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(type)]));
-		EW_CHECK_HR(hr);
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(type)].Get();
-
-		// 頂点はシェーダー側の定数配列から引くので、InputLayoutは空
-		psoDesc.InputLayout = { nullptr, 0 };
-
-		psoDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
-		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
-
-		psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-
-		// 全画面を無条件に塗りつぶすので深度は一切使わない（DSVFormatもUNKNOWNのまま）。
-		// PreDraw は深度バッファをバインドしますが、Spriteのパイプラインと同じくDepthEnable=FALSEで無視します
-		psoDesc.DepthStencilState.DepthEnable = FALSE;
-
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.SampleDesc.Count = 1;
-		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-		for (int i = 0; i < static_cast<int>(BlendMode::kCount); ++i) {
-			BlendMode blendMode = static_cast<BlendMode>(i);
-			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-
-			// SetBlendState はアルファへの書き込みを落とします。
-			// ここで落とすと出力先RenderTextureのアルファが埋まらず、
-			// それを ImGui::Image で貼ったときに透明になって何も見えません
-			psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-
-			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(type)][i]));
-			EW_CHECK_HR(hr);
-
-		}
+		byType_.fill(nullptr);
+		entries_.clear();
+		device_ = nullptr;
 	}
 }

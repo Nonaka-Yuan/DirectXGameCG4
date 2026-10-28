@@ -1,8 +1,11 @@
-#pragma once
+﻿#pragma once
 #include <d3d12.h>
 #include <wrl.h>
 #include <string>
 #include <vector>
+#include <array>
+#include <memory>
+#include "externals/nlohmann/json_fwd.hpp"
 
 namespace EwanEngine {
 	enum class PipelineType {
@@ -29,60 +32,46 @@ namespace EwanEngine {
 		kCount
 	};
 
+	/// <summary>
+	/// 描画パイプライン（ルートシグネチャと PSO）の置き場所。**中身はエンジンの shaders/pipelines.json が決めます。**
+	/// </summary>
+	/// <remarks>
+	/// シェーダを足すときは C++ を書かず、pipelines.json に1つ足して名前で引いてください（`GetPipelineState("名前", blend)`）。
+	/// ルートシグネチャとシェーダは読み込みのときに作り、PSO は「名前 × ブレンド」で初めて要るときに作ってキャッシュします。
+	/// `PipelineType` の列挙は、前からある呼び出し口のための名前の別名です。
+	/// </remarks>
 	class GraphicsPipeline {
 	public:
-		// シングルトンインスタンスの取得
 		static GraphicsPipeline* GetInstance();
 
-		// コピー・代入を禁止（シングルトンの安全性を保証）
 		GraphicsPipeline(const GraphicsPipeline&) = delete;
 		GraphicsPipeline& operator=(const GraphicsPipeline&) = delete;
-		GraphicsPipeline(GraphicsPipeline&&) = delete;
-		GraphicsPipeline& operator=(GraphicsPipeline&&) = delete;
 
-		// パイプライン全体の生成（RootSignatureとPipelineStateをセットで作る）
+		/// <summary>pipelines.json を読み、ルートシグネチャとシェーダを作ります</summary>
 		void Initialize(ID3D12Device* device);
-
-		// Getter
-		ID3D12RootSignature* GetRootSignature(PipelineType type) const { return rootSignatures_[static_cast<int>(type)].Get(); };
-
-		ID3D12PipelineState* GetPipelineState(
-			PipelineType type,
-			BlendMode blendMode = BlendMode::kNormal
-		) const {
-			return pipelineStates_[static_cast<int>(type)][static_cast<int>(blendMode)].Get();
-		}
-
 		void Finalize();
 
+		ID3D12RootSignature* GetRootSignature(PipelineType type) const;
+		/// <summary>無いブレンドを頼まれたら nullptr（表の "blends" に無い）</summary>
+		ID3D12PipelineState* GetPipelineState(PipelineType type, BlendMode blendMode = BlendMode::kNormal) const;
+
+		/// <summary>表の名前で引く版。表に無ければ nullptr</summary>
+		ID3D12RootSignature* GetRootSignature(const std::string& name) const;
+		ID3D12PipelineState* GetPipelineState(const std::string& name, BlendMode blendMode = BlendMode::kNormal) const;
+
 	private:
-		GraphicsPipeline() = default;
-		~GraphicsPipeline() = default;
+		struct Entry;
 
-		// 各ブレンドモードごとのパイプラインステート配列
-		Microsoft::WRL::ComPtr<ID3D12PipelineState>
-			pipelineStates_[static_cast<int>(PipelineType::kCount)][static_cast<int>(BlendMode::kCount)];
+		GraphicsPipeline();
+		~GraphicsPipeline();
 
-		// 各パイプライン用ルートシグネチャ配列
-		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignatures_[static_cast<int>(PipelineType::kCount)];
+		void Load(const std::string& name, const nlohmann::json& desc);
+		Entry* Find(const std::string& name) const;
+		ID3D12PipelineState* GetOrCreatePso(Entry& entry, BlendMode blendMode) const;
 
-		// 作成用の内部関数
-		void CreateObject3dPipeline(ID3D12Device* device);
-		void CreateCloth3dPipeline(ID3D12Device* device);
-		void CreateSpritePipeline(ID3D12Device* device);
-		void CreateWaveSpritePipeline(ID3D12Device* device);
-		void CreateParticle2DPipeline(ID3D12Device* device);
-		void CreateSkinningPipeline(ID3D12Device* device);
-		void CreateSkyboxPipeline(ID3D12Device* device);
-		void CreateGPUParticlePipeline(ID3D12Device* device);
-
-		/// <summary>
-		/// 全画面へPixelShaderをかけるパイプラインを作ります（頂点バッファ無し・深度無し）。
-		/// </summary>
-		/// <remarks>
-		/// Fullscreen処理は数多く使われる一方、変えるべきは PixelShader だけなので、
-		/// 頂点シェーダとルートシグネチャの形は共通のままPSだけ差し替えて生成します。
-		/// </remarks>
-		void CreateFullscreenPipeline(ID3D12Device* device, PipelineType type, const std::wstring& pixelShaderPath);
+		ID3D12Device* device_ = nullptr;
+		std::vector<std::unique_ptr<Entry>> entries_;
+		/// <summary>列挙 → 表の行（毎回名前で探さないように）</summary>
+		std::array<Entry*, static_cast<size_t>(PipelineType::kCount)> byType_{};
 	};
 }

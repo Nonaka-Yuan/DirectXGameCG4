@@ -1,0 +1,130 @@
+{
+  "_comment": "描画パイプラインの表。シェーダを足すときは C++ ではなくここに1つ足す。書ける値は GraphicsPipeline.cpp の Parse* を見る。rootParameters の並び（番号）は、描く側の SetGraphicsRoot*(番号, ...) と一致させること",
+  "pipelines": {
+    "Object3d": {
+      "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "Material" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "PointLight" },
+        { "type": "cbv", "register": 4, "visibility": "pixel", "_name": "ObjectColor" },
+        { "type": "cbv", "register": 5, "visibility": "pixel", "_name": "SpotLight" },
+        { "type": "srv", "register": 1, "visibility": "pixel", "_name": "EnvironmentMap" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "Cloth3d": {
+      "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 1, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 2, "visibility": "pixel" },
+        { "type": "cbv", "register": 2, "visibility": "vertex" },
+        { "type": "cbv", "register": 3, "visibility": "pixel" },
+        { "type": "cbv", "register": 4, "visibility": "pixel" },
+        { "type": "cbv", "register": 5, "visibility": "pixel" },
+        { "type": "srv", "register": 1, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "none", "depth": "readwrite", "blends": "all"
+    },
+    "Sprite": {
+      "vs": "Sprite.VS.hlsl", "ps": "Sprite.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 0, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" } ],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "WaveSprite": {
+      "vs": "Sprite.VS.hlsl", "ps": "WaveSprite.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 0, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" },
+        { "type": "srv", "register": 1, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" } ],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "Particle2D": {
+      "vs": "Particle2D.VS.hlsl", "ps": "Particle2D.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "srv", "register": 0, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" } ],
+      "cull": "none", "depth": "read", "blends": "all"
+    },
+    "Skinning": {
+      "vs": "SkinningObject3d.VS.hlsl", "ps": "Object3D.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 1, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 2, "visibility": "pixel" },
+        { "type": "cbv", "register": 2, "visibility": "vertex" },
+        { "type": "cbv", "register": 3, "visibility": "pixel" },
+        { "type": "cbv", "register": 4, "visibility": "pixel" },
+        { "type": "cbv", "register": 5, "visibility": "pixel" },
+        { "type": "srv", "register": 0, "visibility": "vertex", "_name": "MatrixPalette" },
+        { "type": "srv", "register": 1, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [
+        { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" },
+        { "semantic": "WEIGHT", "format": "float4", "slot": 1 }, { "semantic": "INDEX", "format": "int4", "slot": 1 }
+      ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "Skybox": {
+      "vs": "Skybox.VS.hlsl", "ps": "Skybox.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "clamp", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" } ],
+      "cull": "back", "depth": "read", "blends": [ "normal" ]
+    },
+    "GPUParticle": {
+      "vs": "GPUParticle.VS.hlsl", "ps": "Particle2D.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel" },
+        { "type": "srv", "register": 0, "visibility": "vertex" },
+        { "type": "srv", "register": 0, "visibility": "pixel" },
+        { "type": "cbv", "register": 0, "visibility": "vertex" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" } ],
+      "cull": "none", "depth": "read", "blends": "all"
+    },
+    "CopyImage": {
+      "vs": "Fullscreen.VS.hlsl", "ps": "CopyImage.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "point", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "Grayscale": {
+      "vs": "Fullscreen.VS.hlsl", "ps": "Grayscale.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "point", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    }
+  }
+}
