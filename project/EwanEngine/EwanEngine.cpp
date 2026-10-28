@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "EwanEngine.h"
 #include "3D/Model.h"
 
@@ -6,7 +7,7 @@ namespace EwanEngine {
         
         // 1. COMの初期化
         HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
 
         // 2. ロガー初期化
         EwanEngine::InitializeLogger();

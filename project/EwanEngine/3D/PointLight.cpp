@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "PointLight.h"
 #include <cassert>
 
@@ -20,7 +21,7 @@ namespace EwanEngine {
 			&uploadHeapProperties, D3D12_HEAP_FLAG_NONE,
 			&resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
 			IID_PPV_ARGS(&constantBuffer));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// 常にマッピングしておく
 		constantBuffer->Map(0, nullptr, reinterpret_cast<void**>(&data));

@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "PrimitiveDrawer.h"
 #include "base/DirectXCommon.h"
 #include "Graphics/ShaderCompiler.h"
@@ -181,7 +182,7 @@ namespace EwanEngine {
             D3D12_RESOURCE_STATE_GENERIC_READ,
             nullptr,
             IID_PPV_ARGS(&resource));
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
         return resource;
     }
 
@@ -203,9 +204,9 @@ namespace EwanEngine {
         Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
         Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
         HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
         hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&pipelineSet->rootSignature));
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
 
         // InputLayout (位置情報と頂点カラーの2スロット構成)
         D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
@@ -280,7 +281,7 @@ namespace EwanEngine {
         gpsDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
         hr = device->CreateGraphicsPipelineState(&gpsDesc, IID_PPV_ARGS(&pipelineSet->pipelineState));
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
 
         return pipelineSet;
     }

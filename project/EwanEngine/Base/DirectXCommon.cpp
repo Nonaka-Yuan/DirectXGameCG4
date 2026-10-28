@@ -1,5 +1,8 @@
+#include "Base/GpuCheck.h"
 #include "DirectXCommon.h"
 #include "Base/WinApp.h"
+#include "Base/Logger.h"
+#include <cstdio>
 #include <cassert>
 #include <format>
 
@@ -48,7 +51,7 @@ namespace EwanEngine {
 		srvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; // パイプラインバインド可能にするフラグ
 
 		HRESULT hr = device_->CreateDescriptorHeap(&srvHeapDesc, IID_PPV_ARGS(&srvDescriptorHeap));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// 2. プラットフォームごとのインクリメントサイズ（ハンドル歩進幅）を取得してキャッシュ
 		descriptorSizeSRV = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -110,7 +113,7 @@ namespace EwanEngine {
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
 			&clearValue, IID_PPV_ARGS(&resource));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// 2. RTV（描画先としてのビュー）の生成
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
@@ -134,7 +137,7 @@ namespace EwanEngine {
 		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		rtvHeapDesc.NumDescriptors = 1;
 		HRESULT hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapOffscreen_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// SRVは共通ヒープの固定枠（index: srvIndexSurface_）を使う
 		rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
@@ -147,7 +150,7 @@ namespace EwanEngine {
 		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		rtvHeapDesc.NumDescriptors = 1;
 		HRESULT hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeapPostEffect_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		rtvHandlePostEffect_ = rtvHeapPostEffect_->GetCPUDescriptorHandleForHeapStart();
 		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_);
@@ -235,16 +238,25 @@ namespace EwanEngine {
 			debugController->SetEnableGPUBasedValidation(TRUE);
 		}
 #endif
+#ifndef NDEBUG
+		// DRED: デバイスが落ちたとき、GPU がどの命令まで進んでいたか（パンくず）とどこのメモリで落ちたかを残す。
+		// デバイスを作る前に有効にする必要がある。少し重くなるので Release では切る
+		Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dredSettings;
+		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dredSettings)))) {
+			dredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+			dredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+		}
+#endif
 
 		hr = CreateDXGIFactory(IID_PPV_ARGS(&dxgiFactory_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// パフォーマンス優先度（GPU_PREFERENCE_HIGH_PERFORMANCE）に基づき、最適なハードウェアアダプタを厳選
 		Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter;
 		for (UINT i = 0; dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
 			DXGI_ADAPTER_DESC3 adapterDesc{};
 			hr = useAdapter->GetDesc3(&adapterDesc);
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 			if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) { // ソフトウェアラスタライザ（基本低速）を回避
 				break;
 			}
@@ -275,13 +287,13 @@ namespace EwanEngine {
 		HRESULT hr = S_FALSE;
 		D3D12_COMMAND_QUEUE_DESC commandQueueDesc{};
 		hr = device_->CreateCommandQueue(&commandQueueDesc, IID_PPV_ARGS(&commandQueue_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commandAllocator_.Get(), nullptr, IID_PPV_ARGS(&commandList_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	// OSウィンドウハンドルと紐づくフリップ効果（FLIP_DISCARD）型のダブルバッファスワップチェーンを生成
@@ -307,9 +319,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
 		hr = dxgiFactory_->CreateSwapChainForHwnd(commandQueue_.Get(), hWnd, &swapChainDesc, nullptr, nullptr, &swapChain1);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = swapChain1.As(&swapChain_);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	// スワップチェーンからバックバッファリソースを抽出し、それぞれのRTVを作成
@@ -319,7 +331,7 @@ namespace EwanEngine {
 		rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		rtvHeapDesc.NumDescriptors = 2;
 		hr = device_->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&rtvHeap_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		backBuffers_.resize(2);
 		const uint32_t descriptorSizeRTV = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -327,7 +339,7 @@ namespace EwanEngine {
 
 		for (uint32_t i = 0; i < 2; ++i) {
 			hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 			rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -362,13 +374,13 @@ namespace EwanEngine {
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_DEPTH_WRITE, &depthClearValue,
 			IID_PPV_ARGS(&depthStencilResource_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc{};
 		dsvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
 		dsvHeapDesc.NumDescriptors = 1;
 		hr = device_->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&dsvHeap_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 		dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -379,7 +391,7 @@ namespace EwanEngine {
 	// CPU-GPU間の同期を取るためのFenceオブジェクト生成
 	void DirectXCommon::InitializeFence() {
 		HRESULT hr = device_->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		fenceEvent_ = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 		assert(fenceEvent_ != nullptr);
 	}
@@ -430,13 +442,14 @@ namespace EwanEngine {
 
 		// 2. コマンドリストの蓄積命令を完了し、キュー（GPU）へ一斉投入して実行
 		HRESULT hr = commandList_->Close();
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		ID3D12CommandList* commandLists[] = { commandList_.Get() };
 		commandQueue_->ExecuteCommandLists(1, commandLists);
 
 		// 3. フリップ（画面入れ替え）。同期間隔は FrameTimer が決める（0で垂直同期を待たない）
 		const UINT presentFlags = (presentSyncInterval_ == 0 && tearingSupported_) ? DXGI_PRESENT_ALLOW_TEARING : 0;
-		swapChain_->Present(presentSyncInterval_, presentFlags);
+		// デバイスが落ちたことが一番最初に分かるのはここ（重すぎるシェーダで TDR になった、など）
+		EW_CHECK_HR(swapChain_->Present(presentSyncInterval_, presentFlags));
 
 		// 4. Fence同期システムによる、GPU処理待ち（1フレームの完了同期）
 		fenceValue_++;
@@ -448,9 +461,9 @@ namespace EwanEngine {
 
 		// 5. 次のフレームのコマンド記録を即座に開始できるよう、アロケータとリストを即時リセット
 		hr = commandAllocator_->Reset();
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// 6. GPUが止まった今なら、このフレームで破棄されたSRV枠を安全に再利用枠へ戻せる
 		RecycleSrvIndices();
@@ -461,10 +474,46 @@ namespace EwanEngine {
 		pendingReleases_.push_back(std::move(resource));
 	}
 
+	void DirectXCommon::ReportDeviceRemoved() const {
+		if (!device_) { return; }
+		char line[512];
+		const HRESULT reason = device_->GetDeviceRemovedReason();
+		std::snprintf(line, sizeof(line), "[GPU] device removed reason: 0x%08X\n", static_cast<unsigned>(reason));
+		Log(line);
+
+		Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedData> dred;
+		if (FAILED(device_->QueryInterface(IID_PPV_ARGS(&dred)))) {
+			Log("[GPU] DRED is not available (Release build, or not supported)\n");
+			return;
+		}
+
+		// パンくず: コマンドリストごとに、GPU が最後に終えた命令の番号と、その命令の種類
+		D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs{};
+		if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&breadcrumbs))) {
+			for (const D3D12_AUTO_BREADCRUMB_NODE* node = breadcrumbs.pHeadAutoBreadcrumbNode; node; node = node->pNext) {
+				const UINT32 done = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0;
+				if (done >= node->BreadcrumbCount) { continue; } // 最後まで終わったリストは関係ない
+				std::snprintf(line, sizeof(line), "[GPU] command list '%s': stopped at %u / %u (next op = %d)\n",
+					node->pCommandListDebugNameA ? node->pCommandListDebugNameA : "?",
+					done, node->BreadcrumbCount,
+					node->pCommandHistory ? static_cast<int>(node->pCommandHistory[done]) : -1);
+				Log(line);
+			}
+		}
+
+		// ページフォールト: 消えた（または無い）メモリを GPU が読んだときの番地
+		D3D12_DRED_PAGE_FAULT_OUTPUT pageFault{};
+		if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&pageFault)) && pageFault.PageFaultVA != 0) {
+			std::snprintf(line, sizeof(line), "[GPU] page fault at GPU VA 0x%llX\n",
+				static_cast<unsigned long long>(pageFault.PageFaultVA));
+			Log(line);
+		}
+	}
+
 	// 現在積まれている命令を即時終了・実行し、GPUの完了までCPUスレッドを同期的フリーズさせる関数
 	void DirectXCommon::WaitForGPU() {
 		HRESULT hr = commandList_->Close();
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		ID3D12CommandList* commandLists[] = { commandList_.Get() };
 		commandQueue_->ExecuteCommandLists(1, commandLists);
@@ -477,9 +526,9 @@ namespace EwanEngine {
 		}
 
 		hr = commandAllocator_->Reset();
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		pendingReleases_.clear();
 	}
 
@@ -501,7 +550,7 @@ namespace EwanEngine {
 		HRESULT hr = swapChain_->ResizeBuffers(
 			0, static_cast<UINT>(width), static_cast<UINT>(height),
 			DXGI_FORMAT_UNKNOWN, swapChainFlags_);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		width_ = width;
 		height_ = height;
@@ -514,7 +563,7 @@ namespace EwanEngine {
 
 			for (uint32_t i = 0; i < 2; ++i) {
 				hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&backBuffers_[i]));
-				assert(SUCCEEDED(hr));
+				EW_CHECK_HR(hr);
 
 				D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 				rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -551,7 +600,7 @@ namespace EwanEngine {
 				&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
 				D3D12_RESOURCE_STATE_DEPTH_WRITE, &clearVal,
 				IID_PPV_ARGS(&depthStencilResource_));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 			D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 			dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -652,7 +701,7 @@ namespace EwanEngine {
 			nullptr,
 			IID_PPV_ARGS(&resource));
 
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		return resource;
 	}
 
@@ -680,7 +729,7 @@ namespace EwanEngine {
 			nullptr,
 			IID_PPV_ARGS(&resource));
 
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		return resource;
 	}
 

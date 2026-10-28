@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "ComputePipeline.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
@@ -52,19 +53,19 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		const int index = static_cast<int>(ComputePipelineType::kSkinning);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
 			IID_PPV_ARGS(&rootSignatures_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
 
 		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&pipelineStates_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void ComputePipeline::CreateGPUParticleInitComputePipeline(ID3D12Device* device) {
@@ -104,19 +105,19 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		const int index = static_cast<int>(ComputePipelineType::kGPUParticleInit);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
 			IID_PPV_ARGS(&rootSignatures_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
 
 		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&pipelineStates_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void ComputePipeline::CreateEmitParticleComputePipeline(ID3D12Device* device) {
@@ -163,19 +164,19 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		const int index = static_cast<int>(ComputePipelineType::kEmitParticle);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
 			IID_PPV_ARGS(&rootSignatures_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
 
 		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&pipelineStates_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void ComputePipeline::CreateUpdateParticleComputePipeline(ID3D12Device* device) {
@@ -222,18 +223,18 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		const int index = static_cast<int>(ComputePipelineType::kUpdateParticle);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
 			IID_PPV_ARGS(&rootSignatures_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
 
 		hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&pipelineStates_[index]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 }

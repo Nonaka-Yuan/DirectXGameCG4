@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "WorldTransform.h"
 #include "base/DirectXCommon.h"
 #include <cassert>
@@ -34,14 +35,14 @@ namespace EwanEngine {
 		HRESULT hr = device->CreateCommittedResource(
 			&uploadHeapProps, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&constBuffer_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	// マッピングの確立
 	void WorldTransform::Map() {
 		// 常時マッピングを行い、CPUから高速にアクセスできる書き込みアドレスポインタを固定
 		HRESULT hr = constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	// SRTおよび親子関係の行列計算

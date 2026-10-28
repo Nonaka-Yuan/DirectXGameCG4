@@ -111,6 +111,7 @@
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
+    <ClCompile Include="Base\GpuCheck.cpp" />
     <ClCompile Include="ECS\IComponent.cpp" />
     <ClCompile Include="ECS\JsonInspector.cpp" />
     <ClCompile Include="Scripting\ScriptHost.cpp" />
@@ -203,6 +204,7 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
+    <ClInclude Include="Base\GpuCheck.h" />
     <ClInclude Include="ECS\JsonInspector.h" />
     <ClInclude Include="Scripting\ScriptHost.h" />
     <ClInclude Include="Scripting\ScriptInterop.h" />

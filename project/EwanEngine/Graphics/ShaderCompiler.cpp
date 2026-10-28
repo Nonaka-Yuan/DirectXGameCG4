@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "ShaderCompiler.h"
 #include "base/Logger.h"
 #include <cassert>
@@ -16,13 +17,13 @@ namespace EwanEngine {
 
 		// dxCompilerを初期化
 		hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// includeに対応するための設定
 		hr = dxcUtils_->CreateDefaultIncludeHandler(&includeHandler_);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	Microsoft::WRL::ComPtr<IDxcBlob> ShaderCompiler::Compile(const std::wstring& filePath, const wchar_t* profile) {
@@ -35,7 +36,7 @@ namespace EwanEngine {
 		ComPtr<IDxcBlobEncoding> shaderSource;
 		HRESULT hr = dxcUtils_->LoadFile(filePath.c_str(), nullptr, &shaderSource);
 		// 読み込めなかったら止める
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		// 読み込んだファイルの内容を設定する
 		DxcBuffer shaderSourceBuffer;
 		shaderSourceBuffer.Ptr = shaderSource->GetBufferPointer();
@@ -60,7 +61,7 @@ namespace EwanEngine {
 			includeHandler_.Get(),			// includeが含まれた諸々
 			IID_PPV_ARGS(&shaderResult)	// コンパイル結果
 		);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		// 警告、エラーが出てないか確認する
 		ComPtr<IDxcBlobUtf8> shaderError;
 		shaderResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
@@ -72,7 +73,7 @@ namespace EwanEngine {
 		// コンパイル結果から実行用のバイナリ部分を取得
 		ComPtr<IDxcBlob> shaderBlob;
 		hr = shaderResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shaderBlob), nullptr);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		// シェーダーのコンパイルが成功した旨をログに出す
 		EwanEngine::Log(EwanEngine::ConvertString(std::format(L"Complete Succeeded, path:{}, profile:{}", filePath, profile)));
 		// 実行用のバイナリを返す

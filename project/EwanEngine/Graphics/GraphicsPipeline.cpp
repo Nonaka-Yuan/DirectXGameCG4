@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "GraphicsPipeline.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
@@ -195,10 +196,10 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
 		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kObject3d)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		// 3. PipelineStateObject (PSO) の作成
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
@@ -236,7 +237,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kObject3d)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -288,9 +289,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kCloth3d)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kCloth3d)].Get();
@@ -324,7 +325,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kCloth3d)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -375,9 +376,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSprite)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kSprite)].Get();
@@ -406,7 +407,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSprite)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -469,9 +470,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kWaveSprite)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kWaveSprite)].Get();
@@ -499,7 +500,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kWaveSprite)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -557,9 +558,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kParticle2D)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kParticle2D)].Get();
@@ -598,7 +599,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kParticle2D)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -662,9 +663,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSkinning)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kSkinning)].Get();
@@ -698,7 +699,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkinning)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -741,10 +742,10 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
 			IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kSkybox)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_INPUT_ELEMENT_DESC inputElement[1] = {
 			{ "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT }
@@ -771,7 +772,7 @@ namespace EwanEngine {
 		psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
 		hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kSkybox)][static_cast<int>(BlendMode::kNormal)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void GraphicsPipeline::CreateGPUParticlePipeline(ID3D12Device* device) {
@@ -832,9 +833,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(PipelineType::kGPUParticle)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(PipelineType::kGPUParticle)].Get();
@@ -870,7 +871,7 @@ namespace EwanEngine {
 			SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(PipelineType::kGPUParticle)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}
@@ -918,9 +919,9 @@ namespace EwanEngine {
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignatures_[static_cast<int>(type)]));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignatures_[static_cast<int>(type)].Get();
@@ -954,7 +955,7 @@ namespace EwanEngine {
 			psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
 			hr = device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineStates_[static_cast<int>(type)][i]));
-			assert(SUCCEEDED(hr));
+			EW_CHECK_HR(hr);
 
 		}
 	}

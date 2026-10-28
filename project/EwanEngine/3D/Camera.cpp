@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "Camera.h"
 #include "Base/DirectXCommon.h"
 #include <cassert>
@@ -34,13 +35,13 @@ namespace EwanEngine {
 		HRESULT hr = device->CreateCommittedResource(
 			&uploadHeapProps, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&constBuffer_));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void Camera::Map() {
 		// マップして書き込み用のアドレスを保持しておく
 		HRESULT hr = constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 	}
 
 	void Camera::UpdateMatrix() {

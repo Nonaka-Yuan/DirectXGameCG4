@@ -150,8 +150,8 @@ namespace EwanEngine {
 		/// </summary>
 		/// <param name="texture">転送先となるデフォルトヒープのリソース</param>
 		/// <param name="mipImages">転送元となるイメージデータ</param>
-		/// <returns>コマンド完了まで保持する必要がある中間(アップロード)リソース</returns>
-		Microsoft::WRL::ComPtr<ID3D12Resource> UploadTextureData(
+		/// <remarks>中間(アップロード)バッファは GPU が読み終わったら自動で手放します（ReleaseAfterGpu）</remarks>
+		void UploadTextureData(
 			Microsoft::WRL::ComPtr<ID3D12Resource> texture,
 			const DirectX::ScratchImage& mipImages);
 
@@ -165,8 +165,6 @@ namespace EwanEngine {
 		struct TextureData {
 			/// <summary>GPU側のテクスチャリソース本体 (Default Heap)</summary>
 			Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-			/// <summary>GPUへの転送完了まで保持が必要な中間リソース (Upload Heap)</summary>
-			Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource;
 			/// <summary>DirectXCommon内で割り当てられたSRVインデックス</summary>
 			uint32_t srvIndex;
 			/// <summary>CPU側記述子ハンドル</summary>

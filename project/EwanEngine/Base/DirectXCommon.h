@@ -78,6 +78,12 @@ namespace EwanEngine {
 		void WaitForGPU();
 
 		/// <summary>
+		/// デバイスが落ちたときの理由と DRED（GPU が最後にどの命令まで進んでいたか・どこのメモリで落ちたか）をログに書きます。
+		/// EW_CHECK_HR から呼ばれます
+		/// </summary>
+		void ReportDeviceRemoved() const;
+
+		/// <summary>
 		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
 		/// スワップチェーンの再アロケーション、深度・オフスクリーン用テクスチャの再生成を安全に行います。
 		/// </summary>

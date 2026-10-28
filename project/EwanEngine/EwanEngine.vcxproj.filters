@@ -190,6 +190,9 @@
     <ClCompile Include="ECS\JsonInspector.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="Base\GpuCheck.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -396,6 +399,9 @@
     </ClInclude>
     <ClInclude Include="ECS\JsonInspector.h">
       <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="Base\GpuCheck.h">
+      <Filter>Base</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>

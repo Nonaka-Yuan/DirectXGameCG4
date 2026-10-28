@@ -1,4 +1,5 @@
-#include "TextureManager.h"
+﻿#include "TextureManager.h"
+#include "Base/GpuCheck.h"
 #include "Base/AssetPath.h"
 #include "externals/DirectXTex/d3dx12.h"
 #include <cassert>
@@ -110,15 +111,13 @@ namespace EwanEngine {
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
 		dxCommon_->GetCommandList()->ResourceBarrier(1, &barrier);
 
-		// 前の転送の中間バッファは、GPU が読み終わってから手放す（同じフレームで2回書き換えても壊れないように）
-		dxCommon_->ReleaseAfterGpu(data.intermediateResource);
-		data.intermediateResource = UploadTextureData(data.resource, image);
+		UploadTextureData(data.resource, image);
 	}
 
 	DirectX::ScratchImage TextureManager::MakeImageFromPixels(const void* rgba, uint32_t width, uint32_t height) {
 		DirectX::ScratchImage image{};
 		HRESULT hr = image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, 1);
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		(void)hr;
 		const DirectX::Image* dst = image.GetImage(0, 0, 0);
 		const uint8_t* src = static_cast<const uint8_t*>(rgba);
@@ -136,7 +135,7 @@ namespace EwanEngine {
 		textureData.width = static_cast<uint32_t>(metadata.width);
 		textureData.height = static_cast<uint32_t>(metadata.height);
 		textureData.resource = CreateTextureResource(metadata);
-		textureData.intermediateResource = UploadTextureData(textureData.resource, mipImages);
+		UploadTextureData(textureData.resource, mipImages);
 
 		// 3. SRVの作成
 		textureData.srvIndex = dxCommon_->AllocateSrvIndex();
@@ -208,7 +207,7 @@ namespace EwanEngine {
 		} else {
 			hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
 		}
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		DirectX::ScratchImage mipImages{};
 
@@ -238,7 +237,7 @@ namespace EwanEngine {
 		if (FAILED(hr)) {
 			hr = DirectX::LoadFromDDSMemory(data, byteSize, DirectX::DDS_FLAGS_NONE, nullptr, image);
 		}
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 
 		DirectX::ScratchImage mipImages{};
 
@@ -274,11 +273,11 @@ namespace EwanEngine {
 		HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&resource));
-		assert(SUCCEEDED(hr));
+		EW_CHECK_HR(hr);
 		return resource;
 	}
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> TextureManager::UploadTextureData(
+	void TextureManager::UploadTextureData(
 		Microsoft::WRL::ComPtr<ID3D12Resource> texture,
 		const DirectX::ScratchImage& mipImages) {
 		auto device = dxCommon_->GetDevice();
@@ -300,6 +299,8 @@ namespace EwanEngine {
 		barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_GENERIC_READ;
 		commandList->ResourceBarrier(1, &barrier);
 
-		return intermediateResource;
+		// 転送用のバッファは、この転送を GPU が終えたら要らない。持ち続けるとテクスチャと同じ大きさの
+		// CPU 側メモリがずっと無駄になるので、GPU が読み終わったところで手放す
+		dxCommon_->ReleaseAfterGpu(std::move(intermediateResource));
 	}
 }

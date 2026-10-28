@@ -1,3 +1,4 @@
+#include "Base/GpuCheck.h"
 #include "Audio.h"
 #include <cassert>
 #include <cstdio>
@@ -36,11 +37,11 @@ namespace EwanEngine {
     void Audio::Initialize() {
         // 1. COMの初期化（マルチスレッドアパートメントとして初期化）
         HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
 
         // 2. MediaFoundationの初期化（ネットワークソケット無効モード）
         hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
-        assert(SUCCEEDED(hr));
+        EW_CHECK_HR(hr);
 
         // 3. XAudio2エンジンのインスタンス生成
         hr = XAudio2Create(&xAudio2_, 0, XAUDIO2_DEFAULT_PROCESSOR);
