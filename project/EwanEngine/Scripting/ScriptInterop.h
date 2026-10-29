@@ -34,6 +34,8 @@ namespace EwanEngine::ScriptInterop {
 		int32_t (*GetComponentJson)(void* world, uint64_t id, const char* component, char* buffer, int32_t size);
 		/// <summary>書いたキーだけ変える（merge patch）。部品が無い・JSON が壊れていれば 0</summary>
 		int32_t (*SetComponentJson)(void* world, uint64_t id, const char* component, const char* json);
+		/// <summary>直してほしい問題として報告する（ログに出し、起動テストの数に入る）</summary>
+		void (*ReportProblem)(const char* utf8);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

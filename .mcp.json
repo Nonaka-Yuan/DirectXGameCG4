@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ewanengine": {
+      "command": "node",
+      "args": ["project/tools/ewan/mcp.mjs"]
+    }
+  }
+}

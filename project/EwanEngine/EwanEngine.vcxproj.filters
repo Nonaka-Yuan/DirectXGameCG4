@@ -217,6 +217,18 @@
     <ClCompile Include="Graphics\PerFrameBuffer.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Debug\RemoteConsole.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\LaunchOptions.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\EngineCommands.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\EcsSceneCommands.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -447,6 +459,15 @@
     </ClInclude>
     <ClInclude Include="Graphics\PerFrameBuffer.h">
       <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\RemoteConsole.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\LaunchOptions.h">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\EngineCommands.h">
+      <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">
       <Filter>ECS</Filter>

@@ -7,16 +7,19 @@ namespace EwanEngine {
 
 	EcsScene::~EcsScene() {
 		ScriptHost::RemoveReloadListener(this);
+		UnregisterRemoteCommands();
 	}
 
 	void EcsScene::Initialize() {
 		RegisterBuiltinEcs();
 		ScriptHost::AddReloadListener(this);
 		Reload();
+		RegisterRemoteCommands();
 	}
 
 	void EcsScene::Finalize() {
 		ScriptHost::RemoveReloadListener(this);
+		UnregisterRemoteCommands();
 	}
 
 	void EcsScene::Reload() {
@@ -36,7 +39,7 @@ namespace EwanEngine {
 	}
 
 	void EcsScene::Update() {
-		// 前の描画の GPU の仕事は終わっている（エンジンが PostDraw で待つ）ので、ここなら捨ててよい
+		// 読み直しは更新の頭で。GPU の物を持つ描画の分身は RenderSystem が DeferDelete で手放す
 		if (reloadRequested_) {
 			reloadRequested_ = false;
 			Reload();

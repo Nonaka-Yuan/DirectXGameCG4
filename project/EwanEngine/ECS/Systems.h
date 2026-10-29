@@ -48,6 +48,10 @@ namespace EwanEngine {
 		void Update(World& world) override;
 		void Draw(World& world) override;
 
+		/// <summary>前の描画で描いた数と、パイプラインを設定し直した回数（窓口の render.stats 用）</summary>
+		int GetLastDrawn() const { return lastDrawn_; }
+		int GetLastPipelineBinds() const { return lastPipelineChanges_; }
+
 	private:
 		struct Proxy;
 		struct GpuState;

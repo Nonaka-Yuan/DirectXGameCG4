@@ -2,6 +2,9 @@
 #include "DirectXCommon.h"
 #include "Base/WinApp.h"
 #include "Base/Logger.h"
+#include "externals/DirectXTex/DirectXTex.h"
+#include <filesystem>
+#include <cstring>
 #include <cstdio>
 #include <cassert>
 #include <format>
@@ -446,6 +449,7 @@ namespace EwanEngine {
 
 		// 6. その枠のフレームは GPU が終えたので、そこで預かった物を返す・捨てる。リングも頭から使い直す
 		RecycleFrame(frameIndex_);
+		uploadBytesLastFrame_ = uploadRing_.GetUsedBytes();
 		uploadRing_.BeginFrame(frameIndex_);
 		++frameNumber_;
 	}
@@ -470,6 +474,74 @@ namespace EwanEngine {
 
 	void DirectXCommon::ReleaseAfterGpu(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
 		pendingReleases_[frameIndex_].push_back(std::move(resource));
+	}
+
+	bool DirectXCommon::CaptureFinalImage(const std::wstring& path, std::string& error) {
+		ID3D12Resource* source = postEffectResource_.Get();
+		if (!source) { error = "no final image"; return false; }
+		const D3D12_RESOURCE_DESC desc = source->GetDesc();
+
+		// テクスチャは行の幅が 256 バイト境界にそろうので、その並びで読み戻し用のバッファへ写す
+		D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+		UINT rows = 0;
+		UINT64 rowBytes = 0;
+		UINT64 totalBytes = 0;
+		device_->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, &rows, &rowBytes, &totalBytes);
+
+		D3D12_HEAP_PROPERTIES heap{};
+		heap.Type = D3D12_HEAP_TYPE_READBACK;
+		D3D12_RESOURCE_DESC bufferDesc{};
+		bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		bufferDesc.Width = totalBytes;
+		bufferDesc.Height = 1;
+		bufferDesc.DepthOrArraySize = 1;
+		bufferDesc.MipLevels = 1;
+		bufferDesc.SampleDesc.Count = 1;
+		bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		Microsoft::WRL::ComPtr<ID3D12Resource> readback;
+		EW_CHECK_HR(device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &bufferDesc,
+			D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)));
+
+		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		D3D12_TEXTURE_COPY_LOCATION dst{};
+		dst.pResource = readback.Get();
+		dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		dst.PlacedFootprint = footprint;
+		D3D12_TEXTURE_COPY_LOCATION src{};
+		src.pResource = source;
+		src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		src.SubresourceIndex = 0;
+		commandList_->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+
+		// ここまでを GPU に流して終わるのを待つ（この後のフレームの記録は、新しく開き直したリストへ続く）
+		WaitForGPU();
+
+		uint8_t* mapped = nullptr;
+		const D3D12_RANGE readRange{ 0, static_cast<SIZE_T>(totalBytes) };
+		EW_CHECK_HR(readback->Map(0, &readRange, reinterpret_cast<void**>(&mapped)));
+		DirectX::ScratchImage image;
+		HRESULT hr = image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM, footprint.Footprint.Width, footprint.Footprint.Height, 1, 1);
+		if (SUCCEEDED(hr)) {
+			const DirectX::Image* out = image.GetImage(0, 0, 0);
+			for (UINT y = 0; y < footprint.Footprint.Height; ++y) {
+				uint8_t* row = out->pixels + y * out->rowPitch;
+				std::memcpy(row, mapped + footprint.Offset + y * footprint.Footprint.RowPitch, footprint.Footprint.Width * 4);
+				// 描画先の a は合成の都合の値なので、画像としては不透明にする
+				for (UINT x = 0; x < footprint.Footprint.Width; ++x) { row[x * 4 + 3] = 255; }
+			}
+			std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+			hr = DirectX::SaveToWICFile(*out, DirectX::WIC_FLAGS_NONE, DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), path.c_str());
+		}
+		const D3D12_RANGE noWrite{ 0, 0 };
+		readback->Unmap(0, &noWrite);
+		if (FAILED(hr)) {
+			char text[64];
+			std::snprintf(text, sizeof(text), "cannot write PNG (HRESULT 0x%08X)", static_cast<unsigned>(hr));
+			error = text;
+			return false;
+		}
+		return true;
 	}
 
 	void DirectXCommon::ReportDeviceRemoved() const {

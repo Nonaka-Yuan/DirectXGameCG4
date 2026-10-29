@@ -86,7 +86,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Debug.Log($"[Script] cannot load game scripts: {e}");
+            Debug.LogError($"[Script] cannot load game scripts: {e}");
             return -1;
         }
     }
@@ -95,7 +95,7 @@ public static unsafe class Host
     static void UnloadGame()
     {
         try { Unload(); }
-        catch (Exception e) { Debug.Log($"[Script] unload failed: {e}"); }
+        catch (Exception e) { Debug.LogError($"[Script] unload failed: {e}"); }
     }
 
     static void Unload()
@@ -113,7 +113,7 @@ public static unsafe class Host
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
-        if (weak.IsAlive) { Debug.Log("[Script] old scripts are still referenced and were not unloaded"); }
+        if (weak.IsAlive) { Debug.LogError("[Script] old scripts are still referenced and were not unloaded"); }
     }
 
     // 別の関数に分けるのは、ここのローカル変数が context_ を掴んだままにならないように
@@ -156,7 +156,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Debug.Log($"[Script] cannot create system: {e}");
+            Debug.LogError($"[Script] cannot create system: {e}");
             return 0;
         }
     }
@@ -197,7 +197,7 @@ public static unsafe class Host
     {
         if (index < 0 || index >= componentTypes_.Count) { return -1; }
         try { return WriteUtf8(componentTypes_[index].Codec.Schema().ToJsonString(), buffer, size); }
-        catch (Exception e) { Debug.Log($"[Script] schema failed: {e}"); return -1; }
+        catch (Exception e) { Debug.LogError($"[Script] schema failed: {e}"); return -1; }
     }
 
     [UnmanagedCallersOnly]
@@ -218,7 +218,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Debug.Log($"[Script] cannot create component: {e}");
+            Debug.LogError($"[Script] cannot create component: {e}");
             return 0;
         }
     }
@@ -239,7 +239,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Debug.Log($"[Script] {c.Behaviour.GetType().Name}: cannot load {e.Message}");
+            Debug.LogError($"[Script] {c.Behaviour.GetType().Name}: cannot load {e.Message}");
             return 0;
         }
     }
@@ -249,7 +249,7 @@ public static unsafe class Host
     {
         if (!components_.TryGetValue(handle, out var c)) { return -1; }
         try { return WriteUtf8(c.Codec.Save(c.Behaviour).ToJsonString(), buffer, size); }
-        catch (Exception e) { Debug.Log($"[Script] {c.Behaviour.GetType().Name}: cannot save {e.Message}"); return -1; }
+        catch (Exception e) { Debug.LogError($"[Script] {c.Behaviour.GetType().Name}: cannot save {e.Message}"); return -1; }
     }
 
     [UnmanagedCallersOnly]
@@ -270,7 +270,7 @@ public static unsafe class Host
         catch (Exception e)
         {
             // 部品は残す（保存の値は消さない）。止めるのは動きだけ
-            Debug.Log($"[Script] {b.GetType().Name} on entity {entity} threw and was stopped: {e}");
+            Debug.LogError($"[Script] {b.GetType().Name} on entity {entity} threw and was stopped: {e}");
             b.Broken = true;
         }
     }
@@ -278,7 +278,7 @@ public static unsafe class Host
     /// <summary>例外を出したシステムは止める。毎フレーム同じ例外でログが埋まらないように</summary>
     static void ReportAndStop(int handle, ScriptSystem system, Exception e)
     {
-        Debug.Log($"[Script] {system.GetType().Name} threw and was stopped: {e}");
+        Debug.LogError($"[Script] {system.GetType().Name} threw and was stopped: {e}");
         systems_.Remove(handle);
     }
 

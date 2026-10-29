@@ -27,6 +27,12 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `project/Common.props` | エンジンとゲームで揃える設定（/MT と USE_IMGUI など。食い違うと原因の見えないクラッシュ） |
 | `generated/` | ビルドの出力（.gitignore 済み）。exe は `generated/outputs/<名前>/<構成>/` |
 
+## 設計文書（`docs/design/`）
+仕組みを1つ作ったら、その仕組みの文書を1本足す（なぜ要るか・形・決まり・使い方・気をつけること）。ここ（CLAUDE.md）には決まりと索引だけを書く。
+| 文書 | 中身 |
+|---|---|
+| `docs/design/remote_console.md` | 外からの操作の窓口（名前付きパイプ・MCP）・画面の取り込み・起動テスト（`-smoke`） |
+
 ## ECS の約束（`project/EwanEngine/ECS/`）
 - **エンティティ**は番号＋名前＋部品の入れ物。振る舞いは持たない。
 - **部品は C++ の型ではなく `ComponentRegistry` の番号で見分ける**（C# の部品も同じ表）。C++ からは `entity.Get<T>()` でよい。
@@ -82,10 +88,13 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:Sandbox /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
 ```
 - 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・Sandbox で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
-- 画面を撮れないので、`[Render] drawing N mesh(es), M pipeline bind(s)` のログで描けているかを確かめる。スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。終わり方は `Process.CloseMainWindow()` で確かめる（キー入力ではない）。
+- **作業の最後の確認は起動テスト**: ゲームのフォルダで `Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。
+- **動いている最中の確認は窓口から**（`node project/tools/ewan/ewanctl.mjs <命令>`、MCP なら `ewan_call` / `ewan_screenshot`）。入力は `input.press`（OS を通さないのでユーザーの操作と混ざらない）、待つのは `frame.wait`、終わるのは `quit`。命令の一覧は `docs/design/remote_console.md`。
+- 直してほしい物のログは `Log` ではなく `ReportProblem`（C# は `Debug.LogError`）。起動テストはこの数で落ちる。
+- スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
 - PowerShell の文字列ではバッククォートが特別な記号になる。Markdown を書き換えるときは PowerShell の置き換えを使わない。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` で始まる行がエンジンの報告）。
-- **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いことまでは自分で見る。キー入力が要る確認は手順を書いてユーザーに頼む（自動のキー送信はユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
+- **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いこと・窓口で動かして撮った絵までは自分で見る。手触り（操作の気持ちよさ）はユーザーに頼む。OS へのキー送信はしない（ユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
 - CI（`.github/workflows`）はソリューション全体をビルドする。Sandbox は `dotnet` が要る。
 
 ## 進め方

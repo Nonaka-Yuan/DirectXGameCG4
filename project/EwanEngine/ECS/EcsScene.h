@@ -39,6 +39,10 @@ namespace EwanEngine {
 	private:
 		void Reload();
 
+		/// <summary>外からの操作の窓口に scene.* / entity.* / input.* を載せる（EcsSceneCommands.cpp）</summary>
+		void RegisterRemoteCommands();
+		void UnregisterRemoteCommands();
+
 		std::string scenePath_;
 		World world_;
 		SceneSerializer::Scene scene_;

@@ -3,6 +3,10 @@
 #include <cstring>
 #include <filesystem>
 #include "EwanEngine/Debug/LivePP.h"
+#include "Debug/RemoteConsole.h"
+#include "Framework/EngineCommands.h"
+#include "Framework/LaunchOptions.h"
+#include <fstream>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui_internal.h"
@@ -131,6 +135,9 @@ namespace EwanEngine {
 		// **最初に作り、最後に消える位置に置きます。** 消えるときに生き残っているD3Dの物を報告します
 		D3DResourceLeakChecker leakCheck;
 
+		ParseLaunchOptions();
+		const LaunchOptions& options = GetLaunchOptions();
+
 		InitializeAssetPaths();
 
 		// ゲームの生成より前に。差し替えの対象になるのは、接続してから後ろで動くコードです
@@ -156,8 +163,15 @@ namespace EwanEngine {
 
 		StartGame(*game);
 
-		// 起動時だけ。ゲームの作り直し（Restart Game）では今の状態を変えない
-		if (game->StartsFullscreen() && !winApp->IsFullscreen()) {
+		// 外からの操作の窓口（Debug / Development だけ。Release では何もしない）
+		RemoteConsole::Start(options.pipeName);
+		EngineCommands::RegisterAll(game->GetTitle());
+		if (options.smoke) {
+			Log("[Smoke] running " + std::to_string(options.smokeFrames) + " frames\n");
+		}
+
+		// 起動時だけ。ゲームの作り直し（Restart Game）では今の状態を変えない。起動テストはウィンドウのまま
+		if (!options.smoke && game->StartsFullscreen() && !winApp->IsFullscreen()) {
 			winApp->ToggleFullscreen();
 		}
 
@@ -180,6 +194,10 @@ namespace EwanEngine {
 				game = factory();
 				StartGame(*game);
 			}
+
+			// 外からの命令はフレームの頭で（ゲームの更新より前。構造を変えてよい所）
+			EngineCommands::BeginFrame();
+			RemoteConsole::Poll();
 
 			// -------------------------------------------------
 			// ウィンドウリサイズ処理（フルスクリーン切り替え含む）
@@ -331,6 +349,17 @@ namespace EwanEngine {
 			PostEffect::GetInstance()->Draw(dxCommon->GetSurfaceSRV());
 			dxCommon->PostDrawToPostEffect();
 
+			// 最終の絵ができた所。起動テストの最後のフレームと、screenshot の命令はここで取り込む
+			if (options.smoke && !options.screenshot.empty() && EngineCommands::GetRenderedFrames() == options.smokeFrames) {
+				std::string error;
+				if (dxCommon->CaptureFinalImage(options.screenshot, error)) {
+					Log("[Smoke] screenshot: " + ConvertString(options.screenshot) + "\n");
+				} else {
+					ReportProblem("[Smoke] screenshot failed: " + error);
+				}
+			}
+			EngineCommands::AfterFinalImage();
+
 			// ③ 画面へ。ImGuiManager::Draw は Release では何もしません
 			dxCommon->PreDraw();
 			PostEffect::GetInstance()->Draw(PostEffectType::kNone, dxCommon->GetPostEffectSRV());
@@ -339,12 +368,34 @@ namespace EwanEngine {
 
 			// 描画の上限（設定したときだけ）。垂直同期を切ったときに効きます
 			frameTimer->EndFrame();
+
+			if (EngineCommands::QuitRequested()) { break; }
+			if (options.smoke && EngineCommands::GetRenderedFrames() >= options.smokeFrames) { break; }
 		}
 
 		EndGame(game);
+
+		// 起動テストの結果。片付けで出た問題も数に入れる
+		int exitCode = 0;
+		if (options.smoke) {
+			const auto problems = GetProblems();
+			exitCode = GetProblemCount() == 0 ? 0 : 1;
+			nlohmann::json summary = {
+				{ "frames", EngineCommands::GetRenderedFrames() },
+				{ "problemCount", GetProblemCount() },
+				{ "problems", problems },
+				{ "passed", exitCode == 0 },
+			};
+			std::filesystem::create_directories("logs");
+			std::ofstream("logs/smoke.json") << summary.dump(2) << "\n";
+			Log(std::string("[Smoke] ") + (exitCode == 0 ? "passed" : "FAILED") + " (" + std::to_string(GetProblemCount()) + " problem(s))\n");
+		}
+
+		EngineCommands::UnregisterAll();
+		RemoteConsole::Stop();
 		EwanEngine::Finalize();
 		LivePP::Stop();
 
-		return 0;
+		return exitCode;
 	}
 }

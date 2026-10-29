@@ -66,6 +66,18 @@ namespace EwanEngine {
 			/// <summary>map の actions と同じ並び</summary>
 			std::vector<InputActionState> actions;
 			bool reloadRequested = false;
+
+			/// <summary>
+			/// 外から入れた入力（窓口の input.press）。OS のキーを通さず source に足すので、人の操作と混ざらず、
+			/// 何フレーム押すかも決まる（同じ命令なら毎回同じ結果）
+			/// </summary>
+			struct Injection {
+				int action = -1;
+				bool down = false;
+				MyMath::Vector2 axis = { 0.0f, 0.0f };
+				int framesLeft = 0;
+			};
+			std::vector<Injection> injections;
 		} runtime;
 
 		void Load(const nlohmann::json& json) override;

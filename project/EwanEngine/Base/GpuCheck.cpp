@@ -1,4 +1,4 @@
-#include "GpuCheck.h"
+﻿#include "GpuCheck.h"
 #include "DirectXCommon.h"
 #include "Logger.h"
 #include <cstdio>
@@ -19,8 +19,7 @@ namespace EwanEngine {
 		char message[1024];
 		std::snprintf(message, sizeof(message), "[GPU] failed (HRESULT 0x%08X): %s\n  at %s(%d)\n",
 			static_cast<unsigned>(hr), expression, file, line);
-		Log(message);
-		OutputDebugStringA(message);
+		ReportProblem(message);
 
 		// デバイスが落ちたときは、直前に何をしていたかを残す（後から一番知りたいのはここ）
 		if (IsDeviceLost(hr) || hr == E_FAIL) {

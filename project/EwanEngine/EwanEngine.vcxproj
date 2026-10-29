@@ -111,6 +111,10 @@
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
+    <ClCompile Include="ECS\EcsSceneCommands.cpp" />
+    <ClCompile Include="Framework\EngineCommands.cpp" />
+    <ClCompile Include="Framework\LaunchOptions.cpp" />
+    <ClCompile Include="Debug\RemoteConsole.cpp" />
     <ClCompile Include="Graphics\PerFrameBuffer.cpp" />
     <ClCompile Include="Graphics\FrameUploadRing.cpp" />
     <ClCompile Include="Framework\EngineContext.cpp" />
@@ -212,6 +216,9 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
+    <ClInclude Include="Framework\EngineCommands.h" />
+    <ClInclude Include="Framework\LaunchOptions.h" />
+    <ClInclude Include="Debug\RemoteConsole.h" />
     <ClInclude Include="Graphics\PerFrameBuffer.h" />
     <ClInclude Include="Graphics\FrameConstant.h" />
     <ClInclude Include="Graphics\FrameUploadRing.h" />

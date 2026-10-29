@@ -126,6 +126,9 @@ namespace EwanEngine {
 				c->Load(current);
 				return 1;
 			},
+			.ReportProblem = [](const char* utf8) {
+				ReportProblem(std::string(utf8 ? utf8 : ""));
+			},
 		};
 
 		// ---------------- .NET の起動 ----------------
@@ -142,7 +145,7 @@ namespace EwanEngine {
 			const std::filesystem::path engineDll = dir / L"scripts" / L"EwanEngine.Scripting.dll";
 			const std::filesystem::path runtimeConfig = dir / L"scripts" / L"EwanEngine.Scripting.runtimeconfig.json";
 			if (!std::filesystem::exists(engineDll) || !std::filesystem::exists(runtimeConfig)) {
-				Log("[Script] scripts/EwanEngine.Scripting.dll not found next to the exe\n");
+				ReportProblem("[Script] scripts/EwanEngine.Scripting.dll not found next to the exe\n");
 				return false;
 			}
 
@@ -150,7 +153,7 @@ namespace EwanEngine {
 			// 起動時に自動で読ませず、ここで読む（C# を使わないゲームは nethost.dll が無くても起動できるように）
 			HMODULE nethost = LoadLibraryW((dir / L"nethost.dll").c_str());
 			if (!nethost) {
-				Log("[Script] nethost.dll not found next to the exe\n");
+				ReportProblem("[Script] nethost.dll not found next to the exe\n");
 				return false;
 			}
 			using GetHostfxrPathFn = int(NETHOST_CALLTYPE*)(char_t*, size_t*, const get_hostfxr_parameters*);
@@ -161,13 +164,13 @@ namespace EwanEngine {
 			const std::wstring assemblyPath = engineDll.wstring();
 			get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), assemblyPath.c_str(), nullptr };
 			if (!getHostfxrPath || getHostfxrPath(hostfxrPath, &size, &params) != 0) {
-				Log("[Script] .NET runtime not found (install the .NET 10 runtime)\n");
+				ReportProblem("[Script] .NET runtime not found (install the .NET 10 runtime)\n");
 				return false;
 			}
 
 			HMODULE hostfxr = LoadLibraryW(hostfxrPath);
 			if (!hostfxr) {
-				Log("[Script] cannot load hostfxr.dll\n");
+				ReportProblem("[Script] cannot load hostfxr.dll\n");
 				return false;
 			}
 			auto initialize = reinterpret_cast<hostfxr_initialize_for_runtime_config_fn>(
@@ -176,7 +179,7 @@ namespace EwanEngine {
 				GetProcAddress(hostfxr, "hostfxr_get_runtime_delegate"));
 			auto close = reinterpret_cast<hostfxr_close_fn>(GetProcAddress(hostfxr, "hostfxr_close"));
 			if (!initialize || !getDelegate || !close) {
-				Log("[Script] hostfxr.dll is missing functions\n");
+				ReportProblem("[Script] hostfxr.dll is missing functions\n");
 				return false;
 			}
 
@@ -184,7 +187,7 @@ namespace EwanEngine {
 			// 0 と 1（もう起動していた）と 2 は成功。失敗は負の値
 			const int rc = initialize(runtimeConfig.c_str(), nullptr, &context);
 			if (rc < 0 || !context) {
-				Log("[Script] cannot start .NET (hostfxr_initialize_for_runtime_config failed)\n");
+				ReportProblem("[Script] cannot start .NET (hostfxr_initialize_for_runtime_config failed)\n");
 				if (context) { close(context); }
 				return false;
 			}
@@ -195,24 +198,24 @@ namespace EwanEngine {
 			getDelegate(context, hdt_get_function_pointer, reinterpret_cast<void**>(&getFunctionPointer));
 			close(context);
 			if (!loadAssembly || !getFunctionPointer) {
-				Log("[Script] cannot get .NET delegates\n");
+				ReportProblem("[Script] cannot get .NET delegates\n");
 				return false;
 			}
 
 			// エンジンの C# は既定の読み込み口へ（ゲームの C# は C# 側で、捨てられる読み込み口へ読む）
 			if (loadAssembly(assemblyPath.c_str(), nullptr, nullptr) != 0) {
-				Log("[Script] cannot load EwanEngine.Scripting.dll\n");
+				ReportProblem("[Script] cannot load EwanEngine.Scripting.dll\n");
 				return false;
 			}
 			using InitializeFn = int(CORECLR_DELEGATE_CALLTYPE*)(const NativeApi*, ManagedApi*);
 			InitializeFn hostInitialize = nullptr;
 			if (getFunctionPointer(L"EwanEngine.Host, EwanEngine.Scripting", L"Initialize",
 				UNMANAGEDCALLERSONLY_METHOD, nullptr, nullptr, reinterpret_cast<void**>(&hostInitialize)) != 0 || !hostInitialize) {
-				Log("[Script] EwanEngine.Host.Initialize not found\n");
+				ReportProblem("[Script] EwanEngine.Host.Initialize not found\n");
 				return false;
 			}
 			if (hostInitialize(&kNativeApi, &g_managed) != 0) {
-				Log("[Script] EwanEngine.Host.Initialize failed\n");
+				ReportProblem("[Script] EwanEngine.Host.Initialize failed\n");
 				return false;
 			}
 
@@ -392,7 +395,7 @@ namespace EwanEngine {
 			if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info)) {
 				g_hot.status = HotReload::Status::Failed;
 				g_hot.lastError = "cannot start dotnet build";
-				Log("[Script] cannot start dotnet build\n");
+				ReportProblem("[Script] cannot start dotnet build\n");
 				return;
 			}
 			CloseHandle(info.hThread);
@@ -427,7 +430,7 @@ namespace EwanEngine {
 
 		const std::filesystem::path dll = ExeDirectory() / L"scripts" / (assemblyName + L".dll");
 		if (!std::filesystem::exists(dll)) {
-			Log("[Script] game scripts not found: " + dll.string() + "\n");
+			ReportProblem("[Script] game scripts not found: " + dll.string() + "\n");
 			return false;
 		}
 		if (!LoadFromPath(dll)) { return false; }

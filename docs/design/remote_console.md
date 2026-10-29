@@ -1,0 +1,76 @@
+# 外からの操作の窓口・画面の取り込み・起動テスト
+
+動いているエンジンを、止めずに外から読む・変える・確かめるための仕組み。Debug / Development だけに入る（Release では何もしない）。
+参考: TomoEngine の RemoteConsoleService（MCP 連携）。
+
+## なぜ要るか
+- エンジンを閉じて、ビルドして、起動して、目で見る、の往復を減らす。
+- Claude はキー入力や画面のスクリーンショットでは確かめにくい（ユーザーの操作と混ざる・撮れない）。窓口なら、OS の入力にも画面にも触らずに確かめられる。
+- 起動テストは、毎回同じ手順で「起動して N フレーム回って問題が 0」を確かめる。CI や作業の最後の確認に使う。
+
+## 形
+```
+Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
+人・スクリプト ── node project/tools/ewan/ewanctl.mjs ───────┼── \\.\pipe\ewanengine（1行1JSON）
+                                                            ▼
+                                     RemoteConsole（EwanEngine/Debug/RemoteConsole.*）
+                                       パイプのスレッド: 行を切り出して列に積むだけ（エンジンに触らない）
+                                       メインスレッド: フレームの頭で Poll() → 登録表の命令を実行して答える
+```
+送る: `{"id":1,"cmd":"entity.get","args":{"name":"Box"}}`
+返る: `{"id":1,"ok":true,"result":{...}}` / `{"id":1,"ok":false,"error":"..."}`
+
+## 決まり
+- **命令はフレームの頭（ゲームの更新より前）でだけ実行する。** ここは「構造を変えてよい所」なので、エンティティの作成・部品の付け外しをその場でしてよい。消すのは予約（更新の最後）。
+- **命令は名前の登録表に載せる**（`RemoteConsole::Register(name, description, handler)`）。エンジンの分は `Framework/EngineCommands.cpp`、シーンの分は `ECS/EcsSceneCommands.cpp`（EcsScene が入るときに載せ、出るときに外す）。新しい命令もここへ足す。
+- **すぐ答えられない命令**（何フレーム待つ・画面を取り込む）は、ハンドラが `nullopt` を返し、あとで `RemoteConsole::Complete` / `Fail` で答える。
+- ハンドラで例外が出ても（引数の形が違う、など）エンジンは止めず、その命令だけがエラーで返る。
+- **入力は OS を通さない**。`input.press` は `InputCommand` の入力元に足すだけ。人の操作と混ざらず、何フレーム押すかも決まる。判定（押した瞬間・ダブルタップ）は人の入力と同じ道を通る。
+
+## 命令
+| 命令 | args | 中身 |
+|---|---|---|
+| `help` | | 命令の一覧と説明 |
+| `ping` | | エンジン名・ゲーム名・フレーム数 |
+| `stats` | | フレーム数・問題の数・SRV の使用数・前のフレームのリングの使用量・テクスチャ数 |
+| `log.tail` | `{lines}` | 最近のログ |
+| `problems` | | 起動してからの「問題」（`ReportProblem` で出た物） |
+| `screenshot` | `{path}` | ゲームの最終の絵（ポストエフェクトの後、ImGui なし）を PNG に書く。絶対パスを返す |
+| `frame.wait` | `{frames}` | N フレーム描いてから答える（押してから待って撮る、の間に挟む） |
+| `quit` | | ×ボタンと同じく普通に閉じる |
+| `scene.get` / `scene.save` / `scene.reload` | | シーンの JSON・保存・読み直し |
+| `entity.list` / `entity.get` | `{name}` か `{id}` | エンティティの一覧・中身 |
+| `entity.set` | `{name, component, value}` | 部品の値を一部だけ変える（merge patch） |
+| `entity.add` / `entity.remove` | `{name, component, value?}` | 部品の付け外し |
+| `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す |
+| `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
+| `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
+
+## 起動の引数（`Framework/LaunchOptions.h`）
+| 引数 | 中身 |
+|---|---|
+| `-smoke` | 起動テスト。決めたフレーム数だけ回して終わる。**終了コードは問題が 0 なら 0、あれば 1**。結果は `logs/smoke.json` |
+| `-frames N` | 起動テストのフレーム数（既定 300） |
+| `-screenshot P` | 起動テストの最後のフレームを PNG で P に書く |
+| `-scene P` | 最初に開くシーンの JSON を差し替える |
+| `-pipe NAME` | 窓口のパイプ名（既定 `ewanengine`。2つ同時に動かすとき） |
+
+## 「問題」
+`ReportProblem(message)`（C# では `Debug.LogError`）で出す。ログに `[Problem]` が付き、数が数えられる。起動テストはこの数で合否を決める。
+**直してほしい物だけ**を問題にする（シーンが読めない・部品やシステムが未登録・モデルが見つからない・GPU の失敗・C# の読み込み失敗や例外・入力の割り当ての誤り）。ただの報告は `Log`。
+
+## 使い方の例
+```bash
+# 起動テスト（Sandbox のフォルダで。終了コードで合否）
+generated/outputs/Sandbox/Debug/Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png
+# 動いているエンジンに命令
+node project/tools/ewan/ewanctl.mjs input.press '{"action":"Jump","frames":1}'
+node project/tools/ewan/ewanctl.mjs frame.wait '{"frames":10}'
+node project/tools/ewan/ewanctl.mjs screenshot '{"path":"logs/jump.png"}'
+```
+MCP: リポジトリ直下の `.mcp.json` で `ewanengine` サーバーが登録されている（Claude Code で一度承認が要る）。道具は `ewan_call` と `ewan_screenshot`（画像で返る）。
+
+## 気をつけること
+- `screenshot` は GPU の完了を待つので、そのフレームは少し止まる。毎フレーム撮らない。
+- 窓口は1つの相手とだけ話す（2つ目は1つ目が切れてから）。
+- ImGui のパネルの操作（ボタンを押す）は窓口からはできない。要るなら命令として足す。

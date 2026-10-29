@@ -1,0 +1,28 @@
+#pragma once
+#include <string>
+
+namespace EwanEngine {
+
+	/// <summary>
+	/// 起動の引数。exe に付けて渡します（例: Sandbox.exe -smoke -frames 300 -screenshot logs/smoke.png）。
+	/// </summary>
+	/// <remarks>
+	/// - `-smoke`        起動テスト。決めたフレーム数だけ回して終わる。終了コードは「問題」が 0 なら 0、あれば 1。
+	///                   結果は logs/smoke.json にも書く
+	/// - `-frames N`     起動テストで回す描画のフレーム数（既定 300）
+	/// - `-screenshot P` 最後のフレームの絵を PNG で P に書く（起動テストのとき）
+	/// - `-scene P`      最初に開くシーンの JSON を差し替える（DataDrivenGame）
+	/// - `-pipe NAME`    外からの操作の窓口のパイプ名（既定 ewanengine。同時に2つ動かすとき用）
+	/// </remarks>
+	struct LaunchOptions {
+		bool smoke = false;
+		int smokeFrames = 300;
+		std::wstring screenshot;
+		std::string scene;
+		std::wstring pipeName = L"ewanengine";
+	};
+
+	/// <summary>exe の引数を読みます（最初に1回）</summary>
+	void ParseLaunchOptions();
+	const LaunchOptions& GetLaunchOptions();
+}

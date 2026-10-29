@@ -5,11 +5,23 @@
 #include <filesystem>
 #include <fstream>
 #include <chrono>
+#include <deque>
+#include <mutex>
 
 #pragma comment(lib, "Dbghelp.lib")
 
 namespace EwanEngine {
     static std::ofstream logFile;
+
+    namespace {
+        // 外から読めるように、最近の行と問題を覚えておく（多すぎる分は古い方から捨てる）
+        constexpr size_t kRecentLines = 512;
+        constexpr size_t kMaxProblems = 256;
+        std::mutex g_logMutex;
+        std::deque<std::string> g_recent;
+        std::vector<std::string> g_problems;
+        size_t g_problemCount = 0;
+    }
 
     void InitializeLogger() {
         // ログのディレクトリに関する操作
@@ -39,6 +51,34 @@ namespace EwanEngine {
             logFile << msgWithNewline;
             logFile.flush(); // 即座に書き込む
         }
+        std::lock_guard lock(g_logMutex);
+        g_recent.push_back(msgWithNewline.substr(0, msgWithNewline.size() - 1));
+        if (g_recent.size() > kRecentLines) { g_recent.pop_front(); }
+    }
+
+    void ReportProblem(const std::string& message) {
+        Log("[Problem] " + message);
+        std::lock_guard lock(g_logMutex);
+        ++g_problemCount;
+        if (g_problems.size() < kMaxProblems) {
+            g_problems.push_back(!message.empty() && message.back() == '\n' ? message.substr(0, message.size() - 1) : message);
+        }
+    }
+
+    std::vector<std::string> GetProblems() {
+        std::lock_guard lock(g_logMutex);
+        return g_problems;
+    }
+
+    size_t GetProblemCount() {
+        std::lock_guard lock(g_logMutex);
+        return g_problemCount;
+    }
+
+    std::vector<std::string> GetRecentLog(size_t lines) {
+        std::lock_guard lock(g_logMutex);
+        const size_t n = (std::min)(lines, g_recent.size());
+        return std::vector<std::string>(g_recent.end() - static_cast<std::ptrdiff_t>(n), g_recent.end());
     }
 
     void Log(std::ostream& os, const std::string& message) {

@@ -6,6 +6,7 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <array>
 #include "Graphics/FrameUploadRing.h"
 #include "Graphics/GpuResource.h"
@@ -99,8 +100,8 @@ namespace EwanEngine {
 		/// <summary>今のフレームのリングから切り出す（定数バッファにそのまま使える 256 バイト境界）</summary>
 		FrameUploadRing::Allocation AllocateUpload(size_t size) { return uploadRing_.Allocate(size); }
 
-		/// <summary>今のフレームのリングの使用量</summary>
-		size_t GetUploadBytesThisFrame() const { return uploadRing_.GetUsedBytes(); }
+		/// <summary>前のフレームで使ったリングの量（リングは PostDraw の最後で空になるので、空にする直前の値）</summary>
+		size_t GetUploadBytesLastFrame() const { return uploadBytesLastFrame_; }
 
 		/// <summary>
 		/// GPU が使い終わるまで持っておいてから捨てます（モデル・描画の分身など、GPU の物を持つ物を消すとき）。
@@ -117,6 +118,13 @@ namespace EwanEngine {
 		/// EW_CHECK_HR から呼ばれます
 		/// </summary>
 		void ReportDeviceRemoved() const;
+
+		/// <summary>
+		/// ゲームの最終の絵（ポストエフェクトの後。ImGui やウィンドウの状態とは関係ない）を PNG に書きます。
+		/// **ポストエフェクトの描画の後、画面へ写す前に呼ぶこと。** GPU の完了を待つので、そのフレームは少し止まる
+		/// </summary>
+		/// <returns>書けたか。失敗の理由は error へ</returns>
+		bool CaptureFinalImage(const std::wstring& path, std::string& error);
 
 		/// <summary>
 		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
@@ -326,6 +334,7 @@ namespace EwanEngine {
 		uint32_t frameIndex_ = 0;
 		uint64_t frameNumber_ = 1;
 		FrameUploadRing uploadRing_;
+		size_t uploadBytesLastFrame_ = 0;
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
 
 		// 画面出力オブジェクト

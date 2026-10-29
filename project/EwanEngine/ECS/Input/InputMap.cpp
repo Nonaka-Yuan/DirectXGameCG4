@@ -1,4 +1,4 @@
-#include "InputMap.h"
+﻿#include "InputMap.h"
 #include "Base/Logger.h"
 #include "Input/Input.h"
 #include "externals/nlohmann/json.hpp"
@@ -68,7 +68,7 @@ namespace EwanEngine {
 			const std::string name = j.get<std::string>();
 			auto it = ControlTable().find(name);
 			if (it == ControlTable().end()) {
-				Log("[Input] unknown control: " + name + " (action " + actionName + ")\n");
+				ReportProblem("[Input] unknown control: " + name + " (action " + actionName + ")\n");
 				return {};
 			}
 			return it->second;
@@ -123,12 +123,12 @@ namespace EwanEngine {
 	std::shared_ptr<InputMap> InputMap::Load(const std::string& path) {
 		std::ifstream file(path);
 		if (!file.is_open()) {
-			Log("[Input] map not found: " + path + "\n");
+			ReportProblem("[Input] map not found: " + path + "\n");
 			return nullptr;
 		}
 		const json root = json::parse(file, nullptr, false);
 		if (root.is_discarded() || !root.is_object()) {
-			Log("[Input] map is not valid JSON: " + path + "\n");
+			ReportProblem("[Input] map is not valid JSON: " + path + "\n");
 			return nullptr;
 		}
 

@@ -2,6 +2,7 @@
 #include "ECS/EcsScene.h"
 #include "ECS/Registry.h"
 #include "Scripting/ScriptHost.h"
+#include "Framework/LaunchOptions.h"
 
 namespace EwanEngine {
 
@@ -14,7 +15,9 @@ namespace EwanEngine {
 			ScriptHost::LoadGame(desc_.scriptAssembly);
 		}
 
-		const std::string path = desc_.startScene;
+		// 起動の引数 -scene があればそちら（起動テストで別のシーンを試すため）
+		const std::string& overrideScene = GetLaunchOptions().scene;
+		const std::string path = overrideScene.empty() ? desc_.startScene : overrideScene;
 		scenes_.Register("start", [path] { return std::make_unique<EcsScene>(path); });
 		scenes_.Start("start");
 	}

@@ -1,0 +1,167 @@
+// EcsScene が外からの操作の窓口に載せる命令（scene.* / entity.* / input.* / render.stats）。
+// 命令はフレームの頭で実行されるので、部品の付け外しやエンティティの作成をその場でしてよい（消すのは予約）
+#include "EcsScene.h"
+#include "Components.h"
+#include "Registry.h"
+#include "Systems.h"
+#include "Debug/RemoteConsole.h"
+#include "Input/InputComponents.h"
+
+using nlohmann::json;
+
+namespace EwanEngine {
+
+	namespace {
+		constexpr const char* kCommandNames[] = {
+			"scene.get", "scene.save", "scene.reload",
+			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
+			"input.press", "render.stats",
+		};
+
+		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
+		Entity& FindEntity(World& world, const json& args) {
+			Entity* entity = nullptr;
+			if (args.contains("id")) { entity = world.Find(args["id"].get<EntityId>()); }
+			else if (args.contains("name")) { entity = world.FindByName(args["name"].get<std::string>()); }
+			if (!entity) { throw std::runtime_error("entity not found: " + args.dump()); }
+			return *entity;
+		}
+
+		const ComponentRegistry::Info& FindComponentType(const json& args) {
+			const std::string name = args.at("component").get<std::string>();
+			const ComponentRegistry::Info* info = ComponentRegistry::FindByName(name);
+			if (!info) { throw std::runtime_error("unknown component: " + name); }
+			return *info;
+		}
+
+		json EntityToJson(const Entity& entity) {
+			json components = json::object();
+			for (ComponentTypeId type : entity.GetComponentTypes()) {
+				if (const ComponentRegistry::Info* info = ComponentRegistry::FindById(type)) {
+					components[info->name] = entity.GetRaw(type)->Save();
+				}
+			}
+			for (const auto& [name, data] : entity.GetUnregistered()) { components[name] = data; }
+			return { { "id", entity.GetId() }, { "name", entity.GetName() }, { "components", components } };
+		}
+
+		/// <summary>書いたキーだけ変える（今の値に重ねてから読ませる）</summary>
+		json PatchComponent(IComponent& component, const json& patch) {
+			json current = component.Save();
+			current.merge_patch(patch);
+			component.Load(current);
+			return component.Save();
+		}
+	}
+
+	void EcsScene::RegisterRemoteCommands() {
+		using Result = std::optional<json>;
+
+		RemoteConsole::Register("scene.get", "the whole scene as JSON (same shape as the scene file)", [this](const json&, uint64_t) -> Result {
+			return json::parse(SceneSerializer::ToJson(world_, scene_).dump());
+		});
+		RemoteConsole::Register("scene.save", "save the scene to its file", [this](const json&, uint64_t) -> Result {
+			return json{ { "saved", SceneSerializer::Save(scenePath_, world_, scene_) }, { "path", scenePath_ } };
+		});
+		RemoteConsole::Register("scene.reload", "discard changes and read the scene file again", [this](const json&, uint64_t) -> Result {
+			Reload();
+			return json{ { "entities", world_.GetEntities().size() } };
+		});
+
+		RemoteConsole::Register("entity.list", "id, name and component names of every entity", [this](const json&, uint64_t) -> Result {
+			json list = json::array();
+			for (const auto& entity : world_.GetEntities()) {
+				json names = json::array();
+				for (ComponentTypeId type : entity->GetComponentTypes()) {
+					if (const ComponentRegistry::Info* info = ComponentRegistry::FindById(type)) { names.push_back(info->name); }
+				}
+				list.push_back({ { "id", entity->GetId() }, { "name", entity->GetName() }, { "components", names } });
+			}
+			return list;
+		});
+		RemoteConsole::Register("entity.get", "one entity with all component values. args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
+			return EntityToJson(FindEntity(world_, args));
+		});
+		RemoteConsole::Register("entity.set",
+			"change some values of a component (merge patch). args: {name, component, value: {...}}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const ComponentRegistry::Info& info = FindComponentType(args);
+				IComponent* component = entity.GetRaw(info.id);
+				if (!component) { throw std::runtime_error(entity.GetName() + " has no " + info.name); }
+				return PatchComponent(*component, args.value("value", json::object()));
+			});
+		RemoteConsole::Register("entity.add", "add a component. args: {name, component, value?: {...}}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			const ComponentRegistry::Info& info = FindComponentType(args);
+			if (!entity.GetRaw(info.id)) { entity.AddRaw(info.id, info.create()); }
+			return PatchComponent(*entity.GetRaw(info.id), args.value("value", json::object()));
+		});
+		RemoteConsole::Register("entity.remove", "remove a component. args: {name, component}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			entity.RemoveRaw(FindComponentType(args).id);
+			return json{ { "removed", true } };
+		});
+		RemoteConsole::Register("entity.create",
+			"create an entity. args: {name, components: {\"Transform\": {...}, ...}} (same shape as the scene file)",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = world_.Create(args.value("name", std::string("Entity")));
+				const json components = args.value("components", json::object());
+				for (const auto& [typeName, data] : components.items()) {
+					const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
+					if (!info) {
+						entity.GetUnregistered().emplace_back(typeName, data);
+						continue;
+					}
+					auto component = info->create();
+					component->Load(data.is_object() ? data : json::object());
+					entity.AddRaw(info->id, std::move(component));
+				}
+				return EntityToJson(entity);
+			});
+		RemoteConsole::Register("entity.destroy", "destroy an entity (at the end of this update). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
+			world_.Destroy(FindEntity(world_, args).GetId());
+			return json{ { "destroyed", true } };
+		});
+
+		RemoteConsole::Register("input.press",
+			"press an input action for N frames without touching the OS keyboard. "
+			"args: {action: \"Jump\", frames: 1, axis?: [x, y], name?: entity with InputCommand (default: the first)}",
+			[this](const json& args, uint64_t) -> Result {
+				InputCommandComponent* command = nullptr;
+				if (args.contains("name") || args.contains("id")) {
+					command = FindEntity(world_, args).Get<InputCommandComponent>();
+				} else {
+					world_.ForEach<InputCommandComponent>([&](Entity&, InputCommandComponent& c) { if (!command) { command = &c; } });
+				}
+				if (!command || !command->runtime.map) { throw std::runtime_error("no InputCommand (or its map is not loaded yet)"); }
+				const std::string action = args.at("action").get<std::string>();
+				const int index = command->runtime.map->FindIndex(action);
+				if (index < 0) { throw std::runtime_error("unknown action: " + action); }
+
+				InputCommandComponent::Runtime::Injection injection;
+				injection.action = index;
+				injection.framesLeft = (std::max)(1, args.value("frames", 1));
+				if (args.contains("axis")) {
+					injection.axis = { args["axis"].at(0).get<float>(), args["axis"].at(1).get<float>() };
+				} else {
+					injection.down = true;
+				}
+				command->runtime.injections.push_back(injection);
+				return json{ { "action", action }, { "frames", injection.framesLeft } };
+			});
+
+		RemoteConsole::Register("render.stats", "meshes drawn and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {
+			for (const auto& system : scene_.systems) {
+				if (const auto* render = dynamic_cast<const RenderSystem*>(system.get())) {
+					return json{ { "drawn", render->GetLastDrawn() }, { "pipelineBinds", render->GetLastPipelineBinds() } };
+				}
+			}
+			throw std::runtime_error("no Render system in this scene");
+		});
+	}
+
+	void EcsScene::UnregisterRemoteCommands() {
+		for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
+	}
+}

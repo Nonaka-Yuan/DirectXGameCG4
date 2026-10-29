@@ -1,4 +1,4 @@
-#include "SceneSerializer.h"
+﻿#include "SceneSerializer.h"
 #include "Registry.h"
 #include "Base/Logger.h"
 #include <cstdio>
@@ -34,14 +34,14 @@ namespace EwanEngine {
 
 		std::ifstream file(path);
 		if (!file.is_open()) {
-			Log("[ECS] scene not found: " + path + "\n");
+			ReportProblem("[ECS] scene not found: " + path + "\n");
 			return false;
 		}
 		// 第3引数 false: 壊れていても例外にせず discarded を返させる。
 		// ordered_json なのは、部品の並び（＝Behaviour が呼ばれる順・インスペクタの並び）を書いた順のまま保つため
 		const ordered_json root = ordered_json::parse(file, nullptr, false);
 		if (root.is_discarded() || !root.is_object()) {
-			Log("[ECS] scene is not valid JSON: " + path + "\n");
+			ReportProblem("[ECS] scene is not valid JSON: " + path + "\n");
 			return false;
 		}
 		FromJson(root, world, scene);
@@ -63,7 +63,7 @@ namespace EwanEngine {
 			scene.systemNames.push_back(name.get<std::string>());
 			const SystemRegistry::Info* info = SystemRegistry::FindByName(name.get<std::string>());
 			if (!info) {
-				Log("[ECS] unknown system: " + name.get<std::string>() + "\n");
+				ReportProblem("[ECS] unknown system: " + name.get<std::string>() + "\n");
 				continue;
 			}
 			scene.systems.push_back(info->create());
@@ -81,7 +81,7 @@ namespace EwanEngine {
 				const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
 				if (!info) {
 					// 中身はそのまま持っておき、保存で書き戻す
-					Log("[ECS] unknown component: " + typeName + " (entity " + entity.GetName() + ")\n");
+					ReportProblem("[ECS] unknown component: " + typeName + " (entity " + entity.GetName() + ")\n");
 					entity.GetUnregistered().emplace_back(typeName, data);
 					continue;
 				}
@@ -98,7 +98,7 @@ namespace EwanEngine {
 		std::filesystem::create_directories(std::filesystem::path(path).parent_path());
 		std::ofstream file(path);
 		if (!file.is_open()) {
-			Log("[ECS] cannot write scene: " + path + "\n");
+			ReportProblem("[ECS] cannot write scene: " + path + "\n");
 			return false;
 		}
 		file << root.dump(2) << "\n";

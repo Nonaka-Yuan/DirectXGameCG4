@@ -164,7 +164,7 @@ namespace EwanEngine {
 		std::ifstream file(path);
 		const json root = file.is_open() ? json::parse(file, nullptr, false) : json();
 		if (root.is_discarded() || !root.is_object()) {
-			Log("[GPU] cannot read " + path + "\n");
+			ReportProblem("[GPU] cannot read " + path + "\n");
 			assert(false && "shaders/pipelines.json が読めません");
 			return;
 		}
@@ -246,7 +246,7 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
 		const HRESULT hr = D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
 		if (FAILED(hr) && errorBlob) {
-			Log("[GPU] root signature of '" + name + "': " + static_cast<const char*>(errorBlob->GetBufferPointer()) + "\n");
+			ReportProblem("[GPU] root signature of '" + name + "': " + static_cast<const char*>(errorBlob->GetBufferPointer()) + "\n");
 		}
 		EW_CHECK_HR(hr);
 		EW_CHECK_HR(device_->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&entry->rootSignature)));

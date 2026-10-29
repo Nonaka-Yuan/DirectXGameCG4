@@ -122,6 +122,18 @@ namespace EwanEngine {
 		world.ForEach<InputCommandComponent>([&](Entity&, InputCommandComponent& command) {
 			EnsureMap(command);
 			if (!command.runtime.map) { return; }
+
+			// 外から入れた入力を、入力元が書いた値に重ねる（判定は人の入力と同じ道を通る）
+			auto& injections = command.runtime.injections;
+			for (auto& injection : injections) {
+				if (injection.action < 0 || injection.action >= static_cast<int>(command.runtime.actions.size())) { continue; }
+				InputActionState::Source& source = command.runtime.actions[injection.action].source;
+				source.down = source.down || injection.down;
+				if (injection.axis.x != 0.0f || injection.axis.y != 0.0f) { source.axis = injection.axis; }
+				--injection.framesLeft;
+			}
+			std::erase_if(injections, [](const auto& injection) { return injection.framesLeft <= 0; });
+
 			const auto& defs = command.runtime.map->GetActions();
 			for (size_t i = 0; i < defs.size(); ++i) {
 				Evaluate(defs[i], command.runtime.actions[i]);

@@ -77,7 +77,7 @@ internal sealed class FieldCodec
             Kind? kind = KindOf(f.FieldType);
             if (kind is null)
             {
-                Debug.Log($"[Script] {type.Name}.{f.Name}: type {f.FieldType.Name} cannot be saved and was skipped");
+                Debug.LogError($"[Script] {type.Name}.{f.Name}: type {f.FieldType.Name} cannot be saved and was skipped");
                 continue;
             }
             fields_.Add((f, kind.Value));
@@ -164,7 +164,7 @@ internal sealed class FieldCodec
             }
             catch (Exception e)
             {
-                Debug.Log($"[Script] {target.GetType().Name}.{f.Name}: cannot read {node.ToJsonString()} ({e.Message})");
+                Debug.LogError($"[Script] {target.GetType().Name}.{f.Name}: cannot read {node.ToJsonString()} ({e.Message})");
             }
         }
     }

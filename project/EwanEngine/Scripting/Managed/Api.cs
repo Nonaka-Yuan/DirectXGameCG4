@@ -35,6 +35,12 @@ public static class Debug
     {
         fixed (byte* p = Utf8.Z(message)) { Host.Api->Log(p); }
     }
+
+    /// <summary>直してほしい問題として報告する（ログに出し、起動テスト -smoke の合否に効く）</summary>
+    public static unsafe void LogError(string message)
+    {
+        fixed (byte* p = Utf8.Z(message)) { Host.Api->ReportProblem(p); }
+    }
 }
 
 /// <summary>今回った World。システムの Update / Draw の間だけ有効です（覚えておかないでください）</summary>

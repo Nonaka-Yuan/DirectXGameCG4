@@ -1,4 +1,4 @@
-#include "Systems.h"
+﻿#include "Systems.h"
 #include "Components.h"
 #include "World.h"
 #include "3D/Camera.h"
@@ -159,7 +159,7 @@ namespace EwanEngine {
 				DirectXCommon::GetInstance()->DeferDelete(std::move(proxy->model));
 				proxy->model = LoadModelByName(mesh.model, proxy->directory, proxy->file);
 				if (!proxy->model) {
-					Log("[ECS] model not found: " + mesh.model + " (entity " + entity.GetName() + ")\n");
+					ReportProblem("[ECS] model not found: " + mesh.model + " (entity " + entity.GetName() + ")\n");
 				}
 			}
 		});
