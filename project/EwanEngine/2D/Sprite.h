@@ -1,4 +1,6 @@
-#pragma once
+﻿#pragma once
+#include "Graphics/FrameConstant.h"
+#include <array>
 #include "3D/ObjectColor.h"
 #include "3D/WorldTransform.h"  
 #include "Math/MyMath.h"
@@ -212,20 +214,20 @@ namespace EwanEngine {
 		float waterTopY_ = 360.0f; // 水面の上端ピクセルY座標
 		float isReflection_ = 1.0f; // 1.0f なら反射、0.0f なら屈折
 
-		// 頂点バッファ関連
-		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
-		D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
+		// 頂点。CPU 側に持ち、描く直前にそのフレームのリングへ写す（GPU が前のフレームの分を読んでいる間に上書きしない）
+		std::array<VertexData, 4> vertices_{};
+		D3D12_VERTEX_BUFFER_VIEW UploadVertices() const;
 
 		// インデックスバッファ関連
 		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource;
 		D3D12_INDEX_BUFFER_VIEW indexBufferView{};
 
 		// マテリアル関連
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
+		FrameConstant<Material> material_;
 		Material* materialData = nullptr;
 
 		// 行列関連
-		Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource;
+		FrameConstant<TransformationMatrix> wvp_;
 
 		// 共通処理（頂点・マテリアル更新）をまとめるヘルパー
 		void UpdateVertexAndMaterial(bool useLocalOnlyPosition);

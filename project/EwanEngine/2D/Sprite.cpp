@@ -1,4 +1,5 @@
-#include "Sprite.h"
+﻿#include "Sprite.h"
+#include <cstring>
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Math/MyMath.h"
@@ -28,17 +29,10 @@ namespace EwanEngine {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
-		// --- 1. 頂点リソースの作成 ---
-		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount_);
-
-		// 頂点バッファビューの設定
-		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount_;
-		vertexBufferView.StrideInBytes = sizeof(VertexData);
+		// --- 1. 頂点。CPU 側に持ち、描く直前にそのフレームのリングへ写す（UploadVertices） ---
 
 		// 頂点データの書き込み
-		VertexData* vertexData = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+		VertexData* vertexData = vertices_.data();
 
 		// 左下、左上、右下、右上の順（WinMainのロジックに合わせる）
 		vertexData[0].position = { 0.0f, size_.y, 0.0f, 1.0f }; // 左下
@@ -66,15 +60,13 @@ namespace EwanEngine {
 		indexData[3] = 1; indexData[4] = 3; indexData[5] = 2; // 三角形2つ目
 
 		// --- 3. マテリアルリソースの作成 ---
-		materialResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = material_.Data();
 
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->time = 0.0f;
 		materialData->uvTransform = MakeIdentity4x4();
 
 		// --- 4. WVPリソースの作成 ---
-		wvpResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(TransformationMatrix));
 
 		objectColor_ = std::make_unique<ObjectColor>();
 		objectColor_->Initialize();
@@ -95,15 +87,10 @@ namespace EwanEngine {
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
 		// 1. 頂点リソースの作成
-		vertexResource = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount_);
-		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount_;
-		vertexBufferView.StrideInBytes = sizeof(VertexData);
+		// 頂点は CPU 側に持ち、描く直前にそのフレームのリングへ写す（毎フレーム Update するとは限らないので複製方式にしない）
 
 		// 初期化時は仮データ
-		VertexData* vertexData = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
-		vertexResource->Unmap(0, nullptr);
+		VertexData* vertexData = vertices_.data();
 
 		// 2. インデックスリソースの作成
 		indexResource = dxCommon->CreateBufferResource(sizeof(uint32_t) * indexCount_);
@@ -117,12 +104,9 @@ namespace EwanEngine {
 		indexResource->Unmap(0, nullptr);
 
 		// 3. マテリアル・WVPの作成 (既存と同じ)
-		materialResource = dxCommon->CreateBufferResource(sizeof(Material));
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		materialData = material_.Data();
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData->uvTransform = MyMath::MakeIdentity4x4();
-
-		wvpResource = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
 	}
 
 	void Sprite::Update() {
@@ -131,8 +115,7 @@ namespace EwanEngine {
 		// メンバとして持っているのに一切反映されていなかった
 		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/true);
 
-		TransformationMatrix* wvpData = nullptr;
-		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
+		TransformationMatrix* wvpData = &wvp_.Value();
 
 		// スクリーン座標系のSRT。回転はZ軸まわりのみ
 		MyMath::Matrix4x4 screenTransform = MyMath::MakeAffineMatrix(
@@ -142,7 +125,6 @@ namespace EwanEngine {
 
 		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
 		wvpData->WVP = MyMath::Multiply(screenTransform, projectionMatrix2D);
-		wvpResource->Unmap(0, nullptr);
 	}
 
 	// ★追加：WorldTransform版
@@ -150,12 +132,10 @@ namespace EwanEngine {
 		// 頂点はローカル座標のみ（position_は使わず、matWorld_側で平行移動する）
 		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/true);
 
-		TransformationMatrix* wvpData = nullptr;
-		wvpResource->Map(0, nullptr, reinterpret_cast<void**>(&wvpData));
+		TransformationMatrix* wvpData = &wvp_.Value();
 		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
 		// ★SRTはWorldTransform側（transform.matWorld_）にすべて反映済み
 		wvpData->WVP = MyMath::Multiply(transform.matWorld_, projectionMatrix2D);
-		wvpResource->Unmap(0, nullptr);
 	}
 
 	void Sprite::PreDraw() {
@@ -177,12 +157,13 @@ namespace EwanEngine {
 		commandList->GetDevice(IID_PPV_ARGS(&device));
 
 		// 頂点・インデックスバッファのセット
+		const D3D12_VERTEX_BUFFER_VIEW vertexBufferView = UploadVertices();
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
 		commandList->IASetIndexBuffer(&indexBufferView);
 
 		// 定数バッファのセット
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootConstantBufferView(1, wvpResource->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(0, material_.GpuAddress());
+		commandList->SetGraphicsRootConstantBufferView(1, wvp_.GpuAddress());
 
 		// テクスチャ（DescriptorTable）をセット
 		// srvHeapから、textureIndex 番目のハンドルを取得してセット
@@ -200,11 +181,12 @@ namespace EwanEngine {
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType_));
 
+		const D3D12_VERTEX_BUFFER_VIEW vertexBufferView = UploadVertices();
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
 		commandList->IASetIndexBuffer(&indexBufferView);
 
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootConstantBufferView(1, wvpResource->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(0, material_.GpuAddress());
+		commandList->SetGraphicsRootConstantBufferView(1, wvp_.GpuAddress());
 
 		commandList->SetGraphicsRootDescriptorTable(2, srvHandle);
 		D3D12_GPU_DESCRIPTOR_HANDLE mySrvHandle = TextureManager::GetInstance()->GetSrvHandleGPU(myTextureIndex);
@@ -234,8 +216,7 @@ namespace EwanEngine {
 		// ==========================================
 		//  頂点データ（位置とUV）の書き換え
 		// ==========================================
-		VertexData* vertexData = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+		VertexData* vertexData = vertices_.data();
 
 		float left = (0.0f - anchorPoint_.x) * size_.x;
 		float right = (1.0f - anchorPoint_.x) * size_.x;
@@ -264,13 +245,11 @@ namespace EwanEngine {
 			vertexData[2].position = { offsetX + right,   offsetY + bottom, 0.0f, 1.0f };
 			vertexData[2].texcoord = { texBase_.x + texSize_.x,  texBase_.y + texSize_.y };
 		}
-		vertexResource->Unmap(0, nullptr);
 
 		// ==========================================
 		// マテリアル（色）の更新　※既存と同じ
 		// ==========================================
-		Material* materialData = nullptr;
-		materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+		Material* materialData = &material_.Value();
 		if (objectColor_) {
 			materialData->color = objectColor_->GetColor();
 		}
@@ -295,6 +274,12 @@ namespace EwanEngine {
 			materialData->waterTopY = waterTopY_;
 		}
 		materialData->isReflection = isReflection_;
-		materialResource->Unmap(0, nullptr);
+	}
+	D3D12_VERTEX_BUFFER_VIEW Sprite::UploadVertices() const {
+		// そのフレームのリングに写す。GPU が前のフレームの頂点を読んでいる間も、別の場所なので壊れない
+		const UINT bytes = static_cast<UINT>(sizeof(VertexData) * vertexCount_);
+		const auto allocation = DirectXCommon::GetInstance()->AllocateUpload(bytes);
+		std::memcpy(allocation.cpu, vertices_.data(), bytes);
+		return D3D12_VERTEX_BUFFER_VIEW{ allocation.gpu, bytes, static_cast<UINT>(sizeof(VertexData)) };
 	}
 }

@@ -14,7 +14,7 @@ namespace EwanEngine {
 	Primitive::~Primitive() {
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
 		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
-			dxCommon->FreeSrvIndex(instancingSrvIndex_);
+			// インスタンスの配列（instancing_）は自分で GPU が使い終わってから手放す
 		}
 	}
 
@@ -294,8 +294,8 @@ namespace EwanEngine {
 	void Primitive::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		materialResource_ = dxCommon->CreateBufferResource(sizeof(Material));
-		materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		materialData_ = materialConstant_.Data();
 
 		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData_->uvTransform = MakeIdentity4x4();
@@ -305,8 +305,9 @@ namespace EwanEngine {
 	void Primitive::CreateInstancingResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		instancingResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix) * kInstanceCount);
-		instancingResource_->Map(0, nullptr, reinterpret_cast<void**>(&instancingData_));
+		// 毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない）
+		instancing_.Create(sizeof(TransformationMatrix) * kInstanceCount);
+		instancingData_ = instancing_.As<TransformationMatrix>();
 
 		instancingData_[0].WVP = MakeIdentity4x4();
 		instancingData_[0].color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -316,16 +317,9 @@ namespace EwanEngine {
 	void Primitive::CreateInstancingSRV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		instancingSrvIndex_ = dxCommon->AllocateSrvIndex();
+		instancing_.CreateStructuredSrv(kInstanceCount, sizeof(TransformationMatrix));
 
-		dxCommon->CreateBufferSRV(
-			instancingResource_.Get(),
-			instancingSrvIndex_,
-			kInstanceCount,
-			sizeof(TransformationMatrix)
-		);
-
-		instancingSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(instancingSrvIndex_);
+		(void)dxCommon;
 	}
 
 	// モード切り替え（Ring限定。形状が変わるため頂点バッファを再生成する）
@@ -457,6 +451,8 @@ namespace EwanEngine {
 
 	// インスタンシングデータ（WVP行列や色）を更新・マッピング領域へ書き込み
 	void Primitive::UpdateInstancingData(const Camera& camera) {
+		// 今のフレームの複製に書く
+		instancingData_ = instancing_.As<TransformationMatrix>();
 		instancingData_[0].WVP = MakeWVP(camera);
 		instancingData_[0].color = objectColor_ ? objectColor_->GetColor() : baseColor_;
 	}
@@ -479,8 +475,8 @@ namespace EwanEngine {
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(1, instancingSrvHandleGPU_);
+		commandList->SetGraphicsRootConstantBufferView(0, materialConstant_.GpuAddress());
+		commandList->SetGraphicsRootDescriptorTable(1, instancing_.SrvGpu());
 
 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);

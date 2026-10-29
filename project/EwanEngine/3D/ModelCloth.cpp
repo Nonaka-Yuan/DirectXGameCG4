@@ -87,8 +87,8 @@ namespace EwanEngine {
 
 		// 4. リソース生成とマテリアルの初期化
 		vertexCount = div * div * 6;
-		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
-		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		// 布の頂点は毎更新で書き直すので CPU 側に持ち、描く直前にそのフレームのリングへ写す（DrawBound）
+		clothVertices_.assign(vertexCount, VertexData{});
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
 		vertexBufferView.StrideInBytes = sizeof(VertexData);
 
@@ -156,8 +156,8 @@ namespace EwanEngine {
 
 		// 描画用リソース生成処理
 		vertexCount = div * div * 6;
-		vertexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(VertexData) * vertexCount);
-		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+		// 布の頂点は毎更新で書き直すので CPU 側に持ち、描く直前にそのフレームのリングへ写す（DrawBound）
+		clothVertices_.assign(vertexCount, VertexData{});
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
 		vertexBufferView.StrideInBytes = sizeof(VertexData);
 
@@ -319,8 +319,7 @@ namespace EwanEngine {
 		}
 
 		// 計算された質点座標から描画用の三角形頂点バッファを再構築する
-		VertexData* mapped = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+		VertexData* mapped = clothVertices_.data();
 
 		int index = 0;
 		for (uint32_t y = 0; y < clothDiv_; ++y) {
@@ -362,8 +361,6 @@ namespace EwanEngine {
 			mapped[i + 1].normal = normal;
 			mapped[i + 2].normal = normal;
 		}
-
-		vertexResource->Unmap(0, nullptr);
 	}
 
 
@@ -498,8 +495,7 @@ namespace EwanEngine {
 		}
 
 		// ---- 頂点バッファの更新 ----
-		VertexData* mapped = nullptr;
-		vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+		VertexData* mapped = clothVertices_.data();
 
 		int index = 0;
 		for (uint32_t y = 0; y < clothDiv_; ++y) {
@@ -534,8 +530,6 @@ namespace EwanEngine {
 			mapped[i + 1].normal = normal;
 			mapped[i + 2].normal = normal;
 		}
-
-		vertexResource->Unmap(0, nullptr);
 	}
 
 

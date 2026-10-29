@@ -773,6 +773,8 @@ namespace EwanEngine {
 
 		// リソース関連。ファイル読み込み時は resource_ 側が実体を持ち、ここにはビューだけが入ります
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
+		/// <summary>布の頂点（CPU 側）。描く直前にそのフレームのリングへ写す</summary>
+		std::vector<VertexData> clothVertices_;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;

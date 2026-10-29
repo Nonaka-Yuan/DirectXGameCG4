@@ -1,4 +1,5 @@
-#pragma once
+﻿#pragma once
+#include "Graphics/FrameConstant.h"
 #include "Math/MyMath.h"
 #include <d3d12.h>
 #include <wrl.h>
@@ -67,7 +68,7 @@ namespace EwanEngine {
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 
 		/// <summary>行列転送用の定数バッファリソース</summary>
-		Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource_;
+		FrameConstant<TransformationMatrix> wvpConstant_;
 		/// <summary>定数バッファのマッピングポインタ</summary>
 		TransformationMatrix* wvpData_ = nullptr;
 

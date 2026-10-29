@@ -1,4 +1,6 @@
-#pragma once
+﻿#pragma once
+#include "Graphics/PerFrameBuffer.h"
+#include "Graphics/FrameConstant.h"
 #include "Math/MyMath.h"
 #include <cstdint>
 #include <d3d12.h>
@@ -121,18 +123,17 @@ namespace EwanEngine {
 		/// <summary>定数バッファビューは256バイト境界にしか置けない</summary>
 		static constexpr uint32_t kMaterialStride = 256;
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
+		/// <summary>四角形の頂点。毎フレーム書き直すのでフレームごとに複製を持つ</summary>
+		PerFrameBuffer vertices_;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
-		VertexData* mappedVertices_ = nullptr;
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 
 		/// <summary>四角形ごとの色。kMaterialStride 刻みで詰めてある</summary>
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
-		uint8_t* mappedMaterials_ = nullptr;
+		PerFrameBuffer materials_;
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource_;
+		FrameConstant<TransformationMatrix> wvpConstant_;
 		TransformationMatrix* mappedWvp_ = nullptr;
 
 		/// <summary>積んだ四角形ごとのテクスチャ。描画時に切り替える</summary>

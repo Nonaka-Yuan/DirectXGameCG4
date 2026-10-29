@@ -126,8 +126,8 @@ namespace EwanEngine {
 	void GPUParticle::CreatePerViewResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		perViewResource_ = dxCommon->CreateBufferResource(sizeof(PerView));
-		perViewResource_->Map(0, nullptr, reinterpret_cast<void**>(&perViewData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		perViewData_ = perViewConstant_.Data();
 
 		perViewData_->viewProjection = MakeIdentity4x4();
 		perViewData_->billboardMatrix = MakeIdentity4x4();
@@ -136,8 +136,8 @@ namespace EwanEngine {
 	void GPUParticle::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		materialResource_ = dxCommon->CreateBufferResource(sizeof(Material));
-		materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		materialData_ = materialConstant_.Data();
 
 		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materialData_->uvTransform = MakeIdentity4x4();
@@ -147,8 +147,8 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
 		// CBufferとして送るのでUploadHeapに作成する
-		emitterResource_ = dxCommon->CreateBufferResource(sizeof(EmitterSphere));
-		emitterResource_->Map(0, nullptr, reinterpret_cast<void**>(&emitterData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		emitterData_ = emitterConstant_.Data();
 
 		emitterData_->count = 10;
 		emitterData_->frequency = 0.1f;
@@ -172,8 +172,8 @@ namespace EwanEngine {
 
 	void GPUParticle::CreatePerFrameResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
-		perFrameResource_ = dxCommon->CreateBufferResource(sizeof(PerFrame));
-		perFrameResource_->Map(0, nullptr, reinterpret_cast<void**>(&perFrameData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		perFrameData_ = perFrameConstant_.Data();
 
 		perFrameData_->time = 0.0f;
 		perFrameData_->deltaTime = kFixedDeltaTime;
@@ -182,8 +182,8 @@ namespace EwanEngine {
 
 	void GPUParticle::CreateLifeCurveResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
-		lifeCurveResource_ = dxCommon->CreateBufferResource(sizeof(LifeCurve));
-		lifeCurveResource_->Map(0, nullptr, reinterpret_cast<void**>(&lifeCurveData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		lifeCurveData_ = lifeCurveConstant_.Data();
 
 		// Mapしたポインタへの書き込みではコンストラクタが走らないので、
 		// 「何も起きない」値を明示的に入れておく（EmitterSphereと同じ理由）
@@ -339,8 +339,8 @@ namespace EwanEngine {
 			ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kEmitParticle)
 		);
 
-		commandList->SetComputeRootConstantBufferView(0, emitterResource_->GetGPUVirtualAddress()); // b0
-		commandList->SetComputeRootConstantBufferView(1, perFrameResource_->GetGPUVirtualAddress()); // b1
+		commandList->SetComputeRootConstantBufferView(0, emitterConstant_.GpuAddress()); // b0
+		commandList->SetComputeRootConstantBufferView(1, perFrameConstant_.GpuAddress()); // b1
 		commandList->SetComputeRootDescriptorTable(2, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(3, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(4, freeListUavHandleGPU_);      // u2
@@ -360,12 +360,12 @@ namespace EwanEngine {
 			ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kUpdateParticle)
 		);
 
-		commandList->SetComputeRootConstantBufferView(0, perFrameResource_->GetGPUVirtualAddress()); // b1
+		commandList->SetComputeRootConstantBufferView(0, perFrameConstant_.GpuAddress()); // b1
 		commandList->SetComputeRootDescriptorTable(1, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(2, freeListIndexUavHandleGPU_); // u1
 		commandList->SetComputeRootDescriptorTable(3, freeListUavHandleGPU_);      // u2
 		commandList->SetComputeRoot32BitConstant(4, maxParticleCount_, 0);         // b2
-		commandList->SetComputeRootConstantBufferView(5, lifeCurveResource_->GetGPUVirtualAddress()); // b3
+		commandList->SetComputeRootConstantBufferView(5, lifeCurveConstant_.GpuAddress()); // b3
 
 		// numthreads(1024, 1, 1)なので、1024を超えるmaxParticleCount_にも対応できるよう
 		// グループ数を切り上げで計算する
@@ -436,13 +436,13 @@ namespace EwanEngine {
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 		// インデックスバッファは使わない
 
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(0, materialConstant_.GpuAddress());
 		commandList->SetGraphicsRootDescriptorTable(1, particleSrvHandleGPU_);
 
 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);
 
-		commandList->SetGraphicsRootConstantBufferView(3, perViewResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(3, perViewConstant_.GpuAddress());
 
 		// 更新はまだ行っていないので、Resource内に存在する分すべて（maxParticleCount_個）を描画する。
 		// Scaleが0（未初期化）であれば何も見えないのが正しい。

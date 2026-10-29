@@ -214,6 +214,9 @@
     <ClCompile Include="Graphics\FrameUploadRing.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PerFrameBuffer.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -440,6 +443,9 @@
       <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\FrameConstant.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PerFrameBuffer.h">
       <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EcsScene.h">

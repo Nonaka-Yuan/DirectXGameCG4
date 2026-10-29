@@ -95,7 +95,11 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 
 ## これからと、決めていないこと
 - **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。ユーザーの画面での確認はまだ。
-- 残り（2フレーム同時に積むようにした影響）: `Sprite` / `Text` / `Particle2D` / `Primitive` / `ShapeDrawer` / `PrimitiveDrawer` / `Skybox` / `GPUParticle` の定数・頂点バッファと、布（`ModelCloth`）の頂点バッファは、まだ CPU が毎フレーム同じ場所に書いている。Sandbox では使っていないが、使うとちらつく可能性がある → `FrameConstant` かリングに移す。
+- 2フレーム同時に積むための後始末も済んだ（2026-10-30）。CPU が毎フレーム書くバッファの決まり:
+  - 1つの定数 → `FrameConstant`
+  - 毎フレーム全部書き直す配列（インスタンス・線・四角形） → `PerFrameBuffer`（フレームごとの複製）
+  - 書くのが毎フレームとは限らない頂点（Sprite・布） → CPU 側に持ち、描く直前に `AllocateUpload` でリングへ写す
+  - Sandbox で実際に通っているのは Model の経路だけ。Sprite・パーティクル・布・Skybox は**ビルドが通るところまでしか確かめていない**。
 - ThrustLimit・Convoy はビルドが通らないかもしれない。CI（ソリューション全体をビルド）の前に、直すかソリューションから外すかを決める。
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - 次の候補: ThrustLimit を ECS に移すための部品（当たり判定・機体の JSON）。

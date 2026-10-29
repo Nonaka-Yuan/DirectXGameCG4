@@ -1,4 +1,6 @@
 ﻿#pragma once
+#include "Graphics/PerFrameBuffer.h"
+#include "Graphics/FrameConstant.h"
 #include "3D/ObjectColor.h"
 #include "3D/Camera.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -392,14 +394,13 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+		FrameConstant<Material> materialConstant_;
 		Material* materialData_ = nullptr;
 
 		static constexpr uint32_t kInstanceCount = 1;
-		Microsoft::WRL::ComPtr<ID3D12Resource> instancingResource_;
+		/// <summary>インスタンスの配列。毎フレーム書き直すのでフレームごとに複製を持つ</summary>
+		PerFrameBuffer instancing_;
 		TransformationMatrix* instancingData_ = nullptr;
-		uint32_t instancingSrvIndex_ = 0;
-		D3D12_GPU_DESCRIPTOR_HANDLE instancingSrvHandleGPU_{};
 
 		BlendMode blendMode_ = BlendMode::kAdd;
 

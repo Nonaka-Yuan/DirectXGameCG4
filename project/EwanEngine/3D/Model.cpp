@@ -375,6 +375,13 @@ namespace EwanEngine {
 
 		// スキニング有効時はCompute Skinningの出力バッファを、それ以外は標準の頂点バッファをセット
 		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
+		if (!clothVertices_.empty()) {
+			// 布はそのフレームのリングに写して描く（GPU が前のフレームの形を読んでいる間に上書きしない）
+			const UINT bytes = static_cast<UINT>(sizeof(VertexData) * clothVertices_.size());
+			const auto allocation = DirectXCommon::GetInstance()->AllocateUpload(bytes);
+			std::memcpy(allocation.cpu, clothVertices_.data(), bytes);
+			vbv = { allocation.gpu, bytes, static_cast<UINT>(sizeof(VertexData)) };
+		}
 		commandList->IASetVertexBuffers(0, 1, &vbv);
 		commandList->IASetIndexBuffer(&indexBufferView_);
 

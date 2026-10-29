@@ -1,4 +1,6 @@
-#pragma once
+﻿#pragma once
+#include "Graphics/PerFrameBuffer.h"
+#include "Graphics/FrameConstant.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "3D/Camera.h"
 #include "Math/MyMath.h"
@@ -44,9 +46,8 @@ namespace EwanEngine {
         /// 線分描画用の動的メッシュバッファ情報。
         /// </summary>
         struct Mesh {
-            Microsoft::WRL::ComPtr<ID3D12Resource> vertBuff; /// <summary>頂点バッファリソース</summary>
+            PerFrameBuffer vertices;                           /// <summary>頂点バッファ（フレームごとの複製）</summary>
             D3D12_VERTEX_BUFFER_VIEW vbView{};               /// <summary>頂点バッファビュー</summary>
-            VertexPosColor* vertMap = nullptr;               /// <summary>常時マッピングされたポインタ（CPU書き込み用）</summary>
         };
 
         /// <summary>
@@ -141,7 +142,7 @@ namespace EwanEngine {
         const Camera* camera_ = nullptr;
         BlendMode blendMode_ = BlendMode::kNormal;
 
-        Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource_;
+        FrameConstant<TransformationMatrix> wvpConstant_;
         TransformationMatrix* wvpData_ = nullptr;
 
         // 全ブレンドモードに対応するパイプライン配列

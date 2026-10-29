@@ -1,4 +1,4 @@
-#include "Skybox.h"
+﻿#include "Skybox.h"
 #include "Base/DirectXCommon.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -76,8 +76,8 @@ namespace EwanEngine {
         indexBufferView_.SizeInBytes = sizeof(indexData);
         indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
 
-        wvpResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
-        wvpResource_->Map(0, nullptr, reinterpret_cast<void**>(&wvpData_));
+        // 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+        wvpData_ = wvpConstant_.Data();
     }
 
     void Skybox::Initialize(const std::string& filePath) {
@@ -102,7 +102,7 @@ namespace EwanEngine {
         commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
         commandList->IASetIndexBuffer(&indexBufferView_);
 
-        commandList->SetGraphicsRootConstantBufferView(0, wvpResource_->GetGPUVirtualAddress());
+        commandList->SetGraphicsRootConstantBufferView(0, wvpConstant_.GpuAddress());
         commandList->SetGraphicsRootDescriptorTable(1, TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_)); // ★既存の仕組みをそのまま使う
 
         commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);

@@ -1,4 +1,4 @@
-#include "Base/GpuCheck.h"
+﻿#include "Base/GpuCheck.h"
 #include "PrimitiveDrawer.h"
 #include "base/DirectXCommon.h"
 #include "Graphics/ShaderCompiler.h"
@@ -24,19 +24,20 @@ namespace EwanEngine {
         // 1. 頂点バッファの生成（最大線分本数分を確保）
         lineMesh_ = std::make_unique<Mesh>();
         size_t sizeVB = sizeof(VertexPosColor) * kMaxLineCount * kVertexCountLine;
-        lineMesh_->vertBuff = CreateBufferResource(device_, sizeVB);
+        // 線は毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの線を読んでいる間に上書きしない）
+        lineMesh_->vertices.Create(sizeVB);
 
         // ビューの設定
-        lineMesh_->vbView.BufferLocation = lineMesh_->vertBuff->GetGPUVirtualAddress();
+
         lineMesh_->vbView.SizeInBytes = static_cast<UINT>(sizeVB);
         lineMesh_->vbView.StrideInBytes = sizeof(VertexPosColor);
 
         // 常時マッピングしておく（毎フレーム高速書き換えを可能にするため）
-        lineMesh_->vertBuff->Map(0, nullptr, reinterpret_cast<void**>(&lineMesh_->vertMap));
+
 
         // 2. WVP用の定数バッファ生成
-        wvpResource_ = CreateBufferResource(device_, sizeof(TransformationMatrix));
-        wvpResource_->Map(0, nullptr, reinterpret_cast<void**>(&wvpData_));
+        // 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+        wvpData_ = wvpConstant_.Data();
         wvpData_->WVP = MyMath::MakeIdentity4x4();
 
         // 3. 全ブレンドモード分のパイプラインを生成
@@ -57,17 +58,11 @@ namespace EwanEngine {
             }
         }
 
-        // WVP用の定数バッファを解放
-        if (wvpResource_) {
-            wvpResource_->Unmap(0, nullptr);
-            wvpResource_.Reset();
-        }
 
         // 頂点バッファ（メッシュ）を解放
         if (lineMesh_) {
-            if (lineMesh_->vertBuff) {
-                lineMesh_->vertBuff->Unmap(0, nullptr);
-                lineMesh_->vertBuff.Reset();
+            {
+                lineMesh_->vertices.Release();
             }
             lineMesh_.reset();
         }
@@ -85,8 +80,10 @@ namespace EwanEngine {
 
         // マップされたバッファに直接現在の線分データを書き込む
         uint32_t targetIndex = indexLine_ * kVertexCountLine;
-        lineMesh_->vertMap[targetIndex] = { p1, color };
-        lineMesh_->vertMap[targetIndex + 1] = { p2, color };
+        // 今のフレームの複製に書く
+        VertexPosColor* vertices = lineMesh_->vertices.As<VertexPosColor>();
+        vertices[targetIndex] = { p1, color };
+        vertices[targetIndex + 1] = { p2, color };
 
         indexLine_++;
     }
@@ -153,8 +150,9 @@ namespace EwanEngine {
 
         // トポロジを「ライン」に設定
         commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
+        lineMesh_->vbView.BufferLocation = lineMesh_->vertices.GpuAddress();
         commandList->IASetVertexBuffers(0, 1, &lineMesh_->vbView);
-        commandList->SetGraphicsRootConstantBufferView(0, wvpResource_->GetGPUVirtualAddress());
+        commandList->SetGraphicsRootConstantBufferView(0, wvpConstant_.GpuAddress());
 
         // 描画実行
         commandList->DrawInstanced(indexLine_ * kVertexCountLine, 1, 0, 0);

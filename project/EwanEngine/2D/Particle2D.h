@@ -1,4 +1,6 @@
 ﻿#pragma once
+#include "Graphics/PerFrameBuffer.h"
+#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
 #include <memory>
@@ -294,15 +296,14 @@ namespace EwanEngine {
 		D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 
 		// マテリアル
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+		FrameConstant<Material> materialConstant_;
 		Material* materialData_ = nullptr;
 
 		// インスタンシング用
-		Microsoft::WRL::ComPtr<ID3D12Resource> instancingResource_;
+		/// <summary>インスタンスの配列。毎フレーム書き直すのでフレームごとに複製を持つ</summary>
+		PerFrameBuffer instancing_;
 		TransformationMatrix* instancingData_ = nullptr;
 
-		uint32_t instancingSrvIndex_ = 0;
-		D3D12_GPU_DESCRIPTOR_HANDLE instancingSrvHandleGPU_{};
 
 		BlendMode blendMode_ = BlendMode::kNormal;
 

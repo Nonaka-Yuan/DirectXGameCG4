@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Graphics/FrameConstant.h"
 #include "Graphics/GpuResource.h"
 #include <d3d12.h>
 #include <wrl.h>
@@ -242,15 +243,15 @@ namespace EwanEngine {
 		D3D12_GPU_DESCRIPTOR_HANDLE particleSrvHandleGPU_{};
 
 		// PerView（カメラ行列）
-		Microsoft::WRL::ComPtr<ID3D12Resource> perViewResource_;
+		FrameConstant<PerView> perViewConstant_;
 		PerView* perViewData_ = nullptr;
 
 		// Material（最低限の白色マテリアル）
-		Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+		FrameConstant<Material> materialConstant_;
 		Material* materialData_ = nullptr;
 
 		// Emitter（球状射出範囲。CBufferとしてUploadHeapに作成）
-		Microsoft::WRL::ComPtr<ID3D12Resource> emitterResource_;
+		FrameConstant<EmitterSphere> emitterConstant_;
 		EmitterSphere* emitterData_ = nullptr;
 
 		// 発生モード制御（CPU側のみで完結する状態）
@@ -259,11 +260,11 @@ namespace EwanEngine {
 		uint32_t pendingBurstCount_ = 0;   // 単発バースト時に使うcount
 		uint32_t defaultEmitCount_ = 10;   // ループ発生時に使う通常のcount（SetEmitCountで更新）
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> perFrameResource_;
+		FrameConstant<PerFrame> perFrameConstant_;
 		PerFrame* perFrameData_ = nullptr;
 
 		// 寿命に沿った大きさと色の変化（UpdateParticle.CS の b3）
-		Microsoft::WRL::ComPtr<ID3D12Resource> lifeCurveResource_;
+		FrameConstant<LifeCurve> lifeCurveConstant_;
 		LifeCurve* lifeCurveData_ = nullptr;
 
 		// FreeList（死んでいる=未使用のParticleのIndexをスタックとして管理する。

@@ -14,7 +14,7 @@ namespace EwanEngine {
 	Particle2D::~Particle2D() {
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
 		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
-			dxCommon->FreeSrvIndex(instancingSrvIndex_);
+			// インスタンスの配列（instancing_）は自分で GPU が使い終わってから手放す
 		}
 	}
 
@@ -104,8 +104,8 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
 		// マテリアル用定数バッファの生成と初期化
-		materialResource_ = dxCommon->CreateBufferResource(sizeof(Material));
-		materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		materialData_ = materialConstant_.Data();
 
 		// 初期値として白色かつ単位行列のUVトランスフォームを設定
 		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -116,8 +116,9 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
 		// 構造化バッファ(Structured Buffer)用のインスタンシングリソースを生成
-		instancingResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix) * maxInstanceCount_);
-		instancingResource_->Map(0, nullptr, reinterpret_cast<void**>(&instancingData_));
+		// 毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない）
+		instancing_.Create(sizeof(TransformationMatrix) * maxInstanceCount_);
+		instancingData_ = instancing_.As<TransformationMatrix>();
 
 		// 全インスタンスの初期行列を単位行列、カラーを白色でリセット
 		for (uint32_t i = 0; i < maxInstanceCount_; ++i) {
@@ -130,17 +131,10 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
 		// SRVヒープからインデックスを確保し、インスタンシング用のバッファSRVを作成
-		instancingSrvIndex_ = dxCommon->AllocateSrvIndex();
-
-		dxCommon->CreateBufferSRV(
-			instancingResource_.Get(),
-			instancingSrvIndex_,
-			maxInstanceCount_,
-			sizeof(TransformationMatrix)
-		);
+		instancing_.CreateStructuredSrv(maxInstanceCount_, sizeof(TransformationMatrix));
 
 		// GPU側のディスクリプタハンドルを取得してキャッシュ
-		instancingSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(instancingSrvIndex_);
+		(void)dxCommon;
 	}
 
 	Vector4 Particle2D::GetRandomColorInRange(const Vector4& center, float range) {
@@ -454,6 +448,8 @@ namespace EwanEngine {
 	}
 
 	void Particle2D::UpdateInstancingData(const Camera& camera) {
+		// 今のフレームの複製に書く
+		instancingData_ = instancing_.As<TransformationMatrix>();
 		uint32_t writeIndex = 0;
 
 		// アクティブなパーティクルのみ抽出し、VRAM転送用のインスタンシング構造体配列へデータを詰める
@@ -518,9 +514,9 @@ namespace EwanEngine {
 
 		// 各種パラメータ（ルートパラメータ）の関連付け
 		// RootParameterIndex 0: マテリアル定数バッファ
-		commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(0, materialConstant_.GpuAddress());
 		// RootParameterIndex 1: インスタンシング用の構造化バッファSRV表
-		commandList->SetGraphicsRootDescriptorTable(1, instancingSrvHandleGPU_);
+		commandList->SetGraphicsRootDescriptorTable(1, instancing_.SrvGpu());
 
 		// RootParameterIndex 2: 使用するテクスチャのGPUハンドル
 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_);

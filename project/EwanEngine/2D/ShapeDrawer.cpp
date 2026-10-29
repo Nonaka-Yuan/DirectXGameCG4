@@ -1,4 +1,4 @@
-#include "ShapeDrawer.h"
+﻿#include "ShapeDrawer.h"
 #include "Base/DirectXCommon.h"
 #include "Base/AssetPath.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -45,11 +45,8 @@ namespace EwanEngine {
 
 		auto* dxCommon = DirectXCommon::GetInstance();
 
-		// --- 頂点バッファ。毎フレーム書き換えるので常時マップしたままにする ---
-		vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * kMaxQuads * 4);
-		vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVertices_));
-
-		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
+		// --- 頂点バッファ。毎フレーム書き換えるので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない） ---
+		vertices_.Create(sizeof(VertexData) * kMaxQuads * 4);
 		vertexBufferView_.SizeInBytes = sizeof(VertexData) * kMaxQuads * 4;
 		vertexBufferView_.StrideInBytes = sizeof(VertexData);
 
@@ -76,12 +73,11 @@ namespace EwanEngine {
 		indexResource_->Unmap(0, nullptr);
 
 		// --- 四角形ごとのマテリアル。CBVは256バイト境界にしか置けないので刻んで詰める ---
-		materialResource_ = dxCommon->CreateBufferResource(kMaterialStride * kMaxQuads);
-		materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedMaterials_));
+		materials_.Create(kMaterialStride * kMaxQuads);
 
 		// --- 2D用の射影行列 ---
-		wvpResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
-		wvpResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedWvp_));
+		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
+		mappedWvp_ = wvpConstant_.Data();
 		mappedWvp_->WVP = MakeIdentity4x4();
 
 		whiteTextureHandle_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
@@ -96,17 +92,10 @@ namespace EwanEngine {
 			return;
 		}
 
-		vertexResource_->Unmap(0, nullptr);
-		materialResource_->Unmap(0, nullptr);
-		wvpResource_->Unmap(0, nullptr);
-		mappedVertices_ = nullptr;
-		mappedMaterials_ = nullptr;
 		mappedWvp_ = nullptr;
-
-		vertexResource_.Reset();
+		vertices_.Release();
+		materials_.Release();
 		indexResource_.Reset();
-		materialResource_.Reset();
-		wvpResource_.Reset();
 
 		textureHandles_.clear();
 		quadCount_ = 0;
@@ -123,7 +112,8 @@ namespace EwanEngine {
 			return;
 		}
 
-		VertexData* vertices = mappedVertices_ + quadCount_ * 4;
+		// 今のフレームの複製に書く
+		VertexData* vertices = vertices_.As<VertexData>() + quadCount_ * 4;
 		vertices[0].position = { quad.leftTop.x,     quad.leftTop.y,     0.0f, 1.0f };
 		vertices[0].texcoord = { 0.0f, 0.0f };
 		vertices[1].position = { quad.rightTop.x,    quad.rightTop.y,    0.0f, 1.0f };
@@ -133,7 +123,7 @@ namespace EwanEngine {
 		vertices[3].position = { quad.leftBottom.x,  quad.leftBottom.y,  0.0f, 1.0f };
 		vertices[3].texcoord = { 0.0f, 1.0f };
 
-		auto* material = reinterpret_cast<MaterialData*>(mappedMaterials_ + quadCount_ * kMaterialStride);
+		auto* material = reinterpret_cast<MaterialData*>(materials_.As<uint8_t>() + quadCount_ * kMaterialStride);
 		material->color = color;
 		material->uvTransform = MakeIdentity4x4();
 
@@ -185,11 +175,12 @@ namespace EwanEngine {
 		commandList->SetPipelineState(pipeline->GetPipelineState(PipelineType::kSprite));
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+		vertexBufferView_.BufferLocation = vertices_.GpuAddress();
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 		commandList->IASetIndexBuffer(&indexBufferView_);
-		commandList->SetGraphicsRootConstantBufferView(1, wvpResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootConstantBufferView(1, wvpConstant_.GpuAddress());
 
-		D3D12_GPU_VIRTUAL_ADDRESS materialBase = materialResource_->GetGPUVirtualAddress();
+		D3D12_GPU_VIRTUAL_ADDRESS materialBase = materials_.GpuAddress();
 
 		for (uint32_t i = 0; i < quadCount_; ++i) {
 			commandList->SetGraphicsRootConstantBufferView(0, materialBase + i * kMaterialStride);
