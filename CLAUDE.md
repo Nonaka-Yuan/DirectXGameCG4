@@ -23,7 +23,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `project/EwanEngine/ECS/` | ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ |
 | `project/EwanEngine/Scripting/` | C# の組み込み（C++ 側）と `Managed/`（C# 側の API） |
 | `project/Sandbox/` | ECS 版の試し場。中身は `resources/` の JSON と `scripts/` の C# だけ |
-| `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない** |
+| `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない**。ThrustLimit は 2026-10-30 にソリューションから外した（ファイルは残してある。エンジンの API 変更でビルドが通らないため） |
 | `project/Common.props` | エンジンとゲームで揃える設定（/MT と USE_IMGUI など。食い違うと原因の見えないクラッシュ） |
 | `generated/` | ビルドの出力（.gitignore 済み）。exe は `generated/outputs/<名前>/<構成>/` |
 
@@ -81,7 +81,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 ```
 "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:Sandbox /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
 ```
-- 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針。ThrustLimit・Convoy は旧 API のままで、エンジンの変更でビルドが通らなくなっている可能性がある）。
+- 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・Sandbox で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
 - 画面を撮れないので、`[Render] drawing N mesh(es), M pipeline bind(s)` のログで描けているかを確かめる。スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。終わり方は `Process.CloseMainWindow()` で確かめる（キー入力ではない）。
 - PowerShell の文字列ではバッククォートが特別な記号になる。Markdown を書き換えるときは PowerShell の置き換えを使わない。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` で始まる行がエンジンの報告）。
@@ -94,13 +94,13 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - コミットは頼まれたときだけ。
 
 ## これからと、決めていないこと
-- **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。ユーザーの画面での確認はまだ。
+- **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。2026-10-30 にユーザーが Sandbox の画面で確認済み（移動・ジャンプ・インスペクタ・回転）。
 - 2フレーム同時に積むための後始末も済んだ（2026-10-30）。CPU が毎フレーム書くバッファの決まり:
   - 1つの定数 → `FrameConstant`
   - 毎フレーム全部書き直す配列（インスタンス・線・四角形） → `PerFrameBuffer`（フレームごとの複製）
   - 書くのが毎フレームとは限らない頂点（Sprite・布） → CPU 側に持ち、描く直前に `AllocateUpload` でリングへ写す
   - Sandbox で実際に通っているのは Model の経路だけ。Sprite・パーティクル・布・Skybox は**ビルドが通るところまでしか確かめていない**。
-- ThrustLimit・Convoy はビルドが通らないかもしれない。CI（ソリューション全体をビルド）の前に、直すかソリューションから外すかを決める。
+- ThrustLimit をソリューションに戻すときは、止まっている3か所を直す: `FieldLimitRing.cpp` の `min`（`(std::min)` に）、`ExplosionEffect.cpp`・`SparkEffect.cpp` でパーティクルの寿命を秒で渡している所（フレーム数に直す。`0.5f` のままだと0フレームになる）。
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - 次の候補: ThrustLimit を ECS に移すための部品（当たり判定・機体の JSON）。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
