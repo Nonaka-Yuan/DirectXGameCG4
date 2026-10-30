@@ -1,0 +1,34 @@
+# ECS の約束（`project/EwanEngine/ECS/`）
+
+ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ・入力。全体の決まりはリポジトリ直下の CLAUDE.md。
+
+## エンティティ・部品・システム
+- **エンティティ**は番号＋名前＋部品の入れ物。振る舞いは持たない。
+- **部品は C++ の型ではなく `ComponentRegistry` の番号で見分ける**（C# の部品も同じ表）。C++ からは `entity.Get<T>()` でよい。
+- 新しい部品・システムは `Register` を1回呼ぶ（エンジンの分は `BuiltinEcs.cpp`）。**static 初期化の自動登録はしない**（静的ライブラリでは使われない .obj がリンカに捨てられる）。
+- 部品は **保存する値** と **`runtime`（実行時だけ・GPU の物）** を分ける。`runtime` はシステムが初めて触ったときに作る。
+- `Inspect()` を書かなければ、`Save()` の JSON から編集欄が自動で出る（`JsonInspector`）。
+- **システムの順番はシーンの JSON の `"systems"` に書く。** 動かすものは Transform より前（後だと1フレーム遅れる）。
+- **消す・付け外し・読み直しは予約して、更新の頭で実行する。**（ImGui のパネルや C# の入れ替えの途中で構造を変えない）
+- GPU の物を持つ物（描画用の分身など）を消すときは `DeferDelete` / `ReleaseAfterGpu` に渡す（GPU は最大2フレーム遅れて描いている。`Graphics/CLAUDE.md`）。
+- 登録されていない部品・システムは動かさないが、**保存では消さずに書き戻す。**
+- シーンの JSON は並び順を保って読む（部品の並び＝Behaviour が呼ばれる順）。保存では小数を6桁に丸める。
+- 外からの操作の窓口の命令（`entity.*` `scene.*` `input.press`）は `EcsSceneCommands.cpp`。シーンが入るときに載せ、出るときに外す（`docs/design/remote_console.md`）。
+
+## MVC の考え方を ECS で守る
+| MVC | ECS |
+|---|---|
+| Model | 部品の保存する値 |
+| Controller | システムの `Update`、C# の Behaviour、入力元 |
+| View | システムの `Draw` と描画用の GPU の物 |
+
+- 依存は **Update → 部品の値 → Draw** の一方向。**Update は描画を知らない。Draw は値を読むだけで書き換えない。**
+- 部品は GPU の物を持たない（`Components.h` は DX12 にも assimp にも依存しない）。GPU の物は `RenderSystem` の「描画用の分身」が持ち、行列や色を GPU へ送るのも `Draw`。`RenderSystem` は描く物を `RenderQueue` に集め、ソートキー（不透明/半透明 → パイプライン → 共有メッシュ → 深度）で並べてから描く。
+
+## 入力（`Input/`）
+入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予フレームは `resources/input/*.json`。
+窓口の `input.press` も入力元の1つ（`source` に重ねるだけ）なので、同じ判定を通る。
+
+## ハマりどころ
+- nlohmann の `value()` は**コピーを返す**。`x.value(...).items()` を範囲 for に直接書くと、消えた map を辿って落ちる。いったん変数に受ける。
+- ImGui のフォントは日本語を持たない。パネルの表示は ASCII で（日本語のエラー文は化ける）。

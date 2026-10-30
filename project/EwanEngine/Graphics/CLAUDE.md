@@ -1,0 +1,23 @@
+# 描画の約束（`project/EwanEngine/Graphics/` と `Base/DirectXCommon`）
+
+全体の決まりはリポジトリ直下の CLAUDE.md。
+
+## パイプライン・バリア・失敗
+- パイプラインは `EwanEngine/shaders/pipelines.json` の表から作る。**シェーダを足すときは C++ ではなく表に1つ足す。** PSO は「名前 × ブレンド」で初めて要るときに作る。
+- バリアは `GpuResource`（リソースと今の状態のひと組）と `BarrierBatch` で出す。直接 `ResourceBarrier` を書かない。
+- GPU の失敗は `EW_CHECK_HR`（Release でも止まる。デバイスが落ちたら DRED をログに出す）。
+- 時間は整数フレーム。秒が要る（シェーダ・アニメーションの再生位置・布）ときは `kFixedDeltaTime` からだけ作る。`1/60` を直書きしない。
+- 回転はクォータニオン（JSON とインスペクタは度のオイラー角、X → Y → Z の順）。
+
+## 2フレーム同時に積む（`DirectXCommon::kFramesInFlight` = 2）
+GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU は止まっている」は**成り立たない**。
+- **捨てる**: GPU の物を持つ物は `DeferDelete` / `ReleaseAfterGpu`、SRV の番号は `FreeSrvIndex` に渡す（その枠のフレームを GPU が終えたら返る）。
+- **CPU が毎フレーム書くバッファ**は同じ場所に書かない（GPU がまだ読んでいる）。3通り:
+  - 1つの定数 → `FrameConstant`（フレームごとのリングに写す）
+  - 毎フレーム全部書き直す配列（インスタンス・線・四角形） → `PerFrameBuffer`（フレームごとの複製）
+  - 書くのが毎フレームとは限らない頂点（Sprite・布） → CPU 側に持ち、描く直前に `AllocateUpload` でリングへ写す
+- リングは `PostDraw` の最後で空になる。使用量を外から見るときは `GetUploadBytesLastFrame()`（空にする直前の値）。
+- Sandbox で実際に通っているのは Model の経路だけ。Sprite・パーティクル・布・Skybox は**ビルドが通るところまでしか確かめていない**。
+
+## 絵の取り込み
+`DirectXCommon::CaptureFinalImage` はポストエフェクト後の絵（ImGui なし）を PNG に書く。GPU の完了を待つので、そのフレームは少し止まる。使い方は `docs/design/remote_console.md`。

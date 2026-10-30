@@ -1,0 +1,13 @@
+# C# スクリプトの約束（`project/EwanEngine/Scripting/`）
+
+C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決まりはリポジトリ直下の CLAUDE.md。
+
+- .NET 10 を **hostfxr** で起動する（1プロセスに1回）。`nethost.dll` はスクリプトを使うときだけ `LoadLibrary` する（C# を使わないゲームは dll 無しで動く）。
+- **C++ と C# の境目は関数の表2枚だけ。`ScriptInterop.h` と `Managed/Interop.cs` は1対1。片方だけ変えると壊れる。** 境目を渡るのは int / float / ポインタだけ。表に足すときは両方の末尾に同じ順で足す。
+- **境目を越えて例外を出さない。** C# の入口は全部 try で受ける。例外を出した Behaviour・システムは止めて `Debug.LogError` で出す（C++ の `ReportProblem` に届き、起動テストで数えられる）。
+- 主は **Unity 風の `Behaviour`（スクリプト＝部品）**。数が多い物やエンジン寄りの処理は `ScriptSystem`。どちらもシーンの JSON に名前で書く。Behaviour は `"systems"` の `"Behaviours"` の位置で回る。
+- **保存されるのは public と `[SerializeField]` のフィールドだけ**（Unity と同じ）。それ以外はシーンの読み直し・入れ替えで消える。
+- ゲームの C# は**捨てられる読み込み口**にバイト列から読む（dll を掴まない）。エンジンの API の dll は全体で1つを共有する（別に読むと型が別物になる）。
+- **実行中の入れ替え**（Release 以外）: ゲームの `scripts/` の .cs を見張り、裏で `dotnet build` → `scripts/hot/` に出す → 更新の頭でシーンを JSON に写して差し替える。**エンジン側の C#（EwanEngine.Scripting）を変えたら起動し直す。**
+- C# を使うゲームは vcxproj で `ScriptProject` を決めて `EwanEngine/Scripting/Scripting.targets` を読む（Sandbox.vcxproj が例）。
+- 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
