@@ -81,7 +81,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - ECS・描画・C# の設計文書（`docs/design/`）はまだ無い。今はフォルダの CLAUDE.md が約束を持っている。その仕組みを次に大きく触るときに書く。
 - 2026-10-30: プレハブと C# からの生成・削除が入った（`docs/design/prefab.md`）。
-- 2026-10-30: 画面の 2D（`UIRect`・`Image`・`Label` と `UI` システム）が入った（`docs/design/ui.md`）。エンジンの既定のフォントは Noto Sans JP（配布するときは OFL の本文を同梱する。まだ置いていない）。
+- 2026-10-30: 画面の 2D（`UIRect`・`Image`・`Label` と `UI` システム）が入った（`docs/design/ui.md`）。エンジンの既定のフォントは Noto Sans JP（ライセンスの本文は `EwanEngine/resources/fonts/OFL.txt`。配布するときはフォントと一緒に入れる）。
 - 2026-10-30: エディタを Hierarchy・Inspector・Assets の3枚に分けた（`docs/design/editor.md`）。
 - 次の候補（ユーザーと決めた順）: 操作の流れの自動テスト → push と CI。ThrustLimit（機体の JSON）はいったん置いておく。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。

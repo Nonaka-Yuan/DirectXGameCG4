@@ -40,7 +40,7 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 
 ## フォント
 - エンジンの既定は `EwanEngine/resources/fonts/NotoSansJP-VF.ttf`（Noto Sans JP の可変フォント。Convoy のものを写した。Convoy の分はそのまま）。
-- ライセンスは SIL Open Font License 1.1。**配布するときは OFL の本文（OFL.txt）を同梱する**（まだ置いていない）。
+- ライセンスは SIL Open Font License 1.1。本文は同じフォルダの `OFL.txt`。**配布するときはフォントと一緒に入れる**。
 - `"engine:Name"` は `resources/fonts/` の `Name.ttf` / `Name-VF.ttf` / `Name.otf` を探す。それ以外はゲームのフォルダからのパス。
 
 ## まだ無いもの
