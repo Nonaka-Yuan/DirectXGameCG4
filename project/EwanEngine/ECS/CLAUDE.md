@@ -34,6 +34,10 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 出すたびに名前を付け直す（`Shot#2`）。親は名前で指すので、同じ名前が2つあると子が違う親に付くため。
 - シーンに置いたものは `"prefab"` と違う所だけを保存する。**プレハブの子はシーンに書かない**（`IsPrefabChild`）。部品の `Save()` の形を変えると、違いの取り方（`Prefab::SaveInstance`）にも効く。詳しくは `docs/design/prefab.md`。
 
+## 画面の 2D（`UI/`）
+- `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
+- Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
+
 ## 当たり判定（`Collision/`）
 - `Collider` 部品と `Collision` システム。**`"systems"` では Transform の後・Camera の前**（ワールドの位置で判定し、押し離したら行列を作り直す）。
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。

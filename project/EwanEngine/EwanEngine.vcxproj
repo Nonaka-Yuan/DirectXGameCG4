@@ -147,6 +147,8 @@
     <ClCompile Include="ECS\Collision\ColliderComponent.cpp" />
     <ClCompile Include="ECS\Collision\CollisionSystem.cpp" />
     <ClCompile Include="ECS\Collision\ColliderGizmo.cpp" />
+    <ClCompile Include="ECS\UI\UIComponents.cpp" />
+    <ClCompile Include="ECS\UI\UISystem.cpp" />
     <ClCompile Include="Scene\SceneManager.cpp" />
     <ClCompile Include="..\externals\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
@@ -255,6 +257,8 @@
     <ClInclude Include="ECS\Collision\ColliderComponent.h" />
     <ClInclude Include="ECS\Collision\CollisionSystem.h" />
     <ClInclude Include="ECS\Collision\ColliderGizmo.h" />
+    <ClInclude Include="ECS\UI\UIComponents.h" />
+    <ClInclude Include="ECS\UI\UISystem.h" />
     <ClInclude Include="Scene\IScene.h" />
     <ClInclude Include="Scene\ISceneTransition.h" />
     <ClInclude Include="Scene\SceneManager.h" />

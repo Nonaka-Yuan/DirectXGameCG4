@@ -248,6 +248,13 @@ public readonly unsafe struct Entity
         return hits;
     }
 
+    /// <summary>
+    /// Label の文字を書き換えます。Label が無ければ false。
+    /// </summary>
+    /// <remarks>中身は SetComponentJson（JSON を作って渡す）。毎フレーム呼ぶより、値が変わったときだけ呼んでください</remarks>
+    public bool SetText(string text) =>
+        SetComponentJson("Label", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = text }));
+
     /// <summary>JSON で書きます（書いたキーだけ変わる）。部品が無ければ false</summary>
     public bool SetComponentJson(string component, string json)
     {

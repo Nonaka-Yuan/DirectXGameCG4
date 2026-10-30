@@ -46,6 +46,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/remote_console.md` | 外からの操作の窓口（名前付きパイプ・MCP）・画面の取り込み・起動テスト（`-smoke`） |
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
+| `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
 
 ## ハマりどころ（どこでも）
 - Windows.h の `min` / `max` マクロ: `(std::min)(a, b)` と書く。
@@ -78,6 +79,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - ECS・描画・C# の設計文書（`docs/design/`）はまだ無い。今はフォルダの CLAUDE.md が約束を持っている。その仕組みを次に大きく触るときに書く。
 - 2026-10-30: プレハブと C# からの生成・削除が入った（`docs/design/prefab.md`）。
-- 次の候補（ユーザーと決めた順）: 画面の 2D（Sprite・Text の部品）→ エディタのヒエラルキー・アセットブラウザ → 操作の流れの自動テスト → push と CI。ThrustLimit（機体の JSON）はいったん置いておく。
+- 2026-10-30: 画面の 2D（`UIRect`・`Image`・`Label` と `UI` システム）が入った（`docs/design/ui.md`）。エンジンの既定のフォントは Noto Sans JP（配布するときは OFL の本文を同梱する。まだ置いていない）。
+- 次の候補（ユーザーと決めた順）: エディタのヒエラルキー・アセットブラウザ → 操作の流れの自動テスト → push と CI。ThrustLimit（機体の JSON）はいったん置いておく。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

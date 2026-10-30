@@ -6,6 +6,8 @@
 #include "Collision/ColliderComponent.h"
 #include "Collision/CollisionSystem.h"
 #include "Collision/ColliderGizmo.h"
+#include "UI/UIComponents.h"
+#include "UI/UISystem.h"
 
 namespace EwanEngine {
 
@@ -20,6 +22,9 @@ namespace EwanEngine {
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput");
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove");
 		ComponentRegistry::Register<ColliderComponent>("Collider");
+		ComponentRegistry::Register<UIRectComponent>("UIRect");
+		ComponentRegistry::Register<ImageComponent>("Image");
+		ComponentRegistry::Register<LabelComponent>("Label");
 
 		SystemRegistry::Register<PlayerInputSystem>("PlayerInput");
 		SystemRegistry::Register<InputCommandSystem>("InputCommand");
@@ -27,6 +32,7 @@ namespace EwanEngine {
 		SystemRegistry::Register<TransformSystem>("Transform");
 		SystemRegistry::Register<CollisionSystem>("Collision");
 		SystemRegistry::Register<ColliderGizmoSystem>("ColliderGizmo");
+		SystemRegistry::Register<UISystem>("UI");
 		SystemRegistry::Register<CameraSystem>("Camera");
 		SystemRegistry::Register<RenderSystem>("Render");
 	}

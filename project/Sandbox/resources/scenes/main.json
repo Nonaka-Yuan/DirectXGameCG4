@@ -8,6 +8,7 @@
     "Collision",
     "Camera",
     "Render",
+    "UI",
     "ColliderGizmo"
   ],
   "entities": [
@@ -155,6 +156,34 @@
       "components": {
         "Transform": { "position": [ 1.5, 0.9, 5.0 ], "scale": [ 0.7, 0.7, 0.7 ] },
         "Collectible": { "points": 5 }
+      }
+    },
+    {
+      "name": "ScorePanel",
+      "components": {
+        "UIRect": { "anchor": [ 1.0, 0.0 ], "position": [ -40.0, 40.0 ], "size": [ 380.0, 100.0 ], "pivot": [ 1.0, 0.0 ], "order": 0 },
+        "Image": { "texture": "engine:white1x1.png", "color": [ 0.0, 0.0, 0.0, 0.45 ] }
+      }
+    },
+    {
+      "name": "ScoreLabel",
+      "components": {
+        "UIRect": { "anchor": [ 1.0, 0.0 ], "position": [ -70.0, 58.0 ], "pivot": [ 1.0, 0.0 ], "order": 1 },
+        "Label": { "text": "SCORE 0", "fontSize": 56.0, "weight": 700, "color": [ 1.0, 0.9, 0.35, 1.0 ] },
+        "ScoreBoard": { "score": 0, "format": "SCORE {0}" }
+      }
+    },
+    {
+      "name": "ControlsHint",
+      "components": {
+        "UIRect": { "anchor": [ 0.5, 1.0 ], "position": [ 0.0, -40.0 ], "pivot": [ 0.5, 1.0 ], "order": 1 },
+        "Label": {
+          "text": "WASD 移動 / Space ジャンプ（2回で回転） / J 撃つ",
+          "fontSize": 34.0,
+          "align": "center",
+          "shadow": [ 3.0, 3.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ]
+        }
       }
     },
     {

@@ -21,10 +21,29 @@ public sealed class Shot : Behaviour
     {
         if (hit.Other.Has("Collectible"))
         {
-            Debug.Log($"[Sandbox] {Entity.Name} collected {hit.Other.Name}");
+            int points = ReadInt(hit.Other, "Collectible", "points");
+            Debug.Log($"[Sandbox] {Entity.Name} collected {hit.Other.Name} (+{points})");
+            AddScore(points);
             hit.Other.Destroy();
         }
         Entity.Destroy();
+    }
+
+    /// <summary>ScoreBoard を持つエンティティ全部に点を足す（Behaviour どうしは JSON の値でやり取りする）</summary>
+    void AddScore(int points)
+    {
+        foreach (Entity board in World.Query("ScoreBoard"))
+        {
+            int score = ReadInt(board, "ScoreBoard", "score");
+            board.SetComponentJson("ScoreBoard", $"{{\"score\":{score + points}}}");
+        }
+    }
+
+    static int ReadInt(Entity entity, string component, string key)
+    {
+        string? json = entity.GetComponentJson(component);
+        if (json is null) { return 0; }
+        return System.Text.Json.Nodes.JsonNode.Parse(json)?[key]?.GetValue<int>() ?? 0;
     }
 
     public override void Update()
