@@ -8,8 +8,6 @@ on:
   push:
     branches:
       - master
-      # 作り替えのブランチ。master に入れたら外す
-      - ecs-overhaul
   pull_request:
     branches:
       - master
