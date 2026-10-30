@@ -1,0 +1,33 @@
+using EwanEngine;
+
+namespace Sandbox;
+
+/// <summary>
+/// "Fire" を押すと、向いている前にプレハブ（既定は Shot）を出す。
+/// </summary>
+/// <remarks>出す物はプレハブの名前で選ぶ（C# は「何を出すか」を知らない。中身は JSON）</remarks>
+public sealed class Shooter : Behaviour
+{
+    public string fireAction = "Fire";
+    public string prefab = "Shot";
+    /// <summary>自分の中心から前へ、どれだけ離して出すか</summary>
+    public float muzzle = 0.8f;
+    /// <summary>次を撃てるまでのフレーム数</summary>
+    public int cooldownFrames = 8;
+
+    int cooldown;
+
+    public override void Update()
+    {
+        if (cooldown > 0) { --cooldown; }
+        if (!Input(fireAction).Pressed || cooldown > 0) { return; }
+
+        Transform t = Transform;
+        if (World.Instantiate(prefab, t.Position + t.Forward * muzzle, t.Rotation) is null)
+        {
+            Debug.LogError($"[Sandbox] Shooter: prefab \"{prefab}\" was not found");
+            return;
+        }
+        cooldown = cooldownFrames;
+    }
+}

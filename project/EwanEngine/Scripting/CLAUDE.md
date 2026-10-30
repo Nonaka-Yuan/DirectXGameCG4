@@ -12,4 +12,5 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - C# を使うゲームは vcxproj で `ScriptProject` を決めて `EwanEngine/Scripting/Scripting.targets` を読む（Sandbox.vcxproj が例）。
 - 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
 - 当たりは Behaviour の `OnHitEnter` / `OnHitStay` / `OnHitExit(Hit)`（Update の直前に呼ぶ）。書いていない型には当たりを聞きに行かない（`Host.ReceivesHits`。型を覚える表は Unload で空にする。空にしないと読み込み口が捨てられない）。
+- エンティティを出す・消すのは `World.Instantiate("プレハブ名", 位置, 回転)` と `entity.Destroy()`（境目は `NativeApi.Instantiate` / `Destroy`）。何を出すかは名前で選び、中身はプレハブの JSON に置く。
 - `Host.cs` で `[UnmanagedCallersOnly]` の付いた関数の前に何かを足すときは、属性の下に入れない（属性がフィールドに付いてビルドが止まる）。

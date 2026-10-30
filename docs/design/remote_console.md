@@ -42,7 +42,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `entity.list` / `entity.get` | `{name}` か `{id}` | エンティティの一覧・中身 |
 | `entity.set` | `{name, component, value}` | 部品の値を一部だけ変える（merge patch） |
 | `entity.add` / `entity.remove` | `{name, component, value?}` | 部品の付け外し |
-| `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す |
+| `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す（子とプレハブの部品も） |
+| `prefab.list` / `prefab.spawn` | `{prefab, name?, position?, rotation?}` | プレハブの一覧・出す（`rotation` は度） |
 | `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
 | `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |

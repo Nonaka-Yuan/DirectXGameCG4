@@ -1,4 +1,5 @@
 #include "EcsScene.h"
+#include "Prefab.h"
 #include "Registry.h"
 
 namespace EwanEngine {
@@ -23,6 +24,8 @@ namespace EwanEngine {
 	}
 
 	void EcsScene::Reload() {
+		// プレハブのファイルを直していたら、置いたもの全部に効かせる（覚えた中身を捨てて読み直す）
+		Prefab::ClearCache();
 		SceneSerializer::Load(scenePath_, world_, scene_);
 	}
 

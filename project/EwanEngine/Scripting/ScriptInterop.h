@@ -47,6 +47,10 @@ namespace EwanEngine::ScriptInterop {
 		void (*ReportProblem)(const char* utf8);
 		/// <summary>Collider の当たりを最大 `max` 個書き、全部の数を返す。Collider が無ければ -1。out が null なら数だけ</summary>
 		int32_t (*GetHits)(void* world, uint64_t id, HitData* out, int32_t max);
+		/// <summary>プレハブを出して親の番号を返す（失敗は 0）。`at` が null でなければ位置と回転を使う（大きさは使わない）</summary>
+		uint64_t (*Instantiate)(void* world, const char* prefab, const TransformData* at);
+		/// <summary>子とプレハブの部品ごと消す予約。無ければ 0</summary>
+		int32_t (*Destroy)(void* world, uint64_t id);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

@@ -1,6 +1,8 @@
 ﻿#include "SceneSerializer.h"
+#include "Prefab.h"
 #include "Registry.h"
 #include "Base/Logger.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -11,19 +13,37 @@ using nlohmann::ordered_json;
 
 namespace EwanEngine {
 
-	namespace {
-		/// <summary>
-		/// 小数を有効数字6桁に丸めます。float を double で書き出すと 0.3 が 0.30000001192092896 になり、
-		/// 手で読み書きする JSON として読めなくなるため（float の精度は7桁弱なので、6桁なら値は変わらない）
-		/// </summary>
-		void RoundFloats(json& j) {
-			if (j.is_number_float()) {
-				char buffer[32];
-				std::snprintf(buffer, sizeof(buffer), "%.6g", j.get<double>());
-				j = std::strtod(buffer, nullptr);
-			} else if (j.is_structured()) {
-				for (json& child : j) { RoundFloats(child); }
+	/// <summary>
+	/// 小数を有効数字6桁に丸めます。float を double で書き出すと 0.3 が 0.30000001192092896 になり、
+	/// 手で読み書きする JSON として読めなくなるため（float の精度は7桁弱なので、6桁なら値は変わらない）
+	/// </summary>
+	void SceneSerializer::RoundFloats(json& j) {
+		if (j.is_number_float()) {
+			char buffer[32];
+			std::snprintf(buffer, sizeof(buffer), "%.6g", j.get<double>());
+			j = std::strtod(buffer, nullptr);
+		} else if (j.is_structured()) {
+			for (json& child : j) { RoundFloats(child); }
+		}
+	}
+
+	void SceneSerializer::LoadComponents(Entity& entity, const ordered_json& components, const std::vector<std::string>& skip) {
+		if (!components.is_object()) { return; }
+		for (const auto& [typeName, ordered] : components.items()) {
+			if (std::find(skip.begin(), skip.end(), typeName) != skip.end()) { continue; }
+			// 部品の中身は普通の json で渡す（部品の中のキーの並びは意味を持たない）
+			const json data = json::parse(ordered.dump());
+			const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
+			if (!info) {
+				// 中身はそのまま持っておき、保存で書き戻す
+				ReportProblem("[ECS] unknown component: " + typeName + " (entity " + entity.GetName() + ")\n");
+				entity.GetUnregistered().emplace_back(typeName, data);
+				continue;
 			}
+			std::unique_ptr<IComponent> component = info->create();
+			// 中身が {} 以外（null など）だと value() が例外を投げるので、既定値のまま作る
+			component->Load(data.is_object() ? data : json::object());
+			entity.AddRaw(info->id, std::move(component));
 		}
 	}
 
@@ -72,24 +92,22 @@ namespace EwanEngine {
 		const ordered_json entities = root.value("entities", ordered_json::array());
 		for (const ordered_json& e : entities) {
 			if (!e.is_object()) { continue; }
-			Entity& entity = world.Create(e.value("name", std::string("Entity")));
-			const ordered_json components = e.value("components", ordered_json::object());
-			if (!components.is_object()) { continue; }
-			for (const auto& [typeName, ordered] : components.items()) {
-				// 部品の中身は普通の json で渡す（部品の中のキーの並びは意味を持たない）
-				const json data = json::parse(ordered.dump());
-				const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
-				if (!info) {
-					// 中身はそのまま持っておき、保存で書き戻す
-					ReportProblem("[ECS] unknown component: " + typeName + " (entity " + entity.GetName() + ")\n");
-					entity.GetUnregistered().emplace_back(typeName, data);
-					continue;
+			const std::string name = e.value("name", std::string("Entity"));
+			if (e.contains("prefab") && e["prefab"].is_string()) {
+				// プレハブを出してから、ここに書いた「違う所」を重ねる
+				Prefab::SpawnOptions options;
+				options.rootName = name;
+				options.overrides = &e;
+				if (!Prefab::Instantiate(world, e["prefab"].get<std::string>(), options)) {
+					// プレハブが無い: 書いてある違う所だけで作っておく（ファイルが戻れば次に読んだときつながる）
+					Entity& entity = world.Create(name);
+					entity.SetPrefabLink({ e["prefab"].get<std::string>(), name, entity.GetId() });
+					LoadComponents(entity, e.value("components", ordered_json::object()));
 				}
-				std::unique_ptr<IComponent> component = info->create();
-				// 中身が {} 以外（null など）だと value() が例外を投げるので、既定値のまま作る
-				component->Load(data.is_object() ? data : json::object());
-				entity.AddRaw(info->id, std::move(component));
+				continue;
 			}
+			Entity& entity = world.Create(name);
+			LoadComponents(entity, e.value("components", ordered_json::object()));
 		}
 	}
 
@@ -111,6 +129,12 @@ namespace EwanEngine {
 		root["systems"] = scene.systemNames;
 		root["entities"] = ordered_json::array();
 		for (const auto& entity : world.GetEntities()) {
+			// プレハブから出たものは、親に「違う所だけ」を書く。子は親から作り直すので書かない
+			if (entity->IsPrefabChild()) { continue; }
+			if (entity->IsPrefabRoot()) {
+				root["entities"].push_back(Prefab::SaveInstance(world, *entity));
+				continue;
+			}
 			ordered_json e;
 			e["name"] = entity->GetName();
 			ordered_json components = ordered_json::object();

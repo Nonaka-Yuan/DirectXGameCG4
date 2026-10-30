@@ -13,6 +13,10 @@
       "type": "button",
       "bindings": [ "Key.Space", "Pad.A" ],
       "doubleTap": 12
+    },
+    "Fire": {
+      "type": "button",
+      "bindings": [ "Key.J", "Pad.X" ]
     }
   }
 }

@@ -2,6 +2,7 @@
 // 命令はフレームの頭で実行されるので、部品の付け外しやエンティティの作成をその場でしてよい（消すのは予約）
 #include "EcsScene.h"
 #include "Components.h"
+#include "Prefab.h"
 #include "Registry.h"
 #include "Systems.h"
 #include "Debug/RemoteConsole.h"
@@ -17,7 +18,7 @@ namespace EwanEngine {
 		constexpr const char* kCommandNames[] = {
 			"scene.get", "scene.save", "scene.reload",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
-			"input.press", "render.stats", "collision.hits", "debug.colliders",
+			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -44,7 +45,11 @@ namespace EwanEngine {
 				}
 			}
 			for (const auto& [name, data] : entity.GetUnregistered()) { components[name] = data; }
-			return { { "id", entity.GetId() }, { "name", entity.GetName() }, { "components", components } };
+			json result = { { "id", entity.GetId() }, { "name", entity.GetName() }, { "components", components } };
+			if (const Entity::PrefabLink& link = entity.GetPrefabLink(); !link.prefab.empty()) {
+				result["prefab"] = { { "name", link.prefab }, { "local", link.localName }, { "root", link.root } };
+			}
+			return result;
 		}
 
 		/// <summary>書いたキーだけ変える（今の値に重ねてから読ませる）</summary>
@@ -121,10 +126,38 @@ namespace EwanEngine {
 				}
 				return EntityToJson(entity);
 			});
-		RemoteConsole::Register("entity.destroy", "destroy an entity (at the end of this update). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
-			world_.Destroy(FindEntity(world_, args).GetId());
-			return json{ { "destroyed", true } };
+		RemoteConsole::Register("entity.destroy",
+			"destroy an entity with its children and prefab parts (at the end of this update). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Prefab::DestroyTree(world_, FindEntity(world_, args).GetId());
+				return json{ { "destroyed", true } };
+			});
+
+		RemoteConsole::Register("prefab.list", "prefab names in resources/prefabs/", [](const json&, uint64_t) -> Result {
+			return Prefab::List();
 		});
+		RemoteConsole::Register("prefab.spawn",
+			"spawn a prefab now. args: {prefab, name?, position?: [x,y,z], rotation?: [deg x,y,z]} -> the root entity",
+			[this](const json& args, uint64_t) -> Result {
+				Prefab::SpawnOptions options;
+				options.rootName = args.value("name", std::string());
+				MyMath::Vector3 position{};
+				MyMath::Quaternion rotation{};
+				if (args.contains("position")) {
+					const json& p = args["position"];
+					position = { p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>() };
+					options.position = &position;
+				}
+				if (args.contains("rotation")) {
+					const json& r = args["rotation"];
+					constexpr float kDegToRad = 3.14159265f / 180.0f;
+					rotation = MyMath::MakeQuaternionFromEuler({ r.at(0).get<float>() * kDegToRad, r.at(1).get<float>() * kDegToRad, r.at(2).get<float>() * kDegToRad });
+					options.rotation = &rotation;
+				}
+				Entity* root = Prefab::Instantiate(world_, args.at("prefab").get<std::string>(), options);
+				if (!root) { throw std::runtime_error("cannot spawn prefab (see problems)"); }
+				return EntityToJson(*root);
+			});
 
 		RemoteConsole::Register("input.press",
 			"press an input action for N frames without touching the OS keyboard. "

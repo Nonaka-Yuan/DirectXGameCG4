@@ -21,6 +21,8 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<nint, ulong, byte*, byte*, int> SetComponentJson;
     public delegate* unmanaged<byte*, void> ReportProblem;
     public delegate* unmanaged<nint, ulong, HitData*, int, int> GetHits;
+    public delegate* unmanaged<nint, byte*, TransformData*, ulong> Instantiate;
+    public delegate* unmanaged<nint, ulong, int> Destroy;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

@@ -1,0 +1,41 @@
+{
+  "entities": [
+    {
+      "name": "Shot",
+      "components": {
+        "Transform": {
+          "scale": [ 0.25, 0.25, 0.25 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 1.0, 0.95, 0.6, 1.0 ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 0.6,
+          "layer": "Shot",
+          "hits": [ "Coin", "Wall", "Crate" ],
+          "sweep": true
+        },
+        "Shot": {
+          "speed": 0.6,
+          "lifeFrames": 90
+        }
+      }
+    },
+    {
+      "name": "Glow",
+      "components": {
+        "Transform": {
+          "parent": "Shot",
+          "scale": [ 2.0, 2.0, 2.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 1.0, 0.7, 0.2, 0.5 ],
+          "blend": "add"
+        }
+      }
+    }
+  ]
+}

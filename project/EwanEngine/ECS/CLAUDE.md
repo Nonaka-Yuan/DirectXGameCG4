@@ -29,6 +29,11 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予フレームは `resources/input/*.json`。
 窓口の `input.press` も入力元の1つ（`source` に重ねるだけ）なので、同じ判定を通る。
 
+## プレハブ（`Prefab.h`）
+- `resources/prefabs/<名前>.json`（シーンの "entities" と同じ形。最初の1つが親）。出すのはすぐ・消すのは予約で、消すときは子とプレハブの部品もまとめて（`Prefab::DestroyTree`）。
+- 出すたびに名前を付け直す（`Shot#2`）。親は名前で指すので、同じ名前が2つあると子が違う親に付くため。
+- シーンに置いたものは `"prefab"` と違う所だけを保存する。**プレハブの子はシーンに書かない**（`IsPrefabChild`）。部品の `Save()` の形を変えると、違いの取り方（`Prefab::SaveInstance`）にも効く。詳しくは `docs/design/prefab.md`。
+
 ## 当たり判定（`Collision/`）
 - `Collider` 部品と `Collision` システム。**`"systems"` では Transform の後・Camera の前**（ワールドの位置で判定し、押し離したら行列を作り直す）。
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。

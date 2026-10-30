@@ -69,6 +69,7 @@
           "solid": true
         },
         "TouchTint": {},
+        "Shooter": {},
         "Transform": {
           "position": [ 5.14318, 0.5, 0.444623 ],
           "rotation": [ 0.0, 0.0, 0.0 ],
@@ -136,22 +137,24 @@
     },
     {
       "name": "Coin",
+      "prefab": "Coin",
       "components": {
-        "MeshRenderer": {
-          "color": [ 1.0, 0.85, 0.2, 1.0 ],
-          "model": "engine:cube"
-        },
-        "Collider": {
-          "shape": "sphere",
-          "radius": 0.9,
-          "layer": "Coin",
-          "hits": []
-        },
-        "Transform": {
-          "position": [ 0.0, 0.6, 3.0 ],
-          "rotation": [ 45.0, 45.0, 0.0 ],
-          "scale": [ 0.4, 0.4, 0.4 ]
-        }
+        "Transform": { "position": [ 0.0, 0.6, 3.0 ] }
+      }
+    },
+    {
+      "name": "Coin2",
+      "prefab": "Coin",
+      "components": {
+        "Transform": { "position": [ -1.5, 0.6, 5.0 ] }
+      }
+    },
+    {
+      "name": "BigCoin",
+      "prefab": "Coin",
+      "components": {
+        "Transform": { "position": [ 1.5, 0.9, 5.0 ], "scale": [ 0.7, 0.7, 0.7 ] },
+        "Collectible": { "points": 5 }
       }
     },
     {

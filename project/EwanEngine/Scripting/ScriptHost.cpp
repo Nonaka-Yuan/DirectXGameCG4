@@ -6,6 +6,7 @@
 #include "ECS/Components.h"
 #include "ECS/ISystem.h"
 #include "ECS/JsonInspector.h"
+#include "ECS/Prefab.h"
 #include "ECS/Input/InputComponents.h"
 #include "ECS/Registry.h"
 #include "ECS/World.h"
@@ -142,6 +143,25 @@ namespace EwanEngine {
 						h.normal.x, h.normal.y, h.normal.z, h.point.x, h.point.y, h.point.z, h.depth };
 				}
 				return count;
+			},
+			.Instantiate = [](void* world, const char* prefab, const TransformData* at) -> uint64_t {
+				if (!world || !prefab) { return 0; }
+				Prefab::SpawnOptions options;
+				MyMath::Vector3 position{};
+				MyMath::Quaternion rotation{};
+				if (at) {
+					position = { at->px, at->py, at->pz };
+					rotation = { at->qx, at->qy, at->qz, at->qw };
+					options.position = &position;
+					options.rotation = &rotation;
+				}
+				Entity* root = Prefab::Instantiate(*static_cast<World*>(world), prefab, options);
+				return root ? root->GetId() : 0;
+			},
+			.Destroy = [](void* world, uint64_t id) -> int32_t {
+				if (!FindEntity(world, id)) { return 0; }
+				Prefab::DestroyTree(*static_cast<World*>(world), id);
+				return 1;
 			},
 		};
 

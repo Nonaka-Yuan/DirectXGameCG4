@@ -40,5 +40,14 @@ namespace EwanEngine {
 		static nlohmann::ordered_json ToJson(const World& world, const Scene& scene);
 		/// <summary>World と Scene を空にしてから JSON の中身で作り直します</summary>
 		static void FromJson(const nlohmann::ordered_json& root, World& world, Scene& scene);
+
+		/// <summary>
+		/// `{ "Transform": {...}, ... }` の部品を書いた順に付けます（プレハブも同じ道を通る）。
+		/// `skip` に入っている名前は付けない（プレハブの "removed"）。
+		/// </summary>
+		static void LoadComponents(Entity& entity, const nlohmann::ordered_json& components, const std::vector<std::string>& skip = {});
+
+		/// <summary>小数を有効数字6桁に丸める（保存の形をそろえる。プレハブとの差を比べるときも同じ丸めを通す）</summary>
+		static void RoundFloats(nlohmann::json& j);
 	};
 }

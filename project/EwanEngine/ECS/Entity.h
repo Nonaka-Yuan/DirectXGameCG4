@@ -76,11 +76,30 @@ namespace EwanEngine {
 		std::vector<std::pair<std::string, nlohmann::json>>& GetUnregistered() { return unregistered_; }
 		const std::vector<std::pair<std::string, nlohmann::json>>& GetUnregistered() const { return unregistered_; }
 
+		/// <summary>
+		/// プレハブから作られたものの印（Prefab.h）。`prefab` が空なら、プレハブとは関係ない。
+		/// </summary>
+		/// <remarks>
+		/// 親（プレハブの最初の1つ）は `root` が自分。子は `root` が親の番号で、**シーンの保存では書かない**
+		/// （親の "prefab" から毎回作り直す。子で変えた値は親の "children" に違う所だけ書く）。
+		/// </remarks>
+		struct PrefabLink {
+			std::string prefab;
+			/// <summary>プレハブのファイルの中での名前（出すたびに名前は付け直すので、元の名前で引けるように）</summary>
+			std::string localName;
+			EntityId root = 0;
+		};
+		const PrefabLink& GetPrefabLink() const { return prefabLink_; }
+		void SetPrefabLink(PrefabLink link) { prefabLink_ = std::move(link); }
+		bool IsPrefabRoot() const { return !prefabLink_.prefab.empty() && prefabLink_.root == id_; }
+		bool IsPrefabChild() const { return !prefabLink_.prefab.empty() && prefabLink_.root != id_; }
+
 	private:
 		EntityId id_;
 		std::string name_;
 		std::unordered_map<ComponentTypeId, std::unique_ptr<IComponent>> components_;
 		std::vector<ComponentTypeId> order_;
 		std::vector<std::pair<std::string, nlohmann::json>> unregistered_;
+		PrefabLink prefabLink_;
 	};
 }

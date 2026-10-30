@@ -1,4 +1,5 @@
 #include "SceneEditor.h"
+#include "Prefab.h"
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
 
@@ -84,8 +85,16 @@ namespace EwanEngine {
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("Delete")) {
+			// 子・孫とプレハブの部品もまとめて
 			const EntityId id = entity->GetId();
-			pending_.push_back([id](World& w) { w.Destroy(id); });
+			pending_.push_back([id](World& w) { Prefab::DestroyTree(w, id); });
+		}
+		if (const Entity::PrefabLink& link = entity->GetPrefabLink(); !link.prefab.empty()) {
+			if (entity->IsPrefabRoot()) {
+				ImGui::TextDisabled("prefab: %s (saved as differences from the prefab)", link.prefab.c_str());
+			} else {
+				ImGui::TextDisabled("part of prefab %s as \"%s\" (saved in the root's \"children\")", link.prefab.c_str(), link.localName.c_str());
+			}
 		}
 
 		// 並びをコピーして回す（Remove の予約はここでは配列を変えないが、念のため）

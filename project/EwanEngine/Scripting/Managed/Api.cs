@@ -54,6 +54,40 @@ public readonly struct World
 
     public unsafe Entity this[int index] => new(this, Host.Api->EntityAt(Ptr, index));
 
+    /// <summary>
+    /// プレハブ（resources/prefabs/名前.json）を出して、親のエンティティを返します。プレハブが無ければ null。
+    /// </summary>
+    /// <remarks>
+    /// すぐに作られます。出したフレームから Transform・Collision・Render が扱い、Behaviour は次の更新から動きます。
+    /// 名前は重ならないよう付け直されます（Shot、Shot#2 …）。
+    /// </remarks>
+    public unsafe Entity? Instantiate(string prefab)
+    {
+        fixed (byte* p = Utf8.Z(prefab))
+        {
+            ulong id = Host.Api->Instantiate(Ptr, p, null);
+            return id == 0 ? null : new Entity(this, id);
+        }
+    }
+
+    /// <summary>位置と回転を決めて出します</summary>
+    public unsafe Entity? Instantiate(string prefab, Vector3 position, Quaternion rotation)
+    {
+        var at = new TransformData
+        {
+            PX = position.X, PY = position.Y, PZ = position.Z,
+            QX = rotation.X, QY = rotation.Y, QZ = rotation.Z, QW = rotation.W,
+            SX = 1, SY = 1, SZ = 1,
+        };
+        fixed (byte* p = Utf8.Z(prefab))
+        {
+            ulong id = Host.Api->Instantiate(Ptr, p, &at);
+            return id == 0 ? null : new Entity(this, id);
+        }
+    }
+
+    public Entity? Instantiate(string prefab, Vector3 position) => Instantiate(prefab, position, Quaternion.Identity);
+
     /// <summary>指定したコンポーネントを全部持つエンティティ（C++ の World::ForEach と同じ）</summary>
     public IEnumerable<Entity> Query(params string[] components)
     {
@@ -94,6 +128,21 @@ public readonly unsafe struct Entity
     }
 
     public bool Has(string component) => Has(Utf8.Z(component));
+
+    /// <summary>まだ World にいるか（消したものは、その更新の終わりまでは true のまま）</summary>
+    public bool IsAlive
+    {
+        get
+        {
+            Span<byte> buffer = stackalloc byte[1];
+            fixed (byte* p = buffer) { return Host.Api->GetName(World.Ptr, Id, p, 0) >= 0; }
+        }
+    }
+
+    /// <summary>
+    /// 消します（予約。実際に消えるのはこの更新の終わり）。子・孫と、同じプレハブから出た部品もまとめて消えます。
+    /// </summary>
+    public void Destroy() => Host.Api->Destroy(World.Ptr, Id);
 
     internal bool Has(byte[] nameZ)
     {
