@@ -25,6 +25,8 @@ namespace EwanEngine::EngineCommands {
 		bool g_quit = false;
 		std::vector<FrameWait> g_waits;
 		std::vector<Capture> g_captures;
+		/// <summary>エディタ込み（画面に出す絵そのもの）の取り込み</summary>
+		std::vector<Capture> g_screenCaptures;
 
 		const char* kNames[] = { "ping", "stats", "log.tail", "problems", "screenshot", "frame.wait", "quit" };
 	}
@@ -59,10 +61,12 @@ namespace EwanEngine::EngineCommands {
 		});
 
 		RemoteConsole::Register("screenshot",
-			"write the final game image (after post effects, without ImGui) to a PNG. args: {path: \"logs/remote.png\"}. returns the absolute path",
+			"write the final game image (after post effects, without ImGui) to a PNG. args: {path: \"logs/remote.png\", editor?: true}. "
+			"editor: the whole window with the ImGui panels instead. returns the absolute path",
 			[](const json& args, uint64_t request) -> Result {
-				// 取り込めるのはポストエフェクトを描いた後。このフレームの描画で取り込んで、そこで答える
-				g_captures.push_back({ request, ConvertString(args.value("path", std::string("logs/remote.png"))) });
+				// 取り込めるのはポストエフェクトを描いた後（エディタ込みなら ImGui を描いた後）。このフレームの描画で取り込んで、そこで答える
+				Capture capture{ request, ConvertString(args.value("path", std::string("logs/remote.png"))) };
+				(args.value("editor", false) ? g_screenCaptures : g_captures).push_back(capture);
 				return std::nullopt;
 			});
 
@@ -81,8 +85,10 @@ namespace EwanEngine::EngineCommands {
 		for (const char* name : kNames) { RemoteConsole::Unregister(name); }
 		for (const FrameWait& w : g_waits) { RemoteConsole::Fail(w.request, "engine is shutting down"); }
 		for (const Capture& c : g_captures) { RemoteConsole::Fail(c.request, "engine is shutting down"); }
+		for (const Capture& c : g_screenCaptures) { RemoteConsole::Fail(c.request, "engine is shutting down"); }
 		g_waits.clear();
 		g_captures.clear();
+		g_screenCaptures.clear();
 	}
 
 	void BeginFrame() {
@@ -94,19 +100,30 @@ namespace EwanEngine::EngineCommands {
 		}
 	}
 
-	void AfterFinalImage() {
-		if (g_captures.empty()) { return; }
-		std::vector<Capture> captures;
-		captures.swap(g_captures);
-		for (const Capture& capture : captures) {
-			std::string error;
-			if (DirectXCommon::GetInstance()->CaptureFinalImage(capture.path, error)) {
-				const std::wstring absolute = std::filesystem::absolute(capture.path).wstring();
-				RemoteConsole::Complete(capture.request, json{ { "path", ConvertString(absolute) }, { "frame", g_frames } });
-			} else {
-				RemoteConsole::Fail(capture.request, error);
+	namespace {
+		template <class CaptureFn>
+		void RunCaptures(std::vector<Capture>& pending, CaptureFn capture) {
+			if (pending.empty()) { return; }
+			std::vector<Capture> captures;
+			captures.swap(pending);
+			for (const Capture& c : captures) {
+				std::string error;
+				if (capture(c.path, error)) {
+					const std::wstring absolute = std::filesystem::absolute(c.path).wstring();
+					RemoteConsole::Complete(c.request, json{ { "path", ConvertString(absolute) }, { "frame", g_frames } });
+				} else {
+					RemoteConsole::Fail(c.request, error);
+				}
 			}
 		}
+	}
+
+	void AfterFinalImage() {
+		RunCaptures(g_captures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureFinalImage(path, error); });
+	}
+
+	void BeforePresent() {
+		RunCaptures(g_screenCaptures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureScreen(path, error); });
 	}
 
 	bool QuitRequested() { return g_quit; }

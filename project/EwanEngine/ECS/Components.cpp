@@ -1,4 +1,5 @@
 #include "Components.h"
+#include "EditorDragDrop.h"
 #include "Math/JsonConverter.h"
 #include <cmath>
 #include <numbers>
@@ -101,7 +102,8 @@ namespace EwanEngine {
 		if (ImGui::InputText("Model", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
 			model = buffer;
 		}
-		ImGui::SetItemTooltip("engine:cube = engine asset\nName = resources/Name/Name.(glb|obj)\nPress Enter to reload");
+		ImGui::SetItemTooltip("engine:cube = engine asset\nName = resources/Name/Name.(glb|obj)\nPress Enter to reload, or drop a model from Assets");
+		EditorDragDrop::AcceptAssetInto(model);
 		ImGui::ColorEdit4("Color", &color.x);
 		static const char* kBlends[] = { "none", "normal", "add", "subtract", "multiply", "screen" };
 		if (ImGui::BeginCombo("Blend", blend.c_str())) {

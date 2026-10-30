@@ -29,6 +29,12 @@ namespace EwanEngine {
 		SceneSerializer::Load(scenePath_, world_, scene_);
 	}
 
+	void EcsScene::OpenScene(const std::string& scenePath) {
+		// 読み直しと同じく GPU の物を捨てるので、更新の頭まで待つ
+		scenePath_ = scenePath;
+		reloadRequested_ = true;
+	}
+
 	void EcsScene::OnBeforeScriptReload() {
 		// C# の部品とシステムを全部手放す（古いコードを捨てる前に）。状態は JSON に写しておく
 		reloadSnapshot_ = SceneSerializer::ToJson(world_, scene_);
@@ -65,6 +71,7 @@ namespace EwanEngine {
 		editor_.DrawImGui(world_, scenePath_.c_str(), scene_.systemNames, {
 			.save = [this] { SceneSerializer::Save(scenePath_, world_, scene_); },
 			.reload = [this] { reloadRequested_ = true; },
+			.open = [this](const std::string& path) { OpenScene(path); },
 		});
 	}
 }

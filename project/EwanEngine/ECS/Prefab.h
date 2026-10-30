@@ -57,6 +57,15 @@ namespace EwanEngine::Prefab {
 	/// <summary>シーンに書く形: `name` と `prefab` と、プレハブと違う所だけ（"components" / "removed" / "children"）</summary>
 	nlohmann::ordered_json SaveInstance(const World& world, const Entity& root);
 
+	/// <summary>
+	/// `root` と子・孫を `resources/prefabs/<名前>.json` に書き出し、置いてあったものをそのプレハブにつなぎます。書いた名前を返す（失敗は空）。
+	/// </summary>
+	/// <remarks>
+	/// 名前は `root` の名前から `#2` などを取ったもの。同じ名前のファイルがあれば `名前_2` …（上書きしない）。
+	/// 親の外への `parent`（root の親）は書かない。中に別のプレハブから出たものがあれば、つながりを切って中身ごと書く（入れ子は無いため）。
+	/// </remarks>
+	std::string SaveAsPrefab(World& world, Entity& root);
+
 	/// <summary>`base` が空いていればそのまま、使われていれば `base#2`、`base#3` …</summary>
 	std::string UniqueName(const World& world, const std::string& base);
 }

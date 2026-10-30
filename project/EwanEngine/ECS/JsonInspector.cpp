@@ -1,4 +1,5 @@
 #include "JsonInspector.h"
+#include "EditorDragDrop.h"
 #include <string>
 
 #ifdef USE_IMGUI
@@ -66,6 +67,8 @@ namespace EwanEngine {
 				char buffer[256] = {};
 				s.copy(buffer, sizeof(buffer) - 1);
 				if (ImGui::InputText(label, buffer, sizeof(buffer))) { v = std::string(buffer); return true; }
+				// Assets からモデル・絵・フォント・プレハブを落とせる（欄の名前は問わない。落とした物の参照の文字がそのまま入る）
+				if (std::string dropped = s; EditorDragDrop::AcceptAssetInto(dropped)) { v = dropped; return true; }
 			} else if (type == "vec2" || type == "vec3" || type == "vec4") {
 				return EditFloatArray(label, v, type[3] - '0', false);
 			} else if (type == "color") {

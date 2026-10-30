@@ -113,6 +113,8 @@
     <ClCompile Include="ECS\EcsScene.cpp" />
     <ClCompile Include="ECS\EcsSceneCommands.cpp" />
     <ClCompile Include="ECS\Prefab.cpp" />
+    <ClCompile Include="ECS\Hierarchy.cpp" />
+    <ClCompile Include="ECS\AssetBrowser.cpp" />
     <ClCompile Include="Framework\EngineCommands.cpp" />
     <ClCompile Include="Framework\LaunchOptions.cpp" />
     <ClCompile Include="Debug\RemoteConsole.cpp" />
@@ -222,6 +224,9 @@
     <ClInclude Include="ECS\Systems.h" />
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\Prefab.h" />
+    <ClInclude Include="ECS\Hierarchy.h" />
+    <ClInclude Include="ECS\AssetBrowser.h" />
+    <ClInclude Include="ECS\EditorDragDrop.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
     <ClInclude Include="Framework\EngineCommands.h" />

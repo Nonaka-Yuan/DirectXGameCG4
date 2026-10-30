@@ -1,0 +1,174 @@
+#include "AssetBrowser.h"
+#include "Base/AssetPath.h"
+#include <algorithm>
+#include <cstring>
+#include <filesystem>
+
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui.h"
+#include "externals/imgui/imgui_internal.h"
+#endif
+
+namespace fs = std::filesystem;
+
+namespace EwanEngine {
+
+	namespace EditorDragDrop {
+		const char* ToString(AssetKind kind) {
+			switch (kind) {
+			case AssetKind::Prefab: return "Prefab";
+			case AssetKind::Model: return "Model";
+			case AssetKind::Texture: return "Texture";
+			case AssetKind::Font: return "Font";
+			case AssetKind::Scene: return "Scene";
+			}
+			return "?";
+		}
+
+#ifdef USE_IMGUI
+		bool AcceptAssetInto(std::string& value) {
+			if (!ImGui::BeginDragDropTarget()) { return false; }
+			bool changed = false;
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kAsset)) {
+				value = static_cast<const AssetPayload*>(payload->Data)->reference;
+				changed = true;
+			}
+			ImGui::EndDragDropTarget();
+			return changed;
+		}
+#endif
+	}
+
+	namespace {
+		using Kind = EditorDragDrop::AssetKind;
+
+		/// <summary>UTF-8 の文字列 ⇔ パス（日本語のフォルダでも壊れないように char8_t を通す）</summary>
+		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+		std::string ToUtf8(const fs::path& path) {
+			const std::u8string s = path.generic_u8string();
+			return std::string(s.begin(), s.end());
+		}
+
+		std::string Lower(std::string s) {
+			std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			return s;
+		}
+
+		bool IsTexture(const std::string& ext) { return ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".dds" || ext == ".bmp" || ext == ".tga"; }
+		bool IsFont(const std::string& ext) { return ext == ".ttf" || ext == ".otf"; }
+
+		/// <summary>resources/ の中を見て足す。`prefix` は参照の頭（ゲームは "resources/"、エンジンは "engine:"）</summary>
+		void ScanRoot(const fs::path& root, bool engine, std::vector<AssetBrowser::Asset>& out) {
+			std::error_code ec;
+			if (!fs::is_directory(root, ec)) { return; }
+			auto reference = [&](const fs::path& file) {
+				const std::string relative = ToUtf8(fs::relative(file, root, ec));
+				return engine ? "engine:" + relative : "resources/" + relative;
+			};
+
+			// モデル: resources/名前/名前.(glb|gltf|obj)
+			for (const auto& dir : fs::directory_iterator(root, ec)) {
+				if (!dir.is_directory()) { continue; }
+				const std::string name = ToUtf8(dir.path().filename());
+				for (const char* ext : { ".glb", ".gltf", ".obj" }) {
+					if (fs::exists(dir.path() / ToPath(name + ext), ec)) {
+						out.push_back({ Kind::Model, engine ? "engine:" + name : name, engine ? "engine:" + name : name });
+						break;
+					}
+				}
+			}
+			// プレハブとシーン（ゲームだけ）
+			if (!engine) {
+				for (const auto& [folder, kind] : { std::pair{ "prefabs", Kind::Prefab }, std::pair{ "scenes", Kind::Scene } }) {
+					for (const auto& file : fs::directory_iterator(root / folder, ec)) {
+						if (Lower(file.path().extension().string()) != ".json") { continue; }
+						const std::string stem = ToUtf8(file.path().stem());
+						out.push_back({ kind, kind == Kind::Prefab ? stem : reference(file.path()), stem });
+					}
+				}
+			}
+			// 絵とフォント（中のフォルダも全部）
+			for (const auto& file : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
+				if (!file.is_regular_file()) { continue; }
+				const std::string ext = Lower(file.path().extension().string());
+				if (IsTexture(ext)) {
+					const std::string ref = reference(file.path());
+					out.push_back({ Kind::Texture, ref, ref });
+				} else if (IsFont(ext)) {
+					if (engine) {
+						// エンジンのフォントは "engine:NotoSansJP"（-VF と拡張子は UISystem が探す）
+						std::string stem = ToUtf8(file.path().stem());
+						if (stem.ends_with("-VF")) { stem.resize(stem.size() - 3); }
+						out.push_back({ Kind::Font, "engine:" + stem, "engine:" + stem });
+					} else {
+						const std::string ref = reference(file.path());
+						out.push_back({ Kind::Font, ref, ref });
+					}
+				}
+			}
+		}
+	}
+
+	void AssetBrowser::Scan() {
+		assets_.clear();
+		ScanRoot(ToPath("resources"), false, assets_);
+		ScanRoot(ToPath(EngineAsset("resources")), true, assets_);
+		std::stable_sort(assets_.begin(), assets_.end(), [](const Asset& a, const Asset& b) {
+			return a.kind != b.kind ? a.kind < b.kind : a.label < b.label;
+		});
+		scanned_ = true;
+	}
+
+	void AssetBrowser::Draw(const Actions& actions) {
+#ifdef USE_IMGUI
+		if (!scanned_) { Scan(); }
+		if (ImGui::Button("Refresh")) { Scan(); }
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(-1.0f);
+		ImGui::InputTextWithHint("##filter", "filter", filter_, sizeof(filter_));
+		ImGui::TextDisabled("Double-click: place / open.  Drag: into Hierarchy or an Inspector field.");
+		ImGui::TextDisabled("Drop an entity from Hierarchy here to save it as a prefab.");
+
+		const std::string filter = Lower(filter_);
+		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Texture, Kind::Font, Kind::Scene }) {
+			const bool open = ImGui::CollapsingHeader(EditorDragDrop::ToString(kind),
+				kind == Kind::Prefab || kind == Kind::Model ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+			if (!open) { continue; }
+			ImGui::PushID(static_cast<int>(kind));
+			for (const Asset& asset : assets_) {
+				if (asset.kind != kind) { continue; }
+				if (!filter.empty() && Lower(asset.label).find(filter) == std::string::npos) { continue; }
+				ImGui::PushID(asset.reference.c_str());
+				ImGui::Selectable(asset.label.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
+				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+					if ((kind == Kind::Prefab || kind == Kind::Model) && actions.place) { actions.place(asset); }
+					if (kind == Kind::Scene && actions.openScene) { actions.openScene(asset.reference); }
+				}
+				ImGui::SetItemTooltip("%s", asset.reference.c_str());
+				if (ImGui::BeginDragDropSource()) {
+					EditorDragDrop::AssetPayload payload;
+					payload.kind = kind;
+					strncpy_s(payload.reference, asset.reference.c_str(), _TRUNCATE);
+					ImGui::SetDragDropPayload(EditorDragDrop::kAsset, &payload, sizeof(payload));
+					ImGui::Text("%s: %s", EditorDragDrop::ToString(kind), asset.label.c_str());
+					ImGui::EndDragDropSource();
+				}
+				ImGui::PopID();
+			}
+			ImGui::PopID();
+		}
+
+		// パネルのどこにエンティティを落としても、プレハブとして書き出す
+		ImGuiWindow* window = ImGui::GetCurrentWindow();
+		if (ImGui::BeginDragDropTargetCustom(window->InnerRect, window->ID)) {
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kEntity)) {
+				if (actions.saveAsPrefab) { actions.saveAsPrefab(*static_cast<const EntityId*>(payload->Data)); }
+				Scan();
+			}
+			ImGui::EndDragDropTarget();
+		}
+#else
+		(void)actions;
+#endif
+	}
+}

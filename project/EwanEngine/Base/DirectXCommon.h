@@ -127,6 +127,12 @@ namespace EwanEngine {
 		bool CaptureFinalImage(const std::wstring& path, std::string& error);
 
 		/// <summary>
+		/// 画面に出す絵（ImGui のパネルも入った、ウィンドウの中身そのもの）を PNG に書きます。エディタの見た目を確かめる用。
+		/// **ImGui を描いた後、PostDraw の前に呼ぶこと**（このとき画面の絵は描き込み中の状態）。
+		/// </summary>
+		bool CaptureScreen(const std::wstring& path, std::string& error);
+
+		/// <summary>
 		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
 		/// スワップチェーンの再アロケーション、深度・オフスクリーン用テクスチャの再生成を安全に行います。
 		/// </summary>
@@ -313,6 +319,9 @@ namespace EwanEngine {
 		bool IsTearingSupported() const { return tearingSupported_; }
 
 	private:
+		/// <summary>描き終えたテクスチャを PNG に書く。写したあと `restore` の状態に戻す</summary>
+		bool CaptureResource(GpuResource& resource, D3D12_RESOURCE_STATES restore, const std::wstring& path, std::string& error);
+
 		void InitializeDXGIDevice();
 		void InitializeCommand();
 		void InitializeSwapChain();

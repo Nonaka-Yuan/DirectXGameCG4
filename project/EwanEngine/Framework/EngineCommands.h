@@ -16,6 +16,9 @@ namespace EwanEngine::EngineCommands {
 	/// <summary>ポストエフェクトの描画の後、画面へ写す前に呼ぶ（screenshot の取り込み）</summary>
 	void AfterFinalImage();
 
+	/// <summary>ImGui を描いた後、PostDraw の前に呼ぶ（screenshot {editor: true} の取り込み）</summary>
+	void BeforePresent();
+
 	/// <summary>quit を受けたか（メインループを抜ける）</summary>
 	bool QuitRequested();
 

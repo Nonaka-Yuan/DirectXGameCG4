@@ -1,13 +1,52 @@
 #include "SceneEditor.h"
+#include "Components.h"
+#include "Hierarchy.h"
 #include "Prefab.h"
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
+#include <algorithm>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
+#include "externals/imgui/imgui_internal.h"
 #endif
 
+using MyMath::Vector3;
+
 namespace EwanEngine {
+
+	namespace {
+#ifdef USE_IMGUI
+		/// <summary>
+		/// 初めて出すパネル（imgui.ini に配置が無い）を、"Engine" パネルと同じ場所にタブで重ねる。
+		/// 保存された配置があれば何もしない（ユーザーが並べた配置を崩さない）
+		/// </summary>
+		void DockWithEngineOnFirstUse(const char* name) {
+			if (ImGui::FindWindowByName(name) || ImGui::FindWindowSettingsByID(ImHashStr(name))) { return; }
+			ImGuiWindow* engine = ImGui::FindWindowByName("Engine");
+			if (engine && engine->DockId != 0) { ImGui::SetNextWindowDockID(engine->DockId, ImGuiCond_Always); }
+		}
+
+		const ImVec4 kPrefabColor = { 0.55f, 0.8f, 1.0f, 1.0f };
+#endif
+
+		/// <summary>active なカメラが見ている地面（y = 0）の点。地面を見ていなければ 10 先の真下。カメラが無ければ原点</summary>
+		Vector3 LookPoint(World& world) {
+			Vector3 point = { 0.0f, 0.0f, 0.0f };
+			bool found = false;
+			world.ForEach<CameraComponent, TransformComponent>([&](Entity&, CameraComponent& camera, TransformComponent& transform) {
+				if (found || !camera.active || !camera.runtime.valid) { return; }
+				found = true;
+				const auto& m = transform.runtime.world.m;
+				const Vector3 forward = MyMath::Normalize(Vector3{ m[2][0], m[2][1], m[2][2] }); // ローカルの +Z（行ベクトルの流儀で3行目）
+				const Vector3 eye = camera.runtime.position;
+				const float distance = forward.y < -0.05f ? (std::min)(-eye.y / forward.y, 50.0f) : 10.0f;
+				point = eye + forward * distance;
+				point.y = 0.0f;
+			});
+			return point;
+		}
+	}
 
 	void SceneEditor::ApplyPending(World& world) {
 		for (auto& action : pending_) {
@@ -16,17 +55,76 @@ namespace EwanEngine {
 		pending_.clear();
 	}
 
+	Entity* SceneEditor::Place(World& world, const AssetBrowser::Asset& asset) {
+		const Vector3 point = LookPoint(world);
+		Entity* placed = nullptr;
+		if (asset.kind == EditorDragDrop::AssetKind::Prefab) {
+			placed = Prefab::Instantiate(world, asset.reference);
+			// 高さはプレハブのまま（地面からの浮かせ方はプレハブが決めている）。横だけカメラが見ている所へ
+			if (TransformComponent* t = placed ? placed->Get<TransformComponent>() : nullptr) {
+				t->position.x = point.x;
+				t->position.z = point.z;
+			}
+		} else if (asset.kind == EditorDragDrop::AssetKind::Model) {
+			std::string name = asset.reference;
+			if (name.starts_with("engine:")) { name = name.substr(7); }
+			placed = &world.Create(Prefab::UniqueName(world, name));
+			placed->Add<TransformComponent>().position = point;
+			placed->Add<MeshRendererComponent>().model = asset.reference;
+		}
+		if (placed) { selected_ = placed->GetId(); }
+		return placed;
+	}
+
 	void SceneEditor::DrawImGui(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
 		// ImGui のフォントは日本語を持っていないので、表示は ASCII で
-		ImGui::Begin("ECS");
+		DockWithEngineOnFirstUse("Hierarchy");
+		ImGui::Begin("Hierarchy");
+		DrawHierarchy(world, scenePath, systemNames, callbacks);
+		ImGui::End();
+
+		DockWithEngineOnFirstUse("Inspector");
+		ImGui::Begin("Inspector");
+		DrawInspector(world);
+		ImGui::End();
+
+		DockWithEngineOnFirstUse("Assets");
+		ImGui::Begin("Assets");
+		assets_.Draw({
+			.place = [this, &world](const AssetBrowser::Asset& asset) { Place(world, asset); },
+			.openScene = [&callbacks](const std::string& path) { if (callbacks.open) { callbacks.open(path); } },
+			.saveAsPrefab = [&world](EntityId id) {
+				if (Entity* entity = world.Find(id)) { Prefab::SaveAsPrefab(world, *entity); }
+			},
+		});
+		ImGui::End();
+
+		if (!focusRequest_.empty()) {
+			ImGui::SetWindowFocus(focusRequest_.c_str());
+			focusRequest_.clear();
+		}
+#else
+		(void)world; (void)scenePath; (void)systemNames; (void)callbacks;
+#endif
+	}
+
+	void SceneEditor::DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
+#ifdef USE_IMGUI
 		ImGui::TextDisabled("%s", scenePath);
 		if (ImGui::Button("Save") && callbacks.save) { callbacks.save(); }
 		ImGui::SameLine();
 		if (ImGui::Button("Reload") && callbacks.reload) { callbacks.reload(); }
 		ImGui::SetItemTooltip("Discard unsaved changes and read the file again");
 		ImGui::SameLine();
-		ImGui::Checkbox("Show colliders", &ColliderGizmoSystem::visible);
+		if (ImGui::Button("+ Entity")) {
+			// 作るのはすぐでよい（GPU の物はまだ何も持っていない）
+			Entity& entity = world.Create(Prefab::UniqueName(world, "Entity"));
+			entity.Add<TransformComponent>();
+			selected_ = entity.GetId();
+		}
+		ImGui::SameLine();
+		ImGui::Checkbox("Colliders", &ColliderGizmoSystem::visible);
 		ImGui::SetItemTooltip("Draw Collider shapes as lines (needs \"ColliderGizmo\" in systems)\nred = touching, green = solid, cyan = trigger");
 
 		if (ImGui::CollapsingHeader("Systems (update order)")) {
@@ -39,34 +137,95 @@ namespace EwanEngine {
 				}
 			}
 		}
+		ImGui::Separator();
 
-		ImGui::SeparatorText("Entities");
-		DrawEntityList(world);
-		ImGui::SeparatorText("Inspector");
-		DrawInspector(world);
-		ImGui::End();
+		// 根: 親が無いか、親の名前が見つからないもの。木は名前で親を辿って作る
+		std::vector<Entity*> roots;
+		for (const auto& entity : world.GetEntities()) {
+			const TransformComponent* t = entity->Get<TransformComponent>();
+			if (!t || t->parent.empty() || !world.FindByName(t->parent)) { roots.push_back(entity.get()); }
+		}
+		for (Entity* root : roots) { DrawHierarchyNode(world, *root); }
+
+		// 木の下の空いた所: エンティティを落とすと親から外す、アセットを落とすと根に置く
+		const ImVec2 rest = ImGui::GetContentRegionAvail();
+		ImGui::Dummy(ImVec2((std::max)(rest.x, 1.0f), (std::max)(rest.y, 40.0f)));
+		if (ImGui::BeginDragDropTarget()) {
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kEntity)) {
+				if (Entity* dragged = world.Find(*static_cast<const EntityId*>(payload->Data))) { Hierarchy::SetParent(world, *dragged, nullptr); }
+			}
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
+				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
+				Place(world, { asset->kind, asset->reference, asset->reference });
+			}
+			ImGui::EndDragDropTarget();
+		}
 #else
 		(void)world; (void)scenePath; (void)systemNames; (void)callbacks;
 #endif
 	}
 
-	void SceneEditor::DrawEntityList(World& world) {
+	void SceneEditor::DrawHierarchyNode(World& world, Entity& entity) {
 #ifdef USE_IMGUI
-		if (ImGui::Button("+ Entity")) {
-			// 作るのはすぐでよい（GPU の物はまだ何も持っていない）
-			selected_ = world.Create("Entity").GetId();
+		const std::vector<Entity*> children = Hierarchy::ChildrenOf(world, entity);
+		const EntityId id = entity.GetId();
+		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick
+			| ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
+		if (children.empty()) { flags |= ImGuiTreeNodeFlags_Leaf; }
+		if (selected_ == id) { flags |= ImGuiTreeNodeFlags_Selected; }
+
+		// プレハブから出たものは色を変える（Unity と同じ）
+		const bool fromPrefab = !entity.GetPrefabLink().prefab.empty();
+		if (fromPrefab) { ImGui::PushStyleColor(ImGuiCol_Text, kPrefabColor); }
+		const bool open = ImGui::TreeNodeEx(reinterpret_cast<void*>(static_cast<uintptr_t>(id)), flags, "%s", entity.GetName().c_str());
+		if (fromPrefab) { ImGui::PopStyleColor(); }
+		if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) { selected_ = id; }
+
+		if (ImGui::BeginDragDropSource()) {
+			ImGui::SetDragDropPayload(EditorDragDrop::kEntity, &id, sizeof(id));
+			ImGui::Text("%s", entity.GetName().c_str());
+			ImGui::EndDragDropSource();
 		}
-		ImGui::BeginChild("EntityList", ImVec2(0, 150), ImGuiChildFlags_Borders);
-		for (const auto& entity : world.GetEntities()) {
-			ImGui::PushID(static_cast<int>(entity->GetId()));
-			if (ImGui::Selectable(entity->GetName().c_str(), selected_ == entity->GetId())) {
-				selected_ = entity->GetId();
+		if (ImGui::BeginDragDropTarget()) {
+			// エンティティ: この子にする（自分や自分の子孫の下には入れない）
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kEntity)) {
+				Entity* dragged = world.Find(*static_cast<const EntityId*>(payload->Data));
+				if (dragged && !Hierarchy::IsSelfOrAncestor(world, *dragged, entity)) { Hierarchy::SetParent(world, *dragged, &entity); }
 			}
-			ImGui::PopID();
+			// アセット: 置いてから、この子にする
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
+				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
+				if (Entity* placed = Place(world, { asset->kind, asset->reference, asset->reference })) { Hierarchy::SetParent(world, *placed, &entity); }
+			}
+			ImGui::EndDragDropTarget();
 		}
-		ImGui::EndChild();
+
+		if (ImGui::BeginPopupContextItem()) {
+			selected_ = id;
+			if (ImGui::MenuItem("Create child")) {
+				Entity& child = world.Create(Prefab::UniqueName(world, "Entity"));
+				child.Add<TransformComponent>().parent = entity.GetName();
+				selected_ = child.GetId();
+			}
+			const TransformComponent* t = entity.Get<TransformComponent>();
+			if (ImGui::MenuItem("Unparent", nullptr, false, t && !t->parent.empty())) { Hierarchy::SetParent(world, entity, nullptr); }
+			if (ImGui::MenuItem("Save as prefab")) {
+				Prefab::SaveAsPrefab(world, entity);
+				assets_.Refresh();
+			}
+			ImGui::Separator();
+			if (ImGui::MenuItem("Delete")) {
+				pending_.push_back([id](World& w) { Prefab::DestroyTree(w, id); });
+			}
+			ImGui::EndPopup();
+		}
+
+		if (open && !children.empty()) {
+			for (Entity* child : children) { DrawHierarchyNode(world, *child); }
+		}
+		if (open) { ImGui::TreePop(); }
 #else
-		(void)world;
+		(void)world; (void)entity;
 #endif
 	}
 
@@ -74,14 +233,15 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		Entity* entity = world.Find(selected_);
 		if (!entity) {
-			ImGui::TextDisabled("(select an entity)");
+			ImGui::TextDisabled("(select an entity in Hierarchy)");
 			return;
 		}
 
 		char name[128] = {};
 		entity->GetName().copy(name, sizeof(name) - 1);
 		if (ImGui::InputText("Name", name, sizeof(name))) {
-			entity->SetName(name);
+			// 子は親を名前で指しているので、子の parent も一緒に書き換える
+			Hierarchy::Rename(world, *entity, name);
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("Delete")) {
@@ -91,9 +251,11 @@ namespace EwanEngine {
 		}
 		if (const Entity::PrefabLink& link = entity->GetPrefabLink(); !link.prefab.empty()) {
 			if (entity->IsPrefabRoot()) {
-				ImGui::TextDisabled("prefab: %s (saved as differences from the prefab)", link.prefab.c_str());
+				ImGui::TextColored(kPrefabColor, "prefab: %s", link.prefab.c_str());
+				ImGui::SetItemTooltip("Saved in the scene as differences from resources/prefabs/%s.json", link.prefab.c_str());
 			} else {
-				ImGui::TextDisabled("part of prefab %s as \"%s\" (saved in the root's \"children\")", link.prefab.c_str(), link.localName.c_str());
+				ImGui::TextColored(kPrefabColor, "part of prefab %s as \"%s\"", link.prefab.c_str(), link.localName.c_str());
+				ImGui::SetItemTooltip("Not saved by itself; its differences go into the root's \"children\"");
 			}
 		}
 

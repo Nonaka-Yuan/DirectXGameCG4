@@ -47,6 +47,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
 | `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
+| `docs/design/editor.md` | エディタ（Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・窓口からの操作） |
 
 ## ハマりどころ（どこでも）
 - Windows.h の `min` / `max` マクロ: `(std::min)(a, b)` と書く。
@@ -61,6 +62,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・Sandbox で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
 - **作業の最後の確認は起動テスト**: ゲームのフォルダで `Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。PowerShell から待つときは `Start-Process -PassThru` の `WaitForExit()`（`-Wait` は C# の入れ替えが起こした `dotnet` の常駐まで待って戻らない）。
 - **動いている最中の確認は窓口から**（`node project/tools/ewan/ewanctl.mjs <命令>`、MCP なら `ewan_call` / `ewan_screenshot`）。入力は `input.press`（OS を通さないのでユーザーの操作と混ざらない）、待つのは `frame.wait`、終わるのは `quit`。命令の一覧は `docs/design/remote_console.md`。
+- **エディタの見た目は `screenshot {"editor": true}`**（ImGui のパネルも入る）。パネルは `editor.focus`、選ぶのは `editor.select`。操作も窓口の命令で（`entity.parent` など）。ImGui はマウスで自動操作しない。
 - スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` `[Remote]` で始まる行がエンジンの報告、`[Problem]` が直してほしい物）。
 - **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いこと・窓口で動かして撮った絵までは自分で見る。手触り（操作の気持ちよさ）はユーザーに頼む。OS へのキー送信はしない（ユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
@@ -80,6 +82,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - ECS・描画・C# の設計文書（`docs/design/`）はまだ無い。今はフォルダの CLAUDE.md が約束を持っている。その仕組みを次に大きく触るときに書く。
 - 2026-10-30: プレハブと C# からの生成・削除が入った（`docs/design/prefab.md`）。
 - 2026-10-30: 画面の 2D（`UIRect`・`Image`・`Label` と `UI` システム）が入った（`docs/design/ui.md`）。エンジンの既定のフォントは Noto Sans JP（配布するときは OFL の本文を同梱する。まだ置いていない）。
-- 次の候補（ユーザーと決めた順）: エディタのヒエラルキー・アセットブラウザ → 操作の流れの自動テスト → push と CI。ThrustLimit（機体の JSON）はいったん置いておく。
+- 2026-10-30: エディタを Hierarchy・Inspector・Assets の3枚に分けた（`docs/design/editor.md`）。
+- 次の候補（ユーザーと決めた順）: 操作の流れの自動テスト → push と CI。ThrustLimit（機体の JSON）はいったん置いておく。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

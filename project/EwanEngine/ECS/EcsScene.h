@@ -36,6 +36,9 @@ namespace EwanEngine {
 
 		World& GetWorld() { return world_; }
 
+		/// <summary>別のシーンの JSON を開く（次の更新の頭で読み直す。保存していない変更は捨てる）。以後の保存先もこのファイル</summary>
+		void OpenScene(const std::string& scenePath);
+
 	private:
 		void Reload();
 

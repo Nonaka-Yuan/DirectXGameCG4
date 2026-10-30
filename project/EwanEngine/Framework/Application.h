@@ -45,8 +45,8 @@ namespace EwanEngine {
 	const GameViewRect& GetGameViewRect();
 
 	/// <summary>
-	/// ゲームの絵の上でもマウスカーソルを出したままにするか。既定は false（絵の上では消す）。
+	/// ゲームの絵の上でもマウスカーソルを出したままにするか。既定は true（出す）。
 	/// </summary>
-	/// <remarks>エディタのように、カーソルで指して操作する画面のあいだだけ true にしてください</remarks>
+	/// <remarks>カーソルを消したいゲーム（照準を自分で描く、など）は false にしてください</remarks>
 	void SetGameViewCursorVisible(bool visible);
 }

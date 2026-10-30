@@ -1,0 +1,151 @@
+#include "Hierarchy.h"
+#include "Components.h"
+#include <cmath>
+#include <unordered_set>
+
+using MyMath::Matrix4x4;
+using MyMath::Quaternion;
+using MyMath::Vector3;
+
+namespace EwanEngine::Hierarchy {
+
+	namespace {
+		const std::string& ParentName(const Entity& entity) {
+			static const std::string kNone;
+			const TransformComponent* t = entity.Get<TransformComponent>();
+			return t ? t->parent : kNone;
+		}
+
+		/// <summary>
+		/// 回転の行列 → クォータニオン。**MyMath::MakeRotateMatrix の逆**（あちらは行ベクトルの流儀なので、教科書の式の転置になっている）
+		/// </summary>
+		Quaternion FromRotationRows(const Vector3 rows[3]) {
+			const float m00 = rows[0].x, m01 = rows[0].y, m02 = rows[0].z;
+			const float m10 = rows[1].x, m11 = rows[1].y, m12 = rows[1].z;
+			const float m20 = rows[2].x, m21 = rows[2].y, m22 = rows[2].z;
+			const float trace = m00 + m11 + m22;
+			Quaternion q{};
+			// いちばん大きい成分から求める（小さい数で割って誤差が大きくならないように）
+			if (trace > 0.0f) {
+				const float s = std::sqrt(1.0f + trace) * 2.0f; // 4w
+				q.w = 0.25f * s;
+				q.x = (m12 - m21) / s;
+				q.y = (m20 - m02) / s;
+				q.z = (m01 - m10) / s;
+			} else if (m00 > m11 && m00 > m22) {
+				const float s = std::sqrt(1.0f + m00 - m11 - m22) * 2.0f; // 4x
+				q.x = 0.25f * s;
+				q.w = (m12 - m21) / s;
+				q.y = (m01 + m10) / s;
+				q.z = (m20 + m02) / s;
+			} else if (m11 > m22) {
+				const float s = std::sqrt(1.0f + m11 - m00 - m22) * 2.0f; // 4y
+				q.y = 0.25f * s;
+				q.w = (m20 - m02) / s;
+				q.x = (m01 + m10) / s;
+				q.z = (m12 + m21) / s;
+			} else {
+				const float s = std::sqrt(1.0f + m22 - m00 - m11) * 2.0f; // 4z
+				q.z = 0.25f * s;
+				q.w = (m01 - m10) / s;
+				q.x = (m20 + m02) / s;
+				q.y = (m12 + m21) / s;
+			}
+			const float length = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+			return length > 0.0f ? Quaternion{ q.x / length, q.y / length, q.z / length, q.w / length } : Quaternion{ 0.0f, 0.0f, 0.0f, 1.0f };
+		}
+
+		/// <summary>
+		/// 行列（MakeAffineMatrix = 大きさ × 回転 × 位置）を分け直す。1〜3行目が「大きさ × 回転の行」、4行目が位置
+		/// </summary>
+		void Decompose(const Matrix4x4& m, Vector3& scale, Quaternion& rotation, Vector3& position) {
+			Vector3 rows[3];
+			float* s = &scale.x;
+			for (int i = 0; i < 3; ++i) {
+				rows[i] = { m.m[i][0], m.m[i][1], m.m[i][2] };
+				s[i] = MyMath::Length(rows[i]);
+				if (s[i] > 1e-6f) { rows[i] = rows[i] / s[i]; }
+			}
+			// 左手と右手が入れ替わっている（大きさが負）なら、X の向きを裏返して回転を正しい形にする
+			if (MyMath::Dot(MyMath::Cross(rows[0], rows[1]), rows[2]) < 0.0f) {
+				scale.x = -scale.x;
+				rows[0] = -rows[0];
+			}
+			rotation = FromRotationRows(rows);
+			position = { m.m[3][0], m.m[3][1], m.m[3][2] };
+		}
+
+		/// <summary>今のワールド行列（Transform が回った後の値。親が付いていなければ自分の値から作る）</summary>
+		Matrix4x4 WorldOf(const TransformComponent& t) {
+			return t.runtime.computed ? t.runtime.world : MyMath::MakeAffineMatrix(t.scale, t.rotation, t.position);
+		}
+	}
+
+	std::vector<Entity*> ChildrenOf(const World& world, const Entity& entity) {
+		std::vector<Entity*> children;
+		for (const auto& e : world.GetEntities()) {
+			if (e.get() != &entity && ParentName(*e) == entity.GetName()) { children.push_back(e.get()); }
+		}
+		return children;
+	}
+
+	std::vector<Entity*> CollectTree(const World& world, Entity& root) {
+		std::vector<Entity*> tree = { &root };
+		std::unordered_set<std::string> names = { root.GetName() };
+		std::unordered_set<const Entity*> taken = { &root };
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (const auto& e : world.GetEntities()) {
+				if (taken.contains(e.get())) { continue; }
+				const std::string& parent = ParentName(*e);
+				if (!parent.empty() && names.contains(parent)) {
+					tree.push_back(e.get());
+					taken.insert(e.get());
+					names.insert(e->GetName());
+					grew = true;
+				}
+			}
+		}
+		return tree;
+	}
+
+	bool IsSelfOrAncestor(const World& world, const Entity& ancestor, const Entity& entity) {
+		const Entity* current = &entity;
+		// 輪になっていても止まるよう、辿る回数を数で縛る
+		for (size_t guard = 0; current && guard <= world.GetEntities().size(); ++guard) {
+			if (current == &ancestor) { return true; }
+			const std::string& parent = ParentName(*current);
+			current = parent.empty() ? nullptr : world.FindByName(parent);
+		}
+		return false;
+	}
+
+	bool SetParent(World& world, Entity& child, Entity* parent) {
+		if (parent && IsSelfOrAncestor(world, child, *parent)) { return false; }
+		TransformComponent& t = child.Has<TransformComponent>() ? *child.Get<TransformComponent>() : child.Add<TransformComponent>();
+
+		// 子のワールド = 子のローカル × 親のワールド（行ベクトルの流儀）なので、ローカル = ワールド × 親のワールドの逆
+		const Matrix4x4 childWorld = WorldOf(t);
+		Matrix4x4 local = childWorld;
+		if (parent) {
+			if (const TransformComponent* p = parent->Get<TransformComponent>()) {
+				local = MyMath::Multiply(childWorld, MyMath::Inverse(WorldOf(*p)));
+			}
+		}
+		Decompose(local, t.scale, t.rotation, t.position);
+		t.parent = parent ? parent->GetName() : std::string();
+		t.runtime.parentId = parent ? parent->GetId() : kInvalidEntity;
+		return true;
+	}
+
+	void Rename(World& world, Entity& entity, const std::string& name) {
+		const std::string old = entity.GetName();
+		if (old == name) { return; }
+		for (const auto& e : world.GetEntities()) {
+			TransformComponent* t = e->Get<TransformComponent>();
+			if (t && e.get() != &entity && t->parent == old) { t->parent = name; }
+		}
+		entity.SetName(name);
+	}
+}

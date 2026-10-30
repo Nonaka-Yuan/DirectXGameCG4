@@ -18,7 +18,11 @@ namespace EwanEngine {
 		bool g_restartRequested = false;
 
 		GameViewRect g_gameViewRect;
-		bool g_isGameViewCursorVisible = false;
+		/// <summary>
+		/// ゲームの絵の上でもカーソルを出すか。**既定は出す**（2026-10-30。エディタで絵の上をクリック・ドラッグするのに見えないと困るため）。
+		/// 消したいゲーム（照準を自分で描くなど）は SetGameViewCursorVisible(false) を呼ぶ（Convoy はそうしている）
+		/// </summary>
+		bool g_isGameViewCursorVisible = true;
 
 		/// <summary>カーソルがメインウィンドウのクライアント領域の rect の中にあるか</summary>
 		bool IsCursorInside(const GameViewRect& rect) {
@@ -176,9 +180,9 @@ namespace EwanEngine {
 		}
 
 #ifndef _DEBUG
-		// 製品版はパネルが無いので、ウィンドウの中ではずっと消したままにします。
-		// （Debugでは「Game」パネルの上に居るあいだだけ消します。下のループを見てください）
-		winApp->SetCursorVisible(false);
+		// 製品版はパネルが無いので、ウィンドウの中は全部ゲームの絵。出すかどうかは SetGameViewCursorVisible の値のまま
+		// （Debugでは「Game」パネルの上に居るあいだだけ、この値に従います。下のループを見てください）
+		winApp->SetCursorVisible(g_isGameViewCursorVisible);
 #endif
 
 		// ウィンドウの×ボタンが押されるまでループ
@@ -368,6 +372,7 @@ namespace EwanEngine {
 			dxCommon->PreDraw();
 			PostEffect::GetInstance()->Draw(PostEffectType::kNone, dxCommon->GetPostEffectSRV());
 			imGuiManager->Draw();
+			EngineCommands::BeforePresent();
 			dxCommon->PostDraw();
 
 			// 描画の上限（設定したときだけ）。垂直同期を切ったときに効きます

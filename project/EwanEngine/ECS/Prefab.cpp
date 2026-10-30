@@ -1,5 +1,6 @@
 #include "Prefab.h"
 #include "Components.h"
+#include "Hierarchy.h"
 #include "Registry.h"
 #include "SceneSerializer.h"
 #include "Base/Logger.h"
@@ -239,6 +240,56 @@ namespace EwanEngine::Prefab {
 			}
 		}
 		for (EntityId e : doomed) { world.Destroy(e); }
+	}
+
+	std::string SaveAsPrefab(World& world, Entity& root) {
+		// ファイルの名前: "Shot#2" → "Shot"。ファイル名に使えない字は _ に
+		std::string base = root.GetName();
+		if (const size_t hash = base.find('#'); hash != std::string::npos && hash > 0) { base.resize(hash); }
+		for (char& c : base) {
+			if (std::string_view("\\/:*?\"<>| ").find(c) != std::string_view::npos) { c = '_'; }
+		}
+		if (base.empty()) { base = "Prefab"; }
+		std::error_code ec;
+		std::filesystem::create_directories(kFolder, ec);
+		std::string name = base;
+		for (int n = 2; std::filesystem::exists(kFolder + name + ".json", ec); ++n) { name = base + "_" + std::to_string(n); }
+
+		const std::vector<Entity*> tree = Hierarchy::CollectTree(world, root);
+		ordered_json entities = ordered_json::array();
+		for (Entity* entity : tree) {
+			ordered_json components = ordered_json::object();
+			for (ComponentTypeId type : entity->GetComponentTypes()) {
+				const ComponentRegistry::Info* info = ComponentRegistry::FindById(type);
+				if (!info) { continue; }
+				json saved = entity->GetRaw(type)->Save();
+				SceneSerializer::RoundFloats(saved);
+				// 親の外を指す parent は持ち込まない（プレハブの親は、置いた先で決まる）
+				if (entity == &root && info->name == "Transform") { saved.erase("parent"); }
+				components[info->name] = ordered_json::parse(saved.dump());
+			}
+			for (const auto& [typeName, data] : entity->GetUnregistered()) {
+				if (!components.contains(typeName)) { components[typeName] = ordered_json::parse(data.dump()); }
+			}
+			entities.push_back({ { "name", entity->GetName() }, { "components", std::move(components) } });
+		}
+
+		const std::string path = kFolder + name + ".json";
+		std::ofstream file(path);
+		if (!file.is_open()) {
+			ReportProblem("[Prefab] cannot write " + path);
+			return {};
+		}
+		file << ordered_json{ { "entities", std::move(entities) } }.dump(2) << "\n";
+		file.close();
+
+		// 置いてあったものを、書いたプレハブにつなぐ（プレハブの中の名前は今の名前）
+		Cache().erase(name);
+		for (Entity* entity : tree) {
+			entity->SetPrefabLink({ name, entity->GetName(), root.GetId() });
+		}
+		Log("[Prefab] saved " + path + " (" + std::to_string(tree.size()) + " entities)\n");
+		return name;
 	}
 
 	ordered_json SaveInstance(const World& world, const Entity& root) {

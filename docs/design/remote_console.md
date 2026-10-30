@@ -35,7 +35,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `stats` | | フレーム数・問題の数・SRV の使用数・前のフレームのリングの使用量・テクスチャ数 |
 | `log.tail` | `{lines}` | 最近のログ |
 | `problems` | | 起動してからの「問題」（`ReportProblem` で出た物） |
-| `screenshot` | `{path}` | ゲームの最終の絵（ポストエフェクトの後、ImGui なし）を PNG に書く。絶対パスを返す |
+| `screenshot` | `{path, editor?}` | ゲームの最終の絵（ポストエフェクトの後、ImGui なし）を PNG に書く。`editor: true` なら ImGui のパネルも入ったウィンドウの中身。絶対パスを返す |
 | `frame.wait` | `{frames}` | N フレーム描いてから答える（押してから待って撮る、の間に挟む） |
 | `quit` | | ×ボタンと同じく普通に閉じる |
 | `scene.get` / `scene.save` / `scene.reload` | | シーンの JSON・保存・読み直し |
@@ -44,6 +44,11 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `entity.add` / `entity.remove` | `{name, component, value?}` | 部品の付け外し |
 | `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す（子とプレハブの部品も） |
 | `prefab.list` / `prefab.spawn` | `{prefab, name?, position?, rotation?}` | プレハブの一覧・出す（`rotation` は度） |
+| `prefab.save` | `{name}` | 子ごとプレハブとして書き出し、つなぐ |
+| `entity.parent` / `entity.rename` | `{name, parent?}` / `{name, to}` | 親を変える（位置そのまま）・名前を変える（子の parent も） |
+| `asset.list` / `asset.place` | `{kind, reference}` | エディタの Assets の一覧・カメラが見ている所に置く |
+| `scene.open` | `{path}` | 別のシーンを開く |
+| `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（`screenshot {editor:true}` と組み合わせる） |
 | `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
 | `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |

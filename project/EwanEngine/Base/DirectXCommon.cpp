@@ -477,8 +477,20 @@ namespace EwanEngine {
 	}
 
 	bool DirectXCommon::CaptureFinalImage(const std::wstring& path, std::string& error) {
-		ID3D12Resource* source = postEffectResource_.Get();
-		if (!source) { error = "no final image"; return false; }
+		if (!postEffectResource_.Get()) { error = "no final image"; return false; }
+		return CaptureResource(postEffectResource_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, path, error);
+	}
+
+	bool DirectXCommon::CaptureScreen(const std::wstring& path, std::string& error) {
+		const UINT index = swapChain_->GetCurrentBackBufferIndex();
+		if (index >= backBuffers_.size()) { error = "no back buffer"; return false; }
+		// 写したあとも、PostDraw が PRESENT へ移すまで描き込み中の状態に戻しておく
+		return CaptureResource(backBuffers_[index], D3D12_RESOURCE_STATE_RENDER_TARGET, path, error);
+	}
+
+	bool DirectXCommon::CaptureResource(GpuResource& resource, D3D12_RESOURCE_STATES restore, const std::wstring& path, std::string& error) {
+		ID3D12Resource* source = resource.Get();
+		if (!source) { error = "no image"; return false; }
 		const D3D12_RESOURCE_DESC desc = source->GetDesc();
 
 		// テクスチャは行の幅が 256 バイト境界にそろうので、その並びで読み戻し用のバッファへ写す
@@ -502,7 +514,7 @@ namespace EwanEngine {
 		EW_CHECK_HR(device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &bufferDesc,
 			D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)));
 
-		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		TransitionNow(commandList_.Get(), resource, D3D12_RESOURCE_STATE_COPY_SOURCE);
 		D3D12_TEXTURE_COPY_LOCATION dst{};
 		dst.pResource = readback.Get();
 		dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
@@ -512,7 +524,7 @@ namespace EwanEngine {
 		src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		src.SubresourceIndex = 0;
 		commandList_->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-		TransitionNow(commandList_.Get(), postEffectResource_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		TransitionNow(commandList_.Get(), resource, restore);
 
 		// ここまでを GPU に流して終わるのを待つ（この後のフレームの記録は、新しく開き直したリストへ続く）
 		WaitForGPU();

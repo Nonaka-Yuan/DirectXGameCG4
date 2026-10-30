@@ -2,6 +2,7 @@
 // 命令はフレームの頭で実行されるので、部品の付け外しやエンティティの作成をその場でしてよい（消すのは予約）
 #include "EcsScene.h"
 #include "Components.h"
+#include "Hierarchy.h"
 #include "Prefab.h"
 #include "Registry.h"
 #include "Systems.h"
@@ -19,6 +20,7 @@ namespace EwanEngine {
 			"scene.get", "scene.save", "scene.reload",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
+			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -48,6 +50,11 @@ namespace EwanEngine {
 			json result = { { "id", entity.GetId() }, { "name", entity.GetName() }, { "components", components } };
 			if (const Entity::PrefabLink& link = entity.GetPrefabLink(); !link.prefab.empty()) {
 				result["prefab"] = { { "name", link.prefab }, { "local", link.localName }, { "root", link.root } };
+			}
+			// 親を足した後の、画面の上の位置（Transform が最後に回ったときの値）
+			if (const TransformComponent* t = entity.Get<TransformComponent>(); t && t->runtime.computed) {
+				const MyMath::Vector3 p = t->GetWorldPosition();
+				result["worldPosition"] = { p.x, p.y, p.z };
 			}
 			return result;
 		}
@@ -131,6 +138,64 @@ namespace EwanEngine {
 			[this](const json& args, uint64_t) -> Result {
 				Prefab::DestroyTree(world_, FindEntity(world_, args).GetId());
 				return json{ { "destroyed", true } };
+			});
+
+		RemoteConsole::Register("prefab.save",
+			"save an entity and its children as resources/prefabs/<name>.json and link them to it. args: {name} -> the prefab name",
+			[this](const json& args, uint64_t) -> Result {
+				const std::string prefab = Prefab::SaveAsPrefab(world_, FindEntity(world_, args));
+				if (prefab.empty()) { throw std::runtime_error("cannot save prefab (see problems)"); }
+				editor_.GetAssets().Refresh();
+				return json{ { "prefab", prefab } };
+			});
+		RemoteConsole::Register("entity.parent",
+			"set the parent, keeping the world position/rotation/scale. args: {name, parent?} (omit parent to unparent)",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& child = FindEntity(world_, args);
+				Entity* parent = nullptr;
+				if (args.contains("parent")) {
+					parent = world_.FindByName(args["parent"].get<std::string>());
+					if (!parent) { throw std::runtime_error("parent not found: " + args["parent"].dump()); }
+				}
+				if (!Hierarchy::SetParent(world_, child, parent)) { throw std::runtime_error("that parent would make a loop"); }
+				return EntityToJson(child);
+			});
+		RemoteConsole::Register("entity.rename", "rename an entity and update its children's parent. args: {name, to}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			Hierarchy::Rename(world_, entity, args.at("to").get<std::string>());
+			return EntityToJson(entity);
+		});
+		RemoteConsole::Register("asset.list", "assets the editor's Assets panel shows (kind, reference)", [this](const json&, uint64_t) -> Result {
+			editor_.GetAssets().Scan();
+			json list = json::array();
+			for (const AssetBrowser::Asset& a : editor_.GetAssets().GetAssets()) {
+				list.push_back({ { "kind", EditorDragDrop::ToString(a.kind) }, { "reference", a.reference } });
+			}
+			return list;
+		});
+		RemoteConsole::Register("asset.place",
+			"place a prefab or model where the camera looks (same as double-clicking it in Assets). args: {kind: \"Prefab\"|\"Model\", reference}",
+			[this](const json& args, uint64_t) -> Result {
+				const std::string kind = args.at("kind").get<std::string>();
+				AssetBrowser::Asset asset{ kind == "Model" ? EditorDragDrop::AssetKind::Model : EditorDragDrop::AssetKind::Prefab,
+					args.at("reference").get<std::string>(), {} };
+				Entity* placed = editor_.Place(world_, asset);
+				if (!placed) { throw std::runtime_error("cannot place (see problems)"); }
+				return EntityToJson(*placed);
+			});
+		RemoteConsole::Register("scene.open", "open another scene file (unsaved changes are discarded). args: {path: \"resources/scenes/x.json\"}",
+			[this](const json& args, uint64_t) -> Result {
+				OpenScene(args.at("path").get<std::string>());
+				return json{ { "opening", scenePath_ } };
+			});
+		RemoteConsole::Register("editor.select", "select an entity in the editor (Hierarchy / Inspector). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
+			editor_.Select(FindEntity(world_, args).GetId());
+			return json{ { "selected", editor_.GetSelected() } };
+		});
+		RemoteConsole::Register("editor.focus", "bring an editor panel's tab to the front. args: {panel: \"Hierarchy\"|\"Inspector\"|\"Assets\"|...}",
+			[this](const json& args, uint64_t) -> Result {
+				editor_.Focus(args.at("panel").get<std::string>());
+				return json{ { "focus", args.at("panel") } };
 			});
 
 		RemoteConsole::Register("prefab.list", "prefab names in resources/prefabs/", [](const json&, uint64_t) -> Result {

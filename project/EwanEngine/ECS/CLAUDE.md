@@ -34,6 +34,11 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 出すたびに名前を付け直す（`Shot#2`）。親は名前で指すので、同じ名前が2つあると子が違う親に付くため。
 - シーンに置いたものは `"prefab"` と違う所だけを保存する。**プレハブの子はシーンに書かない**（`IsPrefabChild`）。部品の `Save()` の形を変えると、違いの取り方（`Prefab::SaveInstance`）にも効く。詳しくは `docs/design/prefab.md`。
 
+## エディタ（`SceneEditor`・`AssetBrowser`・`Hierarchy`）
+- Hierarchy・Inspector・Assets の3枚（Debug だけ）。表示は ASCII。
+- 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
+- エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
+
 ## 画面の 2D（`UI/`）
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
