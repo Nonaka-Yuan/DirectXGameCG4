@@ -6,6 +6,7 @@
 #include "Debug/RemoteConsole.h"
 #include "Framework/EngineCommands.h"
 #include "Framework/LaunchOptions.h"
+#include "Framework/TestRunner.h"
 #include <fstream>
 
 #ifdef USE_IMGUI
@@ -173,9 +174,11 @@ namespace EwanEngine {
 		if (options.smoke) {
 			Log("[Smoke] running " + std::to_string(options.smokeFrames) + " frames\n");
 		}
+		const bool testing = !options.test.empty();
+		if (testing) { TestRunner::Load(options.test); }
 
-		// 起動時だけ。ゲームの作り直し（Restart Game）では今の状態を変えない。起動テストはウィンドウのまま
-		if (!options.smoke && game->StartsFullscreen() && !winApp->IsFullscreen()) {
+		// 起動時だけ。ゲームの作り直し（Restart Game）では今の状態を変えない。起動テストと自動テストはウィンドウのまま
+		if (!options.smoke && !testing && game->StartsFullscreen() && !winApp->IsFullscreen()) {
 			winApp->ToggleFullscreen();
 		}
 
@@ -202,6 +205,11 @@ namespace EwanEngine {
 			// 外からの命令はフレームの頭で（ゲームの更新より前。構造を変えてよい所）
 			EngineCommands::BeginFrame();
 			RemoteConsole::Poll();
+			// 自動テストの台本も同じ所で進める（命令を実行してよい所）
+			if (testing) {
+				TestRunner::Tick();
+				if (!TestRunner::IsRunning()) { break; }
+			}
 
 			// -------------------------------------------------
 			// ウィンドウリサイズ処理（フルスクリーン切り替え含む）
@@ -217,7 +225,9 @@ namespace EwanEngine {
 
 			// 今回の描画までに回す更新の回数（60Hz固定）。
 			// 144Hzのモニタなら0回の描画もあり、そのときは同じ状態をもう一度描くだけです
-			const int updateCount = frameTimer->BeginFrame();
+			// 自動テストの間はちょうど1回（台本の wait: N を、機械の速さによらず N 回の更新にするため）
+			const int timedUpdates = frameTimer->BeginFrame();
+			const int updateCount = testing ? 1 : timedUpdates;
 
 			///=== 更新処理 ===///
 			imGuiManager->Begin();
@@ -398,6 +408,9 @@ namespace EwanEngine {
 			std::filesystem::create_directories("logs");
 			std::ofstream("logs/smoke.json") << summary.dump(2) << "\n";
 			Log(std::string("[Smoke] ") + (exitCode == 0 ? "passed" : "FAILED") + " (" + std::to_string(GetProblemCount()) + " problem(s))\n");
+		}
+		if (testing) {
+			exitCode = TestRunner::Report();
 		}
 
 		EngineCommands::UnregisterAll();

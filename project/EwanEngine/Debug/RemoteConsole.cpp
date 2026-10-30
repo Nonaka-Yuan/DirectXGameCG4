@@ -5,6 +5,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 using nlohmann::json;
@@ -32,6 +33,9 @@ namespace EwanEngine {
 		std::map<uint64_t, json> g_pending;
 		std::map<std::string, Entry> g_commands;
 		std::atomic<uint64_t> g_nextId{ 1 };
+		/// <summary>パイプを通さずに呼んだ命令（Invoke）。答えはパイプへ返さずにここへ置く。メインスレッドだけが触る</summary>
+		std::set<uint64_t> g_localPending;
+		std::map<uint64_t, RemoteConsole::LocalResult> g_localResults;
 
 		std::thread g_thread;
 		HANDLE g_stopEvent = nullptr;
@@ -226,7 +230,37 @@ namespace EwanEngine {
 		g_commands.erase(name);
 	}
 
+	uint64_t RemoteConsole::Invoke(const std::string& name, const json& args) {
+		const uint64_t id = g_nextId++;
+		auto it = g_commands.find(name);
+		if (it == g_commands.end()) {
+			g_localResults[id] = { false, nullptr, "unknown command '" + name + "'" };
+			return id;
+		}
+		g_localPending.insert(id);
+		try {
+			std::optional<json> result = it->second.handler(args, id);
+			if (result) { Complete(id, std::move(*result)); }
+		} catch (const std::exception& e) {
+			Fail(id, std::string("exception: ") + e.what());
+		}
+		return id;
+	}
+
+	std::optional<RemoteConsole::LocalResult> RemoteConsole::TakeLocal(uint64_t requestId) {
+		auto it = g_localResults.find(requestId);
+		if (it == g_localResults.end()) { return std::nullopt; }
+		LocalResult result = std::move(it->second);
+		g_localResults.erase(it);
+		return result;
+	}
+
 	void RemoteConsole::Complete(uint64_t requestId, json result) {
+		// パイプを通さずに呼んだものは、ここに置いて終わり
+		if (g_localPending.erase(requestId) > 0) {
+			g_localResults[requestId] = { true, std::move(result), {} };
+			return;
+		}
 		json clientId;
 		{
 			std::lock_guard lock(g_mutex);
@@ -239,6 +273,10 @@ namespace EwanEngine {
 	}
 
 	void RemoteConsole::Fail(uint64_t requestId, const std::string& error) {
+		if (g_localPending.erase(requestId) > 0) {
+			g_localResults[requestId] = { false, nullptr, error };
+			return;
+		}
 		json clientId;
 		{
 			std::lock_guard lock(g_mutex);
@@ -259,5 +297,9 @@ namespace EwanEngine {
 	void RemoteConsole::Unregister(const std::string&) {}
 	void RemoteConsole::Complete(uint64_t, Json) {}
 	void RemoteConsole::Fail(uint64_t, const std::string&) {}
+	uint64_t RemoteConsole::Invoke(const std::string&, const Json&) { return 1; }
+	std::optional<RemoteConsole::LocalResult> RemoteConsole::TakeLocal(uint64_t) {
+		return LocalResult{ false, nullptr, "commands are not available in Release (run tests in Debug or Development)" };
+	}
 #endif
 }

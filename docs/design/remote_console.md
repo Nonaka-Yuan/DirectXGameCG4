@@ -62,6 +62,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `-screenshot P` | 起動テストの最後のフレームを PNG で P に書く |
 | `-scene P` | 最初に開くシーンの JSON を差し替える |
 | `-pipe NAME` | 窓口のパイプ名（既定 `ewanengine`。2つ同時に動かすとき） |
+| `-test P` | 操作の流れの自動テスト（台本の JSON かフォルダ）。終了コードは全部通れば 0。結果は `logs/test.json`（`docs/design/tests.md`） |
 
 ## 「問題」
 `ReportProblem(message)`（C# では `Debug.LogError`）で出す。ログに `[Problem]` が付き、数が数えられる。起動テストはこの数で合否を決める。

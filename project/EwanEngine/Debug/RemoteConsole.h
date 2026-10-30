@@ -42,5 +42,23 @@ namespace EwanEngine {
 		/// <summary>あとで答える命令の答え</summary>
 		static void Complete(uint64_t requestId, Json result);
 		static void Fail(uint64_t requestId, const std::string& error);
+
+		/// <summary>パイプを通さずに呼んだ命令の答え</summary>
+		struct LocalResult {
+			bool ok = false;
+			Json value;
+			std::string error;
+		};
+
+		/// <summary>
+		/// 登録表の命令を、パイプを通さずにその場で呼ぶ（台本のテスト用。パイプが開いていなくてよい）。番号を返す。
+		/// </summary>
+		/// <remarks>
+		/// すぐ答える命令は、呼んだ直後に `TakeLocal` で答えが取れる。あとで答える命令（screenshot など）は、
+		/// 答えが出るまで `TakeLocal` が nullopt を返す。**メインスレッドから、命令を実行してよい所（フレームの頭）で呼ぶこと。**
+		/// Release では窓口が無いので、いつも「使えない」の失敗。
+		/// </remarks>
+		static uint64_t Invoke(const std::string& name, const Json& args);
+		static std::optional<LocalResult> TakeLocal(uint64_t requestId);
 	};
 }

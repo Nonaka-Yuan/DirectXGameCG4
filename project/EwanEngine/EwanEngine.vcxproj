@@ -116,6 +116,7 @@
     <ClCompile Include="ECS\Hierarchy.cpp" />
     <ClCompile Include="ECS\AssetBrowser.cpp" />
     <ClCompile Include="Framework\EngineCommands.cpp" />
+    <ClCompile Include="Framework\TestRunner.cpp" />
     <ClCompile Include="Framework\LaunchOptions.cpp" />
     <ClCompile Include="Debug\RemoteConsole.cpp" />
     <ClCompile Include="Graphics\PerFrameBuffer.cpp" />
@@ -230,6 +231,7 @@
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EcsScene.h" />
     <ClInclude Include="Framework\EngineCommands.h" />
+    <ClInclude Include="Framework\TestRunner.h" />
     <ClInclude Include="Framework\LaunchOptions.h" />
     <ClInclude Include="Debug\RemoteConsole.h" />
     <ClInclude Include="Graphics\PerFrameBuffer.h" />

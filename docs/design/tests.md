@@ -1,0 +1,70 @@
+# 操作の流れの自動テスト（台本）
+
+「押す → 待つ → 確かめる」を JSON の台本に書き、エンジンの中で流して合否を出す。
+挙動を変えたときに、前にできていたこと（動く・跳ぶ・撃つと当たる・壁で止まる…）が壊れていないかを毎回同じ手順で確かめる。
+起動テスト（`-smoke`）が「起動して問題が出ない」を見るのに対し、こちらは「操作したら決めたとおりに動く」を見る。
+
+## 流し方
+```bash
+# ゲームのフォルダで。台本1つでも、フォルダ（中の *.json を名前順に全部）でもよい
+Sandbox.exe -test resources/tests
+```
+- 終了コードは全部通れば 0、1つでも落ちれば 1。結果は `logs/test.json`（台本ごとの passed・frames・failures）とログの `[Test]` の行。
+- **Debug / Development だけ**（命令の登録表は窓口と同じ物で、Release には入っていない）。
+- ウィンドウのまま（フルスクリーンにしない）。
+
+## 台本の形（`resources/tests/*.json`）
+```json
+{
+  "description": "Fire で撃つとコインに当たり、両方消えて点数が増える",
+  "steps": [
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [0, 0.5, 0] } } },
+    { "wait": 2 },
+    { "do": "input.press", "args": { "action": "Fire", "frames": 1 } },
+    { "wait": 12 },
+    { "expect": "entity.get", "args": { "name": "Coin" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "ScoreLabel" }, "at": "components.Label.text", "equals": "SCORE 1" },
+    { "screenshot": "logs/tests/shoot_coin.png" }
+  ]
+}
+```
+| 手順 | 中身 |
+|---|---|
+| `{"do": 命令, "args"}` | 窓口の命令を呼ぶ（`docs/design/remote_console.md` の一覧のどれでも）。失敗したら落ちる |
+| `{"wait": N}` | ちょうど N 回の更新のあとに次へ |
+| `{"expect": 命令, "args", "at", 比べ方}` | 命令の答えの `at` の場所の値を比べる |
+| `{"screenshot": パス}` | ゲームの最終の絵を撮る（落ちたときに見る用） |
+| `{"log": 文字}` | ログに出すだけ（どこまで進んだかの目印） |
+
+- `at`: 点でつないだ場所。配列は番号（`"components.Label.text"`、`"worldPosition.1"`、`"hits.0.other"`）。省けば答え全体。
+- 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）。
+  比べ方を書かなければ、命令が通ったことだけを確かめる。
+- `"error": true` か `"error": "文字"`: 命令が**失敗する**ことを確かめる（消えたものを `entity.get` すると "not found"）。
+- 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ今のシーンを読み直す）・`"maxFrames"`（既定 3600。超えたら打ち切って落とす）・`"allowProblems"`。
+
+## 決まり
+- **テストの間は、1回の描画に更新をちょうど1回**にする（`Application` が FrameTimer の答えを使わない）。`wait: N` が機械の速さによらず N 回の更新になり、同じ台本はいつも同じ結果になる。
+- 台本は**フレームの頭**（窓口の命令と同じ所。ゲームの更新の前）で進める。待つ手順か、あとで答える命令（screenshot）に当たるまで、そのフレームで続けて進む。
+- 台本ごとに**シーンを読み直してから**始める（前の台本の変更を持ち越さない）。読み直したあと1回だけ更新を回してから手順に入る（Transform が一度も回っていないとワールドの位置が無いため）。
+- 台本の間に「問題」（`ReportProblem`）が出たら、それも落ちた理由にする（`"allowProblems": true` で見逃す）。
+- 命令はパイプを通さず、その場で呼ぶ（`RemoteConsole::Invoke` / `TakeLocal`）。外から窓口で確かめるより、1フレームだけの出来事（当たりなど）を取りこぼさない。
+
+## 書くときのこつ
+- 動かす前に、確かめたい物の位置・向きを `entity.set` で決めておく（シーンの初期値に頼らない）。
+- 「何フレーム後か」を正確に決めたいときは、答えの値の変わり方（速さ × フレーム）から計算して `near` で。おおよそでよいなら `greater` / `less`。
+- 1フレームだけの当たりは `collision.hits` では取りこぼすことがある（次の判定で Exit になる）。続いて当たっている物（壁など）か、結果（消えた・点が増えた）で確かめる。
+- 落ちたときの手がかりに、`log` と `screenshot` を挟んでおく。
+
+## Sandbox の台本（2026-10-30）
+| 台本 | 確かめること |
+|---|---|
+| `move_and_jump` | Move で右へ動く・Jump で 2 より高く跳ぶ・着地すると 0.5 に戻る |
+| `shoot_coin` | Fire で Shot（子の Glow 付き）が出る・コインに当たると Coin・Shot・Glow が消え、点数が 1・表示が "SCORE 1" |
+| `wall_blocks` | 回った壁に正面から押し込むと、面から 0.75 の位置で止まり、Wall に当たり続ける |
+| `reparent_keeps_position` | 親を変えても位置はそのまま・親を動かすと付いてくる・輪になる親は断られる・改名で子の parent も変わる |
+わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
+
+## まだ無いもの
+- CI で流す（CI の機械に GPU が無いと DX12 が動かない。WARP（ソフトウェアの GPU）で動かせるかを確かめる必要がある）。
+- 台本の中の繰り返し・変数・条件。要るようになったら C# で台本を書けるようにする。
+- 落ちた手順の前後の絵を自動で撮る。

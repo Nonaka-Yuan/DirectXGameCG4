@@ -1,0 +1,17 @@
+{
+  "description": "Move で右へ動き、Jump で跳んで、着地する（CommandMove と BoxHop）",
+  "steps": [
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
+    { "wait": 2 },
+    { "do": "input.press", "args": { "action": "Move", "frames": 10, "axis": [ 1, 0 ] } },
+    { "wait": 15 },
+    { "log": "moved right for 10 frames" },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "greater": 3.0 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.2", "near": -3.0 },
+    { "do": "input.press", "args": { "action": "Jump", "frames": 1 } },
+    { "wait": 10 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.1", "greater": 2.0 },
+    { "wait": 60 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.1", "near": 0.5 }
+  ]
+}

@@ -13,8 +13,11 @@ namespace EwanEngine {
 	/// - `-screenshot P` 最後のフレームの絵を PNG で P に書く（起動テストのとき）
 	/// - `-scene P`      最初に開くシーンの JSON を差し替える（DataDrivenGame）
 	/// - `-pipe NAME`    外からの操作の窓口のパイプ名（既定 ewanengine。同時に2つ動かすとき用）
+	/// - `-test P`       操作の流れの自動テスト。P は台本の JSON かフォルダ。全部流して終わる。
+	///                   終了コードは全部通れば 0、落ちたら 1。結果は logs/test.json（Debug / Development だけ）
 	/// </remarks>
 	struct LaunchOptions {
+		std::string test;
 		bool smoke = false;
 		int smokeFrames = 300;
 		std::wstring screenshot;
