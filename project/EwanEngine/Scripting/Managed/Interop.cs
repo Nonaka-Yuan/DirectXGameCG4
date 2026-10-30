@@ -20,6 +20,7 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<nint, ulong, byte*, byte*, int, int> GetComponentJson;
     public delegate* unmanaged<nint, ulong, byte*, byte*, int> SetComponentJson;
     public delegate* unmanaged<byte*, void> ReportProblem;
+    public delegate* unmanaged<nint, ulong, HitData*, int, int> GetHits;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>
@@ -60,4 +61,14 @@ internal struct ActionData
 {
     public int Down, Pressed, Released, DoubleTap, SingleTap;
     public float AxisX, AxisY, TapX, TapY;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct HitData
+{
+    public ulong Other;
+    public int Phase;
+    public float NX, NY, NZ;
+    public float PX, PY, PZ;
+    public float Depth;
 }

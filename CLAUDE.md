@@ -44,6 +44,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | 文書 | 中身 |
 |---|---|
 | `docs/design/remote_console.md` | 外からの操作の窓口（名前付きパイプ・MCP）・画面の取り込み・起動テスト（`-smoke`） |
+| `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 
 ## ハマりどころ（どこでも）
 - Windows.h の `min` / `max` マクロ: `(std::min)(a, b)` と書く。
@@ -56,7 +57,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:Sandbox /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
 ```
 - 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・Sandbox で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
-- **作業の最後の確認は起動テスト**: ゲームのフォルダで `Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。
+- **作業の最後の確認は起動テスト**: ゲームのフォルダで `Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。PowerShell から待つときは `Start-Process -PassThru` の `WaitForExit()`（`-Wait` は C# の入れ替えが起こした `dotnet` の常駐まで待って戻らない）。
 - **動いている最中の確認は窓口から**（`node project/tools/ewan/ewanctl.mjs <命令>`、MCP なら `ewan_call` / `ewan_screenshot`）。入力は `input.press`（OS を通さないのでユーザーの操作と混ざらない）、待つのは `frame.wait`、終わるのは `quit`。命令の一覧は `docs/design/remote_console.md`。
 - スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` `[Remote]` で始まる行がエンジンの報告、`[Problem]` が直してほしい物）。
@@ -71,9 +72,10 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 ## これからと、決めていないこと
 - **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。2026-10-30 にユーザーが Sandbox の画面で確認済み（移動・ジャンプ・インスペクタ・回転）。2フレーム同時に積むための後始末も済んだ（2026-10-30）。
 - 2026-10-30: 外からの操作の窓口・絵の取り込み・起動テストが入った（`docs/design/remote_console.md`）。
+- 2026-10-30: 当たり判定（`Collider` 部品と `Collision` システム、C# の `OnHit*`）が入った（`docs/design/collision.md`）。ThrustLimit に向けて次は機体の JSON。
 - ThrustLimit をソリューションに戻すときは、止まっている3か所を直す: `FieldLimitRing.cpp` の `min`（`(std::min)` に）、`ExplosionEffect.cpp`・`SparkEffect.cpp` でパーティクルの寿命を秒で渡している所（フレーム数に直す。`0.5f` のままだと0フレームになる）。
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - ECS・描画・C# の設計文書（`docs/design/`）はまだ無い。今はフォルダの CLAUDE.md が約束を持っている。その仕組みを次に大きく触るときに書く。
-- 次の候補: ThrustLimit を ECS に移すための部品（当たり判定・機体の JSON）。
+- 次の候補: ThrustLimit を ECS に移すための部品（機体の JSON）。当たり判定の形を線で描く表示。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

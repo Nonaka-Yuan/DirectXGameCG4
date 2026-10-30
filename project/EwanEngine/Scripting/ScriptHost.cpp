@@ -2,6 +2,7 @@
 #include "ScriptInterop.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
+#include "ECS/Collision/ColliderComponent.h"
 #include "ECS/Components.h"
 #include "ECS/ISystem.h"
 #include "ECS/JsonInspector.h"
@@ -128,6 +129,19 @@ namespace EwanEngine {
 			},
 			.ReportProblem = [](const char* utf8) {
 				ReportProblem(std::string(utf8 ? utf8 : ""));
+			},
+			.GetHits = [](void* world, uint64_t id, HitData* out, int32_t max) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				const ColliderComponent* collider = entity ? entity->Get<ColliderComponent>() : nullptr;
+				if (!collider) { return -1; }
+				const auto& hits = collider->runtime.hits;
+				const int32_t count = static_cast<int32_t>(hits.size());
+				for (int32_t i = 0; out && i < count && i < max; ++i) {
+					const ColliderHit& h = hits[i];
+					out[i] = { h.other, static_cast<int32_t>(h.phase),
+						h.normal.x, h.normal.y, h.normal.z, h.point.x, h.point.y, h.point.z, h.depth };
+				}
+				return count;
 			},
 		};
 

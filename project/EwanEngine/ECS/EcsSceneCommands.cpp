@@ -6,6 +6,7 @@
 #include "Systems.h"
 #include "Debug/RemoteConsole.h"
 #include "Input/InputComponents.h"
+#include "Collision/ColliderComponent.h"
 
 using nlohmann::json;
 
@@ -15,7 +16,7 @@ namespace EwanEngine {
 		constexpr const char* kCommandNames[] = {
 			"scene.get", "scene.save", "scene.reload",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
-			"input.press", "render.stats",
+			"input.press", "render.stats", "collision.hits",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -159,6 +160,28 @@ namespace EwanEngine {
 			}
 			throw std::runtime_error("no Render system in this scene");
 		});
+
+		RemoteConsole::Register("collision.hits",
+			"hits of an entity's Collider from the last Collision update (normal pushes it away from the other). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const ColliderComponent* collider = entity.Get<ColliderComponent>();
+				if (!collider) { throw std::runtime_error(entity.GetName() + " has no Collider"); }
+				static constexpr const char* kPhase[] = { "enter", "stay", "exit" };
+				json hits = json::array();
+				for (const ColliderHit& hit : collider->runtime.hits) {
+					const Entity* other = world_.Find(hit.other);
+					hits.push_back({
+						{ "other", other ? other->GetName() : std::string() },
+						{ "otherId", hit.other },
+						{ "phase", kPhase[static_cast<int>(hit.phase)] },
+						{ "normal", { hit.normal.x, hit.normal.y, hit.normal.z } },
+						{ "point", { hit.point.x, hit.point.y, hit.point.z } },
+						{ "depth", hit.depth },
+					});
+				}
+				return json{ { "name", entity.GetName() }, { "judged", collider->runtime.hasShape }, { "hits", hits } };
+			});
 	}
 
 	void EcsScene::UnregisterRemoteCommands() {

@@ -163,6 +163,42 @@ public readonly unsafe struct Entity
         }
     }
 
+    /// <summary>
+    /// 今当たっている相手（Collider の、前の Collision の結果のうち Enter と Stay）。Collider が無ければ空。
+    /// </summary>
+    /// <remarks>当たり始め・離れたを知りたいときは Behaviour の OnHitEnter / OnHitExit を書いてください</remarks>
+    public Hit[] Hits
+    {
+        get
+        {
+            var all = ReadHits();
+            return Array.FindAll(all, h => h.Phase != HitPhase.Exit);
+        }
+    }
+
+    /// <summary>Exit も含めた全部</summary>
+    internal Hit[] ReadHits()
+    {
+        int count = Host.Api->GetHits(World.Ptr, Id, null, 0);
+        if (count <= 0) { return []; }
+        var data = new HitData[count];
+        fixed (HitData* p = data) { count = Math.Min(count, Host.Api->GetHits(World.Ptr, Id, p, data.Length)); }
+        var hits = new Hit[count];
+        for (int i = 0; i < count; ++i)
+        {
+            HitData d = data[i];
+            hits[i] = new Hit
+            {
+                Other = new Entity(World, d.Other),
+                Phase = (HitPhase)d.Phase,
+                Normal = new Vector3(d.NX, d.NY, d.NZ),
+                Point = new Vector3(d.PX, d.PY, d.PZ),
+                Depth = d.Depth,
+            };
+        }
+        return hits;
+    }
+
     /// <summary>JSON で書きます（書いたキーだけ変わる）。部品が無ければ false</summary>
     public bool SetComponentJson(string component, string json)
     {
@@ -260,6 +296,22 @@ public struct InputAction
     public bool Down, Pressed, Released, DoubleTap, SingleTap;
     public Vector2 Axis;
     public Vector2 TapDirection;
+}
+
+public enum HitPhase { Enter = 0, Stay = 1, Exit = 2 }
+
+/// <summary>Collider の当たり1つ（C++ の CollisionSystem が作る）</summary>
+public readonly struct Hit
+{
+    /// <summary>当たった相手。Exit のときは、もう消えていることがあります</summary>
+    public Entity Other { get; init; }
+    public HitPhase Phase { get; init; }
+    /// <summary>自分を相手から離す向き（長さ1）。のけぞり・押し返しの向きに</summary>
+    public Vector3 Normal { get; init; }
+    /// <summary>当たった位置（ワールド・だいたい）。火花など見た目に使う。挙動の根拠にしない</summary>
+    public Vector3 Point { get; init; }
+    /// <summary>めり込みの深さ（押し離す前）。触れているだけなら 0 付近</summary>
+    public float Depth { get; init; }
 }
 
 internal static class Utf8

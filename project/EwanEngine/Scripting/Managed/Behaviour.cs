@@ -42,6 +42,18 @@ public abstract class Behaviour
     /// <summary>60Hz固定の更新1回ぶん</summary>
     public virtual void Update() { }
 
+    // ---- 当たり（同じエンティティの Collider。Update の直前に、前の Collision の結果で呼ばれる） ----
+    // 当たりを知らされるのは、相手の layer を自分の Collider の hits に書いたときだけです。
+
+    /// <summary>当たり始めた</summary>
+    public virtual void OnHitEnter(Hit hit) { }
+
+    /// <summary>当たり続けている（2フレーム目から毎フレーム）</summary>
+    public virtual void OnHitStay(Hit hit) { }
+
+    /// <summary>離れた（相手が消えた・判定が切られたときも）</summary>
+    public virtual void OnHitExit(Hit hit) { }
+
     internal bool Started;
     internal bool Broken;
 }

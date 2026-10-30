@@ -11,3 +11,5 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - **実行中の入れ替え**（Release 以外）: ゲームの `scripts/` の .cs を見張り、裏で `dotnet build` → `scripts/hot/` に出す → 更新の頭でシーンを JSON に写して差し替える。**エンジン側の C#（EwanEngine.Scripting）を変えたら起動し直す。**
 - C# を使うゲームは vcxproj で `ScriptProject` を決めて `EwanEngine/Scripting/Scripting.targets` を読む（Sandbox.vcxproj が例）。
 - 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
+- 当たりは Behaviour の `OnHitEnter` / `OnHitStay` / `OnHitExit(Hit)`（Update の直前に呼ぶ）。書いていない型には当たりを聞きに行かない（`Host.ReceivesHits`。型を覚える表は Unload で空にする。空にしないと読み込み口が捨てられない）。
+- `Host.cs` で `[UnmanagedCallersOnly]` の付いた関数の前に何かを足すときは、属性の下に入れない（属性がフィールドに付いてビルドが止まる）。

@@ -19,6 +19,15 @@ namespace EwanEngine::ScriptInterop {
 		float axisX, axisY, tapX, tapY;
 	};
 
+	/// <summary>当たり1つ（ColliderHit）。phase は 0 = Enter / 1 = Stay / 2 = Exit。normal は自分を相手から離す向き</summary>
+	struct HitData {
+		uint64_t other;
+		int32_t phase;
+		float nx, ny, nz;
+		float px, py, pz;
+		float depth;
+	};
+
 	/// <summary>C# から呼ばれる C++ の関数の表。`world` は World* を void* にしたもの</summary>
 	struct NativeApi {
 		void (*Log)(const char* utf8);
@@ -36,6 +45,8 @@ namespace EwanEngine::ScriptInterop {
 		int32_t (*SetComponentJson)(void* world, uint64_t id, const char* component, const char* json);
 		/// <summary>直してほしい問題として報告する（ログに出し、起動テストの数に入る）</summary>
 		void (*ReportProblem)(const char* utf8);
+		/// <summary>Collider の当たりを最大 `max` 個書き、全部の数を返す。Collider が無ければ -1。out が null なら数だけ</summary>
+		int32_t (*GetHits)(void* world, uint64_t id, HitData* out, int32_t max);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

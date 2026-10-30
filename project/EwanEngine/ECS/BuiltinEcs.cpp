@@ -3,6 +3,8 @@
 #include "Systems.h"
 #include "Input/InputComponents.h"
 #include "Input/InputSystems.h"
+#include "Collision/ColliderComponent.h"
+#include "Collision/CollisionSystem.h"
 
 namespace EwanEngine {
 
@@ -16,11 +18,13 @@ namespace EwanEngine {
 		ComponentRegistry::Register<InputCommandComponent>("InputCommand");
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput");
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove");
+		ComponentRegistry::Register<ColliderComponent>("Collider");
 
 		SystemRegistry::Register<PlayerInputSystem>("PlayerInput");
 		SystemRegistry::Register<InputCommandSystem>("InputCommand");
 		SystemRegistry::Register<CommandMoveSystem>("CommandMove");
 		SystemRegistry::Register<TransformSystem>("Transform");
+		SystemRegistry::Register<CollisionSystem>("Collision");
 		SystemRegistry::Register<CameraSystem>("Camera");
 		SystemRegistry::Register<RenderSystem>("Render");
 	}

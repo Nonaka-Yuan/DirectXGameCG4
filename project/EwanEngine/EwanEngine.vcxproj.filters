@@ -31,6 +31,9 @@
     <Filter Include="ECS\Input">
       <UniqueIdentifier>{a3f5c1d2-8e4b-4c7a-b9d6-2f1e0c3b5a74}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ECS\Collision">
+      <UniqueIdentifier>{c7e2a9b4-1d5f-4e83-a6c0-9b3d7f2e1a58}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripting">
       <UniqueIdentifier>{c7e2a9b4-1d3f-4e85-a6c0-9b8d7f2e1a36}</UniqueIdentifier>
     </Filter>
@@ -271,6 +274,15 @@
     <ClCompile Include="Physics\CollisionFunction.cpp">
       <Filter>Physics</Filter>
     </ClCompile>
+    <ClCompile Include="Physics\ShapeContact.cpp">
+      <Filter>Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Collision\ColliderComponent.cpp">
+      <Filter>ECS\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Collision\CollisionSystem.cpp">
+      <Filter>ECS\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\SceneManager.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -510,6 +522,15 @@
     </ClInclude>
     <ClInclude Include="Physics\CollisionFunction.h">
       <Filter>Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Physics\ShapeContact.h">
+      <Filter>Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Collision\ColliderComponent.h">
+      <Filter>ECS\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Collision\CollisionSystem.h">
+      <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="Scene\IScene.h">
       <Filter>Scene</Filter>

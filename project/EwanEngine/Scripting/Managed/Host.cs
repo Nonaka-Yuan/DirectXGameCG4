@@ -105,6 +105,7 @@ public static unsafe class Host
         systemTypes_.Clear();
         components_.Clear();
         componentTypes_.Clear();
+        receivesHits_.Clear();
         if (context_ is null) { return; }
         WeakReference weak = UnloadContext();
         // 本当に捨てられたか確かめる（どこかに参照が残っていると、古いコードが生き残って入れ替わらない）
@@ -252,6 +253,18 @@ public static unsafe class Host
         catch (Exception e) { Debug.LogError($"[Script] {c.Behaviour.GetType().Name}: cannot save {e.Message}"); return -1; }
     }
 
+    /// <summary>OnHit* を1つでも書いた型か（書いていない型は、毎フレーム C++ に当たりを聞きに行かない）</summary>
+    static readonly Dictionary<Type, bool> receivesHits_ = new();
+
+    static bool ReceivesHits(Type type)
+    {
+        if (receivesHits_.TryGetValue(type, out bool yes)) { return yes; }
+        yes = new[] { nameof(Behaviour.OnHitEnter), nameof(Behaviour.OnHitStay), nameof(Behaviour.OnHitExit) }
+            .Any(name => type.GetMethod(name, [typeof(Hit)])?.DeclaringType != typeof(Behaviour));
+        receivesHits_[type] = yes;
+        return yes;
+    }
+
     [UnmanagedCallersOnly]
     static void UpdateBehaviour(int handle, nint world, ulong entity)
     {
@@ -264,6 +277,18 @@ public static unsafe class Host
             {
                 b.Started = true;
                 b.Start();
+            }
+            if (ReceivesHits(b.GetType()))
+            {
+                foreach (Hit hit in b.entity_.ReadHits())
+                {
+                    switch (hit.Phase)
+                    {
+                        case HitPhase.Enter: b.OnHitEnter(hit); break;
+                        case HitPhase.Stay: b.OnHitStay(hit); break;
+                        case HitPhase.Exit: b.OnHitExit(hit); break;
+                    }
+                }
             }
             b.Update();
         }
