@@ -46,6 +46,12 @@ namespace EwanEngine {
 		static DirectXCommon* GetInstance();
 
 		/// <summary>
+		/// ソフトウェアの GPU（WARP）を使う。**初期化より前に呼ぶ**（起動の引数 -warp）。GPU の無い CI の機械で起動テスト・自動テストを流すため。
+		/// </summary>
+		/// <remarks>遅い（Sandbox で数十 fps）が、描く結果は同じ。呼ばなくても、ハードウェアの GPU が見つからなければ WARP にする</remarks>
+		static void UseWarpAdapter(bool use) { useWarp_ = use; }
+
+		/// <summary>
 		/// 各種DXGIデバイスの初期化、標準描画ターゲット、深度ステンシル、Fence、
 		/// およびオフスクリーン用テクスチャ資源の割り当てを順に行います。
 		/// </summary>
@@ -332,6 +338,7 @@ namespace EwanEngine {
 		// 基盤オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Device> device_;
 		Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory_;
+		static inline bool useWarp_ = false;
 
 		// コマンドオブジェクト
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;

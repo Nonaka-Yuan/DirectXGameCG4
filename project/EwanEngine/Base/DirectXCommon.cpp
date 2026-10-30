@@ -242,14 +242,22 @@ namespace EwanEngine {
 
 		// パフォーマンス優先度（GPU_PREFERENCE_HIGH_PERFORMANCE）に基づき、最適なハードウェアアダプタを厳選
 		Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter;
-		for (UINT i = 0; dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
-			DXGI_ADAPTER_DESC3 adapterDesc{};
-			hr = useAdapter->GetDesc3(&adapterDesc);
-			EW_CHECK_HR(hr);
-			if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) { // ソフトウェアラスタライザ（基本低速）を回避
-				break;
+		if (!useWarp_) {
+			for (UINT i = 0; dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
+				DXGI_ADAPTER_DESC3 adapterDesc{};
+				hr = useAdapter->GetDesc3(&adapterDesc);
+				EW_CHECK_HR(hr);
+				if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) { // ソフトウェアラスタライザ（基本低速）を回避
+					break;
+				}
+				useAdapter.Reset();
 			}
-			useAdapter.Reset();
+		}
+		// -warp のとき、またはハードウェアの GPU が無いとき（CI の機械など）は、ソフトウェアの GPU（WARP）で描く
+		if (!useAdapter) {
+			hr = dxgiFactory_->EnumWarpAdapter(IID_PPV_ARGS(&useAdapter));
+			EW_CHECK_HR(hr);
+			Log(useWarp_ ? "[GPU] using WARP (software) adapter (-warp)\n" : "[GPU] no hardware adapter found, using WARP (software) adapter\n");
 		}
 
 		// アダプタが対応する最高峰の機能レベル（FeatureLevel 12.2 ～ 12.0）でデバイスをビルド

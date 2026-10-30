@@ -64,7 +64,12 @@ Sandbox.exe -test resources/tests
 | `reparent_keeps_position` | 親を変えても位置はそのまま・親を動かすと付いてくる・輪になる親は断られる・改名で子の parent も変わる |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
+## CI で流す
+- `.github/workflows/DevelopmentBuild.yml` が、ビルドの後に `-warp -smoke` と `-warp -test resources/tests` を流す。落ちたらジョブが落ちる。`logs/`（smoke.json・test.json・絵・ログ）は成果物 `sandbox-logs` として残る。
+- **CI の機械には GPU が無いので、ソフトウェアの GPU（WARP）で描く**（起動の引数 `-warp`。ハードウェアの GPU が見つからないときも自動で WARP）。遅いが描く結果は同じ（この PC で、起動テスト 11 秒・台本4本 16 秒、絵も同じ）。
+- **Development で流す**: 命令の登録表（台本が使う）が入っていて、Debug のように DX12 の警告で止まる（デバッガの無い所で落ちる）設定が無いから。
+- いつ動くか: master への push・master への PR・手動・`ecs-overhaul` への push（master に入れたら外す）。
+
 ## まだ無いもの
-- CI で流す（CI の機械に GPU が無いと DX12 が動かない。WARP（ソフトウェアの GPU）で動かせるかを確かめる必要がある）。
 - 台本の中の繰り返し・変数・条件。要るようになったら C# で台本を書けるようにする。
 - 落ちた手順の前後の絵を自動で撮る。

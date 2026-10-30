@@ -62,6 +62,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `-screenshot P` | 起動テストの最後のフレームを PNG で P に書く |
 | `-scene P` | 最初に開くシーンの JSON を差し替える |
 | `-pipe NAME` | 窓口のパイプ名（既定 `ewanengine`。2つ同時に動かすとき） |
+| `-warp` | ソフトウェアの GPU（WARP）で描く。GPU の無い CI 用（ハードウェアの GPU が無いときも自動で WARP） |
 | `-test P` | 操作の流れの自動テスト（台本の JSON かフォルダ）。終了コードは全部通れば 0。結果は `logs/test.json`（`docs/design/tests.md`） |
 
 ## 「問題」

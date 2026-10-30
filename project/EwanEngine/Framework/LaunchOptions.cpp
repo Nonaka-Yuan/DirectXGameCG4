@@ -28,6 +28,8 @@ namespace EwanEngine {
 				g_options.scene = ConvertString(std::wstring(argv[++i]));
 			} else if (arg == L"-pipe" && hasValue) {
 				g_options.pipeName = argv[++i];
+			} else if (arg == L"-warp") {
+				g_options.warp = true;
 			} else if (arg == L"-test" && hasValue) {
 				g_options.test = ConvertString(std::wstring(argv[++i]));
 			}

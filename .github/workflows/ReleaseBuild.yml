@@ -3,6 +3,13 @@ on:
   push:
     branches:
       - master
+      # 作り替えのブランチ。master に入れたら外す
+      - ecs-overhaul
+  pull_request:
+    branches:
+      - master
+  # Actions のタブから手動で実行できるようにする
+  workflow_dispatch:
 env:
   # リポジトリのルートディレクトリを基点としたソリューションファイルのパス
   SOLUTION_FILE_PATH: project/DirectXGameCG.slnx
@@ -19,6 +26,11 @@ jobs:
         uses: microsoft/setup-msbuild@v3
         with:
            msbuild-architecture: x64
+      # Sandbox は C# のスクリプトを dotnet build する（.NET 10）
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Build
         run:
            msbuild ${{env.SOLUTION_FILE_PATH}} /p:Platform=x64,Configuration=${{env.CONFIGURATION}}

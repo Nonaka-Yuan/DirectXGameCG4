@@ -3,6 +3,13 @@ on:
   push:
     branches:
       - master
+      # 作り替えのブランチ。master に入れたら外す
+      - ecs-overhaul
+  pull_request:
+    branches:
+      - master
+  # Actions のタブから手動で実行できるようにする
+  workflow_dispatch:
 env:
   # リポジトリのルートディレクトリを基点としたソリューションファイルのパス
   SOLUTION_FILE_PATH: project/DirectXGameCG.slnx
@@ -19,6 +26,37 @@ jobs:
         uses: microsoft/setup-msbuild@v3
         with:
            msbuild-architecture: x64
+      # Sandbox は C# のスクリプトを dotnet build する（.NET 10）
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Build
         run:
            msbuild ${{env.SOLUTION_FILE_PATH}} /p:Platform=x64,Configuration=${{env.CONFIGURATION}}
+
+      # 起動テストと操作の流れの自動テスト（docs/design/tests.md）。
+      # CI の機械には GPU が無いので、ソフトウェアの GPU（-warp）で描く。
+      # Development なのは、命令の登録表（自動テストが使う）が入っていて、Debug のように DX12 の警告で止まらないから。
+      # Start-Process -Wait は使わない（C# の入れ替えが起こした dotnet の常駐まで待って戻らない）
+      - name: Smoke test and scripted tests (WARP)
+        shell: pwsh
+        working-directory: project/Sandbox
+        run: |
+          $exe = "${{ github.workspace }}/generated/outputs/Sandbox/Development/Sandbox.exe"
+          $p = Start-Process $exe -ArgumentList "-warp","-smoke","-frames","120","-screenshot","logs/smoke.png" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "smoke test timed out" }
+          $smoke = $p.ExitCode
+          Get-Content logs/smoke.json
+          $p = Start-Process $exe -ArgumentList "-warp","-test","resources/tests" -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "scripted tests timed out" }
+          $tests = $p.ExitCode
+          Get-Content logs/test.json
+          if ($smoke -ne 0 -or $tests -ne 0) { throw "smoke=$smoke tests=$tests" }
+      - name: Upload Sandbox logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-logs
+          path: project/Sandbox/logs
+          if-no-files-found: ignore

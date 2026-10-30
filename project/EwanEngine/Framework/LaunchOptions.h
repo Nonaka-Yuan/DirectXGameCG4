@@ -17,6 +17,8 @@ namespace EwanEngine {
 	///                   終了コードは全部通れば 0、落ちたら 1。結果は logs/test.json（Debug / Development だけ）
 	/// </remarks>
 	struct LaunchOptions {
+		/// <summary>-warp: ソフトウェアの GPU で描く（GPU の無い CI 用）</summary>
+		bool warp = false;
 		std::string test;
 		bool smoke = false;
 		int smokeFrames = 300;

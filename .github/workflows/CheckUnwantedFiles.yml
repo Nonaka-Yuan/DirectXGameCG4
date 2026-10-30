@@ -7,7 +7,12 @@ on:
   # masterブランチへのプッシュでも実行できるようにする
   push:
     branches:
-      - master  
+      - master
+      # 作り替えのブランチ。master に入れたら外す
+      - ecs-overhaul
+  pull_request:
+    branches:
+      - master
 
 # 検出する不要なファイルのパターンを定義する環境変数。
 # --- 重要 ---

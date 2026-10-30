@@ -159,6 +159,7 @@ namespace EwanEngine {
 		ImGuiID dockspaceId = 0;
 #endif
 
+		DirectXCommon::UseWarpAdapter(options.warp);
 		Initialize(game->GetTitle(), kClientWidth, kClientHeight);
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();

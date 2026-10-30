@@ -68,7 +68,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` `[Remote]` で始まる行がエンジンの報告、`[Problem]` が直してほしい物）。
 - **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いこと・窓口で動かして撮った絵までは自分で見る。手触り（操作の気持ちよさ）はユーザーに頼む。OS へのキー送信はしない（ユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
-- CI（`.github/workflows`）はソリューション全体をビルドする。Sandbox は `dotnet` が要る。
+- CI（`.github/workflows`）はソリューション全体を3つの構成でビルドし（.NET 10 を入れてから）、Development では `-warp` で起動テストと `-test resources/tests` を流す。動くのは master への push・master への PR・手動・`ecs-overhaul` への push（master に入れたら外す）。
 
 ## 進め方
 - ユーザーは**エンジンの設計を理解したい。** 大事な設計判断は、作りながらと終わりに「何を・なぜ」を説明する。
@@ -86,6 +86,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-10-30: 画面の 2D（`UIRect`・`Image`・`Label` と `UI` システム）が入った（`docs/design/ui.md`）。エンジンの既定のフォントは Noto Sans JP（ライセンスの本文は `EwanEngine/resources/fonts/OFL.txt`。配布するときはフォントと一緒に入れる）。
 - 2026-10-30: エディタを Hierarchy・Inspector・Assets の3枚に分けた（`docs/design/editor.md`）。
 - 2026-10-30: 操作の流れの自動テスト（`-test`、`resources/tests/*.json`）が入った（`docs/design/tests.md`）。
-- 次の候補（ユーザーと決めた順）: push と CI（自動テストを CI で流すなら WARP で DX12 が動くかを確かめる）。ThrustLimit（機体の JSON）はいったん置いておく。
+- 2026-10-30: CI を直した（.NET 10、PR・手動・ecs-overhaul でも動く、WARP で起動テストと自動テスト）。`-warp` を足した。
+- ThrustLimit（機体の JSON）はいったん置いておく。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。
