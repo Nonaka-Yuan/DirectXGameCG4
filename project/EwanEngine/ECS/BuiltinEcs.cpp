@@ -5,6 +5,7 @@
 #include "Input/InputSystems.h"
 #include "Collision/ColliderComponent.h"
 #include "Collision/CollisionSystem.h"
+#include "Collision/ColliderGizmo.h"
 
 namespace EwanEngine {
 
@@ -25,6 +26,7 @@ namespace EwanEngine {
 		SystemRegistry::Register<CommandMoveSystem>("CommandMove");
 		SystemRegistry::Register<TransformSystem>("Transform");
 		SystemRegistry::Register<CollisionSystem>("Collision");
+		SystemRegistry::Register<ColliderGizmoSystem>("ColliderGizmo");
 		SystemRegistry::Register<CameraSystem>("Camera");
 		SystemRegistry::Register<RenderSystem>("Render");
 	}

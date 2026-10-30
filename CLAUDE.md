@@ -72,10 +72,10 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 ## これからと、決めていないこと
 - **2026-10-29 の作り替え（参考記事と照らした12項目）は全部入った**（ブランチ `ecs-overhaul`、未 push）。2026-10-30 にユーザーが Sandbox の画面で確認済み（移動・ジャンプ・インスペクタ・回転）。2フレーム同時に積むための後始末も済んだ（2026-10-30）。
 - 2026-10-30: 外からの操作の窓口・絵の取り込み・起動テストが入った（`docs/design/remote_console.md`）。
-- 2026-10-30: 当たり判定（`Collider` 部品と `Collision` システム、C# の `OnHit*`）が入った（`docs/design/collision.md`）。ThrustLimit に向けて次は機体の JSON。
+- 2026-10-30: 当たり判定（`Collider` 部品と `Collision` システム、C# の `OnHit*`）が入った（`docs/design/collision.md`）。形を線で見る `ColliderGizmo` も。ThrustLimit に向けて次は機体の JSON。
 - ThrustLimit をソリューションに戻すときは、止まっている3か所を直す: `FieldLimitRing.cpp` の `min`（`(std::min)` に）、`ExplosionEffect.cpp`・`SparkEffect.cpp` でパーティクルの寿命を秒で渡している所（フレーム数に直す。`0.5f` のままだと0フレームになる）。
 - 新しいコードを `GetInstance()` から `EngineContext` へ少しずつ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
 - ECS・描画・C# の設計文書（`docs/design/`）はまだ無い。今はフォルダの CLAUDE.md が約束を持っている。その仕組みを次に大きく触るときに書く。
-- 次の候補: ThrustLimit を ECS に移すための部品（機体の JSON）。当たり判定の形を線で描く表示。
+- 次の候補: ThrustLimit を ECS に移すための部品（機体の JSON）。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

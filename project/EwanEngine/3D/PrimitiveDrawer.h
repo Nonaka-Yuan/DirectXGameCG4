@@ -114,6 +114,12 @@ namespace EwanEngine {
         void SetCamera(const Camera* camera) { camera_ = camera; }
 
         /// <summary>
+        /// カメラの物を介さずに、ビュー×射影の行列で描きます（ECS の RenderSystem が使う）。`SetCamera` より優先。
+        /// </summary>
+        /// <remarks>`ExecuteDraw` のあとで忘れます（描いていないフレームに古いカメラで描かないため）</remarks>
+        void SetViewProjection(const MyMath::Matrix4x4& viewProjection) { viewProjection_ = viewProjection; hasViewProjection_ = true; }
+
+        /// <summary>
         /// 線分描画のブレンドモードを設定します。
         /// </summary>
         /// <param name="blendMode">適用するBlendMode（kNormal、kAddなど）</param>
@@ -140,6 +146,8 @@ namespace EwanEngine {
         std::unique_ptr<Mesh> lineMesh_;
         uint32_t indexLine_ = 0;
         const Camera* camera_ = nullptr;
+        MyMath::Matrix4x4 viewProjection_{};
+        bool hasViewProjection_ = false;
         BlendMode blendMode_ = BlendMode::kNormal;
 
         FrameConstant<TransformationMatrix> wvpConstant_;

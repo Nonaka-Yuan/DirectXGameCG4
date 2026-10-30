@@ -33,6 +33,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - `Collider` 部品と `Collision` システム。**`"systems"` では Transform の後・Camera の前**（ワールドの位置で判定し、押し離したら行列を作り直す）。
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。
 - 形の計算は `Physics/ShapeContact`（ECS に依存しない）。中ではカプセルと箱の2種類だけ。詳しくは `docs/design/collision.md`。
+- 形を線で見るのは `ColliderGizmo` システム（View。`runtime.shape` を読むだけ）。切り替えは static の `visible`（シーンの読み直しでシステムが作り直されても消えないように）。
 
 ## ハマりどころ
 - nlohmann の `value()` は**コピーを返す**。`x.value(...).items()` を範囲 for に直接書くと、消えた map を辿って落ちる。いったん変数に受ける。

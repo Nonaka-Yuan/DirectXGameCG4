@@ -1,0 +1,101 @@
+#include "ColliderGizmo.h"
+#include "ColliderComponent.h"
+#include "ECS/World.h"
+#include "3D/PrimitiveDrawer.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+using MyMath::Vector3;
+using MyMath::Vector4;
+
+namespace EwanEngine {
+
+	namespace {
+		constexpr int kCircleSegments = 24;
+		constexpr Vector4 kTouchingColor = { 1.0f, 0.3f, 0.2f, 1.0f };
+		constexpr Vector4 kSolidColor = { 0.3f, 1.0f, 0.4f, 1.0f };
+		constexpr Vector4 kTriggerColor = { 0.3f, 0.8f, 1.0f, 1.0f };
+
+		void Line(const Vector3& a, const Vector3& b, const Vector4& color) {
+			PrimitiveDrawer::GetInstance()->DrawLine3d(a, b, color);
+		}
+
+		/// <summary>`center` を中心に、x・y の向きが張る面の円弧（from〜to ラジアン）</summary>
+		void Arc(const Vector3& center, const Vector3& x, const Vector3& y, float radius, float from, float to, const Vector4& color) {
+			const int segments = (std::max)(2, static_cast<int>(kCircleSegments * std::abs(to - from) / (2.0f * std::numbers::pi_v<float>)));
+			Vector3 previous = center + (x * std::cos(from) + y * std::sin(from)) * radius;
+			for (int i = 1; i <= segments; ++i) {
+				const float t = from + (to - from) * static_cast<float>(i) / static_cast<float>(segments);
+				const Vector3 p = center + (x * std::cos(t) + y * std::sin(t)) * radius;
+				Line(previous, p, color);
+				previous = p;
+			}
+		}
+
+		/// <summary>カプセル（球は a == b）。芯の向き u と、それに直交する v・w で輪と半球を描く</summary>
+		void DrawCapsule(const Physics::Shape& s, const Vector4& color) {
+			constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
+			constexpr float kPi = std::numbers::pi_v<float>;
+			const Vector3 d = s.b - s.a;
+			const float length = MyMath::Length(d);
+			const Vector3 u = length > 1e-5f ? d / length : Vector3{ 0.0f, 1.0f, 0.0f };
+			const Vector3 helper = std::abs(u.x) < 0.9f ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 0.0f, 1.0f };
+			const Vector3 v = MyMath::Normalize(MyMath::Cross(u, helper));
+			const Vector3 w = MyMath::Cross(u, v);
+
+			if (length <= 1e-5f) {
+				// 球: 3つの輪
+				Arc(s.a, v, w, s.radius, 0.0f, kTau, color);
+				Arc(s.a, u, v, s.radius, 0.0f, kTau, color);
+				Arc(s.a, u, w, s.radius, 0.0f, kTau, color);
+				return;
+			}
+			// 両端の輪と、それをつなぐ4本
+			Arc(s.a, v, w, s.radius, 0.0f, kTau, color);
+			Arc(s.b, v, w, s.radius, 0.0f, kTau, color);
+			for (const Vector3& side : { v, -v, w, -w }) {
+				Line(s.a + side * s.radius, s.b + side * s.radius, color);
+			}
+			// 両端の半球（b 側は +u へ、a 側は -u へふくらむ）
+			Arc(s.b, v, u, s.radius, 0.0f, kPi, color);
+			Arc(s.b, w, u, s.radius, 0.0f, kPi, color);
+			Arc(s.a, v, -u, s.radius, 0.0f, kPi, color);
+			Arc(s.a, w, -u, s.radius, 0.0f, kPi, color);
+		}
+
+		void DrawBox(const Physics::Shape& s, const Vector4& color) {
+			const Vector3 x = s.axes[0] * s.half.x;
+			const Vector3 y = s.axes[1] * s.half.y;
+			const Vector3 z = s.axes[2] * s.half.z;
+			Vector3 corners[8];
+			for (int i = 0; i < 8; ++i) {
+				corners[i] = s.center + x * ((i & 1) ? 1.0f : -1.0f) + y * ((i & 2) ? 1.0f : -1.0f) + z * ((i & 4) ? 1.0f : -1.0f);
+			}
+			// 番号のビットが1つだけ違う角どうしが辺
+			for (int i = 0; i < 8; ++i) {
+				for (int bit : { 1, 2, 4 }) {
+					if (!(i & bit)) { Line(corners[i], corners[i | bit], color); }
+				}
+			}
+		}
+	}
+
+	void ColliderGizmoSystem::Draw(World& world) {
+		if (!visible) { return; }
+		world.ForEach<ColliderComponent>([&](Entity&, ColliderComponent& collider) {
+			if (!collider.runtime.hasShape) { return; }
+			bool touching = false;
+			for (const ColliderHit& hit : collider.runtime.hits) {
+				if (hit.phase != HitPhase::Exit) { touching = true; break; }
+			}
+			const Vector4& color = touching ? kTouchingColor : (collider.solid ? kSolidColor : kTriggerColor);
+			const Physics::Shape& shape = collider.runtime.shape;
+			if (shape.kind == Physics::Shape::Kind::Box) {
+				DrawBox(shape, color);
+			} else {
+				DrawCapsule(shape, color);
+			}
+		});
+	}
+}

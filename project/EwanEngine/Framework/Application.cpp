@@ -342,6 +342,10 @@ namespace EwanEngine {
 			// ① ゲームの絵をRenderTextureへ
 			dxCommon->PreDrawToOffscreen();
 			game->Draw();
+			// デバッグの線は、どのシステムが積んだものもここでまとめて描く（システムの並び順に左右されないように）。
+			// カメラは RenderSystem が渡す。渡されなかったフレームは描かない
+			PrimitiveDrawer::GetInstance()->ExecuteDraw();
+			PrimitiveDrawer::GetInstance()->Reset();
 			dxCommon->PostDrawToOffscreen();
 
 			// ② ポストエフェクト（効果なしのときは素通しのコピー）

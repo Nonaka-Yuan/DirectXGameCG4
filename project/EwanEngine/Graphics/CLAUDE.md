@@ -19,5 +19,10 @@ GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU �
 - リングは `PostDraw` の最後で空になる。使用量を外から見るときは `GetUploadBytesLastFrame()`（空にする直前の値）。
 - Sandbox で実際に通っているのは Model の経路だけ。Sprite・パーティクル・布・Skybox は**ビルドが通るところまでしか確かめていない**。
 
+## デバッグの線（`3D/PrimitiveDrawer`）
+- システムは `Draw` の中で `DrawLine3d` などで線を積むだけ。**描くのはエンジン**（`Application.cpp` でゲームの `Draw` のすぐあとに `ExecuteDraw` → `Reset`）。システムの並び順に左右されない。
+- カメラは ECS では `RenderSystem` が `SetViewProjection` で渡す（古い `Camera` の物は要らない）。渡されなかったフレームは描かない（行列は描くたびに忘れる）。
+- 頂点は `PerFrameBuffer`。線を積むのはそのフレームの描画の間だけにする。
+
 ## 絵の取り込み
 `DirectXCommon::CaptureFinalImage` はポストエフェクト後の絵（ImGui なし）を PNG に書く。GPU の完了を待つので、そのフレームは少し止まる。使い方は `docs/design/remote_console.md`。

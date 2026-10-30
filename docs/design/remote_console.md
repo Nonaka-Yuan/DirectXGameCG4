@@ -45,6 +45,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す |
 | `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
 | `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
+| `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |
+| `debug.colliders` | `{on?}` | 当たり判定の形を線で見せる・隠す（シーンに `ColliderGizmo` が要る）。`on` を省くと今の状態を返す |
 
 ## 起動の引数（`Framework/LaunchOptions.h`）
 | 引数 | 中身 |

@@ -134,14 +134,14 @@ namespace EwanEngine {
 
     // 蓄積された頂点コマンドの一括描画命令発行
     void PrimitiveDrawer::ExecuteDraw() {
-        if (indexLine_ == 0 || !camera_) return;
+        const bool useMatrix = hasViewProjection_;
+        hasViewProjection_ = false;
+        if (indexLine_ == 0 || (!useMatrix && !camera_)) return;
 
         auto commandList = EwanEngine::DirectXCommon::GetInstance()->GetCommandList();
 
         // カメラの行列を取得してWVPバッファを更新
-        MyMath::Matrix4x4 viewMatrix = camera_->matView;
-        MyMath::Matrix4x4 projectionMatrix = camera_->matProjection;
-        wvpData_->WVP = MyMath::Multiply(viewMatrix, projectionMatrix);
+        wvpData_->WVP = useMatrix ? viewProjection_ : MyMath::Multiply(camera_->matView, camera_->matProjection);
 
         // 現在のブレンドモードのパイプラインを設定
         auto& pipelineSet = pipelineSets_[static_cast<size_t>(blendMode_)];

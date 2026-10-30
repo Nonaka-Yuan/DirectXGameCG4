@@ -283,6 +283,9 @@
     <ClCompile Include="ECS\Collision\CollisionSystem.cpp">
       <Filter>ECS\Collision</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\Collision\ColliderGizmo.cpp">
+      <Filter>ECS\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\SceneManager.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -530,6 +533,9 @@
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Collision\CollisionSystem.h">
+      <Filter>ECS\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Collision\ColliderGizmo.h">
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="Scene\IScene.h">

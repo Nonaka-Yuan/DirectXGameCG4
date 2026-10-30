@@ -1,5 +1,6 @@
 #include "SceneEditor.h"
 #include "Registry.h"
+#include "Collision/ColliderGizmo.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -23,6 +24,9 @@ namespace EwanEngine {
 		ImGui::SameLine();
 		if (ImGui::Button("Reload") && callbacks.reload) { callbacks.reload(); }
 		ImGui::SetItemTooltip("Discard unsaved changes and read the file again");
+		ImGui::SameLine();
+		ImGui::Checkbox("Show colliders", &ColliderGizmoSystem::visible);
+		ImGui::SetItemTooltip("Draw Collider shapes as lines (needs \"ColliderGizmo\" in systems)\nred = touching, green = solid, cyan = trigger");
 
 		if (ImGui::CollapsingHeader("Systems (update order)")) {
 			for (size_t i = 0; i < systemNames.size(); ++i) {

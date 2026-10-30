@@ -7,7 +7,8 @@
     "Transform",
     "Collision",
     "Camera",
-    "Render"
+    "Render",
+    "ColliderGizmo"
   ],
   "entities": [
     {

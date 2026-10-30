@@ -7,6 +7,7 @@
 #include "Debug/RemoteConsole.h"
 #include "Input/InputComponents.h"
 #include "Collision/ColliderComponent.h"
+#include "Collision/ColliderGizmo.h"
 
 using nlohmann::json;
 
@@ -16,7 +17,7 @@ namespace EwanEngine {
 		constexpr const char* kCommandNames[] = {
 			"scene.get", "scene.save", "scene.reload",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
-			"input.press", "render.stats", "collision.hits",
+			"input.press", "render.stats", "collision.hits", "debug.colliders",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -181,6 +182,15 @@ namespace EwanEngine {
 					});
 				}
 				return json{ { "name", entity.GetName() }, { "judged", collider->runtime.hasShape }, { "hits", hits } };
+			});
+
+		RemoteConsole::Register("debug.colliders",
+			"show or hide Collider shapes as lines (scene needs \"ColliderGizmo\" in systems). args: {on: true|false} (omit to just read)",
+			[this](const json& args, uint64_t) -> Result {
+				if (args.contains("on")) { ColliderGizmoSystem::visible = args["on"].get<bool>(); }
+				bool listed = false;
+				for (const std::string& name : scene_.systemNames) { listed |= name == "ColliderGizmo"; }
+				return json{ { "on", ColliderGizmoSystem::visible }, { "gizmoInSystems", listed } };
 			});
 	}
 

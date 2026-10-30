@@ -5,6 +5,7 @@
 #include "3D/DirectionalLight.h"
 #include "3D/Model.h"
 #include "3D/ObjectColor.h"
+#include "3D/PrimitiveDrawer.h"
 #include "3D/WorldTransform.h"
 #include "Base/AssetPath.h"
 #include "Base/DirectXCommon.h"
@@ -207,6 +208,8 @@ namespace EwanEngine {
 		cam.translation_ = camera->runtime.position;
 		cam.UpdateProjectionMatrix();
 		cam.TransferMatrix();
+		// デバッグの線（当たり判定の形など）も同じカメラで描く。線そのものはエンジンがゲームの描画のあとにまとめて描く
+		PrimitiveDrawer::GetInstance()->SetViewProjection(MyMath::Multiply(cam.matView, cam.matProjection));
 
 		// --- 光: 最初の1つ。無ければ既定の光 ---
 		const DirectionalLightComponent* lightComponent = nullptr;
