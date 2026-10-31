@@ -250,6 +250,9 @@
     <ClCompile Include="ECS\EditorView.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\EditorHistory.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\SceneEditorGizmo.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -470,6 +473,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EditorView.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\EditorHistory.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\AssetBrowser.h">

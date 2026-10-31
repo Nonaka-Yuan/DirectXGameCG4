@@ -28,6 +28,8 @@ namespace EwanEngine {
 		// プレハブのファイルを直していたら、置いたもの全部に効かせる（覚えた中身を捨てて読み直す）
 		Prefab::ClearCache();
 		SceneSerializer::Load(scenePath_, world_, scene_);
+		// 番号が全部変わるので、元に戻すの履歴は使えない
+		editor_.GetHistory().Clear();
 	}
 
 	void EcsScene::OpenScene(const std::string& scenePath) {
@@ -46,6 +48,8 @@ namespace EwanEngine {
 	void EcsScene::OnAfterScriptReload() {
 		SceneSerializer::FromJson(reloadSnapshot_, world_, scene_);
 		reloadSnapshot_ = nlohmann::ordered_json();
+		// 作り直して番号が変わったので、元に戻すの履歴は使えない
+		editor_.GetHistory().Clear();
 	}
 
 	void EcsScene::Update() {

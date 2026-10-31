@@ -55,7 +55,33 @@ namespace EwanEngine {
 		pending_.clear();
 	}
 
-	Entity* SceneEditor::Place(World& world, const AssetBrowser::Asset& asset) {
+	namespace {
+		/// <summary>親と子・孫・プレハブの部品の番号（作ったものを履歴に残すとき）</summary>
+		std::vector<EntityId> TreeIds(const World& world, Entity& root) {
+			std::vector<EntityId> ids;
+			for (const EditorHistory::Snapshot& s : EditorHistory::CaptureTree(world, root)) { ids.push_back(s.id); }
+			return ids;
+		}
+
+		/// <summary>選んだ物と、その直接の子（名前を変えると子の parent も変わるので、一緒に写す）</summary>
+		std::vector<EditorHistory::Snapshot> CaptureWithChildren(const World& world, const Entity& entity) {
+			std::vector<EditorHistory::Snapshot> snapshots = { EditorHistory::Capture(entity) };
+			for (Entity* child : Hierarchy::ChildrenOf(world, entity)) { snapshots.push_back(EditorHistory::Capture(*child)); }
+			return snapshots;
+		}
+	}
+
+	void SceneEditor::RequestDelete(World& world, EntityId id) {
+		(void)world;
+		pending_.push_back([this, id](World& w) {
+			Entity* entity = w.Find(id);
+			if (!entity) { return; }
+			history_.RecordDelete("Delete " + entity->GetName(), EditorHistory::CaptureTree(w, *entity));
+			Prefab::DestroyTree(w, id);
+		});
+	}
+
+	Entity* SceneEditor::Place(World& world, const AssetBrowser::Asset& asset, bool record) {
 		const Vector3 point = LookPoint(world);
 		Entity* placed = nullptr;
 		if (asset.kind == EditorDragDrop::AssetKind::Prefab) {
@@ -72,13 +98,24 @@ namespace EwanEngine {
 			placed->Add<TransformComponent>().position = point;
 			placed->Add<MeshRendererComponent>().model = asset.reference;
 		}
-		if (placed) { selected_ = placed->GetId(); }
+		if (placed) {
+			selected_ = placed->GetId();
+			if (record) { history_.RecordCreate("Place " + placed->GetName(), world, TreeIds(world, *placed)); }
+		}
 		return placed;
 	}
 
 	void SceneEditor::DrawImGui(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
 		// ImGui のフォントは日本語を持っていないので、表示は ASCII で
+
+		// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 元に戻す / やり直す。文字を打っている間は ImGui の文字の取り消しに任せる
+		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
+		if (!ImGui::GetIO().WantTextInput) {
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) { RequestUndo(); }
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { RequestRedo(); }
+		}
+
 		DockWithEngineOnFirstUse("Hierarchy");
 		ImGui::Begin("Hierarchy");
 		DrawHierarchy(world, scenePath, systemNames, callbacks);
@@ -94,8 +131,13 @@ namespace EwanEngine {
 		assets_.Draw({
 			.place = [this, &world](const AssetBrowser::Asset& asset) { Place(world, asset); },
 			.openScene = [&callbacks](const std::string& path) { if (callbacks.open) { callbacks.open(path); } },
-			.saveAsPrefab = [&world](EntityId id) {
-				if (Entity* entity = world.Find(id)) { Prefab::SaveAsPrefab(world, *entity); }
+			.saveAsPrefab = [this, &world](EntityId id) {
+				if (Entity* entity = world.Find(id)) {
+					// 戻すと「プレハブにつながる前」に戻る（書いたファイルは残る）
+					auto before = EditorHistory::CaptureTree(world, *entity);
+					Prefab::SaveAsPrefab(world, *entity);
+					history_.RecordModify("Save prefab " + entity->GetName(), std::move(before), world);
+				}
 			},
 		});
 		ImGui::End();
@@ -122,10 +164,21 @@ namespace EwanEngine {
 			Entity& entity = world.Create(Prefab::UniqueName(world, "Entity"));
 			entity.Add<TransformComponent>();
 			selected_ = entity.GetId();
+			history_.RecordCreate("Create " + entity.GetName(), world, { entity.GetId() });
 		}
 		ImGui::SameLine();
 		ImGui::Checkbox("Colliders", &ColliderGizmoSystem::visible);
 		ImGui::SetItemTooltip("Draw Collider shapes as lines (needs \"ColliderGizmo\" in systems)\nred = touching, green = solid, cyan = trigger");
+		// 元に戻す / やり直す（次に戻す手順の名前を出す）
+		ImGui::BeginDisabled(!history_.CanUndo());
+		if (ImGui::Button("Undo")) { RequestUndo(); }
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("Ctrl+Z  %s", history_.UndoLabel().c_str());
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!history_.CanRedo());
+		if (ImGui::Button("Redo")) { RequestRedo(); }
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("Ctrl+Y / Ctrl+Shift+Z  %s", history_.RedoLabel().c_str());
 
 		if (ImGui::CollapsingHeader("Systems (update order)")) {
 			for (size_t i = 0; i < systemNames.size(); ++i) {
@@ -152,7 +205,11 @@ namespace EwanEngine {
 		ImGui::Dummy(ImVec2((std::max)(rest.x, 1.0f), (std::max)(rest.y, 40.0f)));
 		if (ImGui::BeginDragDropTarget()) {
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kEntity)) {
-				if (Entity* dragged = world.Find(*static_cast<const EntityId*>(payload->Data))) { Hierarchy::SetParent(world, *dragged, nullptr); }
+				if (Entity* dragged = world.Find(*static_cast<const EntityId*>(payload->Data))) {
+					auto before = std::vector{ EditorHistory::Capture(*dragged) };
+					Hierarchy::SetParent(world, *dragged, nullptr);
+					history_.RecordModify("Unparent " + dragged->GetName(), std::move(before), world);
+				}
 			}
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
 				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
@@ -190,12 +247,19 @@ namespace EwanEngine {
 			// エンティティ: この子にする（自分や自分の子孫の下には入れない）
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kEntity)) {
 				Entity* dragged = world.Find(*static_cast<const EntityId*>(payload->Data));
-				if (dragged && !Hierarchy::IsSelfOrAncestor(world, *dragged, entity)) { Hierarchy::SetParent(world, *dragged, &entity); }
+				if (dragged && !Hierarchy::IsSelfOrAncestor(world, *dragged, entity)) {
+					auto before = std::vector{ EditorHistory::Capture(*dragged) };
+					Hierarchy::SetParent(world, *dragged, &entity);
+					history_.RecordModify("Parent " + dragged->GetName() + " to " + entity.GetName(), std::move(before), world);
+				}
 			}
-			// アセット: 置いてから、この子にする
+			// アセット: 置いてから、この子にする（履歴は「子にした後」をまとめて1つの「作った」に）
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
 				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
-				if (Entity* placed = Place(world, { asset->kind, asset->reference, asset->reference })) { Hierarchy::SetParent(world, *placed, &entity); }
+				if (Entity* placed = Place(world, { asset->kind, asset->reference, asset->reference }, false)) {
+					Hierarchy::SetParent(world, *placed, &entity);
+					history_.RecordCreate("Place " + placed->GetName(), world, TreeIds(world, *placed));
+				}
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -206,17 +270,22 @@ namespace EwanEngine {
 				Entity& child = world.Create(Prefab::UniqueName(world, "Entity"));
 				child.Add<TransformComponent>().parent = entity.GetName();
 				selected_ = child.GetId();
+				history_.RecordCreate("Create " + child.GetName(), world, { child.GetId() });
 			}
 			const TransformComponent* t = entity.Get<TransformComponent>();
-			if (ImGui::MenuItem("Unparent", nullptr, false, t && !t->parent.empty())) { Hierarchy::SetParent(world, entity, nullptr); }
+			if (ImGui::MenuItem("Unparent", nullptr, false, t && !t->parent.empty())) {
+				auto before = std::vector{ EditorHistory::Capture(entity) };
+				Hierarchy::SetParent(world, entity, nullptr);
+				history_.RecordModify("Unparent " + entity.GetName(), std::move(before), world);
+			}
 			if (ImGui::MenuItem("Save as prefab")) {
+				auto before = EditorHistory::CaptureTree(world, entity);
 				Prefab::SaveAsPrefab(world, entity);
+				history_.RecordModify("Save prefab " + entity.GetName(), std::move(before), world);
 				assets_.Refresh();
 			}
 			ImGui::Separator();
-			if (ImGui::MenuItem("Delete")) {
-				pending_.push_back([id](World& w) { Prefab::DestroyTree(w, id); });
-			}
+			if (ImGui::MenuItem("Delete")) { RequestDelete(world, id); }
 			ImGui::EndPopup();
 		}
 
@@ -234,8 +303,15 @@ namespace EwanEngine {
 		Entity* entity = world.Find(selected_);
 		if (!entity) {
 			ImGui::TextDisabled("(select an entity in Hierarchy)");
+			inspectorEditing_ = false;
 			return;
 		}
+		// 元に戻すための写し。いじり始めた瞬間には値がもう変わっているので、いじっていない間は「描く前」の写しを毎回取っておく
+		// （選んだ物と直接の子。名前を変えると子の parent も変わるため）
+		if (inspectorEditing_ && (inspectorBefore_.empty() || inspectorBefore_[0].id != entity->GetId())) { inspectorEditing_ = false; }
+		const std::vector<EditorHistory::Snapshot> frameBefore = inspectorEditing_ ? std::vector<EditorHistory::Snapshot>{} : CaptureWithChildren(world, *entity);
+		// 消す・部品を外すボタンを押したフレーム（それ自体は予約した側で履歴に残すので、ここでは残さない）
+		bool structuralClick = false;
 
 		char name[128] = {};
 		entity->GetName().copy(name, sizeof(name) - 1);
@@ -246,8 +322,8 @@ namespace EwanEngine {
 		ImGui::SameLine();
 		if (ImGui::Button("Delete")) {
 			// 子・孫とプレハブの部品もまとめて
-			const EntityId id = entity->GetId();
-			pending_.push_back([id](World& w) { Prefab::DestroyTree(w, id); });
+			RequestDelete(world, entity->GetId());
+			structuralClick = true;
 		}
 		if (const Entity::PrefabLink& link = entity->GetPrefabLink(); !link.prefab.empty()) {
 			if (entity->IsPrefabRoot()) {
@@ -268,9 +344,15 @@ namespace EwanEngine {
 			const bool open = ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
 			ImGui::SameLine(ImGui::GetContentRegionAvail().x - 50.0f);
 			if (ImGui::SmallButton("Remove")) {
+				structuralClick = true;
 				const EntityId id = entity->GetId();
-				pending_.push_back([id, type](World& w) {
-					if (Entity* e = w.Find(id)) { e->RemoveRaw(type); }
+				const std::string typeName = label;
+				pending_.push_back([this, id, type, typeName](World& w) {
+					if (Entity* e = w.Find(id)) {
+						auto before = std::vector{ EditorHistory::Capture(*e) };
+						e->RemoveRaw(type);
+						history_.RecordModify("Remove " + typeName + " from " + e->GetName(), std::move(before), w);
+					}
 				});
 			}
 			if (open) {
@@ -287,11 +369,14 @@ namespace EwanEngine {
 			ImGui::SetItemTooltip("%s", unregistered[i].second.dump(2).c_str());
 			ImGui::SameLine(ImGui::GetContentRegionAvail().x - 50.0f);
 			if (ImGui::SmallButton("Remove")) {
+				structuralClick = true;
 				const EntityId id = entity->GetId();
 				const std::string typeName = unregistered[i].first;
-				pending_.push_back([id, typeName](World& w) {
+				pending_.push_back([this, id, typeName](World& w) {
 					if (Entity* e = w.Find(id)) {
+						auto before = std::vector{ EditorHistory::Capture(*e) };
 						std::erase_if(e->GetUnregistered(), [&](const auto& p) { return p.first == typeName; });
+						history_.RecordModify("Remove " + typeName + " from " + e->GetName(), std::move(before), w);
 					}
 				});
 			}
@@ -302,11 +387,27 @@ namespace EwanEngine {
 			for (const ComponentRegistry::Info& info : ComponentRegistry::GetAll()) {
 				if (entity->GetRaw(info.id)) { continue; }
 				if (ImGui::Selectable(info.name.c_str())) {
-					// 足すのもすぐでよい。GPU の物は次の更新でシステムが作る
+					// 足すのもすぐでよい。GPU の物は次の更新でシステムが作る（履歴は下の「描く前と後を比べる」が拾う）
 					entity->AddRaw(info.id, info.create());
 				}
 			}
 			ImGui::EndCombo();
+		}
+
+		// ---- 元に戻すための履歴 ----
+		// Inspector の欄をいじっている間（ドラッグ・文字を打つ）は1つの手順にまとめ、離したときに残す。
+		// 1フレームで終わる変更（チェック・一覧から選ぶ・部品を足す）は、描く前と後を比べて、変わっていればすぐ残す
+		ImGuiContext& g = *ImGui::GetCurrentContext();
+		const bool activeHere = !structuralClick && g.ActiveId != 0 && g.ActiveIdWindow && g.ActiveIdWindow->RootWindow == ImGui::GetCurrentWindow()->RootWindow;
+		if (activeHere && !inspectorEditing_) {
+			inspectorEditing_ = true;
+			inspectorBefore_ = frameBefore;
+		} else if (!activeHere && inspectorEditing_) {
+			inspectorEditing_ = false;
+			history_.RecordModify("Edit " + entity->GetName(), std::move(inspectorBefore_), world);
+			inspectorBefore_.clear();
+		} else if (!activeHere && !structuralClick && !frameBefore.empty()) {
+			history_.RecordModify("Edit " + entity->GetName(), frameBefore, world);
 		}
 #else
 		(void)world;

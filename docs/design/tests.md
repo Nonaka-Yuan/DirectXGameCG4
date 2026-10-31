@@ -62,6 +62,7 @@ Sandbox.exe -test resources/tests
 | `shoot_coin` | Fire で Shot（子の Glow 付き）が出る・コインに当たると Coin・Shot・Glow が消え、点数が 1・表示が "SCORE 1" |
 | `wall_blocks` | 回った壁に正面から押し込むと、面から 0.75 の位置で止まり、Wall に当たり続ける |
 | `reparent_keeps_position` | 親を変えても位置はそのまま・親を動かすと付いてくる・輪になる親は断られる・改名で子の parent も変わる |
+| `editor_undo` | 値の変更・名前（子の parent も）・子ごと消す・プレハブを出す、を戻す・やり直す。消して戻した物に、その前の手順も戻せる |
 | `editor_pick` | Debug ビューの自由なカメラで、画面の真ん中を選ぶと Crate・もう一度で奥の Ground・空で外す・ゲームのカメラは動かない |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 

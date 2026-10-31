@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetBrowser.h"
+#include "EditorHistory.h"
 #include "World.h"
 #include <functional>
 #include <string>
@@ -43,8 +44,16 @@ namespace EwanEngine {
 		/// <summary>次に描くときに、そのパネルのタブを前に出す（窓口の editor.focus から）</summary>
 		void Focus(std::string panel) { focusRequest_ = std::move(panel); }
 
-		/// <summary>アセットを置く（カメラが見ている地面に）。置いた親を返す。窓口からも使う</summary>
-		Entity* Place(World& world, const AssetBrowser::Asset& asset);
+		/// <summary>アセットを置く（カメラが見ている地面に）。置いた親を返す。窓口からも使う。`record` なら「作った」を履歴に残す</summary>
+		Entity* Place(World& world, const AssetBrowser::Asset& asset, bool record = true);
+
+		/// <summary>元に戻す / やり直すの履歴（窓口の命令も残す）</summary>
+		EditorHistory& GetHistory() { return history_; }
+		/// <summary>次の ApplyPending で戻す / やり直す（Ctrl+Z / Ctrl+Y。構造を変えるので更新の頭で）</summary>
+		void RequestUndo() { pending_.push_back([this](World& w) { history_.Undo(w); }); }
+		void RequestRedo() { pending_.push_back([this](World& w) { history_.Redo(w); }); }
+		/// <summary>消す（子とプレハブの部品も）。履歴に残してから、更新の頭で消す</summary>
+		void RequestDelete(World& world, EntityId id);
 		AssetBrowser& GetAssets() { return assets_; }
 
 		// ---- Game パネルの上（SceneEditorGizmo.cpp） ----
@@ -92,5 +101,15 @@ namespace EwanEngine {
 		bool looking_ = false;
 		bool panning_ = false;
 		bool gizmoWantsMouse_ = false;
+
+		EditorHistory history_;
+		/// <summary>Inspector で値をいじり始めたときの写し（選んだ物と直接の子。名前を変えると子の parent も変わるため）。いじり終わったら履歴へ</summary>
+		std::vector<EditorHistory::Snapshot> inspectorBefore_;
+		bool inspectorEditing_ = false;
+		/// <summary>ギズモで動かし始めたときの写し</summary>
+		std::vector<EditorHistory::Snapshot> gizmoBefore_;
+		bool gizmoEditing_ = false;
+		/// <summary>向きを示す立方体（Debug ビューの右上）の上にマウスがあったか（クリックで選ぶのを止める）</summary>
+		bool overViewCube_ = false;
 	};
 }

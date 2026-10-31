@@ -1,0 +1,52 @@
+{
+  "description": "元に戻す / やり直す: 値の変更・名前（子の parent も）・子ごと消す・プレハブを出す（EditorHistory）",
+  "steps": [
+    { "log": "value change" },
+    { "do": "entity.set", "args": { "name": "Crate", "component": "Transform", "value": { "position": [ 5, 0.4, 5 ] } } },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Transform.position", "near": [ 5, 0.4, 5 ] },
+    { "expect": "editor.undo", "at": "undone", "contains": "Crate" },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Transform.position", "near": [ 2, 0.4, 3 ] },
+    { "do": "editor.redo" },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Transform.position", "near": [ 5, 0.4, 5 ] },
+    { "do": "editor.undo" },
+
+    { "log": "rename (the child's parent follows, and comes back)" },
+    { "do": "entity.rename", "args": { "name": "Box", "to": "Player" } },
+    { "expect": "entity.get", "args": { "name": "BoxNose" }, "at": "components.Transform.parent", "equals": "Player" },
+    { "do": "editor.undo" },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "name", "equals": "Box" },
+    { "expect": "entity.get", "args": { "name": "BoxNose" }, "at": "components.Transform.parent", "equals": "Box" },
+
+    { "log": "delete with a child, then bring it back" },
+    { "do": "entity.destroy", "args": { "name": "Box" } },
+    { "wait": 1 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "BoxNose" }, "error": "not found" },
+    { "do": "editor.undo" },
+    { "wait": 2 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "components.Collider.layer", "equals": "Player" },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "components.Shooter.prefab", "equals": "Shot" },
+    { "expect": "entity.get", "args": { "name": "BoxNose" }, "at": "components.Transform.parent", "equals": "Box" },
+    { "do": "editor.redo" },
+    { "wait": 1 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "error": "not found" },
+    { "do": "editor.undo" },
+    { "wait": 2 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "name", "equals": "Box" },
+
+    { "log": "the step before the delete still works after the entity got a new id" },
+    { "do": "entity.set", "args": { "name": "Box", "component": "MeshRenderer", "value": { "color": [ 0, 1, 0, 1 ] } } },
+    { "do": "editor.undo" },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "components.MeshRenderer.color", "near": [ 0.95, 0.55, 0.2, 1 ] },
+
+    { "log": "spawn a prefab (with its parts), undo, redo" },
+    { "do": "prefab.spawn", "args": { "prefab": "Shot", "position": [ 0, 3, -6 ] } },
+    { "expect": "entity.get", "args": { "name": "Glow" }, "at": "components.Transform.parent", "equals": "Shot" },
+    { "do": "editor.undo" },
+    { "wait": 1 },
+    { "expect": "entity.get", "args": { "name": "Shot" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "Glow" }, "error": "not found" },
+    { "do": "editor.redo" },
+    { "expect": "entity.get", "args": { "name": "Glow" }, "at": "prefab.name", "equals": "Shot" }
+  ]
+}

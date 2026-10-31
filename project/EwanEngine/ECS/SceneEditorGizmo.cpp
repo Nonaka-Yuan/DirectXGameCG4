@@ -182,19 +182,25 @@ namespace EwanEngine {
 
 		DrawSelectionBox(world, render);
 
+		if (!EditorView::HasLastMatrices()) { return; }
+		ImGuizmo::BeginFrame();
+		ImGuizmo::SetOrthographic(false);
+		ImGuizmo::SetDrawlist(drawList);
+		ImGuizmo::SetRect(left, top, width, height);
+		const Matrix4x4& view = EditorView::GetLastView();
+		const Matrix4x4& projection = EditorView::GetLastProjection();
+
 		// ギズモ（選んでいる物に Transform があれば）。行列は、絵を描いたときと同じビュー・射影
 		bool gizmoOver = false;
 		Entity* entity = world.Find(selected_);
 		TransformComponent* transform = entity ? entity->Get<TransformComponent>() : nullptr;
-		if (transform && transform->runtime.computed && EditorView::HasLastMatrices()) {
-			ImGuizmo::BeginFrame();
-			ImGuizmo::SetOrthographic(false);
-			ImGuizmo::SetDrawlist(drawList);
-			ImGuizmo::SetRect(left, top, width, height);
+		if (transform && transform->runtime.computed) {
+			// 元に戻すための写し。動かし始めた瞬間には値がもう変わっているので、動かしていない間は毎回取っておく
+			std::vector<EditorHistory::Snapshot> frameBefore;
+			if (!gizmoEditing_) { frameBefore = { EditorHistory::Capture(*entity) }; }
+
 			// エンジンの行列は行ベクトルの流儀（4行目が位置）。ImGuizmo も同じ並び（要素 12〜14 が位置）なので、そのまま渡せる
 			Matrix4x4 matrix = transform->runtime.world;
-			const Matrix4x4& view = EditorView::GetLastView();
-			const Matrix4x4& projection = EditorView::GetLastProjection();
 			const ImGuizmo::OPERATION operation = tool_ == GizmoTool::Translate ? ImGuizmo::TRANSLATE
 				: tool_ == GizmoTool::Rotate ? ImGuizmo::ROTATE : ImGuizmo::SCALE;
 			// 拡大はいつも自分の軸で（ワールドの軸で伸ばすと、回っている物がゆがむ）
@@ -206,12 +212,54 @@ namespace EwanEngine {
 				Hierarchy::SetWorldMatrix(world, *entity, matrix);
 			}
 			gizmoOver = ImGuizmo::IsOver() || ImGuizmo::IsUsing();
+
+			// 掴んでから離すまでを1つの手順に
+			const bool using_ = ImGuizmo::IsUsing();
+			if (using_ && !gizmoEditing_) {
+				gizmoEditing_ = true;
+				gizmoBefore_ = std::move(frameBefore);
+			} else if (!using_ && gizmoEditing_) {
+				gizmoEditing_ = false;
+				static constexpr const char* kVerb[] = { "Move ", "Rotate ", "Scale " };
+				history_.RecordModify(kVerb[static_cast<int>(tool_)] + entity->GetName(), std::move(gizmoBefore_), world);
+				gizmoBefore_.clear();
+			}
+		} else {
+			gizmoEditing_ = false;
 		}
-		// 次のフレームのエンジンへ: ギズモの上なら、絵の上のクリックを受け止める見えないボタンを置かない
+
+		// 向きを示す立方体（右上）。面・角をクリックするとその向きへ、ドラッグで回す。回る中心は選んだ物（無ければ前方 8）
+		{
+			constexpr float kCubeSize = 110.0f;
+			const ImVec2 cubePos = { left + width - kCubeSize - 8.0f, top + 30.0f };
+			const EditorView::FreeCamera& camera = EditorView::GetCamera();
+			float pivotDistance = 8.0f;
+			if (transform && transform->runtime.computed) {
+				pivotDistance = (std::max)(MyMath::Length(transform->GetWorldPosition() - camera.position), 0.5f);
+			}
+			Matrix4x4 cubeView = EditorView::CameraView();
+			// この版は中でカメラの行列を読み直すだけで、模型の行列は使わない（単位行列を渡す）
+			Matrix4x4 unusedModel = MyMath::MakeIdentity4x4();
+			ImGuizmo::ViewManipulate(&cubeView.m[0][0], &projection.m[0][0], ImGuizmo::TRANSLATE, ImGuizmo::WORLD,
+				&unusedModel.m[0][0], pivotDistance, cubePos, { kCubeSize, kCubeSize }, IM_COL32(20, 20, 30, 90));
+			// 立方体が向きを変えたら、自由なカメラに写す（ImGuizmo はビュー行列を直接書き換えるので、ワールドに戻して位置と向きを取り出す）
+			const Matrix4x4 currentView = EditorView::CameraView();
+			bool changed = false;
+			for (int r = 0; r < 4 && !changed; ++r) {
+				for (int c = 0; c < 4; ++c) {
+					if (std::abs(cubeView.m[r][c] - currentView.m[r][c]) > 1e-5f) { changed = true; break; }
+				}
+			}
+			if (changed) { EditorView::CopyFromWorld(MyMath::Inverse(cubeView), camera.fovDegrees); }
+			overViewCube_ = io.MousePos.x >= cubePos.x && io.MousePos.y >= cubePos.y && io.MousePos.x < cubePos.x + kCubeSize && io.MousePos.y < cubePos.y + kCubeSize;
+			gizmoOver |= ImGuizmo::IsViewManipulateHovered() || ImGuizmo::IsUsingViewManipulate() || overViewCube_;
+		}
+
+		// 次のフレームのエンジンへ: ギズモか立方体の上なら、絵の上のクリックを受け止める見えないボタンを置かない
 		// （ImGuizmo は「ImGui のほかの物の上ではない」ときだけ掴み始める。ボタンがあるといつも「上」になって掴めない）
 		gizmoWantsMouse_ = gizmoOver;
 
-		// クリックで選ぶ（ギズモや道具の帯の上ではない所で、ドラッグせずに離したとき）
+		// クリックで選ぶ（ギズモ・立方体・道具の帯の上ではない所で、ドラッグせずに離したとき）
 		if (hovered && !gizmoOver && !overToolbar && ImGui::IsMouseReleased(ImGuiMouseButton_Left)
 			&& ImGui::GetMouseDragDelta(ImGuiMouseButton_Left).x == 0.0f && ImGui::GetMouseDragDelta(ImGuiMouseButton_Left).y == 0.0f) {
 			PickAt(world, render, (io.MousePos.x - left) / width, (io.MousePos.y - top) / height);

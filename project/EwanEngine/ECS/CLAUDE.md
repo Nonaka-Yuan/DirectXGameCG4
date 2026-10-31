@@ -39,6 +39,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
 - Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
+- **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。
 - `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
 
 ## 画面の 2D（`UI/`）

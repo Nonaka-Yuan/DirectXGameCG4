@@ -1,0 +1,203 @@
+#include "EditorHistory.h"
+#include "Hierarchy.h"
+#include "Registry.h"
+#include "SceneSerializer.h"
+#include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
+
+using nlohmann::json;
+using nlohmann::ordered_json;
+
+namespace EwanEngine {
+
+	bool EditorHistory::Snapshot::operator==(const Snapshot& other) const {
+		return id == other.id && name == other.name && components == other.components
+			&& prefab.prefab == other.prefab.prefab && prefab.localName == other.prefab.localName && prefab.root == other.prefab.root;
+	}
+
+	EditorHistory::Snapshot EditorHistory::Capture(const Entity& entity) {
+		Snapshot snapshot;
+		snapshot.id = entity.GetId();
+		snapshot.name = entity.GetName();
+		snapshot.components = ordered_json::object();
+		for (ComponentTypeId type : entity.GetComponentTypes()) {
+			if (const ComponentRegistry::Info* info = ComponentRegistry::FindById(type)) {
+				json saved = entity.GetRaw(type)->Save();
+				// 保存と同じ丸め（比べたときに、浮動小数点の端数だけの違いを「変えた」と見なさない）
+				SceneSerializer::RoundFloats(saved);
+				snapshot.components[info->name] = ordered_json::parse(saved.dump());
+			}
+		}
+		for (const auto& [name, data] : entity.GetUnregistered()) {
+			if (!snapshot.components.contains(name)) { snapshot.components[name] = ordered_json::parse(data.dump()); }
+		}
+		snapshot.prefab = entity.GetPrefabLink();
+		return snapshot;
+	}
+
+	std::vector<EditorHistory::Snapshot> EditorHistory::CaptureTree(const World& world, Entity& root) {
+		// 親子で辿れるものに、同じプレハブの部品（親子でつながっていなくても一緒に消える物）を足す
+		std::vector<Entity*> members = Hierarchy::CollectTree(world, root);
+		std::unordered_set<const Entity*> taken(members.begin(), members.end());
+		for (const auto& entity : world.GetEntities()) {
+			if (!taken.contains(entity.get()) && entity->IsPrefabChild() && entity->GetPrefabLink().root == root.GetId()) {
+				members.push_back(entity.get());
+				taken.insert(entity.get());
+			}
+		}
+		// World に入っている順（作り直したときに、親が子より先に来るように）
+		std::vector<Snapshot> snapshots;
+		for (const auto& entity : world.GetEntities()) {
+			if (taken.contains(entity.get())) { snapshots.push_back(Capture(*entity)); }
+		}
+		return snapshots;
+	}
+
+	void EditorHistory::Push(Action action) {
+		// 戻した後に新しく変えたら、やり直しの分は捨てる
+		actions_.erase(actions_.begin() + static_cast<std::ptrdiff_t>(cursor_), actions_.end());
+		actions_.push_back(std::move(action));
+		if (actions_.size() > kMaxActions) { actions_.erase(actions_.begin()); }
+		cursor_ = actions_.size();
+	}
+
+	void EditorHistory::RecordModify(const std::string& label, std::vector<Snapshot> before, const World& world) {
+		std::vector<Snapshot> after;
+		bool changed = false;
+		for (const Snapshot& b : before) {
+			const Entity* entity = world.Find(b.id);
+			if (!entity) { continue; }
+			after.push_back(Capture(*entity));
+			changed |= !(after.back() == b);
+		}
+		if (!changed) { return; }
+		Push({ Kind::Modify, label, std::move(before), std::move(after) });
+	}
+
+	void EditorHistory::RecordCreate(const std::string& label, const World& world, const std::vector<EntityId>& ids) {
+		std::vector<Snapshot> after;
+		for (EntityId id : ids) {
+			if (const Entity* entity = world.Find(id)) { after.push_back(Capture(*entity)); }
+		}
+		if (after.empty()) { return; }
+		Push({ Kind::Create, label, {}, std::move(after) });
+	}
+
+	void EditorHistory::RecordDelete(const std::string& label, std::vector<Snapshot> before) {
+		if (before.empty()) { return; }
+		Push({ Kind::Delete, label, std::move(before), {} });
+	}
+
+	std::string EditorHistory::UndoLabel() const { return CanUndo() ? actions_[cursor_ - 1].label : std::string(); }
+	std::string EditorHistory::RedoLabel() const { return CanRedo() ? actions_[cursor_].label : std::string(); }
+
+	std::vector<std::string> EditorHistory::Labels() const {
+		std::vector<std::string> labels;
+		for (const Action& a : actions_) { labels.push_back(a.label); }
+		return labels;
+	}
+
+	void EditorHistory::Clear() {
+		actions_.clear();
+		cursor_ = 0;
+	}
+
+	void EditorHistory::Apply(Entity& entity, const Snapshot& snapshot) {
+		entity.SetName(snapshot.name);
+		// 写しに無い部品は外す（付けたのを戻す）
+		const std::vector<ComponentTypeId> types = entity.GetComponentTypes();
+		for (ComponentTypeId type : types) {
+			const ComponentRegistry::Info* info = ComponentRegistry::FindById(type);
+			if (info && !snapshot.components.contains(info->name)) { entity.RemoveRaw(type); }
+		}
+		auto& unregistered = entity.GetUnregistered();
+		unregistered.clear();
+		// 写しの部品は、あれば値を読ませ、無ければ付ける
+		for (const auto& [typeName, data] : snapshot.components.items()) {
+			const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
+			const json value = json::parse(data.dump());
+			if (!info) {
+				unregistered.emplace_back(typeName, value);
+				continue;
+			}
+			if (!entity.GetRaw(info->id)) { entity.AddRaw(info->id, info->create()); }
+			entity.GetRaw(info->id)->Load(value.is_object() ? value : json::object());
+		}
+		entity.SetPrefabLink(snapshot.prefab);
+	}
+
+	void EditorHistory::DestroyAll(World& world, const std::vector<Snapshot>& snapshots) {
+		// 消すのは予約（この更新の終わり）。子・孫も写しに入っているので、ここでは1つずつ
+		for (const Snapshot& s : snapshots) { world.Destroy(s.id); }
+	}
+
+	void EditorHistory::Recreate(World& world, const std::vector<Snapshot>& snapshots) {
+		std::unordered_map<EntityId, EntityId> remap;
+		std::vector<Entity*> created;
+		for (const Snapshot& s : snapshots) {
+			Entity& entity = world.Create(s.name);
+			SceneSerializer::LoadComponents(entity, s.components);
+			remap[s.id] = entity.GetId();
+			created.push_back(&entity);
+		}
+		// プレハブの印の「親の番号」も新しい番号に
+		for (size_t i = 0; i < snapshots.size(); ++i) {
+			Entity::PrefabLink link = snapshots[i].prefab;
+			if (auto it = remap.find(link.root); it != remap.end()) { link.root = it->second; }
+			created[i]->SetPrefabLink(link);
+		}
+		for (const auto& [from, to] : remap) { Remap(from, to); }
+	}
+
+	void EditorHistory::Remap(EntityId from, EntityId to) {
+		for (Action& action : actions_) {
+			for (auto* list : { &action.before, &action.after }) {
+				for (Snapshot& s : *list) {
+					if (s.id == from) { s.id = to; }
+					if (s.prefab.root == from) { s.prefab.root = to; }
+				}
+			}
+		}
+	}
+
+	bool EditorHistory::Undo(World& world) {
+		if (!CanUndo()) { return false; }
+		Action& action = actions_[cursor_ - 1];
+		switch (action.kind) {
+		case Kind::Modify:
+			for (const Snapshot& s : action.before) {
+				if (Entity* entity = world.Find(s.id)) { Apply(*entity, s); }
+			}
+			break;
+		case Kind::Create:
+			DestroyAll(world, action.after);
+			break;
+		case Kind::Delete:
+			Recreate(world, action.before);
+			break;
+		}
+		--cursor_;
+		return true;
+	}
+
+	bool EditorHistory::Redo(World& world) {
+		if (!CanRedo()) { return false; }
+		Action& action = actions_[cursor_];
+		switch (action.kind) {
+		case Kind::Modify:
+			for (const Snapshot& s : action.after) {
+				if (Entity* entity = world.Find(s.id)) { Apply(*entity, s); }
+			}
+			break;
+		case Kind::Create:
+			Recreate(world, action.after);
+			break;
+		case Kind::Delete:
+			DestroyAll(world, action.before);
+			break;
+		}
+		++cursor_;
+		return true;
+	}
+}

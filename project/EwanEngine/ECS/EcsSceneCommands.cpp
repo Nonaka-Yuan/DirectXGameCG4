@@ -22,7 +22,7 @@ namespace EwanEngine {
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
-			"editor.view", "editor.camera", "editor.pick", "editor.tool",
+			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -101,21 +101,31 @@ namespace EwanEngine {
 		RemoteConsole::Register("entity.set",
 			"change some values of a component (merge patch). args: {name, component, value: {...}}",
 			[this](const json& args, uint64_t) -> Result {
+				// 窓口から変えたものも、エディタと同じく元に戻せる（台本で元に戻すを確かめるため）
 				Entity& entity = FindEntity(world_, args);
 				const ComponentRegistry::Info& info = FindComponentType(args);
 				IComponent* component = entity.GetRaw(info.id);
 				if (!component) { throw std::runtime_error(entity.GetName() + " has no " + info.name); }
-				return PatchComponent(*component, args.value("value", json::object()));
+				auto before = std::vector{ EditorHistory::Capture(entity) };
+				json result = PatchComponent(*component, args.value("value", json::object()));
+				editor_.GetHistory().RecordModify("Set " + info.name + " of " + entity.GetName(), std::move(before), world_);
+				return result;
 			});
 		RemoteConsole::Register("entity.add", "add a component. args: {name, component, value?: {...}}", [this](const json& args, uint64_t) -> Result {
 			Entity& entity = FindEntity(world_, args);
 			const ComponentRegistry::Info& info = FindComponentType(args);
+			auto before = std::vector{ EditorHistory::Capture(entity) };
 			if (!entity.GetRaw(info.id)) { entity.AddRaw(info.id, info.create()); }
-			return PatchComponent(*entity.GetRaw(info.id), args.value("value", json::object()));
+			json result = PatchComponent(*entity.GetRaw(info.id), args.value("value", json::object()));
+			editor_.GetHistory().RecordModify("Add " + info.name + " to " + entity.GetName(), std::move(before), world_);
+			return result;
 		});
 		RemoteConsole::Register("entity.remove", "remove a component. args: {name, component}", [this](const json& args, uint64_t) -> Result {
 			Entity& entity = FindEntity(world_, args);
-			entity.RemoveRaw(FindComponentType(args).id);
+			const ComponentRegistry::Info& info = FindComponentType(args);
+			auto before = std::vector{ EditorHistory::Capture(entity) };
+			entity.RemoveRaw(info.id);
+			editor_.GetHistory().RecordModify("Remove " + info.name + " from " + entity.GetName(), std::move(before), world_);
 			return json{ { "removed", true } };
 		});
 		RemoteConsole::Register("entity.create",
@@ -133,20 +143,26 @@ namespace EwanEngine {
 					component->Load(data.is_object() ? data : json::object());
 					entity.AddRaw(info->id, std::move(component));
 				}
+				editor_.GetHistory().RecordCreate("Create " + entity.GetName(), world_, { entity.GetId() });
 				return EntityToJson(entity);
 			});
 		RemoteConsole::Register("entity.destroy",
 			"destroy an entity with its children and prefab parts (at the end of this update). args: {name} or {id}",
 			[this](const json& args, uint64_t) -> Result {
-				Prefab::DestroyTree(world_, FindEntity(world_, args).GetId());
+				Entity& entity = FindEntity(world_, args);
+				editor_.GetHistory().RecordDelete("Delete " + entity.GetName(), EditorHistory::CaptureTree(world_, entity));
+				Prefab::DestroyTree(world_, entity.GetId());
 				return json{ { "destroyed", true } };
 			});
 
 		RemoteConsole::Register("prefab.save",
 			"save an entity and its children as resources/prefabs/<name>.json and link them to it. args: {name} -> the prefab name",
 			[this](const json& args, uint64_t) -> Result {
-				const std::string prefab = Prefab::SaveAsPrefab(world_, FindEntity(world_, args));
+				Entity& entity = FindEntity(world_, args);
+				auto before = EditorHistory::CaptureTree(world_, entity);
+				const std::string prefab = Prefab::SaveAsPrefab(world_, entity);
 				if (prefab.empty()) { throw std::runtime_error("cannot save prefab (see problems)"); }
+				editor_.GetHistory().RecordModify("Save prefab " + entity.GetName(), std::move(before), world_);
 				editor_.GetAssets().Refresh();
 				return json{ { "prefab", prefab } };
 			});
@@ -159,13 +175,31 @@ namespace EwanEngine {
 					parent = world_.FindByName(args["parent"].get<std::string>());
 					if (!parent) { throw std::runtime_error("parent not found: " + args["parent"].dump()); }
 				}
+				auto before = std::vector{ EditorHistory::Capture(child) };
 				if (!Hierarchy::SetParent(world_, child, parent)) { throw std::runtime_error("that parent would make a loop"); }
+				editor_.GetHistory().RecordModify("Parent " + child.GetName(), std::move(before), world_);
 				return EntityToJson(child);
 			});
 		RemoteConsole::Register("entity.rename", "rename an entity and update its children's parent. args: {name, to}", [this](const json& args, uint64_t) -> Result {
 			Entity& entity = FindEntity(world_, args);
+			// 子の parent も変わるので、子も写す
+			std::vector<EditorHistory::Snapshot> before = { EditorHistory::Capture(entity) };
+			for (Entity* child : Hierarchy::ChildrenOf(world_, entity)) { before.push_back(EditorHistory::Capture(*child)); }
 			Hierarchy::Rename(world_, entity, args.at("to").get<std::string>());
+			editor_.GetHistory().RecordModify("Rename " + entity.GetName(), std::move(before), world_);
 			return EntityToJson(entity);
+		});
+		RemoteConsole::Register("editor.undo", "undo the last editor change (same as Ctrl+Z)", [this](const json&, uint64_t) -> Result {
+			const std::string label = editor_.GetHistory().UndoLabel();
+			// 窓口の命令はフレームの頭（構造を変えてよい所）で動くので、その場で戻してよい
+			return json{ { "undone", editor_.GetHistory().Undo(world_) ? json(label) : json(nullptr) } };
+		});
+		RemoteConsole::Register("editor.redo", "redo (same as Ctrl+Y)", [this](const json&, uint64_t) -> Result {
+			const std::string label = editor_.GetHistory().RedoLabel();
+			return json{ { "redone", editor_.GetHistory().Redo(world_) ? json(label) : json(nullptr) } };
+		});
+		RemoteConsole::Register("editor.history", "undo history (oldest first) and how many of them are done", [this](const json&, uint64_t) -> Result {
+			return json{ { "steps", editor_.GetHistory().Labels() }, { "done", editor_.GetHistory().GetCursor() } };
 		});
 		RemoteConsole::Register("asset.list", "assets the editor's Assets panel shows (kind, reference)", [this](const json&, uint64_t) -> Result {
 			editor_.GetAssets().Scan();
@@ -266,6 +300,9 @@ namespace EwanEngine {
 				}
 				Entity* root = Prefab::Instantiate(world_, args.at("prefab").get<std::string>(), options);
 				if (!root) { throw std::runtime_error("cannot spawn prefab (see problems)"); }
+				std::vector<EntityId> ids;
+				for (const EditorHistory::Snapshot& s : EditorHistory::CaptureTree(world_, *root)) { ids.push_back(s.id); }
+				editor_.GetHistory().RecordCreate("Spawn " + root->GetName(), world_, ids);
 				return EntityToJson(*root);
 			});
 

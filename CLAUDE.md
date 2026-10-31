@@ -87,7 +87,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-10-30: エディタを Hierarchy・Inspector・Assets の3枚に分けた（`docs/design/editor.md`）。
 - 2026-10-30: 操作の流れの自動テスト（`-test`、`resources/tests/*.json`）が入った（`docs/design/tests.md`）。
 - 2026-10-30: CI を直した（.NET 10、PR・手動でも動く、WARP で起動テストと自動テスト）。`-warp` を足した。
-- 2026-10-31: Tab で Game / Debug ビュー（自由なカメラ）、Debug ビューでクリックで選ぶ（三角形に当てる）・ギズモ（ImGuizmo、`project/externals/ImGuizmo/`）。
+- 2026-10-31: Tab で Game / Debug ビュー（自由なカメラ）、Debug ビューでクリックで選ぶ（三角形に当てる）・ギズモ（ImGuizmo、`project/externals/ImGuizmo/`）・向きを示す立方体。元に戻す / やり直す（Ctrl+Z / Ctrl+Y、`ECS/EditorHistory`）。
 - ThrustLimit（機体の JSON）はいったん置いておく。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。
