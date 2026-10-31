@@ -8,6 +8,7 @@
 - GPU の失敗は `EW_CHECK_HR`（Release でも止まる。デバイスが落ちたら DRED をログに出す）。
 - 時間は整数フレーム。秒が要る（シェーダ・アニメーションの再生位置・布）ときは `kFixedDeltaTime` からだけ作る。`1/60` を直書きしない。
 - 回転はクォータニオン（JSON とインスペクタは度のオイラー角、X → Y → Z の順）。
+- レイトレ（DXR 1.1 のインライン RayQuery）の木は `RaytracingScene`。DXR が無い GPU でも動くよう、使う版のパイプラインは `"requires": "raytracing"` にして、無ければ普通の版で描く（`docs/design/sky_and_shadows.md`）。
 
 ## 2フレーム同時に積む（`DirectXCommon::kFramesInFlight` = 2）
 GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU は止まっている」は**成り立たない**。

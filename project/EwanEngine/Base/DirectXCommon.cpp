@@ -268,6 +268,16 @@ namespace EwanEngine {
 		}
 		assert(device_ != nullptr);
 
+		// レイトレ（DXR）が使えるか。影の RayQuery（シェーダの中から光線を飛ばす）は Tier 1.1 から
+		{
+			D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5{};
+			if (SUCCEEDED(device_.As(&device5_))
+				&& SUCCEEDED(device_->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options5, sizeof(options5)))) {
+				raytracingSupported_ = options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1;
+			}
+			Log(std::string("[GPU] raytracing (DXR 1.1 inline): ") + (raytracingSupported_ ? "supported" : "not supported (no ray traced shadows)") + "\n");
+		}
+
 #ifdef _DEBUG
 		// 警告や危険なAPI発行、破損エラーが起きたタイミングで即座にブレークポイントを発生させるランタイム設定
 		Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
@@ -482,6 +492,13 @@ namespace EwanEngine {
 
 	void DirectXCommon::ReleaseAfterGpu(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
 		pendingReleases_[frameIndex_].push_back(std::move(resource));
+	}
+
+	ID3D12GraphicsCommandList4* DirectXCommon::GetCommandList4() const {
+		if (!raytracingSupported_) { return nullptr; }
+		// 同じコマンドリストの別の版（DXR の命令を持つ）。リストそのものは使い回すので、毎回聞いてよい
+		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> list4;
+		return SUCCEEDED(commandList_.As(&list4)) ? list4.Get() : nullptr;
 	}
 
 	bool DirectXCommon::CaptureFinalImage(const std::wstring& path, std::string& error) {

@@ -18,6 +18,34 @@
       "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
       "cull": "back", "depth": "readwrite", "blends": "all"
     },
+    "Object3dRT": {
+      "_comment": "Object3d にレイトレの影を足した版。RayQuery（シェーダの中から光線を飛ばす）は ps_6_5 から。レイトレが使えない GPU では作らず、Object3d で描く。並びは Object3d と同じで、最後に TLAS（10番目）",
+      "requires": "raytracing",
+      "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl", "psProfile": "ps_6_5", "defines": [ "RT_SHADOWS" ],
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "Material" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "PointLight" },
+        { "type": "cbv", "register": 4, "visibility": "pixel", "_name": "ObjectColor" },
+        { "type": "cbv", "register": 5, "visibility": "pixel", "_name": "SpotLight" },
+        { "type": "srv", "register": 1, "visibility": "pixel", "_name": "EnvironmentMap" },
+        { "type": "srvRoot", "register": 2, "visibility": "pixel", "_name": "Scene (TLAS)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "Sky": {
+      "_comment": "プロシージャルな空（大気の散乱・グラデーション・雲）。全画面の三角形を一番先に描く（深さは見ない・書かない）",
+      "vs": "Fullscreen.VS.hlsl", "ps": "ProceduralSky.PS.hlsl",
+      "rootParameters": [ { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "SkyParams" } ],
+      "samplers": [],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
     "Cloth3d": {
       "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
       "rootParameters": [

@@ -154,10 +154,15 @@ namespace EwanEngine {
 		color = ReadVector4(j, "color", color);
 		direction = ReadVector3(j, "direction", direction);
 		intensity = j.value("intensity", intensity);
+		shadows = j.value("shadows", shadows);
+		shadowSoftness = j.value("shadowSoftness", shadowSoftness);
 	}
 
 	json DirectionalLightComponent::Save() const {
-		return { { "color", WriteVector4(color) }, { "direction", WriteVector3(direction) }, { "intensity", intensity } };
+		return {
+			{ "color", WriteVector4(color) }, { "direction", WriteVector3(direction) }, { "intensity", intensity },
+			{ "shadows", shadows }, { "shadowSoftness", shadowSoftness },
+		};
 	}
 
 	void DirectionalLightComponent::Inspect() {
@@ -165,6 +170,10 @@ namespace EwanEngine {
 		ImGui::ColorEdit4("Color", &color.x);
 		ImGui::DragFloat3("Direction", &direction.x, 0.01f, -1.0f, 1.0f);
 		ImGui::DragFloat("Intensity", &intensity, 0.01f, 0.0f, 10.0f);
+		ImGui::Checkbox("Shadows (ray traced)", &shadows);
+		ImGui::SetItemTooltip("Needs a GPU with DXR 1.1. Without it, nothing is shadowed");
+		ImGui::DragFloat("Shadow softness (deg)", &shadowSoftness, 0.01f, 0.0f, 10.0f);
+		ImGui::SetItemTooltip("Apparent radius of the sun. 0 = sharp shadow edges, larger = softer (4 rays per pixel)");
 #endif
 	}
 }

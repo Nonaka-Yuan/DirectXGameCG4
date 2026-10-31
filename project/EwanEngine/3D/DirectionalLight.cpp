@@ -13,6 +13,11 @@ namespace EwanEngine {
 		data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		data->direction = { 0.0f, -1.0f, 0.0f };
 		data->intensity = 1.0f;
+		// 環境光と影は既定で無し（今までの見た目のまま）。ECS の RenderSystem が空と光の部品から決める
+		data->ambientSky = { 0.0f, 0.0f, 0.0f };
+		data->shadowSoftness = 0.0f;
+		data->ambientGround = { 0.0f, 0.0f, 0.0f };
+		data->shadowMode = 0;
 	}
 
 	void DirectionalLight::Update() {

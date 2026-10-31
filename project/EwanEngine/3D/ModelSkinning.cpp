@@ -134,10 +134,12 @@ namespace EwanEngine {
 		uint32_t threadGroupCount = (vertexCount + 1023) / 1024;
 		commandList->Dispatch(threadGroupCount, 1, 1);
 
-		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す（1回のバリアにまとめて出す）
+		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す（1回のバリアにまとめて出す）。
+		// レイトレの BLAS もこの頂点から作るので、BLAS の材料として読める状態（NON_PIXEL_SHADER_RESOURCE）も一緒に付ける
 		BarrierBatch barriers;
 		barriers.Uav(outputVerticesResource_);
-		barriers.Transition(outputVerticesResource_, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+		barriers.Transition(outputVerticesResource_,
+			D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		barriers.Flush(commandList);
 	}
 

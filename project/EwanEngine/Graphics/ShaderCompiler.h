@@ -3,6 +3,7 @@
 #include <dxcapi.h>
 #include <wrl.h>
 #include <string>
+#include <vector>
 
 namespace EwanEngine {
 
@@ -43,7 +44,8 @@ namespace EwanEngine {
 		/// </remarks>
 		Microsoft::WRL::ComPtr<IDxcBlob> Compile(
 			const std::wstring& filePath,
-			const wchar_t* profile
+			const wchar_t* profile,
+			const std::vector<std::wstring>& defines = {}
 		);
 
 	private:

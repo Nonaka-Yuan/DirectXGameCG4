@@ -253,6 +253,12 @@
     <ClCompile Include="ECS\EditorHistory.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\SkyComponent.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\RaytracingScene.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\SceneEditorGizmo.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -477,6 +483,12 @@
     </ClInclude>
     <ClInclude Include="ECS\EditorHistory.h">
       <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SkyComponent.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\RaytracingScene.h">
+      <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="ECS\AssetBrowser.h">
       <Filter>ECS</Filter>

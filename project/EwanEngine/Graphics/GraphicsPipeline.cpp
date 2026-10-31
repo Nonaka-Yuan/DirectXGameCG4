@@ -2,6 +2,7 @@
 #include "GraphicsPipeline.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
+#include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "externals/nlohmann/json.hpp"
 #include <cassert>
@@ -171,7 +172,13 @@ namespace EwanEngine {
 		// value() はコピーを返すので、範囲 for の前に受ける
 		const json pipelines = root.value("pipelines", json::object());
 		for (const auto& [name, desc] : pipelines.items()) {
-			if (desc.is_object()) { Load(name, desc); }
+			if (!desc.is_object()) { continue; }
+			// "requires": "raytracing" のものは、レイトレが使えない GPU では作らない（使う側は無ければ普通の版で描く）
+			if (desc.value("requires", std::string()) == "raytracing" && !DirectXCommon::GetInstance()->IsRaytracingSupported()) {
+				Log("[GPU] pipeline '" + name + "' skipped (needs raytracing)\n");
+				continue;
+			}
+			Load(name, desc);
 		}
 		for (size_t i = 0; i < std::size(kPipelineNames); ++i) {
 			byType_[i] = Find(kPipelineNames[i]);
@@ -184,8 +191,15 @@ namespace EwanEngine {
 		entry->name = name;
 		ShaderCompiler* compiler = ShaderCompiler::GetInstance();
 		const auto shaderPath = [](const std::string& file) { return EngineAssetW(L"shaders/" + ConvertString(file)); };
-		entry->vs = compiler->Compile(shaderPath(desc.value("vs", std::string())), L"vs_6_0");
-		entry->ps = compiler->Compile(shaderPath(desc.value("ps", std::string())), L"ps_6_0");
+		// 版は既定で 6.0。RayQuery（シェーダの中のレイトレ）は 6.5 から。"defines" は #ifdef の切り替え
+		std::vector<std::wstring> defines;
+		for (const json& d : desc.value("defines", json::array())) {
+			if (d.is_string()) { defines.push_back(ConvertString(d.get<std::string>())); }
+		}
+		const std::wstring vsProfile = ConvertString(desc.value("vsProfile", std::string("vs_6_0")));
+		const std::wstring psProfile = ConvertString(desc.value("psProfile", std::string("ps_6_0")));
+		entry->vs = compiler->Compile(shaderPath(desc.value("vs", std::string())), vsProfile.c_str(), defines);
+		entry->ps = compiler->Compile(shaderPath(desc.value("ps", std::string())), psProfile.c_str(), defines);
 
 		// --- 入力レイアウト ---
 		const json layout = desc.value("inputLayout", json::array());
@@ -211,6 +225,10 @@ namespace EwanEngine {
 			rp.ShaderVisibility = ParseVisibility(p.value("visibility", std::string("all")));
 			if (type == "cbv") {
 				rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+				rp.Descriptor.ShaderRegister = p.value("register", 0u);
+			} else if (type == "srvRoot") {
+				// ディスクリプタを介さず GPU のアドレスで渡す SRV（レイトレの形 TLAS はこれで渡す）
+				rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
 				rp.Descriptor.ShaderRegister = p.value("register", 0u);
 			} else {
 				ranges[i].RangeType = type == "uav" ? D3D12_DESCRIPTOR_RANGE_TYPE_UAV : D3D12_DESCRIPTOR_RANGE_TYPE_SRV;

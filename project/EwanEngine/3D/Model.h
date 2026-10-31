@@ -412,6 +412,31 @@ namespace EwanEngine {
 		/// <summary>形とテクスチャの共有リソース（同じファイルのモデルは同じものを指す）。描画キューで同じものをまとめるのに使います</summary>
 		const void* GetSharedResourceKey() const { return resource_.get(); }
 
+		/// <summary>レイトレの当たりの形（BLAS を作る材料）。頂点の先頭 12 バイトが位置（float3）</summary>
+		struct RayGeometry {
+			/// <summary>頂点のバッファ。形が変わらないモデルでは、同じ形を共有する鍵にもなる</summary>
+			ID3D12Resource* vertexBuffer = nullptr;
+			D3D12_GPU_VIRTUAL_ADDRESS vertices = 0;
+			UINT vertexCount = 0;
+			UINT vertexStride = 0;
+			/// <summary>インデックス。無ければ 0（頂点を3つずつ三角形にする）</summary>
+			ID3D12Resource* indexBuffer = nullptr;
+			D3D12_GPU_VIRTUAL_ADDRESS indices = 0;
+			UINT indexCount = 0;
+			DXGI_FORMAT indexFormat = DXGI_FORMAT_R32_UINT;
+			/// <summary>スキニングで毎フレーム形が変わる（このモデル専用の BLAS を毎フレーム作り直す）</summary>
+			bool dynamic = false;
+		};
+		/// <summary>レイトレの当たりの形。布（CPU で形を作り、描く直前に写す）は今は持たないので false</summary>
+		bool GetRayGeometry(RayGeometry& out) const;
+
+		/// <summary>
+		/// このフレームの TLAS（RenderSystem が作る）。0 以外の間、普通の3Dモデルは影の付く "Object3dRT" で描きます。
+		/// 描き終わったら 0 に戻してください（他の描き手が古い TLAS を引かないように）
+		/// </summary>
+		static void SetRaytracingScene(D3D12_GPU_VIRTUAL_ADDRESS tlas) { raytracingScene_ = tlas; }
+		static D3D12_GPU_VIRTUAL_ADDRESS GetRaytracingScene() { return raytracingScene_; }
+
 		/// <summary>
 		/// 全てのインスタンスに共通で適用されるデフォルトの平行光源を設定します。
 		/// </summary>
@@ -817,6 +842,7 @@ namespace EwanEngine {
 		static PointLight* defaultPointLight_;
 		PointLight* pointLight_ = nullptr;
 
+		static inline D3D12_GPU_VIRTUAL_ADDRESS raytracingScene_ = 0;
 		static std::unique_ptr<PointLight> dummyPointLight_;
 
 		std::unique_ptr<ObjectColor> defaultObjectColor_;

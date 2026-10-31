@@ -1,5 +1,6 @@
 #include "Registry.h"
 #include "Components.h"
+#include "SkyComponent.h"
 #include "Systems.h"
 #include "Input/InputComponents.h"
 #include "Input/InputSystems.h"
@@ -18,6 +19,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<AnimationComponent>("Animation");
 		ComponentRegistry::Register<CameraComponent>("Camera");
 		ComponentRegistry::Register<DirectionalLightComponent>("DirectionalLight");
+		ComponentRegistry::Register<SkyComponent>("Sky");
 		ComponentRegistry::Register<InputCommandComponent>("InputCommand");
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput");
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove");

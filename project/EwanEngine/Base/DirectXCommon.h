@@ -104,7 +104,7 @@ namespace EwanEngine {
 		uint32_t GetFrameIndex() const { return frameIndex_; }
 
 		/// <summary>今のフレームのリングから切り出す（定数バッファにそのまま使える 256 バイト境界）</summary>
-		FrameUploadRing::Allocation AllocateUpload(size_t size) { return uploadRing_.Allocate(size); }
+		FrameUploadRing::Allocation AllocateUpload(size_t size, size_t alignment = 256) { return uploadRing_.Allocate(size, alignment); }
 
 		/// <summary>前のフレームで使ったリングの量（リングは PostDraw の最後で空になるので、空にする直前の値）</summary>
 		size_t GetUploadBytesLastFrame() const { return uploadBytesLastFrame_; }
@@ -226,6 +226,12 @@ namespace EwanEngine {
 		// 各種Getter群
 		Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() const { return device_.Get(); }
 		ID3D12GraphicsCommandList* GetCommandList() const { return commandList_.Get(); }
+
+		/// <summary>レイトレ（DXR 1.1 の RayQuery）が使えるか。使えない GPU・WARP では false（影なしで描く）</summary>
+		bool IsRaytracingSupported() const { return raytracingSupported_; }
+		/// <summary>レイトレ用の形（BLAS / TLAS）を作るための版。使えないときは nullptr</summary>
+		ID3D12Device5* GetDevice5() const { return raytracingSupported_ ? device5_.Get() : nullptr; }
+		ID3D12GraphicsCommandList4* GetCommandList4() const;
 		size_t GetBackBufferCount() const { return backBuffers_.size(); }
 
 		/// <summary>現在のスワップチェーンのバックバッファに対応するRTV（RenderTargetView）のCPUハンドルを取得します。</summary>
@@ -337,6 +343,8 @@ namespace EwanEngine {
 
 		// 基盤オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Device> device_;
+		Microsoft::WRL::ComPtr<ID3D12Device5> device5_;
+		bool raytracingSupported_ = false;
 		Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory_;
 		static inline bool useWarp_ = false;
 

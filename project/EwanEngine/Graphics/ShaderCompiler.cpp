@@ -26,7 +26,7 @@ namespace EwanEngine {
 		EW_CHECK_HR(hr);
 	}
 
-	Microsoft::WRL::ComPtr<IDxcBlob> ShaderCompiler::Compile(const std::wstring& filePath, const wchar_t* profile) {
+	Microsoft::WRL::ComPtr<IDxcBlob> ShaderCompiler::Compile(const std::wstring& filePath, const wchar_t* profile, const std::vector<std::wstring>& defines) {
 		// これからシェーダーをコンパイルする旨をログに出す
 		EwanEngine::Log(EwanEngine::ConvertString(std::format(L"Begin CompileShader,path:{},profile:{}", filePath, profile)));
 		// 受け取ったCOMオブジェクトは全部 ComPtr で持つ（関数を抜けるときに解放される）
@@ -43,21 +43,25 @@ namespace EwanEngine {
 		shaderSourceBuffer.Size = shaderSource->GetBufferSize();
 		shaderSourceBuffer.Encoding = DXC_CP_UTF8; // UTF-8でエンコードされていることを伝える
 		// Compileする
-		LPCWSTR arguments[] = {
+		std::vector<LPCWSTR> arguments = {
 			filePath.c_str(),
 			L"-E", L"main", // エントリーポイントはmain関数
 			L"-T", profile, // シェーダープロファイルを指定
 			L"-Zi",L"-Qembed_debug",	 // デバッグ情報を埋め込む
 			L"-Od",	 // 最適化はしない
 			L"-Zpr", // メモリレイアウトは行優先
-
 		};
+		// pipelines.json の "defines"（同じシェーダの中の #ifdef を切り替える。レイトレの影など）
+		for (const std::wstring& define : defines) {
+			arguments.push_back(L"-D");
+			arguments.push_back(define.c_str());
+		}
 		// 実際にシェーダーをコンパイルする
 		ComPtr<IDxcResult> shaderResult;
 		hr = dxcCompiler_->Compile(
 			&shaderSourceBuffer,	// 読み込んだファイル
-			arguments,				// コンパイルオプション
-			_countof(arguments),	// コンパイルオプションの数
+			arguments.data(),				// コンパイルオプション
+			static_cast<UINT32>(arguments.size()),	// コンパイルオプションの数
 			includeHandler_.Get(),			// includeが含まれた諸々
 			IID_PPV_ARGS(&shaderResult)	// コンパイル結果
 		);

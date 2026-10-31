@@ -19,6 +19,9 @@
           "color": [ 1.0, 1.0, 1.0, 1.0 ],
           "direction": [ 0.3, -1.0, 0.5 ],
           "intensity": 1.0
+        },
+        "Sky": {
+          "mode": "atmosphere"
         }
       }
     },

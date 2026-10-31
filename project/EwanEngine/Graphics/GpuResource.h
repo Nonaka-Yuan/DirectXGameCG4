@@ -69,6 +69,14 @@ namespace EwanEngine {
 			pending_.push_back(barrier);
 		}
 
+		/// <summary>すべての UAV の書き込みを、次の読み書きより前に終わらせる（レイトレの木を作る順番を守るのに使う）</summary>
+		void UavAll() {
+			D3D12_RESOURCE_BARRIER barrier{};
+			barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+			barrier.UAV.pResource = nullptr;
+			pending_.push_back(barrier);
+		}
+
 		void Flush(ID3D12GraphicsCommandList* commandList) {
 			if (pending_.empty()) { return; }
 			commandList->ResourceBarrier(static_cast<UINT>(pending_.size()), pending_.data());

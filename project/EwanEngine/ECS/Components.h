@@ -106,12 +106,19 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
-	/// <summary>平行光源。最初の1つがモデルに当たります。無ければ描画側の既定の光</summary>
+	/// <summary>平行光源（太陽）。最初の1つがモデルに当たります。無ければ描画側の既定の光</summary>
+	/// <remarks>
+	/// `shadows` でレイトレの影（DXR 1.1 が使える GPU だけ。使えなければ影なし）。
+	/// `shadowSoftness` は太陽の見かけの半径（度）。0 でくっきり、大きいほど縁がぼける（光線を4本に増やす）。
+	/// Sky があれば、太陽の向きはこの `direction`（空の太陽も同じ所に出る）。
+	/// </remarks>
 	class DirectionalLightComponent : public IComponent {
 	public:
 		MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		MyMath::Vector3 direction = { 0.3f, -1.0f, 0.5f };
 		float intensity = 1.0f;
+		bool shadows = true;
+		float shadowSoftness = 0.0f;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

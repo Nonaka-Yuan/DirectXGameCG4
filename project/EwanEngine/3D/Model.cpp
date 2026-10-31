@@ -344,12 +344,48 @@ namespace EwanEngine {
 		return clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
 	}
 
+	namespace {
+		/// <summary>TLAS があるときの普通の3Dモデルは、影を光線で調べる版のパイプライン（表の "Object3dRT"）で描く</summary>
+		bool UsesRaytracedPipeline(PipelineType type, D3D12_GPU_VIRTUAL_ADDRESS tlas) {
+			return tlas != 0 && type == PipelineType::kObject3d && GraphicsPipeline::GetInstance()->GetRootSignature("Object3dRT");
+		}
+	}
+
 	void Model::BindPipeline() const {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 		const PipelineType pipelineType = GetPipelineType();
-		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType));
+		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		// ブレンドはモデルごとに持つ。PreDraw の引数はここで上書きされるので届かない（SetBlendMode 参照）
-		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType, blendMode_));
+		if (UsesRaytracedPipeline(pipelineType, raytracingScene_)) {
+			commandList->SetGraphicsRootSignature(pipelines->GetRootSignature("Object3dRT"));
+			commandList->SetPipelineState(pipelines->GetPipelineState("Object3dRT", blendMode_));
+			return;
+		}
+		commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(pipelineType));
+		commandList->SetPipelineState(pipelines->GetPipelineState(pipelineType, blendMode_));
+	}
+
+	bool Model::GetRayGeometry(RayGeometry& out) const {
+		if (!clothVertices_.empty() || vertexCount == 0) { return false; }
+		out = {};
+		if (hasSkeleton_) {
+			out.vertexBuffer = outputVerticesResource_.Get();
+			out.vertices = outputVertexBufferView_.BufferLocation;
+			out.dynamic = true;
+		} else {
+			out.vertexBuffer = resource_ ? resource_->vertexResource.Get() : vertexResource.Get();
+			out.vertices = vertexBufferView.BufferLocation;
+		}
+		if (!out.vertexBuffer) { return false; }
+		out.vertexCount = vertexCount;
+		out.vertexStride = sizeof(VertexData);
+		if (indexCount_ > 0) {
+			out.indexBuffer = resource_ ? resource_->indexResource.Get() : indexResource_.Get();
+			out.indices = indexBufferView_.BufferLocation;
+			out.indexCount = indexCount_;
+			out.indexFormat = indexBufferView_.Format;
+		}
+		return true;
 	}
 
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
@@ -416,6 +452,10 @@ namespace EwanEngine {
 
 		D3D12_GPU_DESCRIPTOR_HANDLE envHandle = TextureManager::GetInstance()->GetSrvHandleGPU(environmentTextureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(8, envHandle);
+		// 影を光線で調べる版なら、光線を飛ばす先（TLAS）も渡す（BindPipeline と同じ条件で選んでいる）
+		if (UsesRaytracedPipeline(GetPipelineType(), raytracingScene_)) {
+			commandList->SetGraphicsRootShaderResourceView(9, raytracingScene_);
+		}
 
 		if (!subMeshes_.empty()) {
 			// マルチメッシュ・マルチマテリアル：サブメッシュごとにマテリアル/テクスチャを切り替えて描画

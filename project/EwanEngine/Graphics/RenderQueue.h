@@ -41,6 +41,7 @@ namespace EwanEngine {
 
 		/// <summary>キーからパイプラインの部分だけを取り出す（変わり目の判定用）</summary>
 		static uint32_t PipelineOf(uint64_t key) { return static_cast<uint32_t>((key >> 54) & 0x1FF) | static_cast<uint32_t>(key >> 63) << 9; }
+		static bool IsTransparent(uint64_t key) { return (key >> 63) != 0; }
 
 		void Clear() { items_.clear(); }
 		void Push(uint64_t key, Payload payload) { items_.push_back({ key, std::move(payload) }); }
