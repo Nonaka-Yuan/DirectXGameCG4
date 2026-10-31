@@ -30,6 +30,11 @@ namespace EwanEngine {
 
 		virtual void DrawImGui() {}
 
+		/// <summary>エディタの「Game」パネルの絵の上に重ねて描く（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
+		virtual void DrawGameViewOverlay(float left, float top, float width, float height) { (void)left; (void)top; (void)width; (void)height; }
+		/// <summary>IGame の同名を見てください</summary>
+		virtual bool GameViewOverlayWantsMouse() const { return false; }
+
 		/// <summary>上に別のシーンが積まれたとき（例：ポーズで音を下げる）</summary>
 		virtual void OnCovered() {}
 

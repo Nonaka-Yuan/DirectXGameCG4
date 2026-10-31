@@ -203,6 +203,9 @@ namespace EwanEngine {
 
 		~Model();
 
+		/// <summary>読んだ元の頂点とインデックス（CPU 側。バインドポーズ）。エディタでクリックした物を当てるのに使う。無ければ nullptr</summary>
+		const ModelData* GetModelData() const;
+
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;

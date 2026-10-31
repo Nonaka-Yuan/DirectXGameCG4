@@ -49,5 +49,11 @@ namespace EwanEngine {
 
 		/// <summary>小数を有効数字6桁に丸める（保存の形をそろえる。プレハブとの差を比べるときも同じ丸めを通す）</summary>
 		static void RoundFloats(nlohmann::json& j);
+
+		/// <summary>
+		/// ファイルに書く文字。オブジェクトは1行に1つのキー（字下げ2）、**数・文字・真偽だけの配列は1行**（`[ 0.0, 0.5, 1.0 ]`）。
+		/// 手で書いた JSON と同じ見た目にして、git の差分を読めるようにするため（nlohmann の dump(2) は配列も1要素ずつ改行する）
+		/// </summary>
+		static std::string ToText(const nlohmann::ordered_json& j);
 	};
 }

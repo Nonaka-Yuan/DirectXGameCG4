@@ -27,6 +27,60 @@ namespace EwanEngine {
 		}
 	}
 
+	namespace {
+		bool IsScalarArray(const ordered_json& j) {
+			if (!j.is_array()) { return false; }
+			for (const ordered_json& e : j) {
+				if (e.is_structured()) { return false; }
+			}
+			return true;
+		}
+
+		void WriteText(const ordered_json& j, int indent, std::string& out) {
+			const std::string pad(static_cast<size_t>(indent) * 2, ' ');
+			const std::string inner(static_cast<size_t>(indent + 1) * 2, ' ');
+			if (j.is_object()) {
+				if (j.empty()) { out += "{}"; return; }
+				out += "{\n";
+				size_t i = 0;
+				for (const auto& [key, value] : j.items()) {
+					out += inner + ordered_json(key).dump() + ": ";
+					WriteText(value, indent + 1, out);
+					out += (++i < j.size()) ? ",\n" : "\n";
+				}
+				out += pad + "}";
+			} else if (j.is_array()) {
+				if (j.empty()) { out += "[]"; return; }
+				if (IsScalarArray(j)) {
+					// 数・文字・真偽だけなら1行に（位置・色・層の一覧など）
+					out += "[ ";
+					for (size_t i = 0; i < j.size(); ++i) {
+						if (i > 0) { out += ", "; }
+						out += j[i].dump();
+					}
+					out += " ]";
+					return;
+				}
+				out += "[\n";
+				for (size_t i = 0; i < j.size(); ++i) {
+					out += inner;
+					WriteText(j[i], indent + 1, out);
+					out += (i + 1 < j.size()) ? ",\n" : "\n";
+				}
+				out += pad + "]";
+			} else {
+				out += j.dump();
+			}
+		}
+	}
+
+	std::string SceneSerializer::ToText(const ordered_json& j) {
+		std::string out;
+		WriteText(j, 0, out);
+		out += "\n";
+		return out;
+	}
+
 	void SceneSerializer::LoadComponents(Entity& entity, const ordered_json& components, const std::vector<std::string>& skip) {
 		if (!components.is_object()) { return; }
 		for (const auto& [typeName, ordered] : components.items()) {
@@ -119,7 +173,7 @@ namespace EwanEngine {
 			ReportProblem("[ECS] cannot write scene: " + path + "\n");
 			return false;
 		}
-		file << root.dump(2) << "\n";
+		file << ToText(root);
 		return true;
 	}
 

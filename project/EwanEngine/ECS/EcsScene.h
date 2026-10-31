@@ -29,6 +29,8 @@ namespace EwanEngine {
 		void Update() override;
 		void Draw() override;
 		void DrawImGui() override;
+		void DrawGameViewOverlay(float left, float top, float width, float height) override;
+		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }
 		const char* GetDebugName() const override { return "EcsScene"; }
 
 		void OnBeforeScriptReload() override;
@@ -41,6 +43,9 @@ namespace EwanEngine {
 
 	private:
 		void Reload();
+
+		/// <summary>シーンの "systems" の中の Render（エディタのクリックで選ぶのに使う）。無ければ nullptr</summary>
+		class RenderSystem* FindRenderSystem();
 
 		/// <summary>外からの操作の窓口に scene.* / entity.* / input.* を載せる（EcsSceneCommands.cpp）</summary>
 		void RegisterRemoteCommands();

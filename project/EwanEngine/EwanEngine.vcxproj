@@ -114,6 +114,8 @@
     <ClCompile Include="ECS\EcsSceneCommands.cpp" />
     <ClCompile Include="ECS\Prefab.cpp" />
     <ClCompile Include="ECS\Hierarchy.cpp" />
+    <ClCompile Include="ECS\EditorView.cpp" />
+    <ClCompile Include="ECS\SceneEditorGizmo.cpp" />
     <ClCompile Include="ECS\AssetBrowser.cpp" />
     <ClCompile Include="Framework\EngineCommands.cpp" />
     <ClCompile Include="Framework\TestRunner.cpp" />
@@ -181,6 +183,12 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\externals\ImGuizmo\ImGuizmo.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+      <AdditionalIncludeDirectories>$(RepoRoot)externals\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="2D\GPUParticle.h" />
@@ -226,6 +234,7 @@
     <ClInclude Include="ECS\SceneSerializer.h" />
     <ClInclude Include="ECS\Prefab.h" />
     <ClInclude Include="ECS\Hierarchy.h" />
+    <ClInclude Include="ECS\EditorView.h" />
     <ClInclude Include="ECS\AssetBrowser.h" />
     <ClInclude Include="ECS\EditorDragDrop.h" />
     <ClInclude Include="ECS\SceneEditor.h" />

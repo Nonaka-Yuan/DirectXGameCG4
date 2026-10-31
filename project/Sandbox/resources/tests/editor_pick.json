@@ -1,0 +1,14 @@
+{
+  "description": "Debug ビューの自由なカメラで木箱を正面に見て、画面の真ん中を選ぶと Crate。同じ点をもう一度選ぶと奥の Ground、空を選ぶと何も選ばない（三角形に当てる）",
+  "steps": [
+    { "do": "editor.view", "args": { "mode": "debug" } },
+    { "do": "editor.camera", "args": { "position": [ 2, 2.4, -1.5 ], "yaw": 0, "pitch": 24 } },
+    { "wait": 2 },
+    { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.5 }, "at": "selected", "equals": "Crate" },
+    { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.5 }, "at": "selected", "equals": "Ground" },
+    { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.03 }, "at": "selected", "equals": null },
+    { "log": "the free camera does not move the game's camera" },
+    { "expect": "entity.get", "args": { "name": "Camera" }, "at": "components.Transform.position", "near": [ 0, 6, -10 ] },
+    { "do": "editor.view", "args": { "mode": "game" } }
+  ]
+}

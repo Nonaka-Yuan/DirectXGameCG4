@@ -139,6 +139,22 @@ namespace EwanEngine::Hierarchy {
 		return true;
 	}
 
+	bool SetWorldMatrix(World& world, Entity& entity, const Matrix4x4& worldMatrix) {
+		TransformComponent* t = entity.Get<TransformComponent>();
+		if (!t) { return false; }
+		Matrix4x4 local = worldMatrix;
+		if (!t->parent.empty()) {
+			const Entity* parent = world.FindByName(t->parent);
+			if (const TransformComponent* p = parent ? parent->Get<TransformComponent>() : nullptr) {
+				local = MyMath::Multiply(worldMatrix, MyMath::Inverse(WorldOf(*p)));
+			}
+		}
+		Decompose(local, t->scale, t->rotation, t->position);
+		// 次の更新を待たずに、今の絵とギズモが新しい位置を指すように（子は次の更新で付いてくる）
+		t->runtime.world = worldMatrix;
+		return true;
+	}
+
 	void Rename(World& world, Entity& entity, const std::string& name) {
 		const std::string old = entity.GetName();
 		if (old == name) { return; }

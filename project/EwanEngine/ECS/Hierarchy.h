@@ -1,5 +1,6 @@
 #pragma once
 #include "World.h"
+#include "Math/MyMath.h"
 #include <string>
 #include <vector>
 
@@ -26,6 +27,11 @@ namespace EwanEngine::Hierarchy {
 	/// 輪になる親（自分の子孫）は選べない（false）。Transform が無ければ付ける。
 	/// </remarks>
 	bool SetParent(World& world, Entity& child, Entity* parent);
+
+	/// <summary>
+	/// ワールド行列を決めて、親から見た位置・回転・大きさに直して書く（ギズモで動かしたとき）。Transform が無ければ false
+	/// </summary>
+	bool SetWorldMatrix(World& world, Entity& entity, const MyMath::Matrix4x4& worldMatrix);
 
 	/// <summary>名前を変え、その名前を親にしている子の `parent` も書き換える</summary>
 	void Rename(World& world, Entity& entity, const std::string& name);

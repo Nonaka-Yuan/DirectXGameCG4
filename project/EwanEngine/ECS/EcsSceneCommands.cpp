@@ -2,6 +2,7 @@
 // 命令はフレームの頭で実行されるので、部品の付け外しやエンティティの作成をその場でしてよい（消すのは予約）
 #include "EcsScene.h"
 #include "Components.h"
+#include "EditorView.h"
 #include "Hierarchy.h"
 #include "Prefab.h"
 #include "Registry.h"
@@ -21,6 +22,7 @@ namespace EwanEngine {
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
+			"editor.view", "editor.camera", "editor.pick", "editor.tool",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -197,6 +199,49 @@ namespace EwanEngine {
 				editor_.Focus(args.at("panel").get<std::string>());
 				return json{ { "focus", args.at("panel") } };
 			});
+
+		RemoteConsole::Register("editor.view", "switch Game / Debug view (same as Tab). args: {mode?: \"game\"|\"debug\"} (omit to read)", [](const json& args, uint64_t) -> Result {
+			if (args.contains("mode")) {
+				const std::string mode = args["mode"].get<std::string>();
+				if (mode != "game" && mode != "debug") { throw std::runtime_error("mode must be game or debug"); }
+				EditorView::SetMode(mode == "debug" ? EditorView::Mode::Debug : EditorView::Mode::Game);
+			}
+			return json{ { "mode", EditorView::IsDebug() ? "debug" : "game" } };
+		});
+		RemoteConsole::Register("editor.camera",
+			"the Debug view's free camera. args: {position?: [x,y,z], yaw?: deg, pitch?: deg, fov?: deg} (omit to read)",
+			[](const json& args, uint64_t) -> Result {
+				EditorView::FreeCamera& camera = EditorView::GetCamera();
+				if (args.contains("position")) {
+					const json& p = args["position"];
+					camera.position = { p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>() };
+					camera.initialized = true;
+				}
+				if (args.contains("yaw")) { camera.yawDegrees = args["yaw"].get<float>(); camera.initialized = true; }
+				if (args.contains("pitch")) { camera.pitchDegrees = args["pitch"].get<float>(); camera.initialized = true; }
+				if (args.contains("fov")) { camera.fovDegrees = args["fov"].get<float>(); }
+				return json{ { "position", { camera.position.x, camera.position.y, camera.position.z } },
+					{ "yaw", camera.yawDegrees }, { "pitch", camera.pitchDegrees }, { "fov", camera.fovDegrees } };
+			});
+		RemoteConsole::Register("editor.pick",
+			"select what is under a point of the game image, like clicking it (again at the same point: the next one behind). "
+			"args: {x, y} from 0 to 1 (top-left is 0,0). uses the camera of the last drawn frame",
+			[this](const json& args, uint64_t) -> Result {
+				Entity* picked = editor_.PickAt(world_, FindRenderSystem(), args.at("x").get<float>(), args.at("y").get<float>());
+				return json{ { "selected", picked ? json(picked->GetName()) : json(nullptr) } };
+			});
+		RemoteConsole::Register("editor.tool", "gizmo tool and axes. args: {tool?: \"move\"|\"rotate\"|\"scale\", local?: bool}", [this](const json& args, uint64_t) -> Result {
+			if (args.contains("tool")) {
+				const std::string tool = args["tool"].get<std::string>();
+				if (tool == "move") { editor_.SetTool(GizmoTool::Translate); }
+				else if (tool == "rotate") { editor_.SetTool(GizmoTool::Rotate); }
+				else if (tool == "scale") { editor_.SetTool(GizmoTool::Scale); }
+				else { throw std::runtime_error("tool must be move / rotate / scale"); }
+			}
+			if (args.contains("local")) { editor_.SetLocalSpace(args["local"].get<bool>()); }
+			static constexpr const char* kTools[] = { "move", "rotate", "scale" };
+			return json{ { "tool", kTools[static_cast<int>(editor_.GetTool())] }, { "local", editor_.IsLocalSpace() } };
+		});
 
 		RemoteConsole::Register("prefab.list", "prefab names in resources/prefabs/", [](const json&, uint64_t) -> Result {
 			return Prefab::List();

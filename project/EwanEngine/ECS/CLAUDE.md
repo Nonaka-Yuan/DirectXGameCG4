@@ -12,7 +12,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - **消す・付け外し・読み直しは予約して、更新の頭で実行する。**（ImGui のパネルや C# の入れ替えの途中で構造を変えない）
 - GPU の物を持つ物（描画用の分身など）を消すときは `DeferDelete` / `ReleaseAfterGpu` に渡す（GPU は最大2フレーム遅れて描いている。`Graphics/CLAUDE.md`）。
 - 登録されていない部品・システムは動かさないが、**保存では消さずに書き戻す。**
-- シーンの JSON は並び順を保って読む（部品の並び＝Behaviour が呼ばれる順）。保存では小数を6桁に丸める。
+- シーンの JSON は並び順を保って読む（部品の並び＝Behaviour が呼ばれる順）。保存では小数を6桁に丸め、`SceneSerializer::ToText` で書く（数・文字・真偽だけの配列は1行。git の差分を読めるように）。部品の中のキーは辞書順になる。
 - 外からの操作の窓口の命令（`entity.*` `scene.*` `input.press`）は `EcsSceneCommands.cpp`。シーンが入るときに載せ、出るときに外す（`docs/design/remote_console.md`）。
 
 ## MVC の考え方を ECS で守る
@@ -38,6 +38,8 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - Hierarchy・Inspector・Assets の3枚（Debug だけ）。表示は ASCII。
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
+- Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
+- `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
 
 ## 画面の 2D（`UI/`）
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。

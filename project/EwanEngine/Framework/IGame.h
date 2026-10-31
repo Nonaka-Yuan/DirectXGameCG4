@@ -42,6 +42,18 @@ namespace EwanEngine {
 
 		virtual void DrawImGui() {}
 
+		/// <summary>
+		/// エディタの「Game」パネルの絵の上に重ねて描く（ギズモ・道具の切り替え）。Debug だけ、絵を置いた直後に呼ばれる。
+		/// 絵の左上と大きさ（画面のピクセル）。ImGui の今の窓は「Game」パネル
+		/// </summary>
+		virtual void DrawGameViewOverlay(float left, float top, float width, float height) { (void)left; (void)top; (void)width; (void)height; }
+
+		/// <summary>
+		/// 前のフレームで、絵の上に重ねた物（ギズモ）がマウスを使っていたか。true の間、エンジンは絵の上のクリックを
+		/// 自分で受け止めない（受け止めると ImGuizmo が「ほかの物の上」と見なして掴めない）
+		/// </summary>
+		virtual bool GameViewOverlayWantsMouse() const { return false; }
+
 		/// <summary>true を返すとアプリが終わります</summary>
 		virtual bool WantsQuit() const { return false; }
 

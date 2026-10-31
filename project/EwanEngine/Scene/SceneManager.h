@@ -63,6 +63,10 @@ namespace EwanEngine {
 		/// <summary>「Scenes」パネル（積んでいるシーン・遷移・名前で切り替え）と、各シーンの DrawImGui</summary>
 		void DrawImGui();
 
+		/// <summary>いちばん上のシーンの DrawGameViewOverlay</summary>
+		void DrawGameViewOverlay(float left, float top, float width, float height);
+		bool GameViewOverlayWantsMouse() const { return !stack_.empty() && stack_.back()->GameViewOverlayWantsMouse(); }
+
 		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>
 		bool IsTransitioning() const { return transition_ != nullptr; }
 

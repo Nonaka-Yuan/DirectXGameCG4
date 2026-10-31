@@ -25,6 +25,9 @@
     <Filter Include="externals\imgui">
       <UniqueIdentifier>{9e81dd8e-5481-49e1-900a-3423ffaf3dbe}</UniqueIdentifier>
     </Filter>
+    <Filter Include="externals\ImGuizmo">
+      <UniqueIdentifier>{5b2e8c71-3f9a-4d06-b4e2-8a71c0d3f592}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ECS">
       <UniqueIdentifier>{6b1c2e7a-3f4d-4a8e-9c21-5e7d0f3a9b42}</UniqueIdentifier>
     </Filter>
@@ -244,6 +247,12 @@
     <ClCompile Include="ECS\Hierarchy.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\EditorView.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneEditorGizmo.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\AssetBrowser.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -330,6 +339,9 @@
     </ClCompile>
     <ClCompile Include="..\externals\imgui\imgui_widgets.cpp">
       <Filter>externals\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\externals\ImGuizmo\ImGuizmo.cpp">
+      <Filter>externals\ImGuizmo</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -455,6 +467,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Hierarchy.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\EditorView.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\AssetBrowser.h">

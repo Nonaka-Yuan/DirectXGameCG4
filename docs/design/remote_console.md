@@ -49,6 +49,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `asset.list` / `asset.place` | `{kind, reference}` | エディタの Assets の一覧・カメラが見ている所に置く |
 | `scene.open` | `{path}` | 別のシーンを開く |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（`screenshot {editor:true}` と組み合わせる） |
+| `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
+| `editor.pick` / `editor.tool` | `{x, y}`（0〜1） / `{tool, local}` | 画面の点で選ぶ（クリックと同じ。もう一度で奥へ）・ギズモの道具 |
 | `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
 | `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |

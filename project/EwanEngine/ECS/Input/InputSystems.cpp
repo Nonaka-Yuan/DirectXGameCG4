@@ -1,6 +1,7 @@
 #include "InputSystems.h"
 #include "InputComponents.h"
 #include "ECS/Components.h"
+#include "ECS/EditorView.h"
 #include "ECS/World.h"
 #include <cmath>
 #include <numbers>
@@ -92,6 +93,9 @@ namespace EwanEngine {
 	// ---------------- PlayerInput ----------------
 
 	void PlayerInputSystem::Update(World& world) {
+		// エディタの Debug ビューの間は、キーとマウスはカメラとギズモに使う。ゲームには何も押していないことにする
+		// （入力元に書かなければ、その操作は「押していない」になる。窓口の input.press は別の道なので効く）
+		if (EditorView::IsDebug()) { return; }
 		world.ForEach<PlayerInputComponent, InputCommandComponent>(
 			[&](Entity&, PlayerInputComponent& player, InputCommandComponent& command) {
 				EnsureMap(command);

@@ -147,6 +147,8 @@ namespace EwanEngine::TestRunner {
 				const auto result = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.reload", json::object()));
 				if (result && !result->ok) { Fail("scene.reload: " + result->error); }
 			}
+			// 前の台本が途中で落ちても持ち越さないよう、エディタは Game ビューに戻す（命令が無いゲームなら何もしない）
+			RemoteConsole::TakeLocal(RemoteConsole::Invoke("editor.view", { { "mode", "game" } }));
 			// 読み直した直後は Transform がまだ一度も回っていない（ワールドの位置が無い）。1回回してから手順に入る
 			// （開くのは次の更新の頭。どちらも1回回せば済む。このすぐ後で1つ減るので 2）
 			g_waitFrames = 2;

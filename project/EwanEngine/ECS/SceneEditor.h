@@ -7,6 +7,11 @@
 
 namespace EwanEngine {
 
+	class RenderSystem;
+
+	/// <summary>ギズモの道具（Debug ビューで W / E / R）</summary>
+	enum class GizmoTool { Translate, Rotate, Scale };
+
 	/// <summary>
 	/// 実行中に World を見て直す ImGui のパネル。**Hierarchy（親子の木）・Inspector（選んだものの部品）・Assets（素材の一覧）** の3枚。
 	/// </summary>
@@ -42,6 +47,27 @@ namespace EwanEngine {
 		Entity* Place(World& world, const AssetBrowser::Asset& asset);
 		AssetBrowser& GetAssets() { return assets_; }
 
+		// ---- Game パネルの上（SceneEditorGizmo.cpp） ----
+
+		/// <summary>
+		/// 「Game」パネルの絵の上: Tab で Game / Debug ビューを切り替え、Debug ビューでは自由なカメラ・クリックで選ぶ・ギズモ
+		/// </summary>
+		void DrawGameViewOverlay(World& world, RenderSystem* render, float left, float top, float width, float height);
+
+		/// <summary>
+		/// 画面の点（0〜1。左上が (0,0)）で選ぶ（クリックと同じ）。同じ点をもう一度選ぶと、奥の物へ移る。当たらなければ選びを外して nullptr
+		/// </summary>
+		Entity* PickAt(World& world, RenderSystem* render, float u, float v);
+
+		void SetTool(GizmoTool tool) { tool_ = tool; }
+		GizmoTool GetTool() const { return tool_; }
+		/// <summary>ギズモの軸を、自分の向き（ローカル）にするか、ワールドの向きにするか</summary>
+		void SetLocalSpace(bool local) { localSpace_ = local; }
+		bool IsLocalSpace() const { return localSpace_; }
+
+		/// <summary>前のフレームで、ギズモの上にマウスがあったか・ギズモを動かしていたか</summary>
+		bool GizmoWantsMouse() const { return gizmoWantsMouse_; }
+
 	private:
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 		void DrawHierarchyNode(World& world, Entity& entity);
@@ -51,5 +77,20 @@ namespace EwanEngine {
 		std::vector<std::function<void(World&)>> pending_;
 		std::string focusRequest_;
 		AssetBrowser assets_;
+
+		/// <summary>自由なカメラ（右ボタンで見回す・WASDQE で飛ぶ・中ボタンで横へ・ホイールで前後・F で選んだ物へ）</summary>
+		void UpdateFreeCamera(World& world, RenderSystem* render, bool hovered);
+		/// <summary>選んだ物を囲む黄色の箱（モデルの箱をワールドへ）</summary>
+		void DrawSelectionBox(World& world, RenderSystem* render);
+
+		GizmoTool tool_ = GizmoTool::Translate;
+		bool localSpace_ = false;
+		/// <summary>同じ点をもう一度クリックしたら奥の物へ（前に選んだ点）</summary>
+		float lastPickU_ = -1.0f;
+		float lastPickV_ = -1.0f;
+		/// <summary>右ボタン・中ボタンを絵の上で押し始めたか（押したまま絵の外へ出てもカメラを動かし続ける）</summary>
+		bool looking_ = false;
+		bool panning_ = false;
+		bool gizmoWantsMouse_ = false;
 	};
 }

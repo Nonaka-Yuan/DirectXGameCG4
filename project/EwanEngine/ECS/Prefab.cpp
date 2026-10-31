@@ -280,7 +280,7 @@ namespace EwanEngine::Prefab {
 			ReportProblem("[Prefab] cannot write " + path);
 			return {};
 		}
-		file << ordered_json{ { "entities", std::move(entities) } }.dump(2) << "\n";
+		file << SceneSerializer::ToText(ordered_json{ { "entities", std::move(entities) } });
 		file.close();
 
 		// 置いてあったものを、書いたプレハブにつなぐ（プレハブの中の名前は今の名前）

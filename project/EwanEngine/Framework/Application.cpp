@@ -58,7 +58,8 @@ namespace EwanEngine {
 				const bool isPanel = window->WasActive
 					&& (window->Flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_NoDocking)) == 0
 					&& std::strcmp(window->Name, "Game") != 0
-					&& std::strcmp(window->Name, "Debug##Default") != 0;
+					&& std::strcmp(window->Name, "Debug##Default") != 0
+					&& std::strcmp(window->Name, "gizmo") != 0; // ImGuizmo の透明な全画面の窓（ギズモの描き先）
 				if (isPanel) {
 					ImGui::DockBuilderDockWindow(window->Name, right);
 				}
@@ -284,7 +285,9 @@ namespace EwanEngine {
 
 #ifdef _DEBUG
 			// --- ゲーム画面を表示するビューポートウィンドウ ---
-			ImGui::Begin("Game");
+			// 前のフレームでギズモがマウスを使っていたら、絵の上のクリックをギズモに渡す（下の見えないボタンを参照）
+			const bool overlayWantsMouse = game->GameViewOverlayWantsMouse();
+			ImGui::Begin("Game", nullptr, overlayWantsMouse ? ImGuiWindowFlags_NoMove : 0);
 			{
 				// **描画先の縦横比を保ったまま枠に収めます。** 枠いっぱいに伸ばすと、
 				// 球が卵形に見えるなど、ゲームが正しく描いた形がこのパネルの中だけで歪みます。
@@ -308,13 +311,25 @@ namespace EwanEngine {
 
 					// 絵の上のクリック・ドラッグは見えないボタンで受け止める。ただの Image だと、
 					// 絵の上でドラッグしたときにパネルを掴んだ扱いになり、ゲームがマウスで操作できない（エディタなど）
-					ImGui::InvisibleButton("##GameView", imageSize,
-						ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
-					isImageHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+					// 後から絵の上に置く物（エディタの道具の帯）がクリックを受けられるように、重なりを許す
+					// ただしエディタのギズモの上（前のフレーム）では置かない。ImGuizmo は「ImGui のほかの物の上ではない」ときだけ
+					// 掴み始めるので、ボタンがあると掴めない。その間は、パネルが掴まれないよう窓を動かせなくしておく（Begin の flags）
+					if (overlayWantsMouse) {
+						ImGui::Dummy(imageSize);
+						isImageHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)
+							&& ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+					} else {
+						ImGui::SetNextItemAllowOverlap();
+						ImGui::InvisibleButton("##GameView", imageSize,
+							ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+						isImageHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+					}
 					const ImVec2 imageMin = ImGui::GetItemRectMin();
 					const ImVec2 imageMax = ImGui::GetItemRectMax();
 					ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
 					ImGui::GetWindowDrawList()->AddImage(texId, imageMin, imageMax);
+				// エディタのギズモなどを絵の上に重ねる（ゲームが決める）
+				game->DrawGameViewOverlay(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
 
 					// 次のフレームのゲームが、カーソルを絵の中の位置に直せるように残す
 					g_gameViewRect = { imageMin.x, imageMin.y, imageSize.x, imageSize.y, isImageHovered };

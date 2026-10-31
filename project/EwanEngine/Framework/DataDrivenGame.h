@@ -38,6 +38,8 @@ namespace EwanEngine {
 		void Update() override;
 		void Draw() override { scenes_.Draw(); }
 		void DrawImGui() override;
+		void DrawGameViewOverlay(float left, float top, float width, float height) override { scenes_.DrawGameViewOverlay(left, top, width, height); }
+		bool GameViewOverlayWantsMouse() const override { return scenes_.GameViewOverlayWantsMouse(); }
 		bool WantsQuit() const override { return scenes_.WantsQuit(); }
 
 	private:

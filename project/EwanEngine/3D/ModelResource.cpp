@@ -66,6 +66,7 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto resource = std::make_shared<ModelResource>();
 
+		resource->source = &modelData;
 		resource->bindPoseRoot = modelData.rootNode;
 		resource->bindPoseSkeleton = CreateSkeleton(resource->bindPoseRoot);
 		resource->hasSkeleton = !modelData.skinClusterData.empty();

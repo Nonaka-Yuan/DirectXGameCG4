@@ -100,6 +100,10 @@ namespace EwanEngine {
 		return model;
 	}
 
+	const ModelData* Model::GetModelData() const {
+		return resource_ ? resource_->source : nullptr;
+	}
+
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();

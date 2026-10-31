@@ -1,9 +1,11 @@
 #pragma once
 #include "ISystem.h"
 #include "World.h"
+#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 /// エンジンが最初から持っているシステム。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
@@ -51,6 +53,23 @@ namespace EwanEngine {
 		/// <summary>前の描画で描いた数と、パイプラインを設定し直した回数（窓口の render.stats 用）</summary>
 		int GetLastDrawn() const { return lastDrawn_; }
 		int GetLastPipelineBinds() const { return lastPipelineChanges_; }
+
+		struct PickHit {
+			EntityId entity = kInvalidEntity;
+			/// <summary>光線の始まりからの距離（ワールド）</summary>
+			float distance = 0.0f;
+		};
+		/// <summary>
+		/// ワールドの光線が当たる、描いているモデルを近い順に（エディタのクリックで選ぶ）。
+		/// </summary>
+		/// <remarks>
+		/// モデルの**三角形**に当てる（見た目どおり）。先にモデルを囲む箱で絞る。頂点は読んだときの形（バインドポーズ）なので、
+		/// アニメーションで動いた形とはずれる。値は読むだけ（描画の分身を持つのがここなので、ここに置く）。
+		/// </remarks>
+		std::vector<PickHit> Pick(World& world, const MyMath::Vector3& origin, const MyMath::Vector3& direction);
+
+		/// <summary>描いているモデルを囲む箱（モデルのローカル）。モデルが無ければ false（エディタが選んだ物の枠を描く）</summary>
+		bool GetLocalBounds(EntityId entity, MyMath::AABB& out);
 
 	private:
 		struct Proxy;

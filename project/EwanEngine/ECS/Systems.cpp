@@ -6,11 +6,13 @@
 #include "3D/Model.h"
 #include "3D/ObjectColor.h"
 #include "3D/PrimitiveDrawer.h"
+#include "EditorView.h"
 #include "3D/WorldTransform.h"
 #include "Base/AssetPath.h"
 #include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "Graphics/RenderQueue.h"
+#include <algorithm>
 #include <filesystem>
 #include <numbers>
 #include <unordered_set>
@@ -89,6 +91,9 @@ namespace EwanEngine {
 		WorldTransform transform;
 		ObjectColor color;
 		MyMath::Vector4 sentColor = { -1.0f, -1.0f, -1.0f, -1.0f };
+		/// <summary>モデルを囲む箱（モデルのローカル）。エディタのクリックで初めて要るときに作る</summary>
+		const ModelData* boundsSource = nullptr;
+		MyMath::AABB bounds{};
 	};
 
 	/// <summary>カメラと光の GPU 側</summary>
@@ -193,21 +198,31 @@ namespace EwanEngine {
 		if (!gpu_) { return; } // まだ一度も Update が回っていない（起動直後の1回目の描画）
 
 		// --- カメラ: 最初の active なもの。射影は今の画面の縦横比で作る ---
+		// エディタの Debug ビューなら、ゲームのカメラではなくエディタの自由なカメラで見る（部品の値は変えない）
 		const CameraComponent* camera = nullptr;
 		world.ForEach<CameraComponent>([&](Entity&, CameraComponent& c) {
 			if (!camera && c.active && c.runtime.valid) { camera = &c; }
 		});
-		if (!camera) { return; }
+		const bool debugView = EditorView::IsDebug();
+		if (!camera && !debugView) { return; }
+		EditorView::FreeCamera& free = EditorView::GetCamera();
+		if (debugView && !free.initialized && camera) {
+			// 初めて Debug ビューにしたときは、ゲームのカメラの所から始める
+			EditorView::CopyFromWorld(MyMath::Inverse(camera->runtime.view), camera->fovDegrees);
+		}
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		Camera& cam = gpu_->camera;
-		cam.fovAngleY = camera->fovDegrees * std::numbers::pi_v<float> / 180.0f;
-		cam.nearZ = camera->nearZ;
-		cam.farZ = camera->farZ;
+		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+		cam.fovAngleY = (debugView ? free.fovDegrees : camera->fovDegrees) * kDegToRad;
+		cam.nearZ = debugView ? free.nearZ : camera->nearZ;
+		cam.farZ = debugView ? free.farZ : camera->farZ;
 		cam.aspectRatio = dx->GetHeight() > 0 ? static_cast<float>(dx->GetWidth()) / static_cast<float>(dx->GetHeight()) : 16.0f / 9.0f;
-		cam.matView = camera->runtime.view;
-		cam.translation_ = camera->runtime.position;
+		cam.matView = debugView ? EditorView::CameraView() : camera->runtime.view;
+		cam.translation_ = debugView ? free.position : camera->runtime.position;
 		cam.UpdateProjectionMatrix();
 		cam.TransferMatrix();
+		// クリックの光線とギズモは、いま描いたのと同じ行列を使う
+		EditorView::SetLastMatrices(cam.matView, cam.matProjection);
 		// デバッグの線（当たり判定の形など）も同じカメラで描く。線そのものはエンジンがゲームの描画のあとにまとめて描く
 		PrimitiveDrawer::GetInstance()->SetViewProjection(MyMath::Multiply(cam.matView, cam.matProjection));
 
@@ -289,5 +304,112 @@ namespace EwanEngine {
 			lastPipelineChanges_ = pipelineChanges;
 			Log("[Render] drawing " + std::to_string(drawn) + " mesh(es), " + std::to_string(pipelineChanges) + " pipeline bind(s)\n");
 		}
+	}
+
+	// ---------------- エディタのクリックで選ぶ ----------------
+
+	namespace {
+		/// <summary>光線と箱（スラブ法）。当たれば入る所の t（始まりの中なら 0）</summary>
+		bool RayBox(const Vector3& o, const Vector3& d, const MyMath::AABB& box, float& tEnter) {
+			float tMin = 0.0f;
+			float tMax = 1e30f;
+			const float* origin = &o.x;
+			const float* dir = &d.x;
+			const float* lo = &box.min.x;
+			const float* hi = &box.max.x;
+			for (int i = 0; i < 3; ++i) {
+				if (std::abs(dir[i]) < 1e-12f) {
+					if (origin[i] < lo[i] || origin[i] > hi[i]) { return false; }
+					continue;
+				}
+				float t1 = (lo[i] - origin[i]) / dir[i];
+				float t2 = (hi[i] - origin[i]) / dir[i];
+				if (t1 > t2) { std::swap(t1, t2); }
+				tMin = (std::max)(tMin, t1);
+				tMax = (std::min)(tMax, t2);
+				if (tMin > tMax) { return false; }
+			}
+			tEnter = tMin;
+			return true;
+		}
+
+		/// <summary>光線と三角形（Möller–Trumbore。裏からも当たる）。当たれば t</summary>
+		bool RayTriangle(const Vector3& o, const Vector3& d, const Vector3& a, const Vector3& b, const Vector3& c, float& t) {
+			const Vector3 e1 = b - a;
+			const Vector3 e2 = c - a;
+			const Vector3 p = MyMath::Cross(d, e2);
+			const float det = MyMath::Dot(e1, p);
+			if (std::abs(det) < 1e-12f) { return false; }
+			const float inv = 1.0f / det;
+			const Vector3 s = o - a;
+			const float u = MyMath::Dot(s, p) * inv;
+			if (u < 0.0f || u > 1.0f) { return false; }
+			const Vector3 q = MyMath::Cross(s, e1);
+			const float v = MyMath::Dot(d, q) * inv;
+			if (v < 0.0f || u + v > 1.0f) { return false; }
+			t = MyMath::Dot(e2, q) * inv;
+			return t >= 0.0f;
+		}
+
+		Vector3 Position(const ModelData::VertexData& v) { return { v.position.x, v.position.y, v.position.z }; }
+
+		MyMath::AABB ComputeBounds(const ModelData& data) {
+			MyMath::AABB bounds = { Position(data.vertices[0]), Position(data.vertices[0]) };
+			for (const auto& v : data.vertices) {
+				const Vector3 p = Position(v);
+				bounds.min = { (std::min)(bounds.min.x, p.x), (std::min)(bounds.min.y, p.y), (std::min)(bounds.min.z, p.z) };
+				bounds.max = { (std::max)(bounds.max.x, p.x), (std::max)(bounds.max.y, p.y), (std::max)(bounds.max.z, p.z) };
+			}
+			return bounds;
+		}
+	}
+
+	bool RenderSystem::GetLocalBounds(EntityId entity, MyMath::AABB& out) {
+		auto it = proxies_.find(entity);
+		if (it == proxies_.end() || !it->second->model) { return false; }
+		Proxy& proxy = *it->second;
+		const ModelData* data = proxy.model->GetModelData();
+		if (!data || data->vertices.empty()) { return false; }
+		// 囲む箱はモデルを読み直したときだけ作り直す
+		if (proxy.boundsSource != data) {
+			proxy.bounds = ComputeBounds(*data);
+			proxy.boundsSource = data;
+		}
+		out = proxy.bounds;
+		return true;
+	}
+
+	std::vector<RenderSystem::PickHit> RenderSystem::Pick(World& world, const Vector3& origin, const Vector3& direction) {
+		std::vector<PickHit> hits;
+		for (auto& [id, proxy] : proxies_) {
+			Entity* entity = world.Find(id);
+			const TransformComponent* transform = entity ? entity->Get<TransformComponent>() : nullptr;
+			const ModelData* data = proxy->model ? proxy->model->GetModelData() : nullptr;
+			MyMath::AABB bounds{};
+			if (!transform || !transform->runtime.computed || !data || !GetLocalBounds(id, bounds)) { continue; }
+
+			// 光線をモデルのローカルへ。向きは長さをそろえない（ローカルの t がそのままワールドの距離になる）
+			const MyMath::Matrix4x4 toLocal = MyMath::Inverse(transform->runtime.world);
+			const Vector3 o = MyMath::TransformVectorByMatrix(origin, toLocal);
+			const Vector3 d = MyMath::TransformNormal(direction, toLocal);
+			float tBox = 0.0f;
+			if (!RayBox(o, d, bounds, tBox)) { continue; }
+
+			float best = 1e30f;
+			const auto& vertices = data->vertices;
+			const auto& indices = data->indices;
+			const size_t triangleCount = indices.empty() ? vertices.size() / 3 : indices.size() / 3;
+			for (size_t i = 0; i < triangleCount; ++i) {
+				const size_t i0 = indices.empty() ? i * 3 : indices[i * 3];
+				const size_t i1 = indices.empty() ? i * 3 + 1 : indices[i * 3 + 1];
+				const size_t i2 = indices.empty() ? i * 3 + 2 : indices[i * 3 + 2];
+				if (i0 >= vertices.size() || i1 >= vertices.size() || i2 >= vertices.size()) { continue; }
+				float t = 0.0f;
+				if (RayTriangle(o, d, Position(vertices[i0]), Position(vertices[i1]), Position(vertices[i2]), t) && t < best) { best = t; }
+			}
+			if (best < 1e30f) { hits.push_back({ id, best }); }
+		}
+		std::sort(hits.begin(), hits.end(), [](const PickHit& a, const PickHit& b) { return a.distance < b.distance; });
+		return hits;
 	}
 }

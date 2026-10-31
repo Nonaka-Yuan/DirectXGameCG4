@@ -1,6 +1,7 @@
 #include "EcsScene.h"
 #include "Prefab.h"
 #include "Registry.h"
+#include "Systems.h"
 
 namespace EwanEngine {
 
@@ -65,6 +66,17 @@ namespace EwanEngine {
 		for (auto& system : scene_.systems) {
 			system->Draw(world_);
 		}
+	}
+
+	RenderSystem* EcsScene::FindRenderSystem() {
+		for (auto& system : scene_.systems) {
+			if (auto* render = dynamic_cast<RenderSystem*>(system.get())) { return render; }
+		}
+		return nullptr;
+	}
+
+	void EcsScene::DrawGameViewOverlay(float left, float top, float width, float height) {
+		editor_.DrawGameViewOverlay(world_, FindRenderSystem(), left, top, width, height);
 	}
 
 	void EcsScene::DrawImGui() {

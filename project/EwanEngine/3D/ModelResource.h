@@ -54,6 +54,9 @@ namespace EwanEngine {
 
 		// ---- CPUデータ（インスタンス生成の種） ----
 
+		/// <summary>読んだ元の頂点とインデックス（Model::LoadModelFile のキャッシュ。アプリが終わるまで生きる）。エディタのクリックの当たりに使う</summary>
+		const ModelData* source = nullptr;
+
 		/// <summary>初期姿勢のノード階層。インスタンスはこれを複製して自分のポーズとして動かします</summary>
 		Node bindPoseRoot;
 
