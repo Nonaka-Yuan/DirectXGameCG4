@@ -34,11 +34,14 @@ namespace EwanEngine {
 		/// <remarks>テクスチャ・モデル・アニメーションのキャッシュはこの後エンジンが空にします。</remarks>
 		virtual void Finalize() = 0;
 
-		/// <summary>60Hz固定の更新1回ぶん</summary>
+		/// <summary>固定の刻み（kFixedDeltaTime 秒）の更新1回ぶん</summary>
 		virtual void Update() = 0;
 
-		/// <summary>描画1回ぶん（描画先はエンジンが用意済み）</summary>
+		/// <summary>描画1回ぶん（描画先はエンジンが用意済み）。ゲームの絵（HDR）に描く</summary>
 		virtual void Draw() = 0;
+
+		/// <summary>画面の 2D（UI・場面の切り替えの絵）。`Draw` の絵をトーンマップした後の、画面の絵に描く</summary>
+		virtual void DrawUI() {}
 
 		virtual void DrawImGui() {}
 

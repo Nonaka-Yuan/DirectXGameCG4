@@ -18,8 +18,8 @@
           "sweep": true
         },
         "Shot": {
-          "speed": 0.6,
-          "lifeFrames": 90
+          "speed": 36.0,
+          "lifeSeconds": 1.5
         }
       }
     },

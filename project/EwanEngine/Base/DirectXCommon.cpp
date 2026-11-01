@@ -86,7 +86,8 @@ namespace EwanEngine {
 	void DirectXCommon::CreateRenderTexture(
 		GpuResource& target,
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
-		uint32_t srvIndex) {
+		uint32_t srvIndex,
+		DXGI_FORMAT format) {
 
 		// リサイズ時は同じ変数を作り直すので、先に古いリソースを手放す
 		target.Reset();
@@ -98,7 +99,7 @@ namespace EwanEngine {
 		resourceDesc.Height = static_cast<UINT>(height_);
 		resourceDesc.MipLevels = 1;
 		resourceDesc.DepthOrArraySize = 1;
-		resourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		resourceDesc.Format = format;
 		resourceDesc.SampleDesc.Count = 1;
 		resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
 		resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET; // レンダーターゲットとしての運用を許可
@@ -108,7 +109,7 @@ namespace EwanEngine {
 
 		// クリア時の最適化カラー。実際のクリアでも必ず同じ色（kRenderTextureClearColor）を渡す
 		D3D12_CLEAR_VALUE clearValue{};
-		clearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		clearValue.Format = format;
 		clearValue.Color[0] = kRenderTextureClearColor[0];
 		clearValue.Color[1] = kRenderTextureClearColor[1];
 		clearValue.Color[2] = kRenderTextureClearColor[2];
@@ -123,13 +124,13 @@ namespace EwanEngine {
 
 		// 2. RTV（描画先としてのビュー）の生成
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-		rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		rtvDesc.Format = format;
 		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 		device_->CreateRenderTargetView(resource.Get(), &rtvDesc, rtvHandle);
 
 		// 3. SRV（テクスチャとして読むためのビュー）を共通ヒープの固定枠へ生成
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-		srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		srvDesc.Format = format;
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 		srvDesc.Texture2D.MipLevels = 1;
@@ -150,7 +151,7 @@ namespace EwanEngine {
 
 		// SRVは共通ヒープの固定枠（index: srvIndexSurface_）を使う
 		rtvHandleOffscreen_ = rtvHeapOffscreen_->GetCPUDescriptorHandleForHeapStart();
-		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_);
+		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_, kSceneColorFormat);
 	}
 
 	// ポストエフェクトの結果を受け取る2枚目のレンダリングターゲットのセットアップ
@@ -162,7 +163,7 @@ namespace EwanEngine {
 		EW_CHECK_HR(hr);
 
 		rtvHandlePostEffect_ = rtvHeapPostEffect_->GetCPUDescriptorHandleForHeapStart();
-		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_);
+		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_, kDisplayFormat);
 	}
 
 	// オフスクリーン描画の前処理切り替え
@@ -173,6 +174,7 @@ namespace EwanEngine {
 		// 2. レンダーターゲット出力をメイン画面からオフスクリーンSurfaceへ、深度バッファは共有のものをバインド
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList_->OMSetRenderTargets(1, &rtvHandleOffscreen_, false, &dsvHandle);
+		renderTargetFormat_ = kSceneColorFormat;
 
 		// 3. オフスクリーンクリア処理（生成時のClearValueと必ず同じ色でなければならない）
 		commandList_->ClearRenderTargetView(rtvHandleOffscreen_, kRenderTextureClearColor, 0, nullptr);
@@ -181,6 +183,14 @@ namespace EwanEngine {
 		// デスクリプタヒープ、パイプラインのスケール矩形を設定
 		ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
 		commandList_->SetDescriptorHeaps(1, descriptorHeaps);
+		commandList_->RSSetViewports(1, &viewport_);
+		commandList_->RSSetScissorRects(1, &scissorRect_);
+	}
+
+	void DirectXCommon::BindOffscreen() {
+		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
+		commandList_->OMSetRenderTargets(1, &rtvHandleOffscreen_, false, &dsvHandle);
+		renderTargetFormat_ = kSceneColorFormat;
 		commandList_->RSSetViewports(1, &viewport_);
 		commandList_->RSSetScissorRects(1, &scissorRect_);
 	}
@@ -199,6 +209,7 @@ namespace EwanEngine {
 		// 2. 全画面パスは画面全体を必ず塗りつぶすため、深度バッファはバインドしない。
 		//    オフスクリーンとバックバッファでDSVを共有している構成なので、ここで巻き込まないのが一番安全
 		commandList_->OMSetRenderTargets(1, &rtvHandlePostEffect_, false, nullptr);
+		renderTargetFormat_ = kDisplayFormat;
 
 		// 3. 全面が上書きされるのでクリアは本来不要。
 		//    ただし描き漏らしたときに前フレームが残ると原因が見えなくなるため、毎回潰しておく
@@ -418,6 +429,7 @@ namespace EwanEngine {
 		rtvHandle.ptr += backBufferIndex * device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList_->OMSetRenderTargets(1, &rtvHandle, false, &dsvHandle);
+		renderTargetFormat_ = kDisplayFormat;
 
 		// 3. メインカラー画面と深度画面を一括初期化クリア（深い青っぽい色）
 		float clearColor[] = { 0.1f, 0.25f, 0.5f, 1.0f };
@@ -725,8 +737,8 @@ namespace EwanEngine {
 
 		// ⑥ 2枚のRenderTexture（シーン描画用・ポストエフェクト結果用）も新解像度に追従して再構築。
 		//    RTVヒープ自体は作り直さず、同じディスクリプタ位置へビューを上書きする
-		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_);
-		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_);
+		CreateRenderTexture(offscreenResource_, rtvHandleOffscreen_, srvIndexSurface_, kSceneColorFormat);
+		CreateRenderTexture(postEffectResource_, rtvHandlePostEffect_, srvIndexPostEffect_, kDisplayFormat);
 
 		// ⑦ 標準の各種ビューポートパラメータ、シザー設定領域を新アスペクト比幅へ適合更新
 		viewport_.Width = static_cast<FLOAT>(width_);

@@ -97,6 +97,14 @@ namespace EwanEngine {
 				stack_[i]->Draw();
 			}
 		}
+	}
+
+	void SceneManager::DrawUI() {
+		if (!stack_.empty()) {
+			for (size_t i = FirstDrawn(); i < stack_.size(); ++i) {
+				stack_[i]->DrawUI();
+			}
+		}
 
 		// 遷移の絵は一番上。HUD も含めて全部の上に重ねます
 		if (transition_) {

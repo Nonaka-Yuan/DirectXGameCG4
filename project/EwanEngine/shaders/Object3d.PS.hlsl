@@ -31,52 +31,7 @@ struct PixelShaderOutput
 };
 
 #ifdef RT_SHADOWS
-// レイトレの形（TLAS）。描いているモデル全部が入っている（RenderSystem が毎フレーム作り直す）
-RaytracingAccelerationStructure gScene : register(t2);
-
-// 画面の点ごとに少しずつ違う数（光線の向きをばらすため。柔らかい影の粒を目立たせない）
-float InterleavedGradientNoise(float2 pixel)
-{
-    return frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
-}
-
-// 太陽に向けて光線を飛ばし、どれだけ光が届くか（0 = 影、1 = 日向）。
-// shadowSoftness が 0 なら1本（くっきり）、それより大きければ太陽の円盤の中でばらした4本の平均（縁がぼける）
-float SunVisibility(float3 position, float3 normal, float3 toSun, float2 pixel)
-{
-    // 自分の面に当たらないよう、法線の向きに少し浮かせてから飛ばす
-    const float3 origin = position + normal * 0.02f;
-    const int count = gDirectionalLight.shadowSoftness > 0.0f ? 4 : 1;
-    // 太陽の向きに直交する2本（円盤の中でずらす向き）
-    const float3 helper = abs(toSun.y) < 0.99f ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
-    const float3 tangent = normalize(cross(helper, toSun));
-    const float3 bitangent = cross(toSun, tangent);
-    const float rotation = InterleavedGradientNoise(pixel) * 6.2831853f;
-
-    float lit = 0.0f;
-    for (int i = 0; i < count; ++i)
-    {
-        float3 direction = toSun;
-        if (count > 1)
-        {
-            // 円盤の中の点（黄金角で散らし、画面の点ごとに回す）
-            const float r = sqrt((i + 0.5f) / count) * gDirectionalLight.shadowSoftness;
-            const float a = i * 2.3999632f + rotation;
-            direction = normalize(toSun + (tangent * cos(a) + bitangent * sin(a)) * r);
-        }
-        RayDesc ray;
-        ray.Origin = origin;
-        ray.Direction = direction;
-        ray.TMin = 0.001f;
-        ray.TMax = 10000.0f;
-        // 何かに当たった時点で終わり（一番近い物は要らない。影かどうかだけ）
-        RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query;
-        query.TraceRayInline(gScene, RAY_FLAG_NONE, 0xFF, ray);
-        query.Proceed();
-        lit += query.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.0f : 1.0f;
-    }
-    return lit / count;
-}
+#include "RayTracedShadow.hlsli"
 #endif
 
 // ライティングモードに応じた拡散反射係数を計算するヘルパー関数
@@ -127,7 +82,7 @@ PixelShaderOutput main(VertexShaderOutput input)
         // 太陽の光が届かない所は、太陽の光（拡散とハイライト）を消す。太陽の裏を向いた面は光線を飛ばさない（どうせ暗い）
         if (gDirectionalLight.shadowMode == 1 && NdotL_dir > 0.0f)
         {
-            const float visibility = SunVisibility(input.worldPosition, normal, dirLightDir, input.position.xy);
+            const float visibility = SunVisibility(input.worldPosition, normal, dirLightDir, gDirectionalLight.shadowSoftness, input.position.xy);
             diffuseDir *= visibility;
             specularDir *= visibility;
         }

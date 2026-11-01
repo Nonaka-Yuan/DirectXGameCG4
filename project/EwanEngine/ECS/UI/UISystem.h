@@ -17,7 +17,7 @@ namespace EwanEngine {
 	/// <remarks>
 	/// - 基準の 1920x1080 で書いた値を、**画面の高さに合わせて**伸縮します（倍率 = 画面の高さ / 1080）。
 	///   横は `anchor` で寄せるので、横に広い画面では左右の端の物が端に付いたまま、真ん中が広がります。
-	/// - **GPU の物（Sprite・Text・Font）はここが持つ**（部品は持たない）。作る・捨てるのは Update、置いて描くのは Draw。
+	/// - **GPU の物（Sprite・Text・Font）はここが持つ**（部品は持たない）。作る・捨てるのは Update、置いて描くのは DrawUI（トーンマップの後の画面の絵に描く）。
 	///   捨てるときは GPU が使い終わってから（DeferDelete）。
 	/// - フォントは「ファイル × 太さ × 実際の字の大きさ」ごとに1つ作って覚える（画面の大きさに合わせて描き直すので、にじまない）。
 	///   字の大きさを毎フレーム変えると、そのたびにフォントができるので、動かすなら UIRect で動かす。
@@ -32,7 +32,9 @@ namespace EwanEngine {
 		~UISystem() override;
 
 		void Update(World& world) override;
-		void Draw(World& world) override;
+		/// <summary>止めている間も絵と文字を作る（編集で変えた UI が見えるように）</summary>
+		bool RunsWhileStopped() const override { return true; }
+		void DrawUI(World& world) override;
 
 	private:
 		struct Proxy;

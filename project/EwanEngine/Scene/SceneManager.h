@@ -57,8 +57,11 @@ namespace EwanEngine {
 		/// <summary>更新1回ぶん。最後に、予約された切り替えを行います</summary>
 		void Update();
 
-		/// <summary>描画1回ぶん。下から順に描き、遷移の絵を一番上に重ねます</summary>
+		/// <summary>描画1回ぶん。下から順に描きます（ゲームの絵）</summary>
 		void Draw();
+
+		/// <summary>画面の 2D。下から順に描き、遷移の絵を一番上に重ねます（トーンマップの後の画面の絵）</summary>
+		void DrawUI();
 
 		/// <summary>「Scenes」パネル（積んでいるシーン・遷移・名前で切り替え）と、各シーンの DrawImGui</summary>
 		void DrawImGui();

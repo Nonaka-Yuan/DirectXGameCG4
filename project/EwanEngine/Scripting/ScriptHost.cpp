@@ -163,6 +163,19 @@ namespace EwanEngine {
 				Prefab::DestroyTree(*static_cast<World*>(world), id);
 				return 1;
 			},
+			.GetTime = [](void* world, TimeData* out) -> int32_t {
+				if (!world || !out) { return 0; }
+				const GameClock& clock = static_cast<World*>(world)->Clock();
+				*out = { clock.DeltaTime(), clock.UnscaledDeltaTime(), clock.FrameDelta(), clock.TimeScale(),
+					static_cast<float>(clock.Time()), static_cast<float>(clock.UnscaledTime()), clock.IsHitStopped() ? 1 : 0 };
+				return 1;
+			},
+			.SetTimeScale = [](void* world, float scale) {
+				if (world) { static_cast<World*>(world)->Clock().SetTimeScale(scale); }
+			},
+			.HitStop = [](void* world, float frames) {
+				if (world) { static_cast<World*>(world)->Clock().HitStop(frames); }
+			},
 		};
 
 		// ---------------- .NET の起動 ----------------

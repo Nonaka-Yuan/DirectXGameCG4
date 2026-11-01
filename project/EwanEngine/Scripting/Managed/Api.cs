@@ -10,7 +10,7 @@ namespace EwanEngine;
 /// C# で書くシステム。シーンの JSON の "systems" に**クラス名**（または [SystemName] の名前）で並べると回ります。
 /// </summary>
 /// <remarks>
-/// C++ の ISystem と同じく、Update 1回が60fps基準の1フレームです。時間は引数にありません。
+/// C++ の ISystem と同じく、Update は固定の刻みで回ります。動く物は「毎秒の値 × Time.DeltaTime」で進めてください。
 /// システムのフィールドに置いた値は、スクリプトの入れ替えやシーンの読み直しで消えます。
 /// 残したい値はコンポーネントに置いてください。
 /// </remarks>
@@ -27,6 +27,60 @@ public abstract class ScriptSystem
 public sealed class SystemNameAttribute(string name) : Attribute
 {
     public string Name { get; } = name;
+}
+
+/// <summary>
+/// ゲームの時間（Unity の Time にあたる）。Update の間だけ有効です。
+/// </summary>
+/// <remarks>
+/// - 更新は固定の刻みで回ります。動く物は「毎秒の値 × <see cref="DeltaTime"/>」で進めます。
+/// - **時間は秒でもフレームでも書けます。** 1フレーム ＝ 1/60 秒のゲームの時間。格闘の発生・持続・硬直はフレームで書き、
+///   <see cref="FrameDelta"/> を足して数えます（<c>frame += Time.FrameDelta; if (frame >= 7) { ... }</c>）。
+/// - スロー（<see cref="TimeScale"/>）とヒットストップ（<see cref="HitStop"/>）は DeltaTime と FrameDelta に効きます。
+///   入力の猶予のように人の手の速さで数える物は <see cref="UnscaledDeltaTime"/>。
+/// - エディタで止めている間は Update が呼ばれません。
+/// </remarks>
+public static class Time
+{
+    /// <summary>今回っている World（Host が Update / Draw の頭で入れる）</summary>
+    internal static nint CurrentWorld;
+
+    /// <summary>1フレーム（60fps 基準）の秒</summary>
+    public const float FrameSeconds = 1.0f / 60.0f;
+
+    static unsafe TimeData Read()
+    {
+        TimeData data = default;
+        if (CurrentWorld != 0) { Host.Api->GetTime(CurrentWorld, &data); }
+        return data;
+    }
+
+    /// <summary>この更新で進むゲームの時間（秒）。スロー・ヒットストップが効く</summary>
+    public static float DeltaTime => Read().DeltaTime;
+    /// <summary>この更新で進んだフレーム数（等速で 1、スロー 0.5 で 0.5、ヒットストップ中は 0）</summary>
+    public static float FrameDelta => Read().FrameDelta;
+    /// <summary>スロー・ヒットストップに左右されない、この更新の秒</summary>
+    public static float UnscaledDeltaTime => Read().UnscaledDeltaTime;
+    /// <summary>ゲームを始めてからのゲームの時間（秒）</summary>
+    public static float TimeSinceStart => Read().Time;
+    public static float UnscaledTimeSinceStart => Read().UnscaledTime;
+    public static bool IsHitStopped => Read().HitStopped != 0;
+
+    /// <summary>時間の速さ（1 = 等速、0.5 = 半分、0 = 止める）</summary>
+    public static unsafe float TimeScale
+    {
+        get => Read().TimeScale;
+        set { if (CurrentWorld != 0) { Host.Api->SetTimeScale(CurrentWorld, value); } }
+    }
+
+    /// <summary>実際のフレームで <paramref name="frames"/> の間、ゲームの時間を止める（スロー中でも長さは同じ）</summary>
+    public static unsafe void HitStop(float frames)
+    {
+        if (CurrentWorld != 0) { Host.Api->HitStop(CurrentWorld, frames); }
+    }
+
+    /// <summary>フレーム数を秒に（1フレーム ＝ 1/60 秒）</summary>
+    public static float Frames(float frames) => frames * FrameSeconds;
 }
 
 public static class Debug

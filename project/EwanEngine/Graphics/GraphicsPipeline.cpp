@@ -145,7 +145,8 @@ namespace EwanEngine {
 		bool depthWrite = true;
 		/// <summary>作ってよいブレンド（表に無いものを頼まれたら作らずに nullptr）</summary>
 		bool allowedBlends[static_cast<int>(BlendMode::kCount)] = {};
-		Microsoft::WRL::ComPtr<ID3D12PipelineState> pso[static_cast<int>(BlendMode::kCount)];
+		/// <summary>描画先の形式（[0] 画面の絵、[1] HDR のゲームの絵）× ブレンド</summary>
+		Microsoft::WRL::ComPtr<ID3D12PipelineState> pso[2][static_cast<int>(BlendMode::kCount)];
 	};
 
 	GraphicsPipeline::GraphicsPipeline() = default;
@@ -294,7 +295,10 @@ namespace EwanEngine {
 
 	ID3D12PipelineState* GraphicsPipeline::GetOrCreatePso(Entry& entry, BlendMode blendMode) const {
 		const int b = static_cast<int>(blendMode);
-		if (entry.pso[b]) { return entry.pso[b].Get(); }
+		// PSO は描画先の色の形式も決めている。今の描画先に合わせて選ぶ（同じパイプラインを HDR の絵にも画面の絵にも描ける）
+		const DXGI_FORMAT format = DirectXCommon::GetInstance()->GetRenderTargetFormat();
+		const int f = format == DirectXCommon::kSceneColorFormat ? 1 : 0;
+		if (entry.pso[f][b]) { return entry.pso[f][b].Get(); }
 		if (!entry.allowedBlends[b]) { return nullptr; }
 
 		// 初めて要るときに作る（全部の組み合わせを起動時に作らない）
@@ -312,13 +316,13 @@ namespace EwanEngine {
 			psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 		}
 		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+		psoDesc.RTVFormats[0] = f == 1 ? DirectXCommon::kSceneColorFormat : DirectXCommon::kDisplayFormat;
 		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 		psoDesc.SampleDesc.Count = 1;
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 		SetBlendState(psoDesc.BlendState.RenderTarget[0], blendMode);
-		EW_CHECK_HR(device_->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&entry.pso[b])));
-		return entry.pso[b].Get();
+		EW_CHECK_HR(device_->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&entry.pso[f][b])));
+		return entry.pso[f][b].Get();
 	}
 
 	ID3D12RootSignature* GraphicsPipeline::GetRootSignature(PipelineType type) const {

@@ -3,11 +3,12 @@
 全体の決まりはリポジトリ直下の CLAUDE.md。
 
 ## パイプライン・バリア・失敗
-- パイプラインは `EwanEngine/shaders/pipelines.json` の表から作る。**シェーダを足すときは C++ ではなく表に1つ足す。** PSO は「名前 × ブレンド」で初めて要るときに作る。
+- パイプラインは `EwanEngine/shaders/pipelines.json` の表から作る。**シェーダを足すときは C++ ではなく表に1つ足す。** PSO は「名前 × ブレンド × 描画先の形式」で初めて要るときに作る。
 - バリアは `GpuResource`（リソースと今の状態のひと組）と `BarrierBatch` で出す。直接 `ResourceBarrier` を書かない。
 - GPU の失敗は `EW_CHECK_HR`（Release でも止まる。デバイスが落ちたら DRED をログに出す）。
-- 時間は整数フレーム。秒が要る（シェーダ・アニメーションの再生位置・布）ときは `kFixedDeltaTime` からだけ作る。`1/60` を直書きしない。
+- 時間は秒。ECS は `world.Clock().DeltaTime()`（スロー・ヒットストップが効く）、旧 API は `kFixedDeltaTime`。`1/60` を直書きしない（`docs/design/time.md`）。
 - 回転はクォータニオン（JSON とインスペクタは度のオイラー角、X → Y → Z の順）。
+- ゲームの絵は HDR（`kSceneColorFormat`）、画面の絵は `kDisplayFormat`。PSO は今の描画先の形式で選ぶので、`pipelines.json` に形式は書かない。自分で描画先を設定したら `SetRenderTargetFormat`（`docs/design/rendering.md`）。
 - レイトレ（DXR 1.1 のインライン RayQuery）の木は `RaytracingScene`。DXR が無い GPU でも動くよう、使う版のパイプラインは `"requires": "raytracing"` にして、無ければ普通の版で描く（`docs/design/sky_and_shadows.md`）。
 
 ## 2フレーム同時に積む（`DirectXCommon::kFramesInFlight` = 2）

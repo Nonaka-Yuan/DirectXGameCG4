@@ -114,6 +114,17 @@ namespace EwanEngine {
 		if (!ImGui::GetIO().WantTextInput) {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) { RequestUndo(); }
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { RequestRedo(); }
+			// 再生・停止（Unity と同じキー）。持ち帰りは Ctrl+K（K だけだと、再生中のゲームのキーとぶつかる）
+			if (playMode_) {
+				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_P)) {
+					if (playMode_->InPlay()) { playMode_->RequestStop(); } else { playMode_->RequestPlay(); }
+				}
+				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P)) {
+					if (playMode_->IsPaused()) { playMode_->RequestPlay(); } else { playMode_->Pause(); }
+				}
+				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_P)) { playMode_->Step(); }
+				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_K)) { playMode_->KeepTransforms(world, { selected_ }); }
+			}
 		}
 
 		DockWithEngineOnFirstUse("Hierarchy");
@@ -154,7 +165,11 @@ namespace EwanEngine {
 	void SceneEditor::DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
 		ImGui::TextDisabled("%s", scenePath);
+		// 再生中は保存しない（走った後の位置・出た物が焼かれる）
+		ImGui::BeginDisabled(playMode_ && playMode_->InPlay());
 		if (ImGui::Button("Save") && callbacks.save) { callbacks.save(); }
+		ImGui::EndDisabled();
+		if (playMode_ && playMode_->InPlay()) { ImGui::SetItemTooltip("Stop Play before saving"); }
 		ImGui::SameLine();
 		if (ImGui::Button("Reload") && callbacks.reload) { callbacks.reload(); }
 		ImGui::SetItemTooltip("Discard unsaved changes and read the file again");

@@ -1,0 +1,48 @@
+{
+  "description": "エディタの再生・停止: 止めている間はゲームが進まない（当たりの押し離しも無い）／停止で再生する前に戻る／一時停止とコマ送り／持ち帰り（Keep）は残り、再生中に作った物は消える／再生中は保存しない",
+  "steps": [
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "playing" },
+    { "do": "play.stop", "args": {} },
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "editing" },
+
+    { "log": "while editing, the Box stays inside the Wall (Collision does not run)" },
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ -2.9, 0.5, 2 ] } } },
+    { "wait": 0.1667 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition", "near": [ -2.9, 0.5, 2 ] },
+    { "log": "play: the Wall pushes the Box out" },
+    { "do": "play.start", "args": {} },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "greater": -2.8 },
+
+    { "log": "stop: the Box goes back to where it was when play started (inside the Wall)" },
+    { "do": "play.stop", "args": {} },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "components.Transform.position", "near": [ -2.9, 0.5, 2 ] },
+
+    { "log": "pause in the air: the Box does not land until stepped" },
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 5.14318, 0.5, 0.444623 ] } } },
+    { "do": "play.start", "args": {} },
+    { "wait": 0.0333 },
+    { "do": "input.press", "args": { "action": "Jump", "seconds": 0.0167 } },
+    { "wait": 0.1 },
+    { "do": "play.pause", "args": {} },
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "paused" },
+    { "wait": 1 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.1", "greater": 1.0 },
+    { "do": "play.step", "args": { "seconds": 1.5 } },
+    { "wait": 1.5833 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.1", "near": 0.5 },
+
+    { "log": "keep: the kept Transform survives stop, an entity made while playing does not" },
+    { "do": "play.start", "args": {} },
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 3, 0.5, 0.444623 ] } } },
+    { "expect": "play.keep", "args": { "name": "Box" }, "at": "kept", "equals": 1 },
+    { "do": "entity.create", "args": { "name": "MadeWhilePlaying", "components": { "Transform": {} } } },
+    { "do": "play.stop", "args": {} },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "components.Transform.position.0", "near": 3.0 },
+    { "expect": "entity.get", "args": { "name": "MadeWhilePlaying" }, "error": "not found" },
+
+    { "log": "no saving while playing" },
+    { "do": "play.start", "args": {} },
+    { "expect": "scene.save", "args": {}, "error": "stop Play" }
+  ]
+}

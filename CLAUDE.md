@@ -15,8 +15,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 新しい仕組みは「データに名前で書けるか」を基準に作る（JSON に名前で書ける＝登録表に載る）。
 
 ## 崩してはいけない決まり
-- **時間は 60fps 基準の整数フレーム。** 秒や dt を使わない。`Update` 1回＝1フレーム（`FrameTimer` で60Hz固定）。秒が要るときは `kFixedDeltaTime` からだけ作る。
-- **挙動の根拠は JSON のフレーム数。** アニメーションの長さを根拠にしない。
+- **更新は固定の刻み、動く物は「毎秒の値 × DeltaTime」。** 刻みは `kFixedDeltaTime`（60Hz）、ゲームの時間は `world.Clock()`（C# は `Time`）。描画ごとの可変 dt にしない（同じ入力なら同じ結果を保つ）。時間は秒でもフレーム（1/60 秒）でも書ける。格闘の発生・硬直はフレーム、猶予や寿命は秒（`docs/design/time.md`）。
+- **挙動の根拠は JSON の値（秒・フレーム）。** アニメーションの長さを根拠にしない。JSON の時間のキーは単位を名前に書く（`lifeSeconds`・`spinFrames`）。
 - **AI も人も `InputCommand` だけを出す。** 動かす側は誰が入れたかを知らない。
 - **ロジックを描画に依存させない。** Update → 部品の値 → Draw の一方向（`ECS/CLAUDE.md` の「MVC」）。
 - **機体名・ゲーム名でコードを分岐させない。** 違いは名前をキーにした JSON に置く。
@@ -47,8 +47,10 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
 | `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
-| `docs/design/editor.md` | エディタ（Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・窓口からの操作） |
+| `docs/design/editor.md` | エディタ（Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
 | `docs/design/tests.md` | 操作の流れの自動テスト（`-test`・台本の JSON・1回の描画に更新1回） |
+| `docs/design/time.md` | ゲームの時間（固定の刻み＋DeltaTime・秒とフレーム・スロー・ヒットストップ・C# の `Time`） |
+| `docs/design/rendering.md` | 描画の流れ（HDR とトーンマップ・ブルーム・PBR の `Material`・空を焼いた映り込み・点光源とスポットライト・レイトレの AO・UI は `DrawUI`） |
 | `docs/design/sky_and_shadows.md` | 空（`Sky`。大気の散乱／グラデーション・流れる雲）とレイトレの影（DXR 1.1 の RayQuery・BLAS / TLAS）・空からの環境光 |
 
 ## ハマりどころ（どこでも）
@@ -91,5 +93,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-10-31: Tab で Game / Debug ビュー（自由なカメラ）、Debug ビューでクリックで選ぶ（三角形に当てる）・ギズモ（ImGuizmo、`project/externals/ImGuizmo/`）・向きを示す立方体。元に戻す / やり直す（Ctrl+Z / Ctrl+Y、`ECS/EditorHistory`）。
 - ThrustLimit（機体の JSON）はいったん置いておく。
 - 2026-10-31: プロシージャルな空（`Sky`）とレイトレの影（`DirectionalLight.shadows`）が入った（`docs/design/sky_and_shadows.md`）。
+- 2026-11-01: 時間を「固定の刻み＋DeltaTime」にした（前は 60fps 基準の整数フレームで dt を使わない決まりだった。ユーザーと決めた）。秒とフレームの両方で書ける・スロー・ヒットストップ（`docs/design/time.md`）。
+- 2026-11-01: エディタの再生・一時停止・コマ送り・停止・持ち帰り（`ECS/PlayMode`。TomoEngine を参考に）。Debug は止まって始まる（ユーザーと決めた）。再生中は保存しない。
+- 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

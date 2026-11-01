@@ -12,7 +12,7 @@ struct SkyParams
 {
     float4x4 inverseViewProjection;
     float3 cameraPosition;
-    int mode;               // 0 = 大気、1 = グラデーション
+    int mode;               // 1 の位: 0 = 大気、1 = グラデーション。2 の位: 太陽の円盤を描かない
     float3 sunDirection;    // 太陽へ向かう向き（長さ1）
     float sunIntensity;
     float3 sunColor;
@@ -36,6 +36,13 @@ struct PixelShaderOutput
 {
     float4 color : SV_TARGET0;
 };
+
+// 出す色は線形の HDR（1 を超えてよい）。丸めて画面の sRGB にするのは最後のトーンマップ（Tonemap.PS.hlsl）。
+// JSON に書く色（グラデーションの3色・太陽・雲）は見た目どおりの sRGB なので、線形に直してから使う
+float3 SrgbToLinear(float3 c)
+{
+    return select(c <= 0.04045f, c / 12.92f, pow((max(c, 0.0f) + 0.055f) / 1.055f, 2.4f));
+}
 
 // ---------------- 大気 ----------------
 
@@ -163,7 +170,7 @@ float4 Clouds(float3 dir, float3 sunDir)
     const float3 sunsetTint = lerp(float3(1.0f, 0.55f, 0.35f), float3(1.0f, 1.0f, 1.0f), saturate(sunDir.y * 4.0f));
     const float towardSun = pow(saturate(dot(dir, sunDir)), 8.0f);
     // 濃い所ほど下側が影になる
-    const float3 lit = gSky.cloudColor * sunsetTint * (0.95f + 0.3f * towardSun) * lerp(1.0f, 0.75f, saturate(n * 1.5f - 0.5f));
+    const float3 lit = SrgbToLinear(gSky.cloudColor) * sunsetTint * (0.95f + 0.3f * towardSun) * lerp(1.0f, 0.75f, saturate(n * 1.5f - 0.5f));
     return float4(lit * lerp(0.08f, 1.0f, day), density);
 }
 
@@ -177,7 +184,9 @@ PixelShaderOutput main(VertexShaderOutput input)
     const float cosToSun = dot(dir, sunDir);
 
     float3 color;
-    if (gSky.mode == 0)
+    // mode の 1 の位: グラデーション。2 の位: 太陽の円盤を描かない（映り込み用に焼くとき。太陽の光は直接光で別に足すので）
+    const bool drawSunDisk = (gSky.mode & 2) == 0;
+    if ((gSky.mode & 1) == 0)
     {
         // 地平線より下は、光線が地面に当たって空が暗くなる。ゲームでは地平線の下も見えるので、
         // 地平線の空の色から、空の光に照らされた地面の色へ混ぜる
@@ -189,24 +198,28 @@ PixelShaderOutput main(VertexShaderOutput input)
             const float3 skyLight = Atmosphere(float3(0.0f, 1.0f, 0.0f), sunDir) * 4.0f;
             const float3 sunLight = exp(-(kBetaRayleigh + kBetaOzone) * kRayleighHeight / max(sunDir.y + 0.15f, 0.05f))
                 * saturate(sunDir.y) * gSky.sunIntensity * 0.05f;
-            color = lerp(color, gSky.groundColor * (skyLight + sunLight), saturate(-dir.y * 3.0f));
+            color = lerp(color, SrgbToLinear(gSky.groundColor) * (skyLight + sunLight), saturate(-dir.y * 3.0f));
         }
         // 太陽の円盤（地平線より上にあるときだけ）
-        if (sunDir.y > -0.05f)
+        if (drawSunDisk && sunDir.y > -0.05f)
         {
             color += gSky.sunColor * smoothstep(gSky.sunCosRadius - 0.0004f, gSky.sunCosRadius, cosToSun) * gSky.sunIntensity * 0.5f;
         }
-        // 明るさをまとめる（強い光でも白く飛びきらない）
-        color = 1.0f - exp(-color * gSky.exposure);
+        // 明るさは丸めない（線形の HDR のまま。丸めるのは最後のトーンマップ）
+        color *= gSky.exposure;
     }
     else
     {
-        // 上は天頂の色へ、下は地面の色へ。地平線のあたりで混ぜる
-        if (dir.y >= 0.0f) { color = lerp(gSky.horizonColor, gSky.zenithColor, pow(saturate(dir.y), 0.5f)); }
-        else { color = lerp(gSky.horizonColor, gSky.groundColor, pow(saturate(-dir.y * 4.0f), 0.5f)); }
-        // 太陽のまわりの明るさと円盤
-        color += gSky.sunColor * pow(saturate(cosToSun), 64.0f) * 0.4f;
-        color += gSky.sunColor * smoothstep(gSky.sunCosRadius - 0.0004f, gSky.sunCosRadius, cosToSun);
+        // 上は天頂の色へ、下は地面の色へ。地平線のあたりで混ぜる（色は sRGB で書いてあるので線形に直してから）
+        const float3 zenith = SrgbToLinear(gSky.zenithColor);
+        const float3 horizon = SrgbToLinear(gSky.horizonColor);
+        const float3 ground = SrgbToLinear(gSky.groundColor);
+        if (dir.y >= 0.0f) { color = lerp(horizon, zenith, pow(saturate(dir.y), 0.5f)); }
+        else { color = lerp(horizon, ground, pow(saturate(-dir.y * 4.0f), 0.5f)); }
+        // 太陽のまわりの明るさと円盤（円盤は 1 を超えるので、ブルームでにじむ）
+        const float3 sun = SrgbToLinear(gSky.sunColor);
+        color += sun * pow(saturate(cosToSun), 64.0f) * 0.4f;
+        if (drawSunDisk) { color += sun * smoothstep(gSky.sunCosRadius - 0.0004f, gSky.sunCosRadius, cosToSun) * 8.0f; }
     }
 
     const float4 clouds = Clouds(dir, sunDir);

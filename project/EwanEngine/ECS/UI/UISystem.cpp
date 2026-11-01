@@ -144,7 +144,7 @@ namespace EwanEngine {
 		}
 	}
 
-	void UISystem::Draw(World& world) {
+	void UISystem::DrawUI(World& world) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		const float width = static_cast<float>(dx->GetWidth());
 		const float height = static_cast<float>(dx->GetHeight());

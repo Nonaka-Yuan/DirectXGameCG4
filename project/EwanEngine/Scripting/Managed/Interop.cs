@@ -23,6 +23,9 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<nint, ulong, HitData*, int, int> GetHits;
     public delegate* unmanaged<nint, byte*, TransformData*, ulong> Instantiate;
     public delegate* unmanaged<nint, ulong, int> Destroy;
+    public delegate* unmanaged<nint, TimeData*, int> GetTime;
+    public delegate* unmanaged<nint, float, void> SetTimeScale;
+    public delegate* unmanaged<nint, float, void> HitStop;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>
@@ -48,6 +51,14 @@ internal unsafe struct ManagedApi
     public delegate* unmanaged<int, byte*, int> LoadComponent;
     public delegate* unmanaged<int, byte*, int, int> SaveComponent;
     public delegate* unmanaged<int, nint, ulong, void> UpdateBehaviour;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct TimeData
+{
+    public float DeltaTime, UnscaledDeltaTime, FrameDelta, TimeScale;
+    public float Time, UnscaledTime;
+    public int HitStopped;
 }
 
 [StructLayout(LayoutKind.Sequential)]

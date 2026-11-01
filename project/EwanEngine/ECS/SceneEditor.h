@@ -1,6 +1,7 @@
 #pragma once
 #include "AssetBrowser.h"
 #include "EditorHistory.h"
+#include "PlayMode.h"
 #include "World.h"
 #include <functional>
 #include <string>
@@ -77,10 +78,16 @@ namespace EwanEngine {
 		/// <summary>前のフレームで、ギズモの上にマウスがあったか・ギズモを動かしていたか</summary>
 		bool GizmoWantsMouse() const { return gizmoWantsMouse_; }
 
+		/// <summary>再生・停止（シーンが持つ。エディタはボタンとキーで頼むだけ）</summary>
+		void SetPlayMode(PlayMode* playMode) { playMode_ = playMode; }
+
 	private:
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 		void DrawHierarchyNode(World& world, Entity& entity);
 		void DrawInspector(World& world);
+		/// <summary>Game パネルの絵の上の真ん中: 再生・一時停止・コマ送り・停止・持ち帰り。ボタンの上にマウスがあれば true</summary>
+		bool DrawPlayControls(World& world, float left, float top, float width);
+		PlayMode* playMode_ = nullptr;
 
 		EntityId selected_ = kInvalidEntity;
 		std::vector<std::function<void(World&)>> pending_;

@@ -1,6 +1,7 @@
 #pragma once
 #include "Scene/IScene.h"
 #include "Scripting/ScriptHost.h"
+#include "PlayMode.h"
 #include "SceneEditor.h"
 #include "SceneSerializer.h"
 #include "World.h"
@@ -12,7 +13,8 @@ namespace EwanEngine {
 	/// シーンの JSON 1つを読んで回す画面。**中身（もの・部品・システムの順番）は全部 JSON が決めます。**
 	/// </summary>
 	/// <remarks>
-	/// 1回の更新: 予約した編集を当てる → JSON の順にシステムの Update → 消す予約を実行。
+	/// 1回の更新: 予約した編集を当てる → 予約した再生・停止 → JSON の順にシステムの Update → 消す予約を実行。
+	/// エディタで止めている間（Debug の起動直後・停止・一時停止）は `RunsWhileStopped` のシステムだけ回す（`PlayMode`）。
 	/// 描画: JSON の順にシステムの Draw。
 	///
 	/// スクリプトの入れ替えのときは、今の状態を JSON に写して全部手放し、新しいコードで作り直します
@@ -28,6 +30,7 @@ namespace EwanEngine {
 		void Finalize() override;
 		void Update() override;
 		void Draw() override;
+		void DrawUI() override;
 		void DrawImGui() override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override;
 		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }
@@ -43,6 +46,8 @@ namespace EwanEngine {
 
 	private:
 		void Reload();
+		/// <summary>保存（再生中は保存しない。保存したら true）</summary>
+		bool Save();
 
 		/// <summary>シーンの "systems" の中の Render（エディタのクリックで選ぶのに使う）。無ければ nullptr</summary>
 		class RenderSystem* FindRenderSystem();
@@ -55,6 +60,12 @@ namespace EwanEngine {
 		World world_;
 		SceneSerializer::Scene scene_;
 		SceneEditor editor_;
+		PlayMode playMode_;
+		/// <summary>
+		/// 開いたら再生から始めるか。エディタのある Debug で手で起動したときだけ false（編集してから再生する。Unity と同じ）。
+		/// エディタの無い構成・自動テスト・起動テストは true（ゲームが動いていないと確かめられない）
+		/// </summary>
+		bool playOnOpen_ = true;
 		/// <summary>読み直しも GPU の物を捨てるので、更新の頭まで待つ</summary>
 		bool reloadRequested_ = false;
 		/// <summary>スクリプトの入れ替えの間だけ持つ、今の状態の写し</summary>

@@ -1,0 +1,35 @@
+{
+  "description": "PBR の材質（Material）の球・点光源・スポットライト・AO・仕上げ（PostProcess）を置いても描けて、値が読める。物が1つ増えると描く数も1つ増える",
+  "steps": [
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 9 },
+    { "do": "entity.create", "args": { "name": "TestSphere", "components": {
+      "Transform": { "position": [ 0, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ] },
+      "Material": { "metallic": 1, "roughness": 0.25, "emissive": [ 1, 0.5, 0 ], "emissiveIntensity": 2 }
+    } } },
+    { "do": "entity.create", "args": { "name": "TestBulb", "components": {
+      "Transform": { "position": [ -1, 1.6, -4 ] },
+      "PointLight": { "color": [ 1, 0.3, 0.2 ], "intensity": 8, "range": 8 }
+    } } },
+    { "do": "entity.create", "args": { "name": "TestSpot", "components": {
+      "Transform": { "position": [ 2.5, 4, -4 ], "rotation": [ 60, 0, 0 ] },
+      "SpotLight": { "angle": 25, "innerAngle": 15 }
+    } } },
+    { "do": "entity.create", "args": { "name": "TestLook", "components": {
+      "AmbientOcclusion": { "radius": 1.5, "samples": 4 },
+      "PostProcess": { "tonemap": "reinhard", "exposure": 1.2 }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 },
+    { "expect": "entity.get", "args": { "name": "TestSphere" }, "at": "components.Material.roughness", "near": 0.25 },
+    { "expect": "entity.get", "args": { "name": "TestSpot" }, "at": "components.SpotLight.range", "equals": 15 },
+    { "expect": "entity.get", "args": { "name": "TestLook" }, "at": "components.PostProcess.tonemap", "equals": "reinhard" },
+    { "log": "remove them again" },
+    { "do": "entity.destroy", "args": { "name": "TestSphere" } },
+    { "do": "entity.destroy", "args": { "name": "TestBulb" } },
+    { "do": "entity.destroy", "args": { "name": "TestSpot" } },
+    { "do": "entity.destroy", "args": { "name": "TestLook" } },
+    { "wait": 0.0333 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 9 }
+  ]
+}

@@ -31,6 +31,15 @@ namespace EwanEngine {
 			}
 			return TextureManager::GetInstance()->Load(material.textureFilePath);
 		}
+
+		/// <summary>PBR のテクスチャ。無ければ kNoTexture（描く側が白や平らな法線で埋める）</summary>
+		uint32_t ResolveTexture(const TextureSource& source) {
+			if (source.Empty()) { return ModelResource::kNoTexture; }
+			if (!source.embedded.empty()) {
+				return TextureManager::GetInstance()->LoadFromMemory(source.path, source.embedded.data(), source.embedded.size());
+			}
+			return TextureManager::GetInstance()->Load(source.path);
+		}
 	}
 
 	ModelResource::~ModelResource() {
@@ -162,6 +171,17 @@ namespace EwanEngine {
 			info.indexCount = subMeshData.indexCount;
 			info.textureHandle = ResolveTexture(subMeshData.material);
 			info.uvScale = subMeshData.material.uvScale;
+			const PbrMaterialData& pbr = subMeshData.material.pbr;
+			info.pbr = pbr;
+			// テクスチャのバイト列は持たない（ハンドルにしたら要らない）
+			info.pbr.metallicRoughness = {};
+			info.pbr.normal = {};
+			info.pbr.emissiveTexture = {};
+			info.pbr.occlusion = {};
+			info.metallicRoughnessTexture = ResolveTexture(pbr.metallicRoughness);
+			info.normalTexture = ResolveTexture(pbr.normal);
+			info.emissiveTexture = ResolveTexture(pbr.emissiveTexture);
+			info.occlusionTexture = ResolveTexture(pbr.occlusion);
 			resource->subMeshes.push_back(info);
 		}
 

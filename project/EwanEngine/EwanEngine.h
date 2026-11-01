@@ -38,6 +38,7 @@
 #include <cassert>  
 #include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include "EwanEngine\Graphics\PostEffect.h"
+#include "EwanEngine\Graphics\HdrPostProcess.h"
 #include "EwanEngine\Graphics\ComputePipeline.h"
 #include "EwanEngine\Scene\SceneManager.h"
 #include "EwanEngine\Framework\IGame.h"

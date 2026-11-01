@@ -32,6 +32,8 @@ namespace EwanEngine {
 		};
 
 		static Snapshot Capture(const Entity& entity);
+		/// <summary>写しから、写しと同じ番号で作る（再生を止めて写しへ戻すとき。その番号は空いていること）</summary>
+		static Entity& Restore(World& world, const Snapshot& snapshot);
 		/// <summary>`root` と子・孫と、同じプレハブから出た部品の写し（World に入っている順）</summary>
 		static std::vector<Snapshot> CaptureTree(const World& world, Entity& root);
 
@@ -51,6 +53,17 @@ namespace EwanEngine {
 		bool Undo(World& world);
 		bool Redo(World& world);
 		void Clear();
+
+		/// <summary>
+		/// 再生を始めた所の印。止めたら `EndPlayMark` で、再生中に積んだ手順を外して印の所へ戻す
+		/// （再生を止めると World は再生する前の写しに戻るので、再生中の手順は消えた状態への変更になる）
+		/// </summary>
+		void BeginPlayMark();
+		/// <summary>
+		/// 印の所へ戻す。再生中に戻す・やり直すをした（番号の付け替えや、印より前の手順を書き換えた）ときは
+		/// つじつまが合わないので全部捨てる
+		/// </summary>
+		void EndPlayMark();
 		/// <summary>手順の名前を古い順に（窓口の editor.history）</summary>
 		std::vector<std::string> Labels() const;
 		size_t GetCursor() const { return cursor_; }
@@ -75,6 +88,12 @@ namespace EwanEngine {
 		std::vector<Action> actions_;
 		/// <summary>ここより前が戻せる手順、ここから後がやり直せる手順</summary>
 		size_t cursor_ = 0;
+		/// <summary>再生を始めたときの手順の数と位置。再生中だけ使う</summary>
+		bool inPlay_ = false;
+		size_t playMarkSize_ = 0;
+		size_t playMarkCursor_ = 0;
+		/// <summary>再生中に、印より前の手順に触った（印の所へ戻せない）</summary>
+		bool playMarkBroken_ = false;
 		static constexpr size_t kMaxActions = 200;
 	};
 }

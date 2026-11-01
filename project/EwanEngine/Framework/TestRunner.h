@@ -6,16 +6,16 @@
 /// <code>
 /// { "steps": [
 ///     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [0, 0.5, 0] } } },
-///     { "wait": 2 },
-///     { "do": "input.press", "args": { "action": "Fire", "frames": 1 } },
-///     { "wait": 10 },
+///     { "wait": 0.0333 },
+///     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+///     { "wait": 0.1667 },
 ///     { "expect": "entity.get", "args": { "name": "Coin" }, "error": true },
 ///     { "expect": "entity.get", "args": { "name": "ScoreLabel" }, "at": "components.Label.text", "equals": "SCORE 1" }
 /// ] }
 /// </code>
 ///
 /// - 命令は窓口（RemoteConsole）の登録表と同じ。パイプは通さず、その場で呼ぶ（`RemoteConsole::Invoke`）。
-/// - **テストの間は、1回の描画に更新をちょうど1回**にする（`wait: N` ＝ ちょうど N 回の更新。機械の速さで結果が変わらない）。
+/// - **テストの間は、1回の描画に更新をちょうど1回**にする（`wait` は秒で、いちばん近い更新の回数に直す。機械の速さで結果が変わらない）。
 /// - 台本ごとにシーンを読み直してから始める（`"scene"` があればそのシーンを開く）。
 /// - 説明は docs/design/tests.md。
 

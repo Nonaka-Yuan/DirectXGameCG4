@@ -361,7 +361,7 @@ namespace EwanEngine {
 			// 「Debugで見えていたのにReleaseでは違う」が原理的に起こるためです。
 			//
 			//   ① ゲームの絵を RenderTexture(A) へ描く
-			//   ② A にポストエフェクトをかけて RenderTexture(B) へ書き出す
+			//   ② A（HDR）にブルーム・トーンマップをかけて RenderTexture(B)（画面の絵）へ書き出し、その上に UI を描く
 			//   ③ B を Swapchain へコピーする（Debugではその上にImGuiを重ねる）
 			//
 			// ImGuiの「Game」ビューも②の結果(B)を貼るので、パネルの中にも効果が乗ります。
@@ -378,9 +378,10 @@ namespace EwanEngine {
 			PrimitiveDrawer::GetInstance()->Reset();
 			dxCommon->PostDrawToOffscreen();
 
-			// ② ポストエフェクト（効果なしのときは素通しのコピー）
-			dxCommon->PreDrawToPostEffect();
-			PostEffect::GetInstance()->Draw(dxCommon->GetSurfaceSRV());
+			// ② HDR のゲームの絵 → 画面の絵（ブルーム・トーンマップ。決まりを受け取らなかったフレームは素通し）。
+			//    その上に画面の 2D（UI・場面の切り替え）を描く。トーンマップの後なので、UI の色は丸められない
+			HdrPostProcess::GetInstance()->Resolve(PostEffect::GetInstance()->GetEffect() == PostEffectType::kGrayscale);
+			game->DrawUI();
 			dxCommon->PostDrawToPostEffect();
 
 			// 最終の絵ができた所。起動テストの最後のフレームと、screenshot の命令はここで取り込む

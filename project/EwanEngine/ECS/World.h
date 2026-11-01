@@ -1,5 +1,6 @@
 #pragma once
 #include "Entity.h"
+#include "GameClock.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -21,6 +22,20 @@ namespace EwanEngine {
 		World& operator=(const World&) = delete;
 
 		Entity& Create(std::string name);
+
+		/// <summary>番号を決めて作る（再生を止めて、再生する前の写しへ戻すときだけ）。その番号が使われていたら止まる</summary>
+		Entity& CreateWithId(EntityId id, std::string name);
+
+		/// <summary>
+		/// ゲームを進めている更新か。エディタで止めている間（編集中・一時停止）は false で、
+		/// `ISystem::RunsWhileStopped` のシステムだけが回る。そのシステムの中で「ゲームを進める処理」（アニメーションなど）はこれで分ける
+		/// </summary>
+		bool IsSimulating() const { return simulating_; }
+		void SetSimulating(bool simulating) { simulating_ = simulating; }
+
+		/// <summary>ゲームの時間（DeltaTime・スロー・ヒットストップ）。動く物は「毎秒の値 × Clock().DeltaTime()」で進める</summary>
+		GameClock& Clock() { return clock_; }
+		const GameClock& Clock() const { return clock_; }
 
 		/// <summary>消す予約。同じ更新の中ではまだ見つかります</summary>
 		void Destroy(EntityId id);
@@ -61,5 +76,7 @@ namespace EwanEngine {
 		std::unordered_map<EntityId, Entity*> byId_;
 		std::vector<EntityId> pendingDestroy_;
 		EntityId nextId_ = 1;
+		bool simulating_ = true;
+		GameClock clock_;
 	};
 }

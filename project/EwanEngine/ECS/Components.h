@@ -70,12 +70,34 @@ namespace EwanEngine {
 	};
 
 	/// <summary>
+	/// 物の材質（PBR）。同じエンティティの MeshRenderer のモデルを、この値で描く。
+	/// </summary>
+	/// <remarks>
+	/// 付けなければ、モデルのファイル（glTF）に書いてある値で描く（OBJ など値の無い物は metallic 0・roughness 0.5）。
+	/// 付けると、ファイルの値の代わりにこの値を使う（全部のサブメッシュに）。色は MeshRenderer の `color`（ファイルの色に掛ける）。
+	/// - `metallic`: 0 = 金属でない（プラスチック・木・石）、1 = 金属。間の値はふつう使わない
+	/// - `roughness`: 0 = つるつる（くっきり映り込む）、1 = ざらざら（映り込みがぼやける）
+	/// - `emissive`: 自分で光る色（sRGB）。`emissiveIntensity` を 1 より大きくすると、ブルームでにじむ
+	/// </remarks>
+	class MaterialComponent : public IComponent {
+	public:
+		float metallic = 0.0f;
+		float roughness = 0.5f;
+		MyMath::Vector3 emissive = { 0.0f, 0.0f, 0.0f };
+		float emissiveIntensity = 1.0f;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+		void Inspect() override;
+	};
+
+	/// <summary>
 	/// 同じエンティティの MeshRenderer のモデルに入っているアニメーションを流す。
 	/// </summary>
 	/// <remarks>
 	/// アニメーションは**見た目だけ**の担当です（ゲームの挙動はアニメーションの長さを根拠にしない決まり）。
 	/// なので再生は描画側（RenderSystem）がやります。ここに置くのは「どれを・どの速さで・繰り返すか」だけ。
-	/// `clip` が空ならモデルの最初のクリップ。時間はロジックの更新1回ごとに1フレームぶん進みます。
+	/// `clip` が空ならモデルの最初のクリップ。時間はゲームの時間（`World::Clock().DeltaTime()`）で進みます（スロー・ヒットストップが効く）。
 	/// </remarks>
 	class AnimationComponent : public IComponent {
 	public:
@@ -123,5 +145,79 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
+	};
+
+	/// <summary>点光源（電球）。同じエンティティの Transform の位置から、まわり全部を照らす</summary>
+	/// <remarks>
+	/// 明るさは距離の2乗で弱まり、`range` で 0 になる（そこから先は計算しない）。
+	/// `shadows` でレイトレの影（光の所まで光線を飛ばす。DXR 1.1 が使えなければ影なし）。
+	/// </remarks>
+	class PointLightComponent : public IComponent {
+	public:
+		/// <summary>色（sRGB）</summary>
+		MyMath::Vector3 color = { 1.0f, 1.0f, 1.0f };
+		float intensity = 5.0f;
+		float range = 10.0f;
+		bool shadows = true;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+	};
+
+	/// <summary>スポットライト。同じエンティティの Transform の位置から、Transform の前（+Z）へ円すいの形に照らす</summary>
+	/// <remarks>
+	/// `angle` は円すいの半分の開き（度）。`innerAngle` より内側は同じ明るさで、そこから `angle` へ向けてなめらかに暗くなる。
+	/// </remarks>
+	class SpotLightComponent : public IComponent {
+	public:
+		MyMath::Vector3 color = { 1.0f, 1.0f, 1.0f };
+		float intensity = 10.0f;
+		float range = 15.0f;
+		float angle = 30.0f;
+		float innerAngle = 20.0f;
+		bool shadows = true;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+	};
+
+	/// <summary>物の影になって暗くなる所（AO）をレイトレで出す。最初の1つが使われます（DXR 1.1 が使えなければ何もしない）</summary>
+	/// <remarks>
+	/// 画面の点ごとに、法線のまわりへ `radius` の長さの光線を `samples` 本飛ばし、物に当たった割合だけ環境光（空の光と映り込み）を暗くする。
+	/// 太陽や電球の光は暗くしない（そちらは影で決まる）。本数が少ないと粒が見える。
+	/// </remarks>
+	class AmbientOcclusionComponent : public IComponent {
+	public:
+		float radius = 1.0f;
+		int samples = 8;
+		float strength = 1.0f;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+	};
+
+	/// <summary>
+	/// 画面に出す前の仕上げ（露出・トーンマップ・ブルーム）。最初の1つが使われます。
+	/// </summary>
+	/// <remarks>
+	/// ECS のゲームの絵は線形の HDR（1 を超える明るさを持てる）で描くので、部品が無くても既定の値で仕上げます。
+	/// `tonemap` は "aces" / "reinhard" / "none"。ブルームは `bloomThreshold` より明るい所がにじむ。
+	/// </remarks>
+	class PostProcessComponent : public IComponent {
+	public:
+		float exposure = 1.0f;
+		std::string tonemap = "aces";
+		bool bloom = true;
+		float bloomThreshold = 1.0f;
+		float bloomIntensity = 0.15f;
+		float bloomRadius = 1.0f;
+
+		struct Runtime {
+			/// <summary>`tonemap` が知らない名前だったことを報告したか</summary>
+			bool reported = false;
+		} runtime;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
 	};
 }

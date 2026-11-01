@@ -41,6 +41,8 @@ namespace EwanEngine {
 		t.push_back({ "PrimitiveDrawer",
 			[] { PrimitiveDrawer::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get()); },
 			[] { PrimitiveDrawer::GetInstance()->Finalize(); } });
+		// ブルームの縮小した絵（GPU の物）。片付けは GPU の完了を待った後
+		t.push_back({ "HdrPostProcess", nullptr, [] { HdrPostProcess::GetInstance()->Finalize(); } });
 		t.push_back({ "Input",
 			[] { Input::GetInstance()->Initialize(WinApp::GetInstance()->GetHinstance(), WinApp::GetInstance()->GetHwnd()); },
 			nullptr });

@@ -11,11 +11,12 @@ namespace Sandbox;
 /// </remarks>
 public sealed class Shot : Behaviour
 {
-    /// <summary>1フレームに進む距離（向いている前へ）</summary>
-    public float speed = 0.6f;
-    public int lifeFrames = 90;
+    /// <summary>1秒に進む距離（向いている前へ）</summary>
+    public float speed = 36.0f;
+    /// <summary>寿命（秒）</summary>
+    public float lifeSeconds = 1.5f;
 
-    int age;
+    float age;
 
     public override void OnHitEnter(Hit hit)
     {
@@ -48,13 +49,14 @@ public sealed class Shot : Behaviour
 
     public override void Update()
     {
-        if (++age > lifeFrames)
+        age += Time.DeltaTime;
+        if (age > lifeSeconds)
         {
             Entity.Destroy();
             return;
         }
         Transform t = Transform;
-        t.Position += t.Forward * speed;
+        t.Position += t.Forward * (speed * Time.DeltaTime);
         Transform = t;
     }
 }

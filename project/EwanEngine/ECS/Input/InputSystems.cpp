@@ -12,6 +12,9 @@ using MyMath::Vector3;
 namespace EwanEngine {
 
 	namespace {
+		/// <summary>秒を引き算で数えるときの端数の許し</summary>
+		constexpr float kTimeEpsilon = 1e-5f;
+
 		/// <summary>map の名前が変わった・読み直しを頼まれたときに読みます。状態は全部まっさらに戻る</summary>
 		void EnsureMap(InputCommandComponent& command) {
 			auto& rt = command.runtime;
@@ -39,7 +42,8 @@ namespace EwanEngine {
 		/// <summary>
 		/// 1つの操作の判定。ボタンは「方向が1つしかない2軸」として同じ道を通します。
 		/// </summary>
-		void Evaluate(const InputActionDef& def, InputActionState& s) {
+		/// <param name="dt">スロー・ヒットストップに左右されない、この更新の秒（猶予は人の手の速さで数える）</param>
+		void Evaluate(const InputActionDef& def, InputActionState& s, float dt) {
 			const bool isAxis = def.type == InputActionType::Axis2;
 			s.axis = isAxis ? s.source.axis : (s.source.down ? Vector2{ 0.0f, 1.0f } : Vector2{ 0.0f, 0.0f });
 			const int direction = isAxis ? QuantizeDirection(s.axis) : (s.source.down ? 0 : -1);
@@ -51,25 +55,27 @@ namespace EwanEngine {
 			s.doubleTap = false;
 			s.singleTap = false;
 
-			if (def.doubleTapFrames > 0) {
+			if (def.doubleTapSeconds > 0.0f) {
 				auto& m = s.memory;
 				if (s.pressed) {
-					if (m.framesLeft > 0 && direction == m.tapDirection) {
+					if (m.secondsLeft > 0.0f && direction == m.tapDirection) {
 						s.doubleTap = true;
 						s.tapDirection = DirectionVector(direction);
 						// 3回目がすぐ次のダブルタップにならないよう、数え直し
-						m.framesLeft = 0;
+						m.secondsLeft = 0.0f;
 						m.tapDirection = -1;
 					} else {
 						// 待っている間に別の方向を入れたら、前のは単押しで確定させてから数え直す
-						if (m.framesLeft > 0) {
+						if (m.secondsLeft > 0.0f) {
 							s.singleTap = true;
 							s.tapDirection = DirectionVector(m.tapDirection);
 						}
 						m.tapDirection = direction;
-						m.framesLeft = def.doubleTapFrames;
+						m.secondsLeft = def.doubleTapSeconds;
 					}
-				} else if (m.framesLeft > 0 && --m.framesLeft == 0) {
+				} else if (m.secondsLeft > 0.0f && (m.secondsLeft -= dt) <= kTimeEpsilon) {
+					// 小数の引き算の端数で1回遅れないよう、ほぼ 0 なら過ぎたことにする
+					m.secondsLeft = 0.0f;
 					s.singleTap = true;
 					s.tapDirection = DirectionVector(m.tapDirection);
 					m.tapDirection = -1;
@@ -134,13 +140,13 @@ namespace EwanEngine {
 				InputActionState::Source& source = command.runtime.actions[injection.action].source;
 				source.down = source.down || injection.down;
 				if (injection.axis.x != 0.0f || injection.axis.y != 0.0f) { source.axis = injection.axis; }
-				--injection.framesLeft;
+				--injection.updatesLeft;
 			}
-			std::erase_if(injections, [](const auto& injection) { return injection.framesLeft <= 0; });
+			std::erase_if(injections, [](const auto& injection) { return injection.updatesLeft <= 0; });
 
 			const auto& defs = command.runtime.map->GetActions();
 			for (size_t i = 0; i < defs.size(); ++i) {
-				Evaluate(defs[i], command.runtime.actions[i]);
+				Evaluate(defs[i], command.runtime.actions[i], world.Clock().UnscaledDeltaTime());
 			}
 		});
 	}
@@ -189,8 +195,10 @@ namespace EwanEngine {
 					0.0f,
 					right.y * input.x + forward.y * input.y,
 				};
-				transform.position.x += dir.x * move.speed;
-				transform.position.z += dir.z * move.speed;
+				// 速さは毎秒。スロー・ヒットストップが効く
+				const float step = move.speed * world.Clock().DeltaTime();
+				transform.position.x += dir.x * step;
+				transform.position.z += dir.z * step;
 				if (move.faceMove) {
 					// Y 軸回りに yaw だけ回すと、前（+Z）が (sin, cos) を向く
 					transform.rotation = MyMath::MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, std::atan2(dir.x, dir.z));

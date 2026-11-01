@@ -28,6 +28,13 @@ namespace EwanEngine::ScriptInterop {
 		float depth;
 	};
 
+	/// <summary>ゲームの時間（GameClock）。秒は float（境目を渡るのは int / float だけ）</summary>
+	struct TimeData {
+		float deltaTime, unscaledDeltaTime, frameDelta, timeScale;
+		float time, unscaledTime;
+		int32_t hitStopped;
+	};
+
 	/// <summary>C# から呼ばれる C++ の関数の表。`world` は World* を void* にしたもの</summary>
 	struct NativeApi {
 		void (*Log)(const char* utf8);
@@ -51,6 +58,12 @@ namespace EwanEngine::ScriptInterop {
 		uint64_t (*Instantiate)(void* world, const char* prefab, const TransformData* at);
 		/// <summary>子とプレハブの部品ごと消す予約。無ければ 0</summary>
 		int32_t (*Destroy)(void* world, uint64_t id);
+		/// <summary>ゲームの時間を書く。world が無ければ 0</summary>
+		int32_t (*GetTime)(void* world, TimeData* out);
+		/// <summary>時間の速さ（1 = 等速。負は 0）</summary>
+		void (*SetTimeScale)(void* world, float scale);
+		/// <summary>実際のフレームで frames の間、ゲームの時間を止める</summary>
+		void (*HitStop)(void* world, float frames);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

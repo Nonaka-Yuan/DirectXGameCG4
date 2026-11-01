@@ -3,7 +3,7 @@
   "steps": [
     { "do": "editor.view", "args": { "mode": "debug" } },
     { "do": "editor.camera", "args": { "position": [ 2, 2.4, -1.5 ], "yaw": 0, "pitch": 24 } },
-    { "wait": 2 },
+    { "wait": 0.0333 },
     { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.5 }, "at": "selected", "equals": "Crate" },
     { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.5 }, "at": "selected", "equals": "Ground" },
     { "expect": "editor.pick", "args": { "x": 0.5, "y": 0.03 }, "at": "selected", "equals": null },

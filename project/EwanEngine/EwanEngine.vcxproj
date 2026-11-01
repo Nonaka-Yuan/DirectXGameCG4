@@ -64,6 +64,9 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
   <ItemGroup>
+    <ClCompile Include="ECS\PlayMode.cpp" />
+    <ClCompile Include="Graphics\SkyEnvironment.cpp" />
+    <ClCompile Include="Graphics\HdrPostProcess.cpp" />
     <ClCompile Include="2D\GPUParticle.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">true</WholeProgramOptimization>
@@ -194,6 +197,10 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ECS\GameClock.h" />
+    <ClInclude Include="ECS\PlayMode.h" />
+    <ClInclude Include="Graphics\SkyEnvironment.h" />
+    <ClInclude Include="Graphics\HdrPostProcess.h" />
     <ClInclude Include="2D\GPUParticle.h" />
     <ClInclude Include="2D\Particle2D.h" />
     <ClInclude Include="2D\Font.h" />
@@ -294,6 +301,13 @@
     <ClInclude Include="..\externals\imgui\imstb_truetype.h" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="shaders\EnvPrefilter.PS.hlsl" />
+    <None Include="shaders\RayTracedShadow.hlsli" />
+    <None Include="shaders\Pbr.PS.hlsl" />
+    <None Include="shaders\Tonemap.PS.hlsl" />
+    <None Include="shaders\BloomUpsample.PS.hlsl" />
+    <None Include="shaders\BloomDownsample.PS.hlsl" />
+    <None Include="shaders\ProceduralSky.PS.hlsl" />
     <None Include="shaders\CopyImage.PS.hlsl" />
     <None Include="shaders\EmitParticle.CS.hlsl" />
     <None Include="shaders\Fullscreen.hlsli" />

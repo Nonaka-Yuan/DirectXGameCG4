@@ -269,11 +269,11 @@ namespace EwanEngine {
 		PrepareDraw(worldTransform);
 	}
 
-	void Model::AdvanceAnimation() {
+	void Model::AdvanceAnimation(float seconds) {
 		// アニメーション時間の進行。再生時刻は体ごとに独立しているので、
 		// 同じクリップを共有していても各機体は別々のポーズになる
 		if (hasAnimation_) {
-			animationTime_ += animationSpeed_ * kFixedDeltaTime; // 再生位置は見た目だけなので秒。60 は直書きせず FrameTimer の定数から
+			animationTime_ += animationSpeed_ * seconds; // 再生位置は見た目だけなので秒
 
 			if (playback_ == AnimationPlayback::Loop) {
 				// duration が0のクリップで0除算にならないよう保険をかける
@@ -293,7 +293,7 @@ namespace EwanEngine {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
 
 				// 上半身レイヤー: 指定した部分木だけを別クリップで上書きする
-				UpdateAnimationLayer();
+				UpdateAnimationLayer(seconds);
 
 				// 最後に上半身の追従などの追加回転を掛ける。
 				// 毎フレーム上書きされる前提なので、ここで掛ける限り回転は累積しない
@@ -363,6 +363,43 @@ namespace EwanEngine {
 		}
 		commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(pipelineType));
 		commandList->SetPipelineState(pipelines->GetPipelineState(pipelineType, blendMode_));
+	}
+
+	bool Model::BindGeometry(ID3D12GraphicsCommandList* commandList) const {
+		if (!clothVertices_.empty() || vertexCount == 0) { return false; }
+		const D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
+		commandList->IASetVertexBuffers(0, 1, &vbv);
+		if (indexCount_ > 0) { commandList->IASetIndexBuffer(&indexBufferView_); }
+		return true;
+	}
+
+	void Model::ForEachVisibleSubMesh(const std::function<void(const PbrSubMesh&)>& function) const {
+		if (subMeshes_.empty()) {
+			PbrSubMesh whole;
+			whole.indexed = indexCount_ > 0;
+			whole.count = indexCount_ > 0 ? indexCount_ : vertexCount;
+			whole.baseColorTexture = textureHandle_;
+			function(whole);
+			return;
+		}
+		for (size_t i = 0; i < subMeshes_.size(); ++i) {
+			const SubMesh& subMesh = subMeshes_[i];
+			if (!subMesh.visible) { continue; }
+			PbrSubMesh part;
+			part.indexOffset = subMesh.indexOffset;
+			part.count = subMesh.indexCount;
+			part.baseColorTexture = subMesh.textureHandle;
+			// インスタンスのサブメッシュは共有部の並びをそのまま写したもの（同じ番号が同じ区切り）
+			if (resource_ && i < resource_->subMeshes.size()) {
+				const ModelResource::SubMeshInfo& info = resource_->subMeshes[i];
+				part.pbr = &info.pbr;
+				part.metallicRoughnessTexture = info.metallicRoughnessTexture;
+				part.normalTexture = info.normalTexture;
+				part.emissiveTexture = info.emissiveTexture;
+				part.occlusionTexture = info.occlusionTexture;
+			}
+			function(part);
+		}
 	}
 
 	bool Model::GetRayGeometry(RayGeometry& out) const {

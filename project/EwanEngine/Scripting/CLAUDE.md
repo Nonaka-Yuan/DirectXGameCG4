@@ -10,6 +10,7 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - ゲームの C# は**捨てられる読み込み口**にバイト列から読む（dll を掴まない）。エンジンの API の dll は全体で1つを共有する（別に読むと型が別物になる）。
 - **実行中の入れ替え**（Release 以外）: ゲームの `scripts/` の .cs を見張り、裏で `dotnet build` → `scripts/hot/` に出す → 更新の頭でシーンを JSON に写して差し替える。**エンジン側の C#（EwanEngine.Scripting）を変えたら起動し直す。**
 - C# を使うゲームは vcxproj で `ScriptProject` を決めて `EwanEngine/Scripting/Scripting.targets` を読む（Sandbox.vcxproj が例）。
+- 時間は `Time`（`DeltaTime`・`FrameDelta`・`UnscaledDeltaTime`・`TimeScale`・`HitStop(frames)`）。Host が Update / Draw の頭で今の World を入れる（`Time.CurrentWorld`）。境目は `NativeApi.GetTime` / `SetTimeScale` / `HitStop`。
 - 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
 - 当たりは Behaviour の `OnHitEnter` / `OnHitStay` / `OnHitExit(Hit)`（Update の直前に呼ぶ）。書いていない型には当たりを聞きに行かない（`Host.ReceivesHits`。型を覚える表は Unload で空にする。空にしないと読み込み口が捨てられない）。
 - エンティティを出す・消すのは `World.Instantiate("プレハブ名", 位置, 回転)` と `entity.Destroy()`（境目は `NativeApi.Instantiate` / `Destroy`）。何を出すかは名前で選び、中身はプレハブの JSON に置く。

@@ -16,10 +16,15 @@ namespace EwanEngine {
 		// ここに書いた名前が、シーンの JSON に書く名前です。**後から変えると既存の JSON が読めなくなります**
 		ComponentRegistry::Register<TransformComponent>("Transform");
 		ComponentRegistry::Register<MeshRendererComponent>("MeshRenderer");
+		ComponentRegistry::Register<MaterialComponent>("Material");
 		ComponentRegistry::Register<AnimationComponent>("Animation");
 		ComponentRegistry::Register<CameraComponent>("Camera");
 		ComponentRegistry::Register<DirectionalLightComponent>("DirectionalLight");
+		ComponentRegistry::Register<PointLightComponent>("PointLight");
+		ComponentRegistry::Register<SpotLightComponent>("SpotLight");
 		ComponentRegistry::Register<SkyComponent>("Sky");
+		ComponentRegistry::Register<PostProcessComponent>("PostProcess");
+		ComponentRegistry::Register<AmbientOcclusionComponent>("AmbientOcclusion");
 		ComponentRegistry::Register<InputCommandComponent>("InputCommand");
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput");
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove");

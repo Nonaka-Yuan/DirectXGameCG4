@@ -142,7 +142,11 @@ namespace EwanEngine {
 			InputActionDef def;
 			def.name = name;
 			def.type = a.value("type", std::string("button")) == "axis2" ? InputActionType::Axis2 : InputActionType::Button;
-			def.doubleTapFrames = a.value("doubleTap", 0);
+			def.doubleTapSeconds = a.value("doubleTapSeconds", 0.0f);
+			// 前はフレーム数で "doubleTap" と書いていた。黙って無視すると猶予が無くなるので知らせる
+			if (a.contains("doubleTap")) {
+				ReportProblem("[Input] " + path + ": \"doubleTap\" (frames) is now \"doubleTapSeconds\" (seconds) in action " + name + "\n");
+			}
 
 			const json bindings = a.value("bindings", json::array());
 			for (const json& b : bindings) {

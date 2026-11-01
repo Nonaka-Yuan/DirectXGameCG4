@@ -31,7 +31,15 @@ namespace EwanEngine {
 			uint32_t indexCount = 0;
 			uint32_t textureHandle = 0;
 			MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
+			/// <summary>PBR の値（テクスチャの中身は下のハンドル）</summary>
+			PbrMaterialData pbr;
+			/// <summary>PBR のテクスチャ。無ければ kNoTexture</summary>
+			uint32_t metallicRoughnessTexture = kNoTexture;
+			uint32_t normalTexture = kNoTexture;
+			uint32_t emissiveTexture = kNoTexture;
+			uint32_t occlusionTexture = kNoTexture;
 		};
+		static constexpr uint32_t kNoTexture = UINT32_MAX;
 
 		// ---- GPUリソース（共有） ----
 

@@ -12,15 +12,15 @@ public sealed class Shooter : Behaviour
     public string prefab = "Shot";
     /// <summary>自分の中心から前へ、どれだけ離して出すか</summary>
     public float muzzle = 0.8f;
-    /// <summary>次を撃てるまでのフレーム数</summary>
-    public int cooldownFrames = 8;
+    /// <summary>次を撃てるまでのフレーム数（1フレーム ＝ 1/60 秒のゲームの時間。格闘の硬直と同じ数え方）</summary>
+    public float cooldownFrames = 8.0f;
 
-    int cooldown;
+    float cooldown;
 
     public override void Update()
     {
-        if (cooldown > 0) { --cooldown; }
-        if (!Input(fireAction).Pressed || cooldown > 0) { return; }
+        if (cooldown > 0.0f) { cooldown -= Time.FrameDelta; }
+        if (!Input(fireAction).Pressed || cooldown > 0.0f) { return; }
 
         Transform t = Transform;
         if (World.Instantiate(prefab, t.Position + t.Forward * muzzle, t.Rotation) is null)

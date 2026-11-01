@@ -30,9 +30,9 @@ namespace EwanEngine {
 		/// <summary>押した瞬間（2軸は別の方向へ入れ直した瞬間も）</summary>
 		bool pressed = false;
 		bool released = false;
-		/// <summary>猶予フレーム内の2回目（2軸は同じ方向の2回目）</summary>
+		/// <summary>猶予の秒数内の2回目（2軸は同じ方向の2回目）</summary>
 		bool doubleTap = false;
-		/// <summary>1回目のあと2回目が来ないまま猶予が過ぎた。押した瞬間より `doubleTap` フレームぶん遅れて立つ</summary>
+		/// <summary>1回目のあと2回目が来ないまま猶予が過ぎた。押した瞬間より `doubleTapSeconds` 秒遅れて立つ</summary>
 		bool singleTap = false;
 		/// <summary>doubleTap / singleTap の方向（2軸のみ。8方向に丸めた単位ベクトル）</summary>
 		MyMath::Vector2 tapDirection = { 0.0f, 0.0f };
@@ -42,7 +42,8 @@ namespace EwanEngine {
 			bool down = false;
 			int direction = -1;
 			int tapDirection = -1;
-			int framesLeft = 0;
+			/// <summary>2回目を待つ残りの秒</summary>
+			float secondsLeft = 0.0f;
 		} memory;
 
 		/// <summary>インスペクタで1フレームだけの判定を見るための回数（ゲームの挙動には使わない）</summary>
@@ -69,13 +70,14 @@ namespace EwanEngine {
 
 			/// <summary>
 			/// 外から入れた入力（窓口の input.press）。OS のキーを通さず source に足すので、人の操作と混ざらず、
-			/// 何フレーム押すかも決まる（同じ命令なら毎回同じ結果）
+			/// 何回の更新のあいだ押すかも決まる（同じ命令なら毎回同じ結果）
 			/// </summary>
 			struct Injection {
 				int action = -1;
 				bool down = false;
 				MyMath::Vector2 axis = { 0.0f, 0.0f };
-				int framesLeft = 0;
+				/// <summary>押しておく残りの更新の回数（秒から直したもの）</summary>
+				int updatesLeft = 0;
 			};
 			std::vector<Injection> injections;
 		} runtime;
@@ -117,8 +119,8 @@ namespace EwanEngine {
 	public:
 		/// <summary>読む操作の名前（InputCommand の map にあるもの）</summary>
 		std::string action = "Move";
-		/// <summary>1フレームに進む距離</summary>
-		float speed = 0.1f;
+		/// <summary>1秒に進む距離（× DeltaTime で進める）</summary>
+		float speed = 6.0f;
 		/// <summary>true: 前は画面の奥（active なカメラから見た向き）。false: 前は常に +Z</summary>
 		bool cameraRelative = true;
 		/// <summary>進む向きへ体を向ける（Y 軸回り）</summary>

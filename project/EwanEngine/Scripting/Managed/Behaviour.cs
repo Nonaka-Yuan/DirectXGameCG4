@@ -15,7 +15,7 @@ namespace EwanEngine;
 ///   使える型は float / double / int / bool / string / Vector2 / Vector3 / Vector4 / enum。
 /// - **保存されない値**（それ以外のフィールド）は、シーンの読み直しやスクリプトの入れ替えで消えます。
 /// - Update はシーンの JSON の "systems" に "Behaviours" を並べた位置で、付いている順に呼ばれます。
-///   1回が60fps基準の1フレームです。
+///   固定の刻みで回ります。動く物は「毎秒の値 × Time.DeltaTime」で進めます（<see cref="Time"/>）。
 /// </remarks>
 public abstract class Behaviour
 {
@@ -39,7 +39,7 @@ public abstract class Behaviour
     /// <summary>最初の Update の直前に1回</summary>
     public virtual void Start() { }
 
-    /// <summary>60Hz固定の更新1回ぶん</summary>
+    /// <summary>固定の刻みの更新1回ぶん（進んだ時間は Time.DeltaTime）</summary>
     public virtual void Update() { }
 
     // ---- 当たり（同じエンティティの Collider。Update の直前に、前の Collision の結果で呼ばれる） ----

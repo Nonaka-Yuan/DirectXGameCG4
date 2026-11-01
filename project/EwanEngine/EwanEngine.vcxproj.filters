@@ -66,6 +66,15 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ECS\PlayMode.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\SkyEnvironment.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\HdrPostProcess.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="2D\GPUParticle.cpp">
       <Filter>2D</Filter>
     </ClCompile>
@@ -354,6 +363,18 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ECS\GameClock.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\PlayMode.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\SkyEnvironment.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\HdrPostProcess.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="2D\GPUParticle.h">
       <Filter>2D</Filter>
     </ClInclude>
@@ -648,6 +669,27 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <None Include="shaders\EnvPrefilter.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\RayTracedShadow.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Pbr.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Tonemap.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\BloomUpsample.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\BloomDownsample.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\ProceduralSky.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
     <None Include="shaders\CopyImage.PS.hlsl">
       <Filter>shaders</Filter>
     </None>

@@ -169,6 +169,7 @@ public static unsafe class Host
     static void UpdateSystem(int handle, nint world)
     {
         if (!systems_.TryGetValue(handle, out ScriptSystem? system)) { return; }
+        Time.CurrentWorld = world;
         try { system.Update(new World(world)); }
         catch (Exception e) { ReportAndStop(handle, system, e); }
     }
@@ -177,6 +178,7 @@ public static unsafe class Host
     static void DrawSystem(int handle, nint world)
     {
         if (!systems_.TryGetValue(handle, out ScriptSystem? system)) { return; }
+        Time.CurrentWorld = world;
         try { system.Draw(new World(world)); }
         catch (Exception e) { ReportAndStop(handle, system, e); }
     }
@@ -270,6 +272,7 @@ public static unsafe class Host
     {
         if (!components_.TryGetValue(handle, out var c) || c.Behaviour.Broken) { return; }
         Behaviour b = c.Behaviour;
+        Time.CurrentWorld = world;
         try
         {
             b.entity_ = new Entity(new World(world), entity);

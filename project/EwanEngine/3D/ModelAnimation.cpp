@@ -83,13 +83,13 @@ namespace EwanEngine {
 	}
 
 
-	void Model::UpdateAnimationLayer() {
+	void Model::UpdateAnimationLayer(float seconds) {
 		if (!upperLayer_.animation) {
 			return;
 		}
 
 		// 進め方は下のクリップと同じ規則。時刻だけ別に持っている
-		upperLayer_.time += layerAnimationSpeed_ * kFixedDeltaTime;
+		upperLayer_.time += layerAnimationSpeed_ * seconds;
 		if (upperLayer_.playback == AnimationPlayback::Loop) {
 			if (upperLayer_.animation->duration > 0.0f) {
 				upperLayer_.time = std::fmod(upperLayer_.time, upperLayer_.animation->duration);

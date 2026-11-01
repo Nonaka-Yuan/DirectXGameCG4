@@ -1,5 +1,6 @@
 #include "World.h"
 #include <algorithm>
+#include <cassert>
 
 namespace EwanEngine {
 
@@ -8,6 +9,17 @@ namespace EwanEngine {
 		Entity& ref = *entity;
 		byId_[ref.GetId()] = &ref;
 		entities_.push_back(std::move(entity));
+		return ref;
+	}
+
+	Entity& World::CreateWithId(EntityId id, std::string name) {
+		assert(id != kInvalidEntity && !byId_.contains(id) && "World::CreateWithId: その番号はもう使われています");
+		auto entity = std::make_unique<Entity>(id, std::move(name));
+		Entity& ref = *entity;
+		byId_[ref.GetId()] = &ref;
+		entities_.push_back(std::move(entity));
+		// 次に作る物が同じ番号にならないように
+		nextId_ = (std::max)(nextId_, id + 1);
 		return ref;
 	}
 

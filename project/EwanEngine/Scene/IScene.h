@@ -22,11 +22,14 @@ namespace EwanEngine {
 		/// <summary>出るとき。この後、GPUが使い終わるのを待ってから破棄されます</summary>
 		virtual void Finalize() {}
 
-		/// <summary>60Hz固定の更新1回ぶん</summary>
+		/// <summary>固定の刻み（kFixedDeltaTime 秒）の更新1回ぶん</summary>
 		virtual void Update() = 0;
 
 		/// <summary>描画1回ぶん</summary>
 		virtual void Draw() = 0;
+
+		/// <summary>画面の 2D（IGame の同名を見てください）</summary>
+		virtual void DrawUI() {}
 
 		virtual void DrawImGui() {}
 

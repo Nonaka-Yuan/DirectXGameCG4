@@ -19,9 +19,9 @@ Sandbox.exe -test resources/tests
   "description": "Fire で撃つとコインに当たり、両方消えて点数が増える",
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [0, 0.5, 0] } } },
-    { "wait": 2 },
-    { "do": "input.press", "args": { "action": "Fire", "frames": 1 } },
-    { "wait": 12 },
+    { "wait": 0.0333 },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.2 },
     { "expect": "entity.get", "args": { "name": "Coin" }, "error": "not found" },
     { "expect": "entity.get", "args": { "name": "ScoreLabel" }, "at": "components.Label.text", "equals": "SCORE 1" },
     { "screenshot": "logs/tests/shoot_coin.png" }
@@ -31,7 +31,7 @@ Sandbox.exe -test resources/tests
 | 手順 | 中身 |
 |---|---|
 | `{"do": 命令, "args"}` | 窓口の命令を呼ぶ（`docs/design/remote_console.md` の一覧のどれでも）。失敗したら落ちる |
-| `{"wait": N}` | ちょうど N 回の更新のあとに次へ |
+| `{"wait": 秒}` | その秒（いちばん近い更新の回数。最低1回）のあとに次へ |
 | `{"expect": 命令, "args", "at", 比べ方}` | 命令の答えの `at` の場所の値を比べる |
 | `{"screenshot": パス}` | ゲームの最終の絵を撮る（落ちたときに見る用） |
 | `{"log": 文字}` | ログに出すだけ（どこまで進んだかの目印） |
@@ -40,10 +40,10 @@ Sandbox.exe -test resources/tests
 - 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）。
   比べ方を書かなければ、命令が通ったことだけを確かめる。
 - `"error": true` か `"error": "文字"`: 命令が**失敗する**ことを確かめる（消えたものを `entity.get` すると "not found"）。
-- 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ今のシーンを読み直す）・`"maxFrames"`（既定 3600。超えたら打ち切って落とす）・`"allowProblems"`。
+- 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ今のシーンを読み直す）・`"maxSeconds"`（既定 60。超えたら打ち切って落とす。古い `"maxFrames"` は落とす）・`"allowProblems"`。
 
 ## 決まり
-- **テストの間は、1回の描画に更新をちょうど1回**にする（`Application` が FrameTimer の答えを使わない）。`wait: N` が機械の速さによらず N 回の更新になり、同じ台本はいつも同じ結果になる。
+- **テストの間は、1回の描画に更新をちょうど1回**にする（`Application` が FrameTimer の答えを使わない）。`wait` が機械の速さによらず決まった回数の更新になり、同じ台本はいつも同じ結果になる。
 - 台本は**フレームの頭**（窓口の命令と同じ所。ゲームの更新の前）で進める。待つ手順か、あとで答える命令（screenshot）に当たるまで、そのフレームで続けて進む。
 - 台本ごとに**シーンを読み直してから**始める（前の台本の変更を持ち越さない）。読み直したあと1回だけ更新を回してから手順に入る（Transform が一度も回っていないとワールドの位置が無いため）。
 - 台本の間に「問題」（`ReportProblem`）が出たら、それも落ちた理由にする（`"allowProblems": true` で見逃す）。
@@ -51,7 +51,7 @@ Sandbox.exe -test resources/tests
 
 ## 書くときのこつ
 - 動かす前に、確かめたい物の位置・向きを `entity.set` で決めておく（シーンの初期値に頼らない）。
-- 「何フレーム後か」を正確に決めたいときは、答えの値の変わり方（速さ × フレーム）から計算して `near` で。おおよそでよいなら `greater` / `less`。
+- 「何秒後か」を正確に決めたいときは、答えの値の変わり方（毎秒の速さ × 秒）から計算して `near` で。おおよそでよいなら `greater` / `less`。
 - 1フレームだけの当たりは `collision.hits` では取りこぼすことがある（次の判定で Exit になる）。続いて当たっている物（壁など）か、結果（消えた・点が増えた）で確かめる。
 - 落ちたときの手がかりに、`log` と `screenshot` を挟んでおく。
 

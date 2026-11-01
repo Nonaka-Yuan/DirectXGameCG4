@@ -1,6 +1,50 @@
 {
   "_comment": "描画パイプラインの表。シェーダを足すときは C++ ではなくここに1つ足す。書ける値は GraphicsPipeline.cpp の Parse* を見る。rootParameters の並び（番号）は、描く側の SetGraphicsRoot*(番号, ...) と一致させること",
   "pipelines": {
+    "Pbr": {
+      "_comment": "ECS の物の描き方（PBR・金属っぽさ/ざらつき）。RenderSystem が並びのとおりに自分で設定する（Model::DrawBound は使わない）",
+      "vs": "Object3D.VS.hlsl", "ps": "Pbr.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "PbrRT": {
+      "_comment": "Pbr にレイトレの影を足した版。並びは Pbr と同じで、最後に TLAS（13番目）",
+      "requires": "raytracing",
+      "vs": "Object3D.VS.hlsl", "ps": "Pbr.PS.hlsl", "psProfile": "ps_6_5", "defines": [ "RT_SHADOWS" ],
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" },
+        { "type": "srvRoot", "register": 2, "visibility": "pixel", "_name": "Scene (TLAS)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
     "Object3d": {
       "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
       "rootParameters": [
@@ -144,6 +188,38 @@
       "vs": "Fullscreen.VS.hlsl", "ps": "CopyImage.PS.hlsl",
       "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" } ],
       "samplers": [ { "filter": "point", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "EnvPrefilter": {
+      "_comment": "空を焼いた立方体の絵を、段ごとにざらつきに合わせてぼかす（SkyEnvironment）。描く先は立方体の1面の1段",
+      "vs": "Fullscreen.VS.hlsl", "ps": "EnvPrefilter.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" }, { "type": "cbv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "linear", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "BloomDownsample": {
+      "_comment": "ブルームの縮小（13点）。最初の段は明るい所だけを取り出す。描く先は HDR の縮小した絵",
+      "vs": "Fullscreen.VS.hlsl", "ps": "BloomDownsample.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" }, { "type": "cbv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "linear", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "BloomUpsample": {
+      "_comment": "ブルームの拡大（3x3 のテント）。1つ大きい段へ add で足す",
+      "vs": "Fullscreen.VS.hlsl", "ps": "BloomUpsample.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" }, { "type": "cbv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "linear", "address": "clamp", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "off", "blends": "all"
+    },
+    "Tonemap": {
+      "_comment": "HDR のゲームの絵＋ブルーム → 画面の絵（露出・トーンマップ・sRGB）",
+      "vs": "Fullscreen.VS.hlsl", "ps": "Tonemap.PS.hlsl",
+      "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" }, { "type": "srv", "register": 1, "visibility": "pixel" }, { "type": "cbv", "register": 0, "visibility": "pixel" } ],
+      "samplers": [ { "filter": "linear", "address": "clamp", "register": 0 } ],
       "inputLayout": [],
       "cull": "none", "depth": "off", "blends": "all"
     },

@@ -55,6 +55,8 @@ namespace EwanEngine {
 	}
 
 	void EditorHistory::Push(Action action) {
+		// 再生中に、印より前を捨てる（戻した後に新しく変えた）・古い手順を押し出す と、印の所へ戻せない
+		if (inPlay_ && (cursor_ < playMarkSize_ || actions_.size() + 1 > kMaxActions)) { playMarkBroken_ = true; }
 		// 戻した後に新しく変えたら、やり直しの分は捨てる
 		actions_.erase(actions_.begin() + static_cast<std::ptrdiff_t>(cursor_), actions_.end());
 		actions_.push_back(std::move(action));
@@ -101,6 +103,32 @@ namespace EwanEngine {
 	void EditorHistory::Clear() {
 		actions_.clear();
 		cursor_ = 0;
+		if (inPlay_) { playMarkBroken_ = true; }
+	}
+
+	void EditorHistory::BeginPlayMark() {
+		inPlay_ = true;
+		playMarkSize_ = actions_.size();
+		playMarkCursor_ = cursor_;
+		playMarkBroken_ = false;
+	}
+
+	void EditorHistory::EndPlayMark() {
+		if (!inPlay_) { return; }
+		inPlay_ = false;
+		if (playMarkBroken_ || actions_.size() < playMarkSize_) {
+			Clear();
+			return;
+		}
+		actions_.resize(playMarkSize_);
+		cursor_ = playMarkCursor_;
+	}
+
+	Entity& EditorHistory::Restore(World& world, const Snapshot& snapshot) {
+		Entity& entity = world.CreateWithId(snapshot.id, snapshot.name);
+		SceneSerializer::LoadComponents(entity, snapshot.components);
+		entity.SetPrefabLink(snapshot.prefab);
+		return entity;
 	}
 
 	void EditorHistory::Apply(Entity& entity, const Snapshot& snapshot) {
@@ -163,6 +191,8 @@ namespace EwanEngine {
 
 	bool EditorHistory::Undo(World& world) {
 		if (!CanUndo()) { return false; }
+		// 再生中に戻すと、作り直しで番号が変わったり、印より前の手順を動かしたりする。止めたら履歴は捨てる
+		if (inPlay_) { playMarkBroken_ = true; }
 		Action& action = actions_[cursor_ - 1];
 		switch (action.kind) {
 		case Kind::Modify:
@@ -183,6 +213,7 @@ namespace EwanEngine {
 
 	bool EditorHistory::Redo(World& world) {
 		if (!CanRedo()) { return false; }
+		if (inPlay_) { playMarkBroken_ = true; }
 		Action& action = actions_[cursor_];
 		switch (action.kind) {
 		case Kind::Modify:

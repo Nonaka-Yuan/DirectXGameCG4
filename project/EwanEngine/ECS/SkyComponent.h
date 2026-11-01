@@ -13,7 +13,7 @@ namespace EwanEngine {
 	/// - 太陽の向きは最初の DirectionalLight の `direction`（光が進む向き。太陽はその逆にある）。
 	/// - `ambientIntensity`: 空の色を物の環境光に使う強さ（0 で使わない）。影の中が真っ黒にならないようにする。
 	/// - `tintSunLight`（大気のとき）: 太陽が低いと光を赤く・弱くする（夕焼けの光）。
-	/// - 雲: `clouds` で出す。`cloudWind` は**1フレームに流れる量**（時間は秒ではなくフレーム数）。
+	/// - 雲: `clouds` で出す。`cloudWind` は**1秒に流れる量**（ゲームの時間で進む。スロー・ヒットストップが効く）。
 	/// </remarks>
 	class SkyComponent : public IComponent {
 	public:
@@ -37,12 +37,12 @@ namespace EwanEngine {
 		float cloudHeight = 800.0f;
 		float cloudScale = 1.0f;
 		float cloudDensity = 0.9f;
-		MyMath::Vector2 cloudWind = { 0.0004f, 0.00015f };
+		MyMath::Vector2 cloudWind = { 0.024f, 0.009f };
 		MyMath::Vector3 cloudColor = { 1.0f, 1.0f, 1.0f };
 
 		struct Runtime {
-			/// <summary>雲を流すための、更新の回数（RenderSystem の Update が数える）</summary>
-			int frame = 0;
+			/// <summary>雲を流すための、ゲームの時間（秒。RenderSystem の Update が足す）</summary>
+			double seconds = 0.0;
 			/// <summary>`mode` が知らない名前だったことを報告したか</summary>
 			bool reported = false;
 		} runtime;

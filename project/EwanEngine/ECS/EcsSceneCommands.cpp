@@ -11,6 +11,7 @@
 #include "Input/InputComponents.h"
 #include "Collision/ColliderComponent.h"
 #include "Collision/ColliderGizmo.h"
+#include <algorithm>
 
 using nlohmann::json;
 
@@ -23,6 +24,8 @@ namespace EwanEngine {
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
+			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
+			"time.state", "time.scale", "time.hitstop",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -77,7 +80,9 @@ namespace EwanEngine {
 			return json::parse(SceneSerializer::ToJson(world_, scene_).dump());
 		});
 		RemoteConsole::Register("scene.save", "save the scene to its file", [this](const json&, uint64_t) -> Result {
-			return json{ { "saved", SceneSerializer::Save(scenePath_, world_, scene_) }, { "path", scenePath_ } };
+			// 再生中は保存しない（走った後の位置が焼かれる）。止めてから
+			if (playMode_.InPlay()) { throw std::runtime_error("stop Play before saving (play.stop)"); }
+			return json{ { "saved", Save() }, { "path", scenePath_ } };
 		});
 		RemoteConsole::Register("scene.reload", "discard changes and read the scene file again", [this](const json&, uint64_t) -> Result {
 			Reload();
@@ -198,6 +203,53 @@ namespace EwanEngine {
 			const std::string label = editor_.GetHistory().RedoLabel();
 			return json{ { "redone", editor_.GetHistory().Redo(world_) ? json(label) : json(nullptr) } };
 		});
+		// ---- 再生・停止（エディタの Play / Pause / Step / Stop / Keep と同じ）。窓口の命令はフレームの頭で動くので、その場で当ててよい ----
+		auto playState = [this] {
+			const char* state = playMode_.GetState() == PlayMode::State::kPlaying ? "playing"
+				: playMode_.GetState() == PlayMode::State::kPaused ? "paused" : "editing";
+			return json{ { "state", state }, { "entities", world_.GetEntities().size() } };
+		};
+		RemoteConsole::Register("play.state", "editing / playing / paused", [playState](const json&, uint64_t) -> Result { return playState(); });
+		RemoteConsole::Register("play.start", "play (saves the scene in memory for stop) or resume from pause", [this, playState](const json&, uint64_t) -> Result {
+			playMode_.RequestPlay();
+			playMode_.ApplyPending(world_, editor_.GetHistory());
+			return playState();
+		});
+		RemoteConsole::Register("play.stop", "stop and restore everything to the moment play started", [this, playState](const json&, uint64_t) -> Result {
+			playMode_.RequestStop();
+			playMode_.ApplyPending(world_, editor_.GetHistory());
+			return playState();
+		});
+		RemoteConsole::Register("play.pause", "pause while playing (nothing moves; editor and drawing keep running)", [this, playState](const json&, uint64_t) -> Result {
+			playMode_.Pause();
+			return playState();
+		});
+		RemoteConsole::Register("play.step", "while paused, advance some seconds (rounded to updates; default one update). args: {seconds?}", [this, playState](const json& args, uint64_t) -> Result {
+			if (!playMode_.IsPaused()) { throw std::runtime_error("play.step works only while paused (play.pause)"); }
+			if (args.contains("frames")) { throw std::runtime_error("play.step takes seconds now: use \"seconds\""); }
+			const int updates = args.contains("seconds") ? GameClock::SecondsToUpdates(args["seconds"].get<double>()) : 1;
+			for (int i = 0; i < updates; ++i) { playMode_.Step(); }
+			return playState();
+		});
+		RemoteConsole::Register("play.keep", "keep the Transform of entities through stop. args: {name} or {id}, default = the selected one", [this](const json& args, uint64_t) -> Result {
+			const EntityId id = (args.contains("name") || args.contains("id")) ? FindEntity(world_, args).GetId() : editor_.GetSelected();
+			return json{ { "kept", playMode_.KeepTransforms(world_, { id }) } };
+		});
+		// ---- ゲームの時間（スロー・ヒットストップ。C# の Time と同じ） ----
+		auto timeState = [this] {
+			const GameClock& clock = world_.Clock();
+			return json{ { "time", clock.Time() }, { "timeScale", clock.TimeScale() }, { "hitStopped", clock.IsHitStopped() },
+				{ "deltaTime", clock.DeltaTime() } };
+		};
+		RemoteConsole::Register("time.state", "game time (seconds), time scale, hit stop", [timeState](const json&, uint64_t) -> Result { return timeState(); });
+		RemoteConsole::Register("time.scale", "set the game time scale (1 = normal, 0.5 = half). args: {value}", [this, timeState](const json& args, uint64_t) -> Result {
+			world_.Clock().SetTimeScale(args.at("value").get<float>());
+			return timeState();
+		});
+		RemoteConsole::Register("time.hitstop", "stop game time for N real frames (1 frame = 1/60 s). args: {frames}", [this, timeState](const json& args, uint64_t) -> Result {
+			world_.Clock().HitStop(args.at("frames").get<float>());
+			return timeState();
+		});
 		RemoteConsole::Register("editor.history", "undo history (oldest first) and how many of them are done", [this](const json&, uint64_t) -> Result {
 			return json{ { "steps", editor_.GetHistory().Labels() }, { "done", editor_.GetHistory().GetCursor() } };
 		});
@@ -307,8 +359,8 @@ namespace EwanEngine {
 			});
 
 		RemoteConsole::Register("input.press",
-			"press an input action for N frames without touching the OS keyboard. "
-			"args: {action: \"Jump\", frames: 1, axis?: [x, y], name?: entity with InputCommand (default: the first)}",
+			"press an input action for some seconds without touching the OS keyboard (rounded to updates, at least one). "
+			"args: {action: \"Jump\", seconds?: 0.1, axis?: [x, y], name?: entity with InputCommand (default: the first)}",
 			[this](const json& args, uint64_t) -> Result {
 				InputCommandComponent* command = nullptr;
 				if (args.contains("name") || args.contains("id")) {
@@ -323,14 +375,16 @@ namespace EwanEngine {
 
 				InputCommandComponent::Runtime::Injection injection;
 				injection.action = index;
-				injection.framesLeft = (std::max)(1, args.value("frames", 1));
+				// 時間は秒（前はフレーム数の "frames"。書いたままだと黙って1回になるので止める）
+				if (args.contains("frames")) { throw std::runtime_error("input.press takes seconds now: use \"seconds\" instead of \"frames\""); }
+				injection.updatesLeft = args.contains("seconds") ? GameClock::SecondsToUpdates(args["seconds"].get<double>()) : 1;
 				if (args.contains("axis")) {
 					injection.axis = { args["axis"].at(0).get<float>(), args["axis"].at(1).get<float>() };
 				} else {
 					injection.down = true;
 				}
 				command->runtime.injections.push_back(injection);
-				return json{ { "action", action }, { "frames", injection.framesLeft } };
+				return json{ { "action", action }, { "updates", injection.updatesLeft } };
 			});
 
 		RemoteConsole::Register("render.stats", "meshes drawn and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {

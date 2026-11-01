@@ -3,6 +3,7 @@
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/GpuResource.h"
 #include "Base/DirectXCommon.h"
+#include "Base/FrameTimer.h"
 #include "Graphics/FrameConstant.h"
 #include "Animation/Animator.h"
 #include "Animation/Skeleton.h"
@@ -36,7 +37,37 @@ namespace EwanEngine {
 	/// </remarks>
 	std::string DefaultEnvironmentMapPath();
 
+	/// <summary>テクスチャの参照（ファイルか、.glb に埋め込まれたバイト列）。path が空なら無し</summary>
+	struct TextureSource {
+		/// <summary>ファイルのパス。埋め込みのときはキャッシュの鍵（"モデルのパス*0" など）</summary>
+		std::string path;
+		std::vector<uint8_t> embedded;
+		bool Empty() const { return path.empty(); }
+	};
+
+	/// <summary>
+	/// PBR（金属っぽさ・ざらつき方式）の材質。glTF に書いてある値。ECS の RenderSystem が PBR で描くときに使う
+	/// </summary>
+	struct PbrMaterialData {
+		/// <summary>ファイルに PBR の値が書いてあったか（glTF なら true。OBJ は false で、描く側の既定の値になる）</summary>
+		bool fromFile = false;
+		/// <summary>色（sRGB）。色のテクスチャ（MaterialData の textureFilePath）に掛ける</summary>
+		MyMath::Vector4 baseColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+		float metallic = 0.0f;
+		float roughness = 0.5f;
+		/// <summary>自分で光る色（線形・強さ込み）</summary>
+		MyMath::Vector3 emissive = { 0.0f, 0.0f, 0.0f };
+		/// <summary>glTF の決まりで G にざらつき、B に金属っぽさ</summary>
+		TextureSource metallicRoughness;
+		TextureSource normal;
+		TextureSource emissiveTexture;
+		/// <summary>物の影になって暗くなる所（R）</summary>
+		TextureSource occlusion;
+	};
+
 	struct MaterialData {
+		/// <summary>PBR の値と、色以外のテクスチャ</summary>
+		PbrMaterialData pbr;
 		std::string textureFilePath;
 		MyMath::Vector3 uvScale = { 1.0f, 1.0f, 1.0f };
 		/// <summary>
@@ -357,7 +388,9 @@ namespace EwanEngine {
 		/// アニメーションの時間を1フレームぶん進めて、骨の姿勢を作ります（GPU は触らない）。
 		/// **ロジックの更新1回につき1回**呼んでください（描画ごとに呼ぶと、描画の回数で速さが変わる）
 		/// </summary>
-		void AdvanceAnimation();
+		void AdvanceAnimation() { AdvanceAnimation(kFixedDeltaTime); }
+		/// <summary>`seconds` 秒ぶん進める（ECS は World のゲームの時間で。スロー・ヒットストップが効く）</summary>
+		void AdvanceAnimation(float seconds);
 
 		/// <summary>
 		/// 描く直前の準備。骨の行列をまとめ、スキニングならコンピュートシェーダで頂点を変形し、行列を GPU へ送ります。
@@ -429,6 +462,32 @@ namespace EwanEngine {
 		};
 		/// <summary>レイトレの当たりの形。布（CPU で形を作り、描く直前に写す）は今は持たないので false</summary>
 		bool GetRayGeometry(RayGeometry& out) const;
+
+		/// <summary>
+		/// ECS の PBR の描画が、このモデルから形と材質だけを借りるための1区切り（サブメッシュ）。
+		/// </summary>
+		/// <remarks>
+		/// ECS は Model の描く関数（DrawBound）を使わず、パイプラインと定数を RenderSystem が自分で設定する。
+		/// Model から借りるのは「頂点・インデックス・どこからどこまで・どのテクスチャ」だけ。
+		/// </remarks>
+		struct PbrSubMesh {
+			/// <summary>インデックスで描くか。false なら頂点を先頭から vertexCount 個</summary>
+			bool indexed = true;
+			uint32_t indexOffset = 0;
+			uint32_t count = 0;
+			uint32_t baseColorTexture = 0;
+			/// <summary>ファイルに書いてあった PBR の値。共有部の無いモデル（自分で頂点を作った物）は nullptr</summary>
+			const PbrMaterialData* pbr = nullptr;
+			/// <summary>無ければ UINT32_MAX</summary>
+			uint32_t metallicRoughnessTexture = UINT32_MAX;
+			uint32_t normalTexture = UINT32_MAX;
+			uint32_t emissiveTexture = UINT32_MAX;
+			uint32_t occlusionTexture = UINT32_MAX;
+		};
+		/// <summary>描く頂点（スキニングなら変形した後）とインデックスを設定する。布は今は描けないので false</summary>
+		bool BindGeometry(ID3D12GraphicsCommandList* commandList) const;
+		/// <summary>見えているサブメッシュごとに呼ぶ。サブメッシュの無いモデルは全体を1つとして</summary>
+		void ForEachVisibleSubMesh(const std::function<void(const PbrSubMesh&)>& function) const;
 
 		/// <summary>
 		/// このフレームの TLAS（RenderSystem が作る）。0 以外の間、普通の3Dモデルは影の付く "Object3dRT" で描きます。
@@ -976,7 +1035,7 @@ namespace EwanEngine {
 		/// </summary>
 		/// <summary>jointAdditiveRotations_ をスケルトンへ反映します（ApplyAnimation の直後）。</summary>
 		/// <summary>レイヤーの時間を進め、部分木へ適用します（ApplyAnimation の直後）。</summary>
-		void UpdateAnimationLayer();
+		void UpdateAnimationLayer(float seconds);
 
 		void ApplyJointAdditiveRotations();
 

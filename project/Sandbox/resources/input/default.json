@@ -7,12 +7,12 @@
         "Pad.LeftStick",
         { "up": "Pad.DPadUp", "down": "Pad.DPadDown", "left": "Pad.DPadLeft", "right": "Pad.DPadRight" }
       ],
-      "doubleTap": 12
+      "doubleTapSeconds": 0.2
     },
     "Jump": {
       "type": "button",
       "bindings": [ "Key.Space", "Pad.A" ],
-      "doubleTap": 12
+      "doubleTapSeconds": 0.2
     },
     "Fire": {
       "type": "button",

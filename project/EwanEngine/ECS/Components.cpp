@@ -114,6 +114,32 @@ namespace EwanEngine {
 		}
 #endif
 	}
+	// ---------------- Material ----------------
+
+	void MaterialComponent::Load(const json& j) {
+		metallic = j.value("metallic", metallic);
+		roughness = j.value("roughness", roughness);
+		emissive = ReadVector3(j, "emissive", emissive);
+		emissiveIntensity = j.value("emissiveIntensity", emissiveIntensity);
+	}
+
+	json MaterialComponent::Save() const {
+		return {
+			{ "metallic", metallic }, { "roughness", roughness },
+			{ "emissive", WriteVector3(emissive) }, { "emissiveIntensity", emissiveIntensity },
+		};
+	}
+
+	void MaterialComponent::Inspect() {
+#ifdef USE_IMGUI
+		ImGui::SliderFloat("Metallic", &metallic, 0.0f, 1.0f);
+		ImGui::SliderFloat("Roughness", &roughness, 0.0f, 1.0f);
+		ImGui::ColorEdit3("Emissive", &emissive.x);
+		ImGui::DragFloat("Emissive intensity", &emissiveIntensity, 0.05f, 0.0f, 100.0f);
+		ImGui::SetItemTooltip("Above 1, the glow bleeds out with bloom");
+#endif
+	}
+
 	// ---------------- Animation ----------------
 	// 編集欄は書かない（Save の JSON から自動で出る）
 
@@ -175,5 +201,68 @@ namespace EwanEngine {
 		ImGui::DragFloat("Shadow softness (deg)", &shadowSoftness, 0.01f, 0.0f, 10.0f);
 		ImGui::SetItemTooltip("Apparent radius of the sun. 0 = sharp shadow edges, larger = softer (4 rays per pixel)");
 #endif
+	}
+
+	// ---------------- PointLight / SpotLight ----------------
+	// 編集欄は書かない（Save の JSON から自動で出る）
+
+	void PointLightComponent::Load(const json& j) {
+		color = ReadVector3(j, "color", color);
+		intensity = j.value("intensity", intensity);
+		range = j.value("range", range);
+		shadows = j.value("shadows", shadows);
+	}
+
+	json PointLightComponent::Save() const {
+		return { { "color", WriteVector3(color) }, { "intensity", intensity }, { "range", range }, { "shadows", shadows } };
+	}
+
+	void SpotLightComponent::Load(const json& j) {
+		color = ReadVector3(j, "color", color);
+		intensity = j.value("intensity", intensity);
+		range = j.value("range", range);
+		angle = j.value("angle", angle);
+		innerAngle = j.value("innerAngle", innerAngle);
+		shadows = j.value("shadows", shadows);
+	}
+
+	json SpotLightComponent::Save() const {
+		return {
+			{ "color", WriteVector3(color) }, { "intensity", intensity }, { "range", range },
+			{ "angle", angle }, { "innerAngle", innerAngle }, { "shadows", shadows },
+		};
+	}
+
+	// ---------------- AmbientOcclusion ----------------
+
+	void AmbientOcclusionComponent::Load(const json& j) {
+		radius = j.value("radius", radius);
+		samples = j.value("samples", samples);
+		strength = j.value("strength", strength);
+	}
+
+	json AmbientOcclusionComponent::Save() const {
+		return { { "radius", radius }, { "samples", samples }, { "strength", strength } };
+	}
+
+	// ---------------- PostProcess ----------------
+	// 編集欄は書かない（Save の JSON から自動で出る）
+
+	void PostProcessComponent::Load(const json& j) {
+		const std::string previous = tonemap;
+		exposure = j.value("exposure", exposure);
+		tonemap = j.value("tonemap", tonemap);
+		if (tonemap != previous) { runtime.reported = false; }
+		bloom = j.value("bloom", bloom);
+		bloomThreshold = j.value("bloomThreshold", bloomThreshold);
+		bloomIntensity = j.value("bloomIntensity", bloomIntensity);
+		bloomRadius = j.value("bloomRadius", bloomRadius);
+	}
+
+	json PostProcessComponent::Save() const {
+		return {
+			{ "exposure", exposure }, { "tonemap", tonemap }, { "bloom", bloom },
+			{ "bloomThreshold", bloomThreshold }, { "bloomIntensity", bloomIntensity }, { "bloomRadius", bloomRadius },
+		};
 	}
 }

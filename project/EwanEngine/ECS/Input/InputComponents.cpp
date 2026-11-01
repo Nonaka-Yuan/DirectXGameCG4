@@ -135,7 +135,7 @@ namespace EwanEngine {
 		if (ImGui::InputText("Action", buffer, sizeof(buffer))) {
 			action = buffer;
 		}
-		ImGui::DragFloat("Speed (/frame)", &speed, 0.005f, 0.0f, 10.0f);
+		ImGui::DragFloat("Speed (/s)", &speed, 0.1f, 0.0f, 200.0f);
 		ImGui::Checkbox("Camera relative", &cameraRelative);
 		ImGui::Checkbox("Face move", &faceMove);
 #endif

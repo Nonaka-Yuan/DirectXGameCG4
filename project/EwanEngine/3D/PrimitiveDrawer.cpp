@@ -272,7 +272,8 @@ namespace EwanEngine {
         gpsDesc.RasterizerState = rasterizerDesc;
         gpsDesc.DepthStencilState = depthStencilDesc;
         gpsDesc.NumRenderTargets = 1;
-        gpsDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        // 線はゲームの絵（HDR）へ描く（Application が game->Draw のすぐあとに描く）
+        gpsDesc.RTVFormats[0] = DirectXCommon::kSceneColorFormat;
         gpsDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
         gpsDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // トポロジタイプをLINEに指定
         gpsDesc.SampleDesc.Count = 1;

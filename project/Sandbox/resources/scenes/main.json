@@ -1,16 +1,5 @@
 {
-  "systems": [
-    "PlayerInput",
-    "InputCommand",
-    "CommandMove",
-    "Behaviours",
-    "Transform",
-    "Collision",
-    "Camera",
-    "Render",
-    "UI",
-    "ColliderGizmo"
-  ],
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "UI", "ColliderGizmo" ],
   "entities": [
     {
       "name": "Light",
@@ -18,10 +7,28 @@
         "DirectionalLight": {
           "color": [ 1.0, 1.0, 1.0, 1.0 ],
           "direction": [ 0.3, -1.0, 0.5 ],
-          "intensity": 1.0
+          "intensity": 1.0,
+          "shadowSoftness": 0.0,
+          "shadows": true
         },
         "Sky": {
-          "mode": "atmosphere"
+          "ambientIntensity": 1.0,
+          "cloudColor": [ 1.0, 1.0, 1.0 ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800.0,
+          "cloudScale": 1.0,
+          "cloudWind": [ 0.024, 0.009 ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "horizonColor": [ 0.62, 0.76, 0.9 ],
+          "mode": "atmosphere",
+          "sunColor": [ 1.0, 0.95, 0.85 ],
+          "sunIntensity": 20.0,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [ 0.18, 0.38, 0.72 ]
         }
       }
     },
@@ -29,6 +36,7 @@
       "name": "Ground",
       "components": {
         "MeshRenderer": {
+          "blend": "normal",
           "color": [ 0.35, 0.4, 0.45, 1.0 ],
           "model": "engine:cube"
         },
@@ -46,34 +54,47 @@
           "map": "resources/input/default.json"
         },
         "PlayerInput": {
-          "pad": 0,
-          "enabled": true
+          "enabled": true,
+          "pad": 0
         },
         "CommandMove": {
           "action": "Move",
-          "speed": 0.365,
           "cameraRelative": true,
-          "faceMove": true
+          "faceMove": true,
+          "speed": 21.9
         },
         "BoxHop": {
-          "jumpSpeed": 0.22,
-          "gravity": 0.012,
-          "spinFrames": 24,
-          "jumpAction": "Jump"
+          "gravity": 43.2,
+          "jumpAction": "Jump",
+          "jumpSpeed": 13.2,
+          "spinFrames": 24
         },
         "MeshRenderer": {
+          "blend": "normal",
           "color": [ 0.95, 0.55, 0.2, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "Wall", "Crate", "Coin" ],
+          "layer": "Player",
+          "movable": true,
           "shape": "obb",
           "size": [ 1.0, 1.0, 1.0 ],
-          "layer": "Player",
-          "hits": [ "Wall", "Crate", "Coin" ],
           "solid": true
         },
-        "TouchTint": {},
-        "Shooter": {},
+        "TouchTint": {
+          "b": 0.95,
+          "g": 0.85,
+          "r": 0.3
+        },
+        "Shooter": {
+          "cooldownFrames": 8,
+          "fireAction": "Fire",
+          "muzzle": 0.8,
+          "prefab": "Shot"
+        },
         "Transform": {
           "position": [ 5.14318, 0.5, 0.444623 ],
           "rotation": [ 0.0, 0.0, 0.0 ],
@@ -85,6 +106,7 @@
       "name": "BoxNose",
       "components": {
         "MeshRenderer": {
+          "blend": "normal",
           "color": [ 0.2, 0.2, 0.25, 1.0 ],
           "model": "engine:cube"
         },
@@ -100,16 +122,19 @@
       "name": "Wall",
       "components": {
         "MeshRenderer": {
+          "blend": "normal",
           "color": [ 0.45, 0.5, 0.6, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [],
+          "layer": "Wall",
+          "movable": false,
           "shape": "obb",
           "size": [ 1.0, 1.0, 1.0 ],
-          "layer": "Wall",
-          "hits": [],
-          "solid": true,
-          "movable": false
+          "solid": true
         },
         "Transform": {
           "position": [ -3.0, 1.0, 2.0 ],
@@ -122,20 +147,30 @@
       "name": "Crate",
       "components": {
         "MeshRenderer": {
+          "blend": "normal",
           "color": [ 0.6, 0.45, 0.3, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "Wall" ],
+          "layer": "Crate",
+          "movable": true,
           "shape": "aabb",
           "size": [ 1.0, 1.0, 1.0 ],
-          "layer": "Crate",
-          "hits": [ "Wall" ],
           "solid": true
         },
         "Transform": {
           "position": [ 2.0, 0.4, 3.0 ],
           "rotation": [ 0.0, 0.0, 0.0 ],
           "scale": [ 0.8, 0.8, 0.8 ]
+        },
+        "Material": {
+          "emissive": [ 0.0565167, 0.720588, 0.193237 ],
+          "emissiveIntensity": 1.0,
+          "metallic": 0.726,
+          "roughness": 0.5
         }
       }
     },
@@ -143,49 +178,97 @@
       "name": "Coin",
       "prefab": "Coin",
       "components": {
-        "Transform": { "position": [ 0.0, 0.6, 3.0 ] }
+        "Transform": {
+          "position": [ 0.0, 0.6, 3.0 ]
+        }
       }
     },
     {
       "name": "Coin2",
       "prefab": "Coin",
       "components": {
-        "Transform": { "position": [ -1.5, 0.6, 5.0 ] }
+        "Transform": {
+          "position": [ -1.5, 0.6, 5.0 ]
+        }
       }
     },
     {
       "name": "BigCoin",
       "prefab": "Coin",
       "components": {
-        "Transform": { "position": [ 1.5, 0.9, 5.0 ], "scale": [ 0.7, 0.7, 0.7 ] },
-        "Collectible": { "points": 5 }
+        "Transform": {
+          "position": [ 1.5, 0.9, 5.0 ],
+          "scale": [ 0.7, 0.7, 0.7 ]
+        },
+        "Collectible": {
+          "points": 5
+        }
       }
     },
     {
       "name": "ScorePanel",
       "components": {
-        "UIRect": { "anchor": [ 1.0, 0.0 ], "position": [ -40.0, 40.0 ], "size": [ 380.0, 100.0 ], "pivot": [ 1.0, 0.0 ], "order": 0 },
-        "Image": { "texture": "engine:white1x1.png", "color": [ 0.0, 0.0, 0.0, 0.45 ] }
+        "UIRect": {
+          "anchor": [ 1.0, 0.0 ],
+          "order": 0,
+          "pivot": [ 1.0, 0.0 ],
+          "position": [ -40.0, 40.0 ],
+          "size": [ 380.0, 100.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 0.0, 0.0, 0.0, 0.45 ],
+          "texture": "engine:white1x1.png"
+        }
       }
     },
     {
       "name": "ScoreLabel",
       "components": {
-        "UIRect": { "anchor": [ 1.0, 0.0 ], "position": [ -70.0, 58.0 ], "pivot": [ 1.0, 0.0 ], "order": 1 },
-        "Label": { "text": "SCORE 0", "fontSize": 56.0, "weight": 700, "color": [ 1.0, 0.9, 0.35, 1.0 ] },
-        "ScoreBoard": { "score": 0, "format": "SCORE {0}" }
+        "UIRect": {
+          "anchor": [ 1.0, 0.0 ],
+          "order": 1,
+          "pivot": [ 1.0, 0.0 ],
+          "position": [ -70.0, 58.0 ],
+          "size": [ 100.0, 100.0 ],
+          "visible": true
+        },
+        "Label": {
+          "align": "left",
+          "color": [ 1.0, 0.9, 0.35, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 56.0,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
+          "text": "SCORE 0",
+          "weight": 700
+        },
+        "ScoreBoard": {
+          "format": "SCORE {0}",
+          "score": 0
+        }
       }
     },
     {
       "name": "ControlsHint",
       "components": {
-        "UIRect": { "anchor": [ 0.5, 1.0 ], "position": [ 0.0, -40.0 ], "pivot": [ 0.5, 1.0 ], "order": 1 },
+        "UIRect": {
+          "anchor": [ 0.5, 1.0 ],
+          "order": 1,
+          "pivot": [ 0.5, 1.0 ],
+          "position": [ 0.0, -40.0 ],
+          "size": [ 100.0, 100.0 ],
+          "visible": true
+        },
         "Label": {
-          "text": "WASD 移動 / Space ジャンプ（2回で回転） / J 撃つ",
-          "fontSize": 34.0,
           "align": "center",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 34.0,
           "shadow": [ 3.0, 3.0 ],
-          "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ]
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ],
+          "text": "WASD 移動 / Space ジャンプ（2回で回転） / J 撃つ",
+          "weight": 500
         }
       }
     },
@@ -202,6 +285,27 @@
           "position": [ 0.0, 6.0, -10.0 ],
           "rotation": [ 28.0, 0.0, 0.0 ],
           "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    {
+      "name": "Entity",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.682354, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "model": "engine:sphere"
+        },
+        "Material": {
+          "emissive": [ 0.627451, 0.101499, 0.101499 ],
+          "emissiveIntensity": 1.0,
+          "metallic": 0.849,
+          "roughness": 0.253
         }
       }
     }

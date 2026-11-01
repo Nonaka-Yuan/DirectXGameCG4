@@ -8,6 +8,8 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 新しい部品・システムは `Register` を1回呼ぶ（エンジンの分は `BuiltinEcs.cpp`）。**static 初期化の自動登録はしない**（静的ライブラリでは使われない .obj がリンカに捨てられる）。
 - 部品は **保存する値** と **`runtime`（実行時だけ・GPU の物）** を分ける。`runtime` はシステムが初めて触ったときに作る。
 - `Inspect()` を書かなければ、`Save()` の JSON から編集欄が自動で出る（`JsonInspector`）。
+- **エディタで止めている間は `RunsWhileStopped` のシステムだけ回る**（既定は false）。値から結果を計算するだけのシステム（行列・描画の準備・UI）は true にし、その中でゲームを進める処理は `World::IsSimulating` で分ける（`docs/design/editor.md` の再生・停止）。
+- **時間は `world.Clock()`。** 動く物は毎秒の値 × `DeltaTime()`、フレームで数える物は `FrameDelta()` を足す（`docs/design/time.md`）。
 - **システムの順番はシーンの JSON の `"systems"` に書く。** 動かすものは Transform より前（後だと1フレーム遅れる）。
 - **消す・付け外し・読み直しは予約して、更新の頭で実行する。**（ImGui のパネルや C# の入れ替えの途中で構造を変えない）
 - GPU の物を持つ物（描画用の分身など）を消すときは `DeferDelete` / `ReleaseAfterGpu` に渡す（GPU は最大2フレーム遅れて描いている。`Graphics/CLAUDE.md`）。
@@ -26,7 +28,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 部品は GPU の物を持たない（`Components.h` は DX12 にも assimp にも依存しない）。GPU の物は `RenderSystem` の「描画用の分身」が持ち、行列や色を GPU へ送るのも `Draw`。`RenderSystem` は描く物を `RenderQueue` に集め、ソートキー（不透明/半透明 → パイプライン → 共有メッシュ → 深度）で並べてから描く。
 
 ## 入力（`Input/`）
-入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予フレームは `resources/input/*.json`。
+入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予（`doubleTapSeconds`）は `resources/input/*.json`。猶予は人の手の速さなので `UnscaledDeltaTime` で数える（スローで伸びない）。
 窓口の `input.press` も入力元の1つ（`source` に重ねるだけ）なので、同じ判定を通る。
 
 ## プレハブ（`Prefab.h`）
@@ -43,6 +45,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
 
 ## 画面の 2D（`UI/`）
+- 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
 

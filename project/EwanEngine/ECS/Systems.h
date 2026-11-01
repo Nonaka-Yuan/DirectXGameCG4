@@ -23,12 +23,15 @@ namespace EwanEngine {
 	class TransformSystem : public ISystem {
 	public:
 		void Update(World& world) override;
+		/// <summary>行列を作るだけ（ゲームを進めない）。止めている間も回す（編集で動かした物の行列を作る）</summary>
+		bool RunsWhileStopped() const override { return true; }
 	};
 
 	/// <summary>active なカメラのビュー行列を Transform から作ります（CPU だけ）。Transform の後に回してください</summary>
 	class CameraSystem : public ISystem {
 	public:
 		void Update(World& world) override;
+		bool RunsWhileStopped() const override { return true; }
 	};
 
 	/// <summary>
@@ -49,6 +52,8 @@ namespace EwanEngine {
 
 		void Update(World& world) override;
 		void Draw(World& world) override;
+		/// <summary>止めている間も描画の分身を作る（アニメーションと雲は、ゲームを進めている更新だけ進める）</summary>
+		bool RunsWhileStopped() const override { return true; }
 
 		/// <summary>前の描画で描いた数と、パイプラインを設定し直した回数（窓口の render.stats 用）</summary>
 		int GetLastDrawn() const { return lastDrawn_; }

@@ -273,10 +273,28 @@ namespace EwanEngine {
 		/// <param name="resource">生成先。中身があれば解放してから作り直します（リサイズ時に再利用）</param>
 		/// <param name="rtvHandle">RTVを書き込むディスクリプタ位置</param>
 		/// <param name="srvIndex">共通SRVヒープ上の配置先インデックス</param>
+		/// <param name="format">色の形式（ゲームの絵は kSceneColorFormat、画面に出す絵は kDisplayFormat）</param>
 		void CreateRenderTexture(
 			GpuResource& target,
 			D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
-			uint32_t srvIndex);
+			uint32_t srvIndex,
+			DXGI_FORMAT format);
+
+		/// <summary>
+		/// ゲームの絵（オフスクリーン）の色の形式。1 を超える明るさを持てる HDR（16bit の小数）。
+		/// 最後に HdrPostProcess がトーンマップして kDisplayFormat の絵にする
+		/// </summary>
+		static constexpr DXGI_FORMAT kSceneColorFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+		/// <summary>画面に出す絵（ポストエフェクトの結果・スワップチェーン）の色の形式</summary>
+		static constexpr DXGI_FORMAT kDisplayFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+
+		/// <summary>
+		/// 今の描画先の色の形式。PSO は描画先と形式が合っていないと描けないので、GraphicsPipeline がこれを見て
+		/// 形式ごとの PSO を選ぶ（同じパイプラインを HDR の絵にも画面の絵にも描けるように）
+		/// </summary>
+		DXGI_FORMAT GetRenderTargetFormat() const { return renderTargetFormat_; }
+		/// <summary>自分で描画先を設定したとき（ブルームの縮小した絵など）に、その形式を知らせる</summary>
+		void SetRenderTargetFormat(DXGI_FORMAT format) { renderTargetFormat_ = format; }
 
 		/// <summary>水面エフェクトなどのポストプロセス処理に必要な、描画先兼テクスチャとなるオフスクリーンリソースと専用ビューを生成します。</summary>
 		void InitializeOffscreen();
@@ -291,6 +309,11 @@ namespace EwanEngine {
 		/// オフスクリーンへの描画を締めくくり、状態をレンダーターゲットから「PixelShaderResource（テクスチャ読込可能状態）」へと戻すリソースバリアを張ります。
 		/// </summary>
 		void PostDrawToOffscreen();
+
+		/// <summary>
+		/// 描画先をオフスクリーン（と深度）に戻す。消さない。ゲームの描画の途中で別の絵に描いた後（空を立方体に焼くなど）に使う
+		/// </summary>
+		void BindOffscreen();
 
 		/// <summary>オフスクリーンSurfaceに描画された結果をテクスチャとしてスプライトや3DモデルにマッピングするためのGPUハンドルを取得します。</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSurfaceSRV() const { return GetSrvGPUHandle(srvIndexSurface_); }
@@ -446,6 +469,7 @@ namespace EwanEngine {
 		// 画面情報
 		int32_t width_ = 0;
 		int32_t height_ = 0;
+		DXGI_FORMAT renderTargetFormat_ = kDisplayFormat;
 		D3D12_VIEWPORT viewport_{};
 		D3D12_RECT scissorRect_{};
 

@@ -7,22 +7,25 @@ namespace Sandbox;
 /// "Jump" を押すと跳ね、素早く2回押すと1回転する。跳ねさせたいエンティティに付ける部品です。
 /// </summary>
 /// <remarks>
-/// シーンの JSON で <c>"BoxHop": { "jumpSpeed": 0.22 }</c> のように付けます。
+/// シーンの JSON で <c>"BoxHop": { "jumpSpeed": 13.2 }</c> のように付けます。
 /// public なフィールドは保存され、インスペクタで変えられます。それ以外（跳ねている途中の速さなど）は保存されません。
 /// 動かすには "systems" に "Behaviours" を（Transform より前に）並べてください。
 /// </remarks>
 public sealed class BoxHop : Behaviour
 {
-    // 1フレームあたりの値（60fps基準）
-    public float jumpSpeed = 0.22f;
-    public float gravity = 0.012f;
-    public int spinFrames = 24;
+    /// <summary>跳んだ瞬間の上向きの速さ（毎秒）</summary>
+    public float jumpSpeed = 13.2f;
+    /// <summary>重力（毎秒毎秒）</summary>
+    public float gravity = 43.2f;
+    /// <summary>1回転にかけるフレーム数（1フレーム ＝ 1/60 秒のゲームの時間。スローなら遅く回る）</summary>
+    public float spinFrames = 24.0f;
     public string jumpAction = "Jump";
 
     float groundY;
     float velocityY;
     bool inAir;
-    int spinFrame = -1;
+    /// <summary>回転を始めてから進んだフレーム数（回っていなければ負）</summary>
+    float spinFrame = -1.0f;
     /// <summary>回転し始めたときの向き（Y 軸回り）。回っている間はこの向きのまま前に転がる</summary>
     float spinYaw;
 
@@ -42,15 +45,17 @@ public sealed class BoxHop : Behaviour
             velocityY = jumpSpeed;
             inAir = true;
         }
-        if (jump.DoubleTap && spinFrame < 0)
+        if (jump.DoubleTap && spinFrame < 0.0f)
         {
-            spinFrame = 0;
+            spinFrame = 0.0f;
         }
 
         if (inAir)
         {
-            t.Position.Y += velocityY;
-            velocityY -= gravity;
+            // 速さは毎秒なので、この更新で進んだ秒を掛ける（スロー・ヒットストップが効く）
+            float dt = Time.DeltaTime;
+            t.Position.Y += velocityY * dt;
+            velocityY -= gravity * dt;
             if (t.Position.Y <= groundY)
             {
                 t.Position.Y = groundY;
@@ -58,21 +63,22 @@ public sealed class BoxHop : Behaviour
             }
         }
 
-        if (spinFrame >= 0)
+        if (spinFrame >= 0.0f)
         {
             // 前に1回転（自分の X 軸回り）。向いている方角はそのまま。終わったら方角だけの回転に戻す
-            if (spinFrame == 0)
+            if (spinFrame == 0.0f)
             {
                 Vector3 f = t.Forward;
                 spinYaw = MathF.Atan2(f.X, f.Z);
             }
-            ++spinFrame;
-            float angle = MathF.Tau * spinFrame / Math.Max(spinFrames, 1);
+            // フレームで数える（格闘の発生フレームと同じ数え方）。等速なら 1 ずつ、スローなら少しずつ
+            spinFrame += Time.FrameDelta;
+            float angle = MathF.Tau * spinFrame / MathF.Max(spinFrames, 1.0f);
             Quaternion yaw = Rotations.AxisAngle(Vector3.UnitY, spinYaw);
             t.Rotation = spinFrame >= spinFrames
                 ? yaw
                 : Rotations.Then(Rotations.AxisAngle(Vector3.UnitX, angle), yaw);
-            if (spinFrame >= spinFrames) { spinFrame = -1; }
+            if (spinFrame >= spinFrames) { spinFrame = -1.0f; }
         }
 
         Transform = t;

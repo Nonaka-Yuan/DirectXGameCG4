@@ -13,9 +13,14 @@
 #include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Graphics/HdrPostProcess.h"
 #include "Graphics/RaytracingScene.h"
+#include "Graphics/SkyEnvironment.h"
 #include "Graphics/RenderQueue.h"
+#include "Graphics/TextureManager.h"
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <numbers>
 #include <unordered_set>
@@ -106,23 +111,15 @@ namespace EwanEngine {
 		/// <summary>影の光線を当てる木（BLAS / TLAS）。DXR 1.1 が使えなければ何も作らない</summary>
 		RaytracingScene raytracing;
 		bool reportedRaytracing = false;
+		/// <summary>PBR でテクスチャが無いときに渡す白（1x1）と、環境の立方体の絵（空を焼くまでは既定の絵）</summary>
+		uint32_t whiteTexture = UINT32_MAX;
+		uint32_t environmentTexture = UINT32_MAX;
+		/// <summary>空を焼いた立方体の絵（PBR の映り込みと環境光）</summary>
+		SkyEnvironment environment;
 	};
 
 	namespace {
 		/// <summary>ProceduralSky.PS.hlsl の SkyParams と同じ並び（16 バイトずつ）。**片方を変えたらもう片方も**</summary>
-		struct SkyParams {
-			MyMath::Matrix4x4 inverseViewProjection;
-			Vector3 cameraPosition; int32_t mode;
-			Vector3 sunDirection; float sunIntensity;
-			Vector3 sunColor; float sunCosRadius;
-			Vector3 zenithColor; float exposure;
-			Vector3 horizonColor; float cloudCoverage;
-			Vector3 groundColor; float cloudHeight;
-			MyMath::Vector2 cloudOffset; float cloudScale; float cloudDensity;
-			Vector3 cloudColor; int32_t cloudsEnabled;
-		};
-		static_assert(sizeof(SkyParams) == 64 + 16 * 8, "SkyParams の並びが HLSL とずれています");
-
 		Vector3 Mul(const Vector3& a, const Vector3& b) { return { a.x * b.x, a.y * b.y, a.z * b.z }; }
 		Vector3 Mix(const Vector3& a, const Vector3& b, float t) { return a + (b - a) * t; }
 		float Saturate(float v) { return (std::clamp)(v, 0.0f, 1.0f); }
@@ -230,8 +227,9 @@ namespace EwanEngine {
 			it = proxies_.erase(it);
 		}
 
-		// アニメーションの時間は、ロジックの更新1回につき1フレームぶん進める（描画の回数に左右されない）
-		world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
+		// アニメーションはゲームの時間（DeltaTime）で進める（描画の回数に左右されない。スロー・ヒットストップが効く）。
+		// エディタで止めている間は進めない（ゲームを進める処理なので）
+		if (world.IsSimulating()) world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
 			auto it = proxies_.find(entity.GetId());
 			if (it == proxies_.end() || !it->second->model) { return; }
 			Proxy& proxy = *it->second;
@@ -239,12 +237,19 @@ namespace EwanEngine {
 			proxy.model->PlayAnimation(proxy.directory, proxy.file, animation.clip,
 				animation.loop ? Model::AnimationPlayback::Loop : Model::AnimationPlayback::Once);
 			proxy.model->SetAnimationSpeed(animation.speed);
-			proxy.model->AdvanceAnimation();
+			proxy.model->AdvanceAnimation(world.Clock().DeltaTime());
 		});
 
-		// 雲を流す時間も、ロジックの更新1回につき1フレーム
+		world.ForEach<PostProcessComponent>([&](Entity& entity, PostProcessComponent& post) {
+			if (!post.runtime.reported && post.tonemap != "aces" && post.tonemap != "reinhard" && post.tonemap != "none") {
+				post.runtime.reported = true;
+				ReportProblem("[ECS] PostProcess.tonemap must be \"aces\", \"reinhard\" or \"none\": " + post.tonemap + " (entity " + entity.GetName() + ")\n");
+			}
+		});
+
+		// 雲を流す時間も、ゲームの時間（秒）
 		world.ForEach<SkyComponent>([&](Entity& entity, SkyComponent& sky) {
-			++sky.runtime.frame;
+			sky.runtime.seconds += world.Clock().DeltaTime();
 			if (!sky.runtime.reported && sky.mode != "atmosphere" && sky.mode != "gradient") {
 				sky.runtime.reported = true;
 				ReportProblem("[ECS] Sky.mode must be \"atmosphere\" or \"gradient\": " + sky.mode + " (entity " + entity.GetName() + ")\n");
@@ -304,6 +309,24 @@ namespace EwanEngine {
 		light.data->shadowSoftness = (lightComponent ? lightComponent->shadowSoftness : 0.0f) * kDegToRad;
 		light.data->shadowMode = 0;
 
+		// --- 仕上げ: ECS の絵は線形の HDR。部品が無くても既定の値でトーンマップする（エンジンが画面に出す直前に使う） ---
+		{
+			const PostProcessComponent* post = nullptr;
+			world.ForEach<PostProcessComponent>([&](Entity&, PostProcessComponent& p) { if (!post) { post = &p; } });
+			const PostProcessComponent defaults;
+			const PostProcessComponent& p = post ? *post : defaults;
+			HdrSettings settings;
+			settings.tonemap = p.tonemap == "none" ? HdrSettings::Tonemap::kNone
+				: p.tonemap == "reinhard" ? HdrSettings::Tonemap::kReinhard : HdrSettings::Tonemap::kAces;
+			settings.encodeSrgb = true;
+			settings.exposure = p.exposure;
+			settings.bloom = p.bloom;
+			settings.bloomThreshold = p.bloomThreshold;
+			settings.bloomIntensity = p.bloomIntensity;
+			settings.bloomRadius = p.bloomRadius;
+			HdrPostProcess::GetInstance()->SetFrameSettings(settings);
+		}
+
 		// --- 空: 最初の1つ。物より先に、画面全体へ描く（深さは見ない・書かない） ---
 		const SkyComponent* sky = nullptr;
 		world.ForEach<SkyComponent>([&](Entity&, SkyComponent& s) { if (!sky) { sky = &s; } });
@@ -316,11 +339,10 @@ namespace EwanEngine {
 			}
 			SkyAmbient(*sky, sunDir.y, light.data->ambientSky, light.data->ambientGround);
 
-			const auto upload = dx->AllocateUpload(sizeof(SkyParams));
-			SkyParams& p = *static_cast<SkyParams*>(upload.cpu);
+			SkyShaderParams p{};
 			p.inverseViewProjection = MyMath::Inverse(MyMath::Multiply(cam.matView, cam.matProjection));
 			p.cameraPosition = cam.translation_;
-			p.mode = sky->IsGradient() ? 1 : 0;
+			p.mode = sky->IsGradient() ? SkyShaderParams::kModeGradient : 0;
 			p.sunDirection = sunDir;
 			p.sunIntensity = sky->sunIntensity;
 			p.sunColor = sky->sunColor;
@@ -331,14 +353,19 @@ namespace EwanEngine {
 			p.cloudCoverage = Saturate(sky->cloudCoverage);
 			p.groundColor = sky->groundColor;
 			p.cloudHeight = sky->cloudHeight;
-			// 小数の桁が足りなくならないよう、流れた量は 1 周（ノイズの模様には周期が無いので、十分大きい所）で折り返す
-			const float frames = static_cast<float>(sky->runtime.frame % 1000000);
-			p.cloudOffset = { std::fmod(sky->cloudWind.x * frames, 1000.0f), std::fmod(sky->cloudWind.y * frames, 1000.0f) };
+			// 小数の桁が足りなくならないよう、流れた量は十分大きい所（ノイズの模様には周期が無い）で折り返す
+			const double seconds = sky->runtime.seconds;
+			p.cloudOffset = { static_cast<float>(std::fmod(sky->cloudWind.x * seconds, 1000.0)), static_cast<float>(std::fmod(sky->cloudWind.y * seconds, 1000.0)) };
 			p.cloudScale = sky->cloudScale;
 			p.cloudDensity = Saturate(sky->cloudDensity);
 			p.cloudColor = sky->cloudColor;
 			p.cloudsEnabled = sky->clouds ? 1 : 0;
 
+			// 映り込み用に、空を立方体の絵に焼く（空の値が変わったときだけ）。焼くと描画先が変わるので戻す
+			if (gpu_->environment.Update(p)) { dx->BindOffscreen(); }
+
+			const auto upload = dx->AllocateUpload(sizeof(p));
+			std::memcpy(upload.cpu, &p, sizeof(p));
 			GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 			ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 			commandList->SetGraphicsRootSignature(pipelines->GetRootSignature("Sky"));
@@ -353,6 +380,8 @@ namespace EwanEngine {
 			Proxy* proxy;
 			const MyMath::Matrix4x4* world;
 			const MeshRendererComponent* mesh;
+			/// <summary>無ければ nullptr（モデルのファイルの値で描く）</summary>
+			const MaterialComponent* material;
 		};
 		RenderQueue<Item> queue;
 		world.ForEach<TransformComponent, MeshRendererComponent>(
@@ -373,7 +402,7 @@ namespace EwanEngine {
 				const float viewZ = p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2];
 
 				queue.Push(RenderQueue<Item>::MakeKey(transparent, pipeline, meshIt->second, viewZ, cam.farZ),
-					Item{ &proxy, &transform.runtime.world, &mesh });
+					Item{ &proxy, &transform.runtime.world, &mesh, entity.Get<MaterialComponent>() });
 			});
 		queue.Sort();
 
@@ -406,26 +435,176 @@ namespace EwanEngine {
 		Model::SetRaytracingScene(tlas);
 
 		// --- 描く。パイプラインが変わった所だけ設定し直す ---
+		// --- 描く。物は PBR（パイプライン "Pbr"、影があれば "PbrRT"）。パイプラインが変わった所だけ設定し直す ---
+		// Model の描く関数は使わず、形（頂点・インデックス・サブメッシュ）とテクスチャだけを借りる。
+		// 布だけは形を描く直前に作るので、今までの Object3d の経路で描く
+		TextureManager* textures = TextureManager::GetInstance();
+		if (gpu_->whiteTexture == UINT32_MAX) {
+			gpu_->whiteTexture = textures->Load(EngineAsset("resources/white1x1.png"));
+			gpu_->environmentTexture = textures->Load(DefaultEnvironmentMapPath());
+		}
+		const bool pbrRaytraced = tlas && GraphicsPipeline::GetInstance()->GetRootSignature("PbrRT");
+		const char* pbrPipeline = pbrRaytraced ? "PbrRT" : "Pbr";
+		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
+		struct SceneLighting {
+			float environmentIntensity;
+			float environmentMaxMip;
+			int32_t environmentMode;
+			int32_t lightCount;
+			float aoRadius;
+			int32_t aoSamples;
+			float aoStrength;
+			float pad;
+		};
+
+		// --- 点光源・スポットライト: 全部を1つの並び（StructuredBuffer）にしてシェーダへ。そのフレームのリングに書く ---
+		/// LocalLight（Pbr.PS.hlsl）と同じ並び
+		struct LocalLight {
+			Vector3 position; float range;
+			Vector3 radiance; int32_t type;
+			Vector3 direction; float cosOuter;
+			float cosInner; int32_t shadows; float pad[2];
+		};
+		static_assert(sizeof(LocalLight) == 64, "LocalLight の並びが HLSL とずれています");
+		auto srgbToLinear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+		auto linearColor = [&](const Vector3& c, float intensity) { return Vector3{ srgbToLinear(c.x), srgbToLinear(c.y), srgbToLinear(c.z) } * intensity; };
+		std::vector<LocalLight> localLights;
+		world.ForEach<TransformComponent, PointLightComponent>([&](Entity&, TransformComponent& t, PointLightComponent& l) {
+			if (!t.runtime.computed || l.intensity <= 0.0f || l.range <= 0.0f) { return; }
+			LocalLight light{};
+			light.position = t.GetWorldPosition();
+			light.range = l.range;
+			light.radiance = linearColor(l.color, l.intensity);
+			light.type = 0;
+			light.shadows = l.shadows ? 1 : 0;
+			localLights.push_back(light);
+		});
+		world.ForEach<TransformComponent, SpotLightComponent>([&](Entity&, TransformComponent& t, SpotLightComponent& l) {
+			if (!t.runtime.computed || l.intensity <= 0.0f || l.range <= 0.0f) { return; }
+			LocalLight light{};
+			light.position = t.GetWorldPosition();
+			light.range = l.range;
+			light.radiance = linearColor(l.color, l.intensity);
+			light.type = 1;
+			// 向きは Transform の前（ローカルの +Z）をワールドへ
+			light.direction = MyMath::Normalize(MyMath::TransformNormal(Vector3{ 0.0f, 0.0f, 1.0f }, t.runtime.world));
+			const float outer = (std::clamp)(l.angle, 0.1f, 89.0f) * kDegToRad;
+			const float inner = (std::clamp)(l.innerAngle, 0.0f, l.angle) * kDegToRad;
+			light.cosOuter = std::cos(outer);
+			light.cosInner = (std::max)(std::cos(inner), light.cosOuter + 1e-4f);
+			light.shadows = l.shadows ? 1 : 0;
+			localLights.push_back(light);
+		});
+		// 光が1つも無くても、シェーダへ渡す番地は有効な所にする（数は 0）
+		const size_t lightBytes = sizeof(LocalLight) * (std::max)(localLights.size(), size_t{ 1 });
+		const auto lightUpload = dx->AllocateUpload(lightBytes);
+		if (!localLights.empty()) { std::memcpy(lightUpload.cpu, localLights.data(), sizeof(LocalLight) * localLights.size()); }
+
+		// AO（物の影になって暗くなる所）。部品があり、影の木を作ったときだけ
+		const AmbientOcclusionComponent* ao = nullptr;
+		world.ForEach<AmbientOcclusionComponent>([&](Entity&, AmbientOcclusionComponent& a) { if (!ao) { ao = &a; } });
+		const auto sceneLighting = dx->AllocateUpload(sizeof(SceneLighting));
+		// 空があれば、焼いた空を映り込みと環境光に使う。無ければ光の部品の空・地面の2色だけ
+		const bool useEnvironment = sky && gpu_->environment.IsReady();
+		*static_cast<SceneLighting*>(sceneLighting.cpu) = {
+			sky ? sky->ambientIntensity : 1.0f, gpu_->environment.GetMaxMip(), useEnvironment ? 1 : 0, static_cast<int32_t>(localLights.size()),
+			ao ? (std::max)(ao->radius, 0.0f) : 0.0f, ao ? (std::clamp)(ao->samples, 1, 32) : 0, ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f, 0.0f };
+		const D3D12_GPU_DESCRIPTOR_HANDLE environmentSrv = useEnvironment ? gpu_->environment.GetSrv()
+			: TextureManager::GetInstance()->GetSrvHandleGPU(gpu_->environmentTexture);
+		/// PbrMaterial（Pbr.PS.hlsl）と同じ並び
+		struct PbrMaterialConstants {
+			MyMath::Vector4 baseColor;
+			Vector3 emissive;
+			float metallic;
+			float roughness;
+			float normalScale;
+			float occlusionStrength;
+			uint32_t textureFlags;
+		};
+		static_assert(sizeof(PbrMaterialConstants) == 48, "PbrMaterial の並びが HLSL とずれています");
+
 		Model::PreDraw();
 		uint32_t boundPipeline = UINT32_MAX;
 		int pipelineChanges = 0;
 		for (const auto& entry : queue.Items()) {
 			Proxy& proxy = *entry.payload.proxy;
+			const MeshRendererComponent& mesh = *entry.payload.mesh;
 			const uint32_t pipeline = RenderQueue<Item>::PipelineOf(entry.key);
+			const bool legacy = proxy.model->GetPipelineType() != PipelineType::kObject3d;
 			if (pipeline != boundPipeline) {
-				proxy.model->BindPipeline();
+				if (legacy) {
+					proxy.model->BindPipeline();
+				} else {
+					// ルートシグネチャを変えると前の設定は消えるので、物ごとに変わらない物もここで設定し直す
+					GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
+					commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(pbrPipeline));
+					commandList->SetPipelineState(pipelines->GetPipelineState(pbrPipeline, ParseBlend(mesh.blend)));
+					commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+					commandList->SetGraphicsRootConstantBufferView(2, cam.GetGpuAddress());
+					commandList->SetGraphicsRootConstantBufferView(3, light.GetGPUVirtualAddress());
+					commandList->SetGraphicsRootDescriptorTable(9, environmentSrv);
+					commandList->SetGraphicsRootConstantBufferView(10, sceneLighting.gpu);
+					commandList->SetGraphicsRootShaderResourceView(11, lightUpload.gpu);
+					if (pbrRaytraced) { commandList->SetGraphicsRootShaderResourceView(12, tlas); }
+				}
 				boundPipeline = pipeline;
 				++pipelineChanges;
 			}
-			// 色を GPU へ送るのも描画側の仕事（Update は GPU を知らない）
-			const MyMath::Vector4& c = entry.payload.mesh->color;
-			const MyMath::Vector4& s = proxy.sentColor;
-			if (c.x != s.x || c.y != s.y || c.z != s.z || c.w != s.w) {
-				proxy.color.SetColor(c);
-				proxy.sentColor = c;
+			if (legacy) {
+				// 色を GPU へ送るのも描画側の仕事（Update は GPU を知らない）
+				const MyMath::Vector4& c = mesh.color;
+				const MyMath::Vector4& s = proxy.sentColor;
+				if (c.x != s.x || c.y != s.y || c.z != s.z || c.w != s.w) {
+					proxy.color.SetColor(c);
+					proxy.sentColor = c;
+				}
+				proxy.model->SetDirectionalLight(&light);
+				proxy.model->DrawBound(proxy.transform, cam, &proxy.color);
+				continue;
 			}
-			proxy.model->SetDirectionalLight(&light);
-			proxy.model->DrawBound(proxy.transform, cam, &proxy.color);
+
+			if (!proxy.model->BindGeometry(commandList)) { continue; }
+			commandList->SetGraphicsRootConstantBufferView(1, proxy.transform.GetGpuAddress());
+			const MaterialComponent* material = entry.payload.material;
+			// MeshRenderer の色は見た目どおりの sRGB で書くので、線形に直してからファイルの色に掛ける
+			const MyMath::Vector4 tint = { srgbToLinear(mesh.color.x), srgbToLinear(mesh.color.y), srgbToLinear(mesh.color.z), mesh.color.w };
+			proxy.model->ForEachVisibleSubMesh([&](const Model::PbrSubMesh& part) {
+				const bool fromFile = part.pbr && part.pbr->fromFile;
+				PbrMaterialConstants constants{};
+				const MyMath::Vector4 fileColor = fromFile ? part.pbr->baseColor : MyMath::Vector4{ 1.0f, 1.0f, 1.0f, 1.0f };
+				constants.baseColor = { fileColor.x * tint.x, fileColor.y * tint.y, fileColor.z * tint.z, fileColor.w * tint.w };
+				if (material) {
+					constants.metallic = material->metallic;
+					constants.roughness = material->roughness;
+					const Vector3& e = material->emissive;
+					constants.emissive = Vector3{ srgbToLinear(e.x), srgbToLinear(e.y), srgbToLinear(e.z) } * material->emissiveIntensity;
+				} else {
+					constants.metallic = fromFile ? part.pbr->metallic : 0.0f;
+					constants.roughness = fromFile ? part.pbr->roughness : 0.5f;
+					constants.emissive = fromFile ? part.pbr->emissive : Vector3{};
+				}
+				constants.normalScale = 1.0f;
+				constants.occlusionStrength = 1.0f;
+				auto textureOr = [&](uint32_t handle, uint32_t flag) {
+					if (handle == UINT32_MAX) { return textures->GetSrvHandleGPU(gpu_->whiteTexture); }
+					constants.textureFlags |= flag;
+					return textures->GetSrvHandleGPU(handle);
+				};
+				commandList->SetGraphicsRootDescriptorTable(4, textures->GetSrvHandleGPU(part.baseColorTexture));
+				// 材質の部品で値を決めたときは、ファイルの金属っぽさ・ざらつきのテクスチャは使わない（値がそのまま見えるように）
+				commandList->SetGraphicsRootDescriptorTable(5, textureOr(material ? UINT32_MAX : part.metallicRoughnessTexture, 1));
+				commandList->SetGraphicsRootDescriptorTable(6, textureOr(part.normalTexture, 2));
+				commandList->SetGraphicsRootDescriptorTable(7, textureOr(material ? UINT32_MAX : part.emissiveTexture, 4));
+				commandList->SetGraphicsRootDescriptorTable(8, textureOr(part.occlusionTexture, 8));
+				const auto upload = dx->AllocateUpload(sizeof(constants));
+				std::memcpy(upload.cpu, &constants, sizeof(constants));
+				commandList->SetGraphicsRootConstantBufferView(0, upload.gpu);
+				if (part.indexed) {
+					commandList->DrawIndexedInstanced(part.count, 1, part.indexOffset, 0, 0);
+				} else {
+					commandList->DrawInstanced(part.count, 1, 0, 0);
+				}
+			});
 		}
 		Model::PostDraw();
 		Model::SetRaytracingScene(0);

@@ -37,6 +37,58 @@ namespace EwanEngine {
 		}
 	}
 
+	namespace {
+		/// <summary>材質の type の1枚目のテクスチャ。.glb の埋め込み（"*0" のような参照）ならバイト列を写す</summary>
+		TextureSource ReadTexture(const aiScene* scene, const aiMaterial* material, aiTextureType type,
+			const std::string& filePath, const std::string& directoryPath) {
+			TextureSource source;
+			if (material->GetTextureCount(type) == 0) { return source; }
+			aiString texturePath;
+			material->GetTexture(type, 0, &texturePath);
+			const aiTexture* embedded = scene->GetEmbeddedTexture(texturePath.C_Str());
+			if (embedded) {
+				// mHeight==0 は圧縮済み(PNG/JPG等)で、mWidth がバイト数
+				if (embedded->mHeight != 0) { return source; }
+				const uint8_t* raw = reinterpret_cast<const uint8_t*>(embedded->pcData);
+				source.embedded.assign(raw, raw + embedded->mWidth);
+				source.path = filePath + texturePath.C_Str(); // 他のモデルとキャッシュが重ならない鍵
+			} else {
+				source.path = directoryPath + "/" + texturePath.C_Str();
+			}
+			return source;
+		}
+
+		/// <summary>glTF の PBR の値とテクスチャを読む。PBR の値が無い（OBJ など）なら fromFile は false のまま</summary>
+		void ReadPbrMaterial(const aiScene* scene, const aiMaterial* material, const std::string& filePath,
+			const std::string& directoryPath, PbrMaterialData& out) {
+			float metallic = 0.0f;
+			if (material->Get(AI_MATKEY_METALLIC_FACTOR, metallic) != aiReturn_SUCCESS) { return; }
+			out.fromFile = true;
+			out.metallic = metallic;
+			float roughness = 1.0f;
+			if (material->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness) == aiReturn_SUCCESS) { out.roughness = roughness; }
+			aiColor4D base(1.0f, 1.0f, 1.0f, 1.0f);
+			if (material->Get(AI_MATKEY_BASE_COLOR, base) == aiReturn_SUCCESS) { out.baseColor = { base.r, base.g, base.b, base.a }; }
+			aiColor3D emissive(0.0f, 0.0f, 0.0f);
+			if (material->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == aiReturn_SUCCESS) {
+				float strength = 1.0f;
+				material->Get(AI_MATKEY_EMISSIVE_INTENSITY, strength);
+				out.emissive = { emissive.r * strength, emissive.g * strength, emissive.b * strength };
+			}
+			// 金属っぽさ・ざらつきのテクスチャは、assimp の版によって置き場所が違う
+			for (aiTextureType type : { aiTextureType_METALNESS, aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_UNKNOWN }) {
+				out.metallicRoughness = ReadTexture(scene, material, type, filePath, directoryPath);
+				if (!out.metallicRoughness.Empty()) { break; }
+			}
+			out.normal = ReadTexture(scene, material, aiTextureType_NORMALS, filePath, directoryPath);
+			out.emissiveTexture = ReadTexture(scene, material, aiTextureType_EMISSIVE, filePath, directoryPath);
+			for (aiTextureType type : { aiTextureType_LIGHTMAP, aiTextureType_AMBIENT_OCCLUSION }) {
+				out.occlusion = ReadTexture(scene, material, type, filePath, directoryPath);
+				if (!out.occlusion.Empty()) { break; }
+			}
+		}
+	}
+
 	Node Model::ReadNode(aiNode* node) {
 		Node result;
 
@@ -151,6 +203,7 @@ namespace EwanEngine {
 			// ★このメッシュが参照するマテリアルのテクスチャを個別に取得（最後の1つで上書きしない）
 			if (mesh->mMaterialIndex < scene->mNumMaterials) {
 				aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
+				ReadPbrMaterial(scene, material, filePath, directoryPath, subMeshData.material.pbr);
 				if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
 					aiString texturePath;
 					material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);

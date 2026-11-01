@@ -27,17 +27,18 @@ namespace EwanEngine {
 	enum class InputActionType { Button, Axis2 };
 
 	/// <summary>
-	/// 操作1つぶんの定義（"Move" や "Jump"）。**名前も判定のフレーム数も JSON に書きます。**
+	/// 操作1つぶんの定義（"Move" や "Jump"）。**名前も判定の猶予（秒）も JSON に書きます。**
 	/// </summary>
 	struct InputActionDef {
 		std::string name;
 		InputActionType type = InputActionType::Button;
 		std::vector<InputBinding> bindings;
 		/// <summary>
-		/// 0 より大きいと、このフレーム数以内の2回目をダブルタップにします。
-		/// 2回目が来ないまま過ぎたら「単押し確定」が立ちます（2軸は同じ方向に入れ直したときだけ）
+		/// 0 より大きいと、この秒数以内の2回目をダブルタップにします（JSON の `doubleTapSeconds`）。
+		/// 2回目が来ないまま過ぎたら「単押し確定」が立ちます（2軸は同じ方向に入れ直したときだけ）。
+		/// 人の手の速さの猶予なので、スロー・ヒットストップに左右されない時間で数えます
 		/// </summary>
-		int doubleTapFrames = 0;
+		float doubleTapSeconds = 0.0f;
 	};
 
 	/// <summary>
@@ -47,7 +48,7 @@ namespace EwanEngine {
 	/// <code>
 	/// { "actions": {
 	///     "Move": { "type": "axis2", "bindings": [ { "up": "Key.W", "down": "Key.S", "left": "Key.A", "right": "Key.D" }, "Pad.LeftStick" ] },
-	///     "Jump": { "type": "button", "bindings": [ "Key.Space", "Pad.A" ], "doubleTap": 12 }
+	///     "Jump": { "type": "button", "bindings": [ "Key.Space", "Pad.A" ], "doubleTapSeconds": 0.2 }
 	/// } }
 	/// </code>
 	/// 書ける名前は InputMap.cpp の表を見てください（Key.A〜Z、Key.Space、Pad.A、Pad.LT、Pad.DPadUp など）。

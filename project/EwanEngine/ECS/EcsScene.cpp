@@ -2,6 +2,8 @@
 #include "Prefab.h"
 #include "Registry.h"
 #include "Systems.h"
+#include "Base/Logger.h"
+#include "Framework/LaunchOptions.h"
 
 namespace EwanEngine {
 
@@ -13,6 +15,11 @@ namespace EwanEngine {
 	}
 
 	void EcsScene::Initialize() {
+#ifdef USE_IMGUI
+		const LaunchOptions& options = GetLaunchOptions();
+		playOnOpen_ = options.smoke || !options.test.empty();
+#endif
+		editor_.SetPlayMode(&playMode_);
 		RegisterBuiltinEcs();
 		ScriptHost::AddReloadListener(this);
 		Reload();
@@ -28,8 +35,22 @@ namespace EwanEngine {
 		// プレハブのファイルを直していたら、置いたもの全部に効かせる（覚えた中身を捨てて読み直す）
 		Prefab::ClearCache();
 		SceneSerializer::Load(scenePath_, world_, scene_);
+		// 時間（スローの倍率など）も最初から
+		world_.Clock() = GameClock{};
 		// 番号が全部変わるので、元に戻すの履歴は使えない
 		editor_.GetHistory().Clear();
+		// 再生の戻り先は前の中身なので捨てる。読み直したら編集中から（再生から始める構成なら、また再生）
+		playMode_.Discard(editor_.GetHistory());
+		if (playOnOpen_) { playMode_.RequestPlay(); }
+	}
+
+	bool EcsScene::Save() {
+		if (playMode_.InPlay()) {
+			// 走った後の位置・出た物を焼くと、次に開いたときに壊れている。止めてから保存する
+			Log("[ECS] not saved: stop Play first (the scene would be saved as it is while running)\n");
+			return false;
+		}
+		return SceneSerializer::Save(scenePath_, world_, scene_);
 	}
 
 	void EcsScene::OpenScene(const std::string& scenePath) {
@@ -59,9 +80,14 @@ namespace EwanEngine {
 			Reload();
 		}
 		editor_.ApplyPending(world_);
+		playMode_.ApplyPending(world_, editor_.GetHistory());
 
+		// 止めている間は、ゲームを進めないシステム（行列・カメラ・描画の準備・UI）だけ回す
+		const bool simulating = playMode_.ConsumeSimulationStep();
+		world_.SetSimulating(simulating);
+		world_.Clock().BeginTick(simulating);
 		for (auto& system : scene_.systems) {
-			system->Update(world_);
+			if (simulating || system->RunsWhileStopped()) { system->Update(world_); }
 		}
 		world_.FlushDestroyed();
 	}
@@ -69,6 +95,12 @@ namespace EwanEngine {
 	void EcsScene::Draw() {
 		for (auto& system : scene_.systems) {
 			system->Draw(world_);
+		}
+	}
+
+	void EcsScene::DrawUI() {
+		for (auto& system : scene_.systems) {
+			system->DrawUI(world_);
 		}
 	}
 
@@ -85,7 +117,7 @@ namespace EwanEngine {
 
 	void EcsScene::DrawImGui() {
 		editor_.DrawImGui(world_, scenePath_.c_str(), scene_.systemNames, {
-			.save = [this] { SceneSerializer::Save(scenePath_, world_, scene_); },
+			.save = [this] { Save(); },
 			.reload = [this] { reloadRequested_ = true; },
 			.open = [this](const std::string& path) { OpenScene(path); },
 		});

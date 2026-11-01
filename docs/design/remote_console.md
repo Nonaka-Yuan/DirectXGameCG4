@@ -25,7 +25,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 - **命令は名前の登録表に載せる**（`RemoteConsole::Register(name, description, handler)`）。エンジンの分は `Framework/EngineCommands.cpp`、シーンの分は `ECS/EcsSceneCommands.cpp`（EcsScene が入るときに載せ、出るときに外す）。新しい命令もここへ足す。
 - **すぐ答えられない命令**（何フレーム待つ・画面を取り込む）は、ハンドラが `nullopt` を返し、あとで `RemoteConsole::Complete` / `Fail` で答える。
 - ハンドラで例外が出ても（引数の形が違う、など）エンジンは止めず、その命令だけがエラーで返る。
-- **入力は OS を通さない**。`input.press` は `InputCommand` の入力元に足すだけ。人の操作と混ざらず、何フレーム押すかも決まる。判定（押した瞬間・ダブルタップ）は人の入力と同じ道を通る。
+- **入力は OS を通さない**。`input.press` は `InputCommand` の入力元に足すだけ。人の操作と混ざらず、何秒（何回の更新）押すかも決まる。判定（押した瞬間・ダブルタップ）は人の入力と同じ道を通る。
 
 ## 命令
 | 命令 | args | 中身 |
@@ -52,7 +52,9 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
 | `editor.pick` / `editor.tool` | `{x, y}`（0〜1） / `{tool, local}` | 画面の点で選ぶ（クリックと同じ。もう一度で奥へ）・ギズモの道具 |
 | `editor.undo` / `editor.redo` / `editor.history` | | 元に戻す・やり直す（Ctrl+Z / Ctrl+Y と同じ）・手順の一覧。編集の命令（`entity.set` など）も履歴に残る |
-| `input.press` | `{action, frames, axis?, name?}` | 操作を N フレーム押す（`axis` なら2軸） |
+| `play.start` / `play.stop` / `play.pause` / `play.step` / `play.keep` / `play.state` | `{seconds?}`（step）/ `{name?}`（keep） | エディタの再生・停止（停止で再生する前に戻る）・一時停止・コマ送り・Transform の持ち帰り・今の状態。再生中は `scene.save` がエラー（`docs/design/editor.md`） |
+| `input.press` | `{action, seconds?, axis?, name?}` | 操作を秒だけ押す（いちばん近い更新の回数。省くと1回。`axis` なら2軸。`frames` はエラー） |
+| `time.state` / `time.scale` / `time.hitstop` | `{value}`（scale）/ `{frames}`（hitstop） | ゲームの時間・スローの倍率・ヒットストップ（実際のフレーム）（`docs/design/time.md`） |
 | `render.stats` | | 前のフレームで描いた数とパイプラインの設定し直しの回数 |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |
 | `debug.colliders` | `{on?}` | 当たり判定の形を線で見せる・隠す（シーンに `ColliderGizmo` が要る）。`on` を省くと今の状態を返す |
@@ -77,7 +79,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 # 起動テスト（Sandbox のフォルダで。終了コードで合否）
 generated/outputs/Sandbox/Debug/Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png
 # 動いているエンジンに命令
-node project/tools/ewan/ewanctl.mjs input.press '{"action":"Jump","frames":1}'
+node project/tools/ewan/ewanctl.mjs input.press '{"action":"Jump","seconds":0.0167}'
 node project/tools/ewan/ewanctl.mjs frame.wait '{"frames":10}'
 node project/tools/ewan/ewanctl.mjs screenshot '{"path":"logs/jump.png"}'
 ```

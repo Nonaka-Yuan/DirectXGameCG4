@@ -1,6 +1,7 @@
 #include "TestRunner.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
+#include "ECS/GameClock.h"
 #include "externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <cmath>
@@ -16,7 +17,8 @@ namespace EwanEngine::TestRunner {
 
 	namespace {
 		/// <summary>1つの台本がこれより長く掛かったら打ち切る（待ちっぱなしの台本で終わらなくならないように）</summary>
-		constexpr int kDefaultMaxFrames = 3600;
+		/// <summary>台本1本の時間の上限（秒）。超えたら打ち切って落とす</summary>
+		constexpr double kDefaultMaxSeconds = 60.0;
 		constexpr double kDefaultTolerance = 1e-4;
 
 		struct Test {
@@ -141,6 +143,8 @@ namespace EwanEngine::TestRunner {
 		void BeginTest() {
 			const json& script = Current().script;
 			Log("[Test] " + Current().name + ": start\n");
+			// 前は時間をフレーム数で書いていた。書いたままだと黙って既定の上限になるので知らせる
+			if (script.contains("maxFrames")) { Fail("\"maxFrames\" is now \"maxSeconds\" (seconds)"); }
 			if (script.contains("scene")) {
 				RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "path", script["scene"] } }));
 			} else {
@@ -206,7 +210,7 @@ namespace EwanEngine::TestRunner {
 		if (!IsRunning()) { return; }
 		Test& test = Current();
 		++test.frames;
-		if (test.frames > test.script.value("maxFrames", kDefaultMaxFrames)) {
+		if (test.frames > GameClock::SecondsToUpdates(test.script.value("maxSeconds", kDefaultMaxSeconds))) {
 			Fail("timed out after " + std::to_string(test.frames - 1) + " frames (at step " + std::to_string(g_step + 1) + ")");
 			EndTest();
 			return;
@@ -228,7 +232,8 @@ namespace EwanEngine::TestRunner {
 		while (g_step < steps.size()) {
 			const json& step = steps[g_step];
 			if (step.contains("wait")) {
-				g_waitFrames = (std::max)(1, step["wait"].get<int>());
+				// 待つのは秒（いちばん近い更新の回数に直す。最低1回）
+				g_waitFrames = GameClock::SecondsToUpdates(step["wait"].get<double>());
 				++g_step;
 				return;
 			}
