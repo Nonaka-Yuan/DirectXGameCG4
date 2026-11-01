@@ -65,6 +65,10 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
   <ItemGroup>
     <ClCompile Include="ECS\PlayMode.cpp" />
+    <ClCompile Include="ECS\GameState.cpp" />
+    <ClCompile Include="ECS\SceneCatalog.cpp" />
+    <ClCompile Include="ECS\SceneFlow.cpp" />
+    <ClCompile Include="ECS\SceneMenu.cpp" />
     <ClCompile Include="Graphics\SkyEnvironment.cpp" />
     <ClCompile Include="Graphics\HdrPostProcess.cpp" />
     <ClCompile Include="2D\GPUParticle.cpp">
@@ -161,6 +165,7 @@
     <ClCompile Include="ECS\UI\UIComponents.cpp" />
     <ClCompile Include="ECS\UI\UISystem.cpp" />
     <ClCompile Include="Scene\SceneManager.cpp" />
+    <ClCompile Include="Scene\FadeTransition.cpp" />
     <ClCompile Include="..\externals\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
@@ -199,6 +204,10 @@
   <ItemGroup>
     <ClInclude Include="ECS\GameClock.h" />
     <ClInclude Include="ECS\PlayMode.h" />
+    <ClInclude Include="ECS\GameState.h" />
+    <ClInclude Include="ECS\SceneCatalog.h" />
+    <ClInclude Include="ECS\SceneFlow.h" />
+    <ClInclude Include="ECS\SceneMenu.h" />
     <ClInclude Include="Graphics\SkyEnvironment.h" />
     <ClInclude Include="Graphics\HdrPostProcess.h" />
     <ClInclude Include="2D\GPUParticle.h" />
@@ -291,6 +300,7 @@
     <ClInclude Include="Scene\IScene.h" />
     <ClInclude Include="Scene\ISceneTransition.h" />
     <ClInclude Include="Scene\SceneManager.h" />
+    <ClInclude Include="Scene\FadeTransition.h" />
     <ClInclude Include="..\externals\imgui\imconfig.h" />
     <ClInclude Include="..\externals\imgui\imgui.h" />
     <ClInclude Include="..\externals\imgui\imgui_impl_dx12.h" />

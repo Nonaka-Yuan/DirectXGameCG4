@@ -47,7 +47,11 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `prefab.save` | `{name}` | 子ごとプレハブとして書き出し、つなぐ |
 | `entity.parent` / `entity.rename` | `{name, parent?}` / `{name, to}` | 親を変える（位置そのまま）・名前を変える（子の parent も） |
 | `asset.list` / `asset.place` | `{kind, reference}` | エディタの Assets の一覧・カメラが見ている所に置く |
-| `scene.open` | `{path}` | 別のシーンを開く |
+| `scene.open` | `{name}` か `{path}`、`unsaved?`・`fade?` | 別のシーンを開く（再生中は再生したまま移る） |
+| `scene.list` / `scene.state` | | シーンの一覧（今・起動・最近）／今のシーンの名前・`dirty`・再生の状態 |
+| `scene.new` / `scene.save_as` | `{name}` | 基本の形で作って開く／別名で保存 |
+| `scene.startup` | `{name?}` | 起動シーン（`resources/game.json`）を読む・書く |
+| `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（`screenshot {editor:true}` と組み合わせる） |
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
 | `editor.pick` / `editor.tool` | `{x, y}`（0〜1） / `{tool, local}` | 画面の点で選ぶ（クリックと同じ。もう一度で奥へ）・ギズモの道具 |

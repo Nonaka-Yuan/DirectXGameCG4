@@ -3,6 +3,8 @@
 #include "Scripting/ScriptHost.h"
 #include "PlayMode.h"
 #include "SceneEditor.h"
+#include "SceneFlow.h"
+#include "SceneMenu.h"
 #include "SceneSerializer.h"
 #include "World.h"
 #include <string>
@@ -19,6 +21,9 @@ namespace EwanEngine {
 	///
 	/// スクリプトの入れ替えのときは、今の状態を JSON に写して全部手放し、新しいコードで作り直します
 	/// （インスペクタで変えた値や位置は残る。C# の保存されないフィールドは消える）。
+	///
+	/// **別のシーンへ移るときは、このシーンごと作り直す**（`SceneFlow` が新しい EcsScene を作る）。
+	/// 再生中に移ると、停止の戻り先を次のシーンへ渡す（Finalize で `SceneFlow::HandOver`、Initialize で受け取る）。
 	/// </remarks>
 	class EcsScene : public IScene, public IScriptReloadListener {
 	public:
@@ -32,6 +37,7 @@ namespace EwanEngine {
 		void Draw() override;
 		void DrawUI() override;
 		void DrawImGui() override;
+		void DrawMainMenu() override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override;
 		void DrawGameViewToolbar() override;
 		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }
@@ -42,13 +48,25 @@ namespace EwanEngine {
 
 		World& GetWorld() { return world_; }
 
-		/// <summary>別のシーンの JSON を開く（次の更新の頭で読み直す。保存していない変更は捨てる）。以後の保存先もこのファイル</summary>
-		void OpenScene(const std::string& scenePath);
+		/// <summary>
+		/// 別のシーン（名前かパス）を開く。編集中で保存していない変更があれば、先に「保存する？」を聞く（エディタの操作から）。
+		/// 再生中なら再生したまま移る
+		/// </summary>
+		void RequestOpen(const std::string& nameOrPath);
 
 	private:
 		void Reload();
 		/// <summary>保存（再生中は保存しない。保存したら true）</summary>
 		bool Save();
+		/// <summary>別名で保存して、以後はそのファイルを編集する（Unity の Save As）</summary>
+		bool SaveAs(const std::string& nameWithFolder, std::string& error);
+		/// <summary>聞かずに開く（再生中なら暗転して移る）。開けなければ false</summary>
+		bool OpenNow(const std::string& nameOrPath, std::string* error = nullptr);
+		/// <summary>停止を頼まれていて戻り先が別のシーンなら、そちらを開き直す</summary>
+		bool StopToOtherSceneIfRequested();
+		/// <summary>停止で戻ってきた: ファイルを読んだ上に、再生する前の World・時間・GameState・履歴を戻す</summary>
+		void RestoreOrigin(std::unique_ptr<PlayOrigin> origin);
+		SceneMenu::Context MenuContext();
 
 		/// <summary>シーンの "systems" の中の Render（エディタのクリックで選ぶのに使う）。無ければ nullptr</summary>
 		class RenderSystem* FindRenderSystem();
@@ -61,7 +79,12 @@ namespace EwanEngine {
 		World world_;
 		SceneSerializer::Scene scene_;
 		SceneEditor editor_;
+		SceneMenu menu_;
 		PlayMode playMode_;
+		/// <summary>切り替え役（DataDrivenGame が持つ。無ければ、開くのはこのシーンの中で読み直す）</summary>
+		SceneFlow* flow_ = nullptr;
+		/// <summary>窓口の命令を載せているか（外したシーンが後で壊れるとき、次のシーンが載せた同じ名前を外さないように）</summary>
+		bool commandsRegistered_ = false;
 		/// <summary>
 		/// 開いたら再生から始めるか。エディタのある Debug で手で起動したときだけ false（編集してから再生する。Unity と同じ）。
 		/// エディタの無い構成・自動テスト・起動テストは true（ゲームが動いていないと確かめられない）

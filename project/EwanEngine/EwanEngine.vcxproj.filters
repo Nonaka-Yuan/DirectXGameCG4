@@ -69,6 +69,18 @@
     <ClCompile Include="ECS\PlayMode.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\GameState.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneCatalog.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneFlow.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\SceneMenu.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\SkyEnvironment.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -337,6 +349,9 @@
     <ClCompile Include="Scene\SceneManager.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\FadeTransition.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\externals\imgui\imgui.cpp">
       <Filter>externals\imgui</Filter>
     </ClCompile>
@@ -367,6 +382,18 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\PlayMode.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\GameState.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneCatalog.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneFlow.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneMenu.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\SkyEnvironment.h">
@@ -641,6 +668,9 @@
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\SceneManager.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\FadeTransition.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="..\externals\imgui\imconfig.h">

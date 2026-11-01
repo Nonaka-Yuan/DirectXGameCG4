@@ -4,11 +4,13 @@
 #include "Base/Logger.h"
 #include "ECS/Collision/ColliderComponent.h"
 #include "ECS/Components.h"
+#include "ECS/GameState.h"
 #include "ECS/ISystem.h"
 #include "ECS/JsonInspector.h"
 #include "ECS/Prefab.h"
 #include "ECS/Input/InputComponents.h"
 #include "ECS/Registry.h"
+#include "ECS/SceneFlow.h"
 #include "ECS/World.h"
 #include <Windows.h>
 #include <cstring>
@@ -176,6 +178,36 @@ namespace EwanEngine {
 			.HitStop = [](void* world, float frames) {
 				if (world) { static_cast<World*>(world)->Clock().HitStop(frames); }
 			},
+			.LoadScene = [](const char* name, int32_t fade) -> int32_t {
+				SceneFlow* flow = SceneFlow::Active();
+				if (!flow || !name) {
+					ReportProblem("[Script] Scene.Load: scenes cannot be switched in this game\n");
+					return 0;
+				}
+				std::string error;
+				if (!flow->Open(name, fade != 0, &error)) {
+					ReportProblem("[Script] Scene.Load(\"" + std::string(name) + "\"): " + error + "\n");
+					return 0;
+				}
+				return 1;
+			},
+			.GetSceneName = [](char* buffer, int32_t size) -> int32_t {
+				SceneFlow* flow = SceneFlow::Active();
+				return CopyOut(flow ? flow->CurrentName() : std::string(), buffer, size);
+			},
+			.GetGameState = [](const char* key, char* buffer, int32_t size) -> int32_t {
+				if (!key) { return -1; }
+				const json value = GameState::Get(key);
+				return value.is_null() ? -1 : CopyOut(value.dump(), buffer, size);
+			},
+			.SetGameState = [](const char* key, const char* text) -> int32_t {
+				if (!key || !text) { return 0; }
+				json value = json::parse(text, nullptr, false);
+				if (value.is_discarded()) { return 0; }
+				GameState::Set(key, std::move(value));
+				return 1;
+			},
+			.ClearGameState = [] { GameState::Clear(); },
 		};
 
 		// ---------------- .NET の起動 ----------------

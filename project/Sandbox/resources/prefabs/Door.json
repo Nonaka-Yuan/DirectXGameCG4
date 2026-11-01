@@ -1,0 +1,30 @@
+{
+  "entities": [
+    {
+      "name": "Door",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 1.0, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.6, 2.0, 0.3 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.35, 0.8, 1.0, 1.0 ]
+        },
+        "Material": {
+          "emissive": [ 0.2, 0.6, 1.0 ],
+          "emissiveIntensity": 1.5
+        },
+        "Collider": {
+          "shape": "obb",
+          "layer": "Door",
+          "hits": [ "Player" ]
+        },
+        "SceneDoor": {
+          "scene": ""
+        }
+      }
+    }
+  ]
+}

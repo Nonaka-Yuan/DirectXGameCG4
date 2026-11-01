@@ -2,9 +2,12 @@
 #include "IGame.h"
 #include "Scene/SceneManager.h"
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace EwanEngine {
+
+	class SceneFlow;
 
 	/// <summary>
 	/// 最初のシーンの JSON を開くだけのゲーム。**ゲーム側にコードを書かずに始めるための入口**です。
@@ -19,7 +22,10 @@ namespace EwanEngine {
 			std::wstring title;
 			/// <summary>`<これ>/resources` を持つフォルダの名前</summary>
 			std::wstring assetFolder;
-			/// <summary>最初に開くシーン（ゲームのフォルダからの相対パス）</summary>
+			/// <summary>
+			/// 最初に開くシーン（ゲームのフォルダからの相対パス）。**`resources/game.json` の `startScene`（名前）があればそちら**。
+			/// game.json が無いときの既定
+			/// </summary>
 			std::string startScene = "resources/scenes/main.json";
 			/// <summary>
 			/// ゲームの C# の dll の名前（拡張子なし。例 "Sandbox.Scripts"）。空なら C# を使わない
@@ -28,7 +34,8 @@ namespace EwanEngine {
 			std::function<void()> registerGame;
 		};
 
-		explicit DataDrivenGame(Desc desc) : desc_(std::move(desc)) {}
+		explicit DataDrivenGame(Desc desc);
+		~DataDrivenGame() override;
 
 		const wchar_t* GetTitle() const override { return desc_.title.c_str(); }
 		const wchar_t* GetAssetFolder() const override { return desc_.assetFolder.c_str(); }
@@ -39,6 +46,7 @@ namespace EwanEngine {
 		void Draw() override { scenes_.Draw(); }
 		void DrawUI() override { scenes_.DrawUI(); }
 		void DrawImGui() override;
+		void DrawMainMenu() override { scenes_.DrawMainMenu(); }
 		void DrawGameViewOverlay(float left, float top, float width, float height) override { scenes_.DrawGameViewOverlay(left, top, width, height); }
 		void DrawGameViewToolbar() override { scenes_.DrawGameViewToolbar(); }
 		bool GameViewOverlayWantsMouse() const override { return scenes_.GameViewOverlayWantsMouse(); }
@@ -47,5 +55,7 @@ namespace EwanEngine {
 	private:
 		Desc desc_;
 		SceneManager scenes_;
+		/// <summary>シーンの切り替え役（名前で開く・再生したまま移る・起動シーン）。scenes_ を指すので、scenes_ より後ろに置く（先に壊れる）</summary>
+		std::unique_ptr<SceneFlow> flow_;
 	};
 }

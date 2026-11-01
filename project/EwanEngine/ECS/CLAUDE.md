@@ -44,6 +44,13 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。
 - `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
 
+## シーンの切り替え（`SceneFlow`・`SceneCatalog`・`GameState`・`SceneMenu`）
+- シーンは `resources/scenes/` のファイル名で呼ぶ（フォルダは含めない。同じ名前が2つあれば開けない）。開くのは `SceneFlow::Open`（**切り替えるたびに EcsScene を作り直す**）。
+- シーンをまたぐ値は `GameState`（値だけ。再生を始めたときに写し、停止で戻す）。物を残す仕組みは作らない。
+- 再生中に移ると、停止の戻り先（`PlayOrigin`）を `Finalize` → `SceneFlow` → 次の `Initialize` へ渡す。EcsScene の初期化・後始末を変えるときはこの受け渡しを崩さない。
+- 窓口の命令はシーンが替わると載せ直す。外すのは1回だけ（`commandsRegistered_`。外したシーンは GPU を待ってから壊れ、そのときには次のシーンが同じ名前で載せている）。
+- 保存していない変更は `EditorHistory::IsDirty`。保存・読み直しで `MarkSaved`。詳しくは `docs/design/scenes.md`。
+
 ## 画面の 2D（`UI/`）
 - 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。

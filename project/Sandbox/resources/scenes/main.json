@@ -308,6 +308,18 @@
           "roughness": 0.253
         }
       }
+    },
+    {
+      "name": "DoorToRoom2",
+      "prefab": "Door",
+      "components": {
+        "Transform": {
+          "position": [ 7.0, 1.0, 7.0 ]
+        },
+        "SceneDoor": {
+          "scene": "room2"
+        }
+      }
     }
   ]
 }

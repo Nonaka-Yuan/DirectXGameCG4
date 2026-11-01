@@ -39,6 +39,9 @@ namespace EwanEngine {
 		/// <summary>最初のシーン。積んでいるものが無いので、遷移の Out は飛ばして In から始まります</summary>
 		void Start(const std::string& name);
 
+		/// <summary>作ったシーンを最初のシーンにします（すぐ入れる）</summary>
+		void Start(std::unique_ptr<IScene> first);
+
 		/// <summary>登録した名前へ切り替えます（登録時の遷移を使う）</summary>
 		void Change(const std::string& name);
 
@@ -70,6 +73,8 @@ namespace EwanEngine {
 		void DrawGameViewOverlay(float left, float top, float width, float height);
 		/// <summary>いちばん上のシーンの DrawGameViewToolbar</summary>
 		void DrawGameViewToolbar();
+		/// <summary>いちばん上のシーンの DrawMainMenu</summary>
+		void DrawMainMenu() { if (!stack_.empty()) { stack_.back()->DrawMainMenu(); } }
 		bool GameViewOverlayWantsMouse() const { return !stack_.empty() && stack_.back()->GameViewOverlayWantsMouse(); }
 
 		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>

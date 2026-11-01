@@ -68,6 +68,16 @@ namespace EwanEngine {
 		std::vector<std::string> Labels() const;
 		size_t GetCursor() const { return cursor_; }
 
+		/// <summary>
+		/// 最後に保存（か読み直し）してから変えたか。**今いる手順が、保存したときの手順と違えば変えた**とみなす
+		/// （戻して保存した所に着けば、変えていない）。手順を捨てても（Clear）変えたことは覚えている
+		/// </summary>
+		bool IsDirty() const;
+		/// <summary>保存した・ファイルから読み直した</summary>
+		void MarkSaved();
+		/// <summary>手順に残らない変更をした（別名で保存する前の新しいシーンなど）</summary>
+		void MarkDirty() { forcedDirty_ = true; }
+
 	private:
 		enum class Kind { Modify, Create, Delete };
 		struct Action {
@@ -75,7 +85,15 @@ namespace EwanEngine {
 			std::string label;
 			std::vector<Snapshot> before;
 			std::vector<Snapshot> after;
+			/// <summary>手順ごとに違う番号（保存した所に居るかを比べる）</summary>
+			uint64_t serial = 0;
 		};
+
+		/// <summary>今いる手順の番号（最初なら 0）</summary>
+		uint64_t CurrentSerial() const;
+		uint64_t nextSerial_ = 0;
+		uint64_t savedSerial_ = 0;
+		bool forcedDirty_ = false;
 
 		void Push(Action action);
 		/// <summary>写しを今いるエンティティに当てる（名前・部品の付け外しと値）</summary>

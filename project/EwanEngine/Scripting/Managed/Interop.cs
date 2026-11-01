@@ -26,6 +26,13 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<nint, TimeData*, int> GetTime;
     public delegate* unmanaged<nint, float, void> SetTimeScale;
     public delegate* unmanaged<nint, float, void> HitStop;
+
+    // ---- シーンの切り替えと、シーンをまたいで残る値 ----
+    public delegate* unmanaged<byte*, int, int> LoadScene;
+    public delegate* unmanaged<byte*, int, int> GetSceneName;
+    public delegate* unmanaged<byte*, byte*, int, int> GetGameState;
+    public delegate* unmanaged<byte*, byte*, int> SetGameState;
+    public delegate* unmanaged<void> ClearGameState;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

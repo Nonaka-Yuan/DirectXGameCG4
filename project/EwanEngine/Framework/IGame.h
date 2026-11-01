@@ -46,6 +46,11 @@ namespace EwanEngine {
 		virtual void DrawImGui() {}
 
 		/// <summary>
+		/// 画面の上のメニューバーの中身（`ImGui::BeginMenu` を並べる）。Debug だけ、エンジンがメニューバーを開いてから、どのパネルよりも先に呼ぶ
+		/// </summary>
+		virtual void DrawMainMenu() {}
+
+		/// <summary>
 		/// エディタの「Game」パネルの絵の上に重ねて描く（ギズモ・道具の切り替え）。Debug だけ、絵を置いた直後に呼ばれる。
 		/// 絵の左上と大きさ（画面のピクセル）。ImGui の今の窓は「Game」パネル
 		/// </summary>

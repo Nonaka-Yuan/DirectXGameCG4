@@ -1,4 +1,4 @@
-#include "EditorHistory.h"
+﻿#include "EditorHistory.h"
 #include "Hierarchy.h"
 #include "Registry.h"
 #include "SceneSerializer.h"
@@ -59,6 +59,7 @@ namespace EwanEngine {
 		if (inPlay_ && (cursor_ < playMarkSize_ || actions_.size() + 1 > kMaxActions)) { playMarkBroken_ = true; }
 		// 戻した後に新しく変えたら、やり直しの分は捨てる
 		actions_.erase(actions_.begin() + static_cast<std::ptrdiff_t>(cursor_), actions_.end());
+		action.serial = ++nextSerial_;
 		actions_.push_back(std::move(action));
 		if (actions_.size() > kMaxActions) { actions_.erase(actions_.begin()); }
 		cursor_ = actions_.size();
@@ -101,9 +102,25 @@ namespace EwanEngine {
 	}
 
 	void EditorHistory::Clear() {
+		// 手順は捨てても「保存してから変えた」ことは覚えておく（C# の入れ替え・再生中の手順を捨てたときも、World の中身は変わっていない）
+		forcedDirty_ = IsDirty();
+		savedSerial_ = 0;
 		actions_.clear();
 		cursor_ = 0;
 		if (inPlay_) { playMarkBroken_ = true; }
+	}
+
+	uint64_t EditorHistory::CurrentSerial() const {
+		return cursor_ > 0 ? actions_[cursor_ - 1].serial : 0;
+	}
+
+	bool EditorHistory::IsDirty() const {
+		return forcedDirty_ || CurrentSerial() != savedSerial_;
+	}
+
+	void EditorHistory::MarkSaved() {
+		savedSerial_ = CurrentSerial();
+		forcedDirty_ = false;
 	}
 
 	void EditorHistory::BeginPlayMark() {

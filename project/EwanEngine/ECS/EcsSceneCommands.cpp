@@ -6,6 +6,7 @@
 #include "Hierarchy.h"
 #include "Prefab.h"
 #include "Registry.h"
+#include "SceneCatalog.h"
 #include "Systems.h"
 #include "Debug/RemoteConsole.h"
 #include "Input/InputComponents.h"
@@ -19,7 +20,7 @@ namespace EwanEngine {
 
 	namespace {
 		constexpr const char* kCommandNames[] = {
-			"scene.get", "scene.save", "scene.reload",
+			"scene.get", "scene.save", "scene.reload", "scene.save_as", "scene.state",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
@@ -75,6 +76,7 @@ namespace EwanEngine {
 
 	void EcsScene::RegisterRemoteCommands() {
 		using Result = std::optional<json>;
+		commandsRegistered_ = true;
 
 		RemoteConsole::Register("scene.get", "the whole scene as JSON (same shape as the scene file)", [this](const json&, uint64_t) -> Result {
 			return json::parse(SceneSerializer::ToJson(world_, scene_).dump());
@@ -87,6 +89,18 @@ namespace EwanEngine {
 		RemoteConsole::Register("scene.reload", "discard changes and read the scene file again", [this](const json&, uint64_t) -> Result {
 			Reload();
 			return json{ { "entities", world_.GetEntities().size() } };
+		});
+		RemoteConsole::Register("scene.save_as", "save to a new scene file and keep editing that file. args: {name: \"stage2\" or \"stages/stage2\"}",
+			[this](const json& args, uint64_t) -> Result {
+				std::string error;
+				if (!SaveAs(args.at("name").get<std::string>(), error)) { throw std::runtime_error(error); }
+				return json{ { "path", scenePath_ } };
+			});
+		RemoteConsole::Register("scene.state", "the open scene: name, path, unsaved changes (dirty), play state", [this](const json&, uint64_t) -> Result {
+			const char* state = playMode_.GetState() == PlayMode::State::kPlaying ? "playing"
+				: playMode_.GetState() == PlayMode::State::kPaused ? "paused" : "editing";
+			return json{ { "name", SceneCatalog::NameOf(scenePath_) }, { "path", scenePath_ }, { "dirty", editor_.GetHistory().IsDirty() },
+				{ "play", state }, { "fromOtherScene", playMode_.CameFromOtherScene() } };
 		});
 
 		RemoteConsole::Register("entity.list", "id, name and component names of every entity", [this](const json&, uint64_t) -> Result {
@@ -215,11 +229,14 @@ namespace EwanEngine {
 			playMode_.ApplyPending(world_, editor_.GetHistory());
 			return playState();
 		});
-		RemoteConsole::Register("play.stop", "stop and restore everything to the moment play started", [this, playState](const json&, uint64_t) -> Result {
-			playMode_.RequestStop();
-			playMode_.ApplyPending(world_, editor_.GetHistory());
-			return playState();
-		});
+		RemoteConsole::Register("play.stop",
+			"stop and restore everything to the moment play started (if play moved here from another scene, that scene opens again on the next update)",
+			[this, playState](const json&, uint64_t) -> Result {
+				playMode_.RequestStop();
+				if (StopToOtherSceneIfRequested()) { return json{ { "state", "editing" }, { "returningToOrigin", true } }; }
+				playMode_.ApplyPending(world_, editor_.GetHistory());
+				return playState();
+			});
 		RemoteConsole::Register("play.pause", "pause while playing (nothing moves; editor and drawing keep running)", [this, playState](const json&, uint64_t) -> Result {
 			playMode_.Pause();
 			return playState();
@@ -271,10 +288,23 @@ namespace EwanEngine {
 				if (!placed) { throw std::runtime_error("cannot place (see problems)"); }
 				return EntityToJson(*placed);
 			});
-		RemoteConsole::Register("scene.open", "open another scene file (unsaved changes are discarded). args: {path: \"resources/scenes/x.json\"}",
+		RemoteConsole::Register("scene.open",
+			"open another scene on the next update. args: {name: \"stage1\"} or {path: \"resources/scenes/x.json\"}, "
+			"unsaved?: \"discard\" (default) | \"save\", fade?: bool (default false). While playing, play continues in the next scene",
 			[this](const json& args, uint64_t) -> Result {
-				OpenScene(args.at("path").get<std::string>());
-				return json{ { "opening", scenePath_ } };
+				const std::string target = args.contains("name") ? args["name"].get<std::string>() : args.at("path").get<std::string>();
+				const std::string unsaved = args.value("unsaved", std::string("discard"));
+				if (unsaved != "discard" && unsaved != "save") { throw std::runtime_error("unsaved must be \"discard\" or \"save\""); }
+				if (unsaved == "save" && !playMode_.InPlay() && editor_.GetHistory().IsDirty() && !Save()) {
+					throw std::runtime_error("could not save the open scene");
+				}
+				std::string error;
+				if (flow_) {
+					if (!flow_->Open(target, args.value("fade", false), &error)) { throw std::runtime_error(error); }
+				} else if (!OpenNow(target, &error)) {
+					throw std::runtime_error(error);
+				}
+				return json{ { "opening", *SceneCatalog::Resolve(target) } };
 			});
 		RemoteConsole::Register("editor.select", "select an entity in the editor (Hierarchy / Inspector). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
 			editor_.Select(FindEntity(world_, args).GetId());
@@ -429,6 +459,9 @@ namespace EwanEngine {
 	}
 
 	void EcsScene::UnregisterRemoteCommands() {
+		// 外したシーンは GPU を待ってから壊れる。そのときには次のシーンが同じ名前で載せているので、外すのは1回だけ
+		if (!commandsRegistered_) { return; }
+		commandsRegistered_ = false;
 		for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
 	}
 }

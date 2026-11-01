@@ -33,6 +33,9 @@ namespace EwanEngine {
 
 		virtual void DrawImGui() {}
 
+		/// <summary>画面の上のメニューバーの中身（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
+		virtual void DrawMainMenu() {}
+
 		/// <summary>エディタの「Game」パネルの絵の上に重ねて描く（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
 		virtual void DrawGameViewOverlay(float left, float top, float width, float height) { (void)left; (void)top; (void)width; (void)height; }
 		/// <summary>IGame の同名を見てください（いちばん上のシーンだけ呼ばれる）</summary>

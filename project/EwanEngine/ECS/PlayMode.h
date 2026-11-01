@@ -1,7 +1,29 @@
 ﻿#pragma once
 #include "EditorHistory.h"
 #include "World.h"
+#include <memory>
+#include <string>
 #include <vector>
+
+namespace EwanEngine {
+
+	/// <summary>
+	/// 停止の戻り先（再生を始めたシーンの、再生する前の姿）。**再生したまま別のシーンへ移るとき、次のシーンへ渡していく。**
+	/// </summary>
+	/// <remarks>
+	/// 移った先で停止すると、このシーンのファイルを開き直して、World・時間・GameState・元に戻すの履歴を再生する前へ戻す（Unity と同じ）。
+	/// </remarks>
+	struct PlayOrigin {
+		std::string scenePath;
+		std::vector<std::string> systemNames;
+		/// <summary>再生を始めたときの World（作った順・番号つき）</summary>
+		std::vector<EditorHistory::Snapshot> entities;
+		GameClock clock;
+		nlohmann::json gameState;
+		/// <summary>再生を始めたシーンの、元に戻すの履歴（再生の印つき）</summary>
+		EditorHistory history;
+	};
+}
 
 namespace EwanEngine {
 
@@ -50,6 +72,22 @@ namespace EwanEngine {
 		/// <summary>シーンを読み直した・別のシーンを開いた。写しは前のシーンの物なので捨てて、編集中に</summary>
 		void Discard(EditorHistory& history);
 
+		// ---- 再生したまま別のシーンへ移る ----
+
+		/// <summary>
+		/// 再生中なら停止の戻り先を取り出して編集中に（シーンを出るときに、次のシーンへ渡すため）。再生中でなければ null。
+		/// ここで再生を始めたなら、今の履歴も戻り先へ移す（`history` は空になる）
+		/// </summary>
+		std::unique_ptr<PlayOrigin> HandOver(EditorHistory& history, const std::string& scenePath, const std::vector<std::string>& systemNames);
+		/// <summary>前のシーンから渡された戻り先を持って、再生中から始める</summary>
+		void Continue(std::unique_ptr<PlayOrigin> origin);
+		/// <summary>停止を頼まれていて、戻り先が別のシーン（このシーンでは戻せない）</summary>
+		bool WantsStopToOtherScene() const { return request_ == Request::kStop && foreign_ != nullptr; }
+		/// <summary>別のシーンの戻り先を取り出して編集中に（そのシーンを開き直して戻す）</summary>
+		std::unique_ptr<PlayOrigin> TakeOtherSceneOrigin();
+		/// <summary>戻り先が別のシーンか（再生したまま移ってきた）</summary>
+		bool CameFromOtherScene() const { return foreign_ != nullptr; }
+
 	private:
 		enum class Request { kNone, kPlay, kStop };
 
@@ -60,5 +98,9 @@ namespace EwanEngine {
 		std::vector<EditorHistory::Snapshot> snapshot_;
 		/// <summary>再生を始めたときの時間（ゲームがスローにしたまま止めても戻るように）</summary>
 		GameClock clock_;
+		/// <summary>再生を始めたときの GameState（再生中に増えた点数を次の再生に持ち越さない）</summary>
+		nlohmann::json gameState_;
+		/// <summary>再生したまま移ってきたときの、前のシーンの戻り先（このシーンの写しは持たない）</summary>
+		std::unique_ptr<PlayOrigin> foreign_;
 	};
 }

@@ -30,6 +30,11 @@ namespace EwanEngine {
 		ApplyRequests();
 	}
 
+	void SceneManager::Start(std::unique_ptr<IScene> first) {
+		Change(std::move(first));
+		ApplyRequests();
+	}
+
 	void SceneManager::Change(const std::string& name) {
 		for (const auto& [registeredName, entry] : registry_) {
 			if (registeredName == name) {

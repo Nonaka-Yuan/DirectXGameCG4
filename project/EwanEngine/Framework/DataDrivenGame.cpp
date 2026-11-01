@@ -1,10 +1,14 @@
 #include "DataDrivenGame.h"
-#include "ECS/EcsScene.h"
+#include "ECS/GameState.h"
 #include "ECS/Registry.h"
+#include "ECS/SceneFlow.h"
 #include "Scripting/ScriptHost.h"
-#include "Framework/LaunchOptions.h"
 
 namespace EwanEngine {
+
+	DataDrivenGame::DataDrivenGame(Desc desc) : desc_(std::move(desc)) {}
+
+	DataDrivenGame::~DataDrivenGame() = default;
 
 	void DataDrivenGame::Initialize() {
 		// 登録はシーンを読む前に全部済ませる（C++ のエンジン → ゲームの C++ → ゲームの C#）
@@ -15,11 +19,11 @@ namespace EwanEngine {
 			ScriptHost::LoadGame(desc_.scriptAssembly);
 		}
 
-		// 起動の引数 -scene があればそちら（起動テストで別のシーンを試すため）
-		const std::string& overrideScene = GetLaunchOptions().scene;
-		const std::string path = overrideScene.empty() ? desc_.startScene : overrideScene;
-		scenes_.Register("start", [path] { return std::make_unique<EcsScene>(path); });
-		scenes_.Start("start");
+		// シーンをまたいで残る値は、ゲームを作り直したら空から
+		GameState::Clear();
+		// 起動するシーンは SceneFlow が決める（-scene ＞ エディタは前回のシーン ＞ game.json の startScene ＞ desc_.startScene）
+		flow_ = std::make_unique<SceneFlow>(scenes_, desc_.startScene, desc_.title);
+		flow_->Start();
 	}
 
 	void DataDrivenGame::Update() {
@@ -36,6 +40,7 @@ namespace EwanEngine {
 	void DataDrivenGame::Finalize() {
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
 		scenes_.Clear();
+		flow_.reset();
 		ScriptHost::UnloadGame();
 	}
 }

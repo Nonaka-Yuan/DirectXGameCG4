@@ -64,6 +64,18 @@ namespace EwanEngine::ScriptInterop {
 		void (*SetTimeScale)(void* world, float scale);
 		/// <summary>実際のフレームで frames の間、ゲームの時間を止める</summary>
 		void (*HitStop)(void* world, float frames);
+
+		// ---- シーンの切り替えと、シーンをまたいで残る値（SceneFlow・GameState） ----
+
+		/// <summary>名前のシーンへ切り替える予約（fade が 0 以外なら暗転）。見つからない・切り替えの途中なら 0（理由は問題として報告）</summary>
+		int32_t (*LoadScene)(const char* name, int32_t fade);
+		/// <summary>今のシーンの名前を書き、必要な長さ（終端なし）を返す</summary>
+		int32_t (*GetSceneName)(char* buffer, int32_t size);
+		/// <summary>GameState の値を JSON で書き、必要な長さ（終端なし）を返す。無ければ -1。buffer が null なら長さだけ</summary>
+		int32_t (*GetGameState)(const char* key, char* buffer, int32_t size);
+		/// <summary>GameState に JSON の値を入れる（"null" なら消す）。壊れた JSON なら 0</summary>
+		int32_t (*SetGameState)(const char* key, const char* json);
+		void (*ClearGameState)();
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

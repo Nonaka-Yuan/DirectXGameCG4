@@ -64,6 +64,7 @@ Sandbox.exe -test resources/tests
 | `reparent_keeps_position` | 親を変えても位置はそのまま・親を動かすと付いてくる・輪になる親は断られる・改名で子の parent も変わる |
 | `editor_undo` | 値の変更・名前（子の parent も）・子ごと消す・プレハブを出す、を戻す・やり直す。消して戻した物に、その前の手順も戻せる |
 | `editor_pick` | Debug ビューの自由なカメラで、画面の真ん中を選ぶと Crate・もう一度で奥の Ground・空で外す・ゲームのカメラは動かない |
+| `scene_switch` | 扉に触れると C# の `Scene.Load` で room2 へ（暗転・再生のまま・GameState が残る）・再生中に main を開いても再生が続く・停止で再生を始めたシーンと再生前の GameState へ・変更の印（dirty）・無い名前は失敗 |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
 ## CI で流す

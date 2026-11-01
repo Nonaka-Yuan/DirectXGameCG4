@@ -31,7 +31,7 @@ Debug でだけ出る ImGui のパネル。実行中の World を見て直す。
 - **置く**: プレハブ・モデルをダブルクリックか、Hierarchy へドラッグ。カメラが見ている地面（y = 0）に置く。プレハブの高さはプレハブのまま、モデルは y = 0。木の上に落とすと、置いてからその子にする。
 - **欄に落とす**: Inspector の文字の欄（model・texture・font・Shooter の prefab など）にドラッグすると、その参照の文字が入る。欄の名前は見ない（何でも入る）。
 - **プレハブとして書き出す**: Hierarchy のエンティティを Assets へドラッグ（か右クリックの Save as prefab）。子・孫ごと `resources/prefabs/<名前>.json` に書き、置いてあったものをそのプレハブにつなぐ（`Prefab::SaveAsPrefab`）。同じ名前のファイルがあれば `名前_2`（上書きしない）。
-- **シーンを開く**: シーンをダブルクリック。保存していない変更は捨てて、更新の頭で読み直す。以後の Save はそのファイルへ。
+- **シーンを開く**: シーンをダブルクリック（画面の上の Scene メニューからも）。保存していない変更があれば先に「Save / Don't Save / Cancel」を聞き、新しい EcsScene として開く。再生中なら再生したまま移る（`docs/design/scenes.md`）。
 
 ## 何をその場でして、何を予約するか
 - その場: 値の書き換え・作る・置く・親を変える・名前を変える・プレハブを書き出す（どれも GPU の物を捨てない）。
@@ -45,7 +45,7 @@ ImGui をマウスで自動操作すると、ドラッグと解釈されてド�
 | `entity.rename {name, to}` | 名前を変える（子の parent も） |
 | `asset.list` / `asset.place {kind, reference}` | Assets の一覧・置く |
 | `prefab.save {name}` | プレハブとして書き出す |
-| `scene.open {path}` | シーンを開く |
+| `scene.open {name}` か `{path}` | シーンを開く（`unsaved`・`fade`。`docs/design/scenes.md`） |
 | `editor.select {name}` / `editor.focus {panel}` | 選ぶ・パネルのタブを前に出す |
 | `screenshot {path, editor: true}` | **ImGui のパネルも入った**ウィンドウの中身を撮る |
 `entity.get` は `worldPosition`（画面の上の位置）も返す。

@@ -1,0 +1,174 @@
+{
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "UI", "ColliderGizmo" ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [ 1, 1, 1, 1 ],
+          "direction": [ 0.3, -1, 0.5 ],
+          "intensity": 1,
+          "shadowSoftness": 0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1,
+          "cloudColor": [ 1, 1, 1 ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800,
+          "cloudScale": 1,
+          "cloudWind": [ 0.024, 0.009 ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "horizonColor": [ 0.62, 0.76, 0.9 ],
+          "mode": "atmosphere",
+          "sunColor": [ 1, 0.95, 0.85 ],
+          "sunIntensity": 20,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [ 0.18, 0.38, 0.72 ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.42, 0.32, 0.45, 1 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [ 0, -0.05, 0 ],
+          "rotation": [ 0, 0, 0 ],
+          "scale": [ 20, 0.1, 20 ]
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000,
+          "fov": 45,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [ 0, 6, -10 ],
+          "rotation": [ 28, 0, 0 ],
+          "scale": [ 1, 1, 1 ]
+        }
+      }
+    },
+    {
+      "name": "Box",
+      "components": {
+        "InputCommand": {
+          "map": "resources/input/default.json"
+        },
+        "PlayerInput": {
+          "enabled": true,
+          "pad": 0
+        },
+        "CommandMove": {
+          "action": "Move",
+          "cameraRelative": true,
+          "faceMove": true,
+          "speed": 21.9
+        },
+        "BoxHop": {
+          "gravity": 43.2,
+          "jumpAction": "Jump",
+          "jumpSpeed": 13.2,
+          "spinFrames": 24
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.95, 0.55, 0.2, 1 ],
+          "model": "engine:cube"
+        },
+        "Collider": {
+          "center": [ 0, 0, 0 ],
+          "enabled": true,
+          "hits": [ "Wall", "Crate", "Coin" ],
+          "layer": "Player",
+          "movable": true,
+          "shape": "obb",
+          "size": [ 1, 1, 1 ],
+          "solid": true
+        },
+        "TouchTint": {
+          "b": 0.95,
+          "g": 0.85,
+          "r": 0.3
+        },
+        "Shooter": {
+          "cooldownFrames": 8,
+          "fireAction": "Fire",
+          "muzzle": 0.8,
+          "prefab": "Shot"
+        },
+        "Transform": {
+          "position": [ 0, 0.5, 0 ],
+          "rotation": [ 0, 0, 0 ],
+          "scale": [ 1, 1, 1 ]
+        }
+      }
+    },
+    {
+      "name": "BoxNose",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.2, 0.2, 0.25, 1 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "parent": "Box",
+          "position": [ 0, 0.2, 0.55 ],
+          "rotation": [ 0, 0, 0 ],
+          "scale": [ 0.3, 0.3, 0.3 ]
+        }
+      }
+    },
+    {
+      "name": "DoorToMain",
+      "prefab": "Door",
+      "components": {
+        "Transform": {
+          "position": [ 0, 1, 6 ]
+        },
+        "SceneDoor": {
+          "scene": "main"
+        }
+      }
+    },
+    {
+      "name": "SceneInfoLabel",
+      "components": {
+        "UIRect": {
+          "anchor": [ 0, 0 ],
+          "order": 1,
+          "pivot": [ 0, 0 ],
+          "position": [ 60, 50 ],
+          "size": [ 100, 100 ],
+          "visible": true
+        },
+        "Label": {
+          "align": "left",
+          "color": [ 1, 0.9, 0.35, 1 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 44,
+          "shadow": [ 2, 2 ],
+          "shadowColor": [ 0, 0, 0, 0 ],
+          "text": "room2",
+          "weight": 700
+        },
+        "SceneInfo": {}
+      }
+    }
+  ]
+}

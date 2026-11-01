@@ -1,6 +1,8 @@
 #include "EcsScene.h"
+#include "GameState.h"
 #include "Prefab.h"
 #include "Registry.h"
+#include "SceneCatalog.h"
 #include "Systems.h"
 #include "Base/Logger.h"
 #include "Framework/LaunchOptions.h"
@@ -19,14 +21,26 @@ namespace EwanEngine {
 		const LaunchOptions& options = GetLaunchOptions();
 		playOnOpen_ = options.smoke || !options.test.empty();
 #endif
+		flow_ = SceneFlow::Active();
 		editor_.SetPlayMode(&playMode_);
 		RegisterBuiltinEcs();
 		ScriptHost::AddReloadListener(this);
 		Reload();
+		if (flow_) {
+			// 停止で戻ってきた → 再生する前へ。再生したまま移ってきた → 再生中から
+			if (std::unique_ptr<PlayOrigin> origin = flow_->TakeRestore()) {
+				RestoreOrigin(std::move(origin));
+			} else if (std::unique_ptr<PlayOrigin> continuing = flow_->TakeContinuingPlay()) {
+				playMode_.Continue(std::move(continuing));
+			}
+			flow_->OnSceneOpened(scenePath_);
+		}
 		RegisterRemoteCommands();
 	}
 
 	void EcsScene::Finalize() {
+		// 再生中に出ていくなら、停止の戻り先を次のシーンへ渡す
+		if (flow_) { flow_->HandOver(playMode_.HandOver(editor_.GetHistory(), scenePath_, scene_.systemNames)); }
 		ScriptHost::RemoveReloadListener(this);
 		UnregisterRemoteCommands();
 	}
@@ -37,11 +51,25 @@ namespace EwanEngine {
 		SceneSerializer::Load(scenePath_, world_, scene_);
 		// 時間（スローの倍率など）も最初から
 		world_.Clock() = GameClock{};
-		// 番号が全部変わるので、元に戻すの履歴は使えない
+		// 番号が全部変わるので、元に戻すの履歴は使えない。ファイルのままなので「変えていない」
 		editor_.GetHistory().Clear();
+		editor_.GetHistory().MarkSaved();
 		// 再生の戻り先は前の中身なので捨てる。読み直したら編集中から（再生から始める構成なら、また再生）
 		playMode_.Discard(editor_.GetHistory());
 		if (playOnOpen_) { playMode_.RequestPlay(); }
+	}
+
+	void EcsScene::RestoreOrigin(std::unique_ptr<PlayOrigin> origin) {
+		// ファイルから読んだ物は捨て、再生を始めたときの写しから同じ番号で作り直す（再生する前の未保存の変更も戻る）
+		playMode_.Discard(editor_.GetHistory());
+		nlohmann::ordered_json systemsOnly = { { "systems", origin->systemNames }, { "entities", nlohmann::ordered_json::array() } };
+		SceneSerializer::FromJson(systemsOnly, world_, scene_);
+		for (const EditorHistory::Snapshot& s : origin->entities) { EditorHistory::Restore(world_, s); }
+		world_.Clock() = origin->clock;
+		GameState::Replace(origin->gameState);
+		editor_.GetHistory() = std::move(origin->history);
+		editor_.GetHistory().EndPlayMark();
+		Log("[ECS] stop (restored " + std::to_string(origin->entities.size()) + " entities of " + scenePath_ + ")\n");
 	}
 
 	bool EcsScene::Save() {
@@ -50,13 +78,52 @@ namespace EwanEngine {
 			Log("[ECS] not saved: stop Play first (the scene would be saved as it is while running)\n");
 			return false;
 		}
-		return SceneSerializer::Save(scenePath_, world_, scene_);
+		if (!SceneSerializer::Save(scenePath_, world_, scene_)) { return false; }
+		editor_.GetHistory().MarkSaved();
+		Log("[ECS] saved: " + scenePath_ + "\n");
+		return true;
 	}
 
-	void EcsScene::OpenScene(const std::string& scenePath) {
-		// 読み直しと同じく GPU の物を捨てるので、更新の頭まで待つ
-		scenePath_ = scenePath;
+	bool EcsScene::SaveAs(const std::string& nameWithFolder, std::string& error) {
+		if (playMode_.InPlay()) {
+			error = "stop Play first";
+			return false;
+		}
+		if (error = SceneCatalog::ValidateNewName(nameWithFolder); !error.empty()) { return false; }
+		const std::string path = SceneCatalog::PathForNewName(nameWithFolder);
+		if (!SceneSerializer::Save(path, world_, scene_)) {
+			error = "cannot write " + path;
+			return false;
+		}
+		// 以後はこのファイルを編集する（Unity の Save As と同じ。元のファイルはそのまま）
+		scenePath_ = path;
+		editor_.GetHistory().MarkSaved();
+		if (flow_) { flow_->OnSceneOpened(scenePath_); }
+		Log("[ECS] saved as: " + scenePath_ + "\n");
+		return true;
+	}
+
+	bool EcsScene::OpenNow(const std::string& nameOrPath, std::string* error) {
+		if (flow_) {
+			// 再生中は、ゲームの切り替えと同じく暗転して移る（再生は続く）。編集中は暗転しない
+			return flow_->Open(nameOrPath, playMode_.InPlay(), error);
+		}
+		// 切り替え役が無い（ゲームが自分で EcsScene を持っている）: このシーンの中で読み直す
+		const std::optional<std::string> path = SceneCatalog::Resolve(nameOrPath, error);
+		if (!path) { return false; }
+		scenePath_ = *path;
 		reloadRequested_ = true;
+		return true;
+	}
+
+	void EcsScene::RequestOpen(const std::string& nameOrPath) {
+		menu_.RequestOpen(MenuContext(), nameOrPath);
+	}
+
+	bool EcsScene::StopToOtherSceneIfRequested() {
+		if (!flow_ || !playMode_.WantsStopToOtherScene()) { return false; }
+		flow_->ReturnToOrigin(playMode_.TakeOtherSceneOrigin());
+		return true;
 	}
 
 	void EcsScene::OnBeforeScriptReload() {
@@ -80,6 +147,8 @@ namespace EwanEngine {
 			Reload();
 		}
 		editor_.ApplyPending(world_);
+		// 移ってきたシーンで停止したら、再生を始めたシーンを開き直す（このシーンは更新の区切りで外れる）
+		StopToOtherSceneIfRequested();
 		playMode_.ApplyPending(world_, editor_.GetHistory());
 
 		// 止めている間は、ゲームを進めないシステム（行列・カメラ・描画の準備・UI）だけ回す
@@ -119,11 +188,40 @@ namespace EwanEngine {
 		editor_.DrawGameViewOverlay(world_, FindRenderSystem(), left, top, width, height);
 	}
 
+	SceneMenu::Context EcsScene::MenuContext() {
+		SceneMenu::Context context;
+		context.currentPath = scenePath_;
+		context.dirty = editor_.GetHistory().IsDirty();
+		context.inPlay = playMode_.InPlay();
+		context.flow = flow_;
+		context.save = [this] { return Save(); };
+		context.reload = [this] { reloadRequested_ = true; };
+		context.open = [this](const std::string& nameOrPath, std::string& error) { return OpenNow(nameOrPath, &error); };
+		context.createAndOpen = [this](const std::string& name, std::string& error) {
+			std::string path;
+			if (!flow_) {
+				error = "no scene flow";
+				return false;
+			}
+			return flow_->CreateScene(name, &path, &error) && OpenNow(path, &error);
+		};
+		context.saveAs = [this](const std::string& name, std::string& error) { return SaveAs(name, error); };
+		return context;
+	}
+
+	void EcsScene::DrawMainMenu() {
+		menu_.DrawMainMenu(MenuContext());
+	}
+
 	void EcsScene::DrawImGui() {
 		editor_.DrawImGui(world_, scenePath_.c_str(), scene_.systemNames, {
 			.save = [this] { Save(); },
 			.reload = [this] { reloadRequested_ = true; },
-			.open = [this](const std::string& path) { OpenScene(path); },
+			.open = [this](const std::string& path) { RequestOpen(path); },
 		});
+#ifdef USE_IMGUI
+		menu_.DrawPopups(MenuContext());
+		if (flow_) { flow_->UpdateWindowTitle(SceneCatalog::NameOf(scenePath_), editor_.GetHistory().IsDirty()); }
+#endif
 	}
 }

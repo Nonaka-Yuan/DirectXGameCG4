@@ -388,3 +388,6 @@ project/externals/LivePP/
 
 # VS の編集して続行 / ホットリロードの一時フォルダ
 enc_temp_folder/
+
+# エディタの「最近開いたシーン」と前回のシーン（人ごとの物）
+editor_scenes.json

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using System.Text.Json.Nodes;
 using EwanEngine.Interop;
 
 namespace EwanEngine;
@@ -81,6 +82,97 @@ public static class Time
 
     /// <summary>フレーム数を秒に（1フレーム ＝ 1/60 秒）</summary>
     public static float Frames(float frames) => frames * FrameSeconds;
+}
+
+/// <summary>
+/// シーンの切り替え（Unity の SceneManager にあたる）。シーンは <c>resources/scenes/</c> の JSON のファイル名で呼びます。
+/// </summary>
+/// <remarks>
+/// - 切り替えは予約です。今の更新の終わりに暗転を始め、覆い切ってから次のシーンを読みます（この更新は最後まで回ります）。
+/// - 次のシーンでは、このシーンの物（エンティティ・Behaviour のフィールド）は全部消えます。残したい値は <see cref="GameState"/> へ。
+/// - フォルダに分けても名前は変わりません（<c>stages/stage1.json</c> も <c>"stage1"</c>）。
+/// </remarks>
+public static class Scene
+{
+    /// <summary>今のシーンの名前</summary>
+    public static unsafe string Name
+    {
+        get
+        {
+            int length = Host.Api->GetSceneName(null, 0);
+            var buffer = new byte[length + 1];
+            fixed (byte* b = buffer) { Host.Api->GetSceneName(b, buffer.Length); }
+            return Encoding.UTF8.GetString(buffer, 0, length);
+        }
+    }
+
+    /// <summary>
+    /// 名前のシーンへ切り替えます（暗転あり）。見つからない・ほかの切り替えの途中なら false（問題として報告されます）
+    /// </summary>
+    public static bool Load(string name) => Load(name, fade: true);
+
+    /// <param name="fade">false なら暗転せず、この更新の終わりにすぐ切り替える</param>
+    public static unsafe bool Load(string name, bool fade)
+    {
+        fixed (byte* n = Utf8.Z(name)) { return Host.Api->LoadScene(n, fade ? 1 : 0) != 0; }
+    }
+
+    /// <summary>今のシーンをファイルから読み直します（やり直し）。GameState はそのまま</summary>
+    public static bool Reload() => Load(Name);
+}
+
+/// <summary>
+/// シーンをまたいで残る値（スコア・進み具合・選んだキャラ）。キー → 数・文字・真偽。
+/// </summary>
+/// <remarks>
+/// - シーンを切り替えても、スクリプトを入れ替えても消えません（static のフィールドは入れ替えで消えます）。
+///   消えるのはゲームの作り直しと <see cref="Clear"/> だけ。
+/// - エディタでは、停止すると再生を始めたときの値へ戻ります。
+/// - 型を変えて入れ直してもかまいません。読むときに型が違えば既定値が返ります。
+/// </remarks>
+public static class GameState
+{
+    public static bool Has(string key) => Read(key) != null;
+
+    public static int GetInt(string key, int defaultValue = 0) =>
+        Read(key) is JsonValue v && v.TryGetValue(out double d) ? (int)Math.Round(d) : defaultValue;
+    public static float GetFloat(string key, float defaultValue = 0.0f) =>
+        Read(key) is JsonValue v && v.TryGetValue(out double d) ? (float)d : defaultValue;
+    public static string GetString(string key, string defaultValue = "") =>
+        Read(key) is JsonValue v && v.TryGetValue(out string? s) && s != null ? s : defaultValue;
+    public static bool GetBool(string key, bool defaultValue = false) =>
+        Read(key) is JsonValue v && v.TryGetValue(out bool b) ? b : defaultValue;
+
+    public static void SetInt(string key, int value) => Write(key, JsonValue.Create(value).ToJsonString());
+    public static void SetFloat(string key, float value) => Write(key, JsonValue.Create(value).ToJsonString());
+    public static void SetString(string key, string value) => Write(key, JsonValue.Create(value).ToJsonString());
+    public static void SetBool(string key, bool value) => Write(key, value ? "true" : "false");
+
+    public static void Remove(string key) => Write(key, "null");
+
+    public static unsafe void Clear() => Host.Api->ClearGameState();
+
+    static unsafe JsonNode? Read(string key)
+    {
+        byte[] k = Utf8.Z(key);
+        fixed (byte* kp = k)
+        {
+            int length = Host.Api->GetGameState(kp, null, 0);
+            if (length < 0) { return null; }
+            var buffer = new byte[length + 1];
+            fixed (byte* b = buffer) { Host.Api->GetGameState(kp, b, buffer.Length); }
+            return JsonNode.Parse(Encoding.UTF8.GetString(buffer, 0, length));
+        }
+    }
+
+    static unsafe void Write(string key, string json)
+    {
+        fixed (byte* k = Utf8.Z(key))
+        fixed (byte* j = Utf8.Z(json))
+        {
+            Host.Api->SetGameState(k, j);
+        }
+    }
 }
 
 public static class Debug

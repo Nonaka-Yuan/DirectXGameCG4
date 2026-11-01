@@ -1,5 +1,6 @@
 ﻿#include "PlayMode.h"
 #include "Base/Logger.h"
+#include "GameState.h"
 #include "Registry.h"
 #include <algorithm>
 
@@ -18,16 +19,18 @@ namespace EwanEngine {
 				snapshot_.reserve(world.GetEntities().size());
 				for (const auto& entity : world.GetEntities()) { snapshot_.push_back(EditorHistory::Capture(*entity)); }
 				clock_ = world.Clock();
+				gameState_ = GameState::All();
 				history.BeginPlayMark();
 				state_ = State::kPlaying;
 				stepsPending_ = 0;
 				Log("[ECS] play (" + std::to_string(snapshot_.size()) + " entities saved for stop)\n");
 			}
-		} else if (request == Request::kStop && state_ != State::kEditing) {
+		} else if (request == Request::kStop && state_ != State::kEditing && !foreign_) {
 			// 消す予約も含めて全部すぐ消し、写しから同じ番号で作り直す
 			world.Clear();
 			for (const EditorHistory::Snapshot& s : snapshot_) { EditorHistory::Restore(world, s); }
 			world.Clock() = clock_;
+			GameState::Replace(gameState_);
 			history.EndPlayMark();
 			Log("[ECS] stop (restored " + std::to_string(snapshot_.size()) + " entities)\n");
 			snapshot_.clear();
@@ -64,8 +67,48 @@ namespace EwanEngine {
 		return kept;
 	}
 
+	std::unique_ptr<PlayOrigin> PlayMode::HandOver(EditorHistory& history, const std::string& scenePath, const std::vector<std::string>& systemNames) {
+		if (!InPlay()) { return nullptr; }
+		std::unique_ptr<PlayOrigin> origin = std::move(foreign_);
+		if (!origin) {
+			// ここで再生を始めた。戻り先はこのシーン
+			origin = std::make_unique<PlayOrigin>();
+			origin->scenePath = scenePath;
+			origin->systemNames = systemNames;
+			origin->entities = std::move(snapshot_);
+			origin->clock = clock_;
+			origin->gameState = std::move(gameState_);
+			origin->history = std::move(history);
+			history = EditorHistory();
+		}
+		snapshot_.clear();
+		state_ = State::kEditing;
+		request_ = Request::kNone;
+		stepsPending_ = 0;
+		return origin;
+	}
+
+	void PlayMode::Continue(std::unique_ptr<PlayOrigin> origin) {
+		if (!origin) { return; }
+		foreign_ = std::move(origin);
+		snapshot_.clear();
+		state_ = State::kPlaying;
+		request_ = Request::kNone;
+		stepsPending_ = 0;
+		Log("[ECS] play continues from another scene (stop returns to " + foreign_->scenePath + ")\n");
+	}
+
+	std::unique_ptr<PlayOrigin> PlayMode::TakeOtherSceneOrigin() {
+		std::unique_ptr<PlayOrigin> origin = std::move(foreign_);
+		state_ = State::kEditing;
+		request_ = Request::kNone;
+		stepsPending_ = 0;
+		return origin;
+	}
+
 	void PlayMode::Discard(EditorHistory& history) {
 		history.EndPlayMark();
+		foreign_.reset();
 		snapshot_.clear();
 		state_ = State::kEditing;
 		request_ = Request::kNone;

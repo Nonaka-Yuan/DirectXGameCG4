@@ -242,6 +242,12 @@ namespace EwanEngine {
 				buildsDefaultLayout = false;
 			}
 
+			// 画面の上のメニューバー（File・Scene など。中身はゲームが決める）。ドックスペースより先に出すと、その分だけドックスペースが下がる
+			if (ImGui::BeginMainMenuBar()) {
+				game->DrawMainMenu();
+				ImGui::EndMainMenuBar();
+			}
+
 			// **ドックスペースはどのパネルよりも先に出します。** 後に出すと、そこへドックしたパネルが外れます
 			dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
 #endif
