@@ -37,18 +37,25 @@ jobs:
       # CI の機械には GPU が無いので、ソフトウェアの GPU（-warp）で描く。
       # Development なのは、命令の登録表（自動テストが使う）が入っていて、Debug のように DX12 の警告で止まらないから。
       # Start-Process -Wait は使わない（C# の入れ替えが起こした dotnet の常駐まで待って戻らない）
+      # CI の機械の WARP は開発の PC の約6倍遅い（2026-11-01: 起動テスト約4分、台本10本は約17分の見込み）。打ち切りはその倍ほどにしてある。
+      # 打ち切ったときは、どの台本まで進んだかをログの [Test] の行で出す
       - name: Smoke test and scripted tests (WARP)
         shell: pwsh
         working-directory: project/Sandbox
         run: |
           $exe = "${{ github.workspace }}/generated/outputs/Sandbox/Development/Sandbox.exe"
+          function Show-TestProgress { Get-ChildItem logs/*.log | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content | Select-String '^\[Test\]' }
+          $watch = [Diagnostics.Stopwatch]::StartNew()
           $p = Start-Process $exe -ArgumentList "-warp","-smoke","-frames","120","-screenshot","logs/smoke.png" -PassThru
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "smoke test timed out" }
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "smoke test timed out" }
           $smoke = $p.ExitCode
+          "smoke: $([int]$watch.Elapsed.TotalSeconds) s"
           Get-Content logs/smoke.json
+          $watch.Restart()
           $p = Start-Process $exe -ArgumentList "-warp","-test","resources/tests" -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "scripted tests timed out" }
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); Show-TestProgress; throw "scripted tests timed out" }
           $tests = $p.ExitCode
+          "scripted tests: $([int]$watch.Elapsed.TotalSeconds) s"
           Get-Content logs/test.json
           if ($smoke -ne 0 -or $tests -ne 0) { throw "smoke=$smoke tests=$tests" }
       - name: Upload Sandbox logs
