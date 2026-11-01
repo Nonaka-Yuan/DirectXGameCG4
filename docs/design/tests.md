@@ -70,6 +70,8 @@ Sandbox.exe -test resources/tests
 ## CI で流す
 - `.github/workflows/DevelopmentBuild.yml` が、ビルドの後に `-warp -smoke` と `-warp -test resources/tests` を流す。落ちたらジョブが落ちる。`logs/`（smoke.json・test.json・絵・ログ）は成果物 `sandbox-logs` として残る。
 - **CI の機械には GPU が無いので、ソフトウェアの GPU（WARP）で描く**（起動の引数 `-warp`。ハードウェアの GPU が見つからないときも自動で WARP）。遅いが描く結果は同じ（この PC で、起動テスト 11 秒・台本4本 16 秒、絵も同じ）。
+- **`-warp` のときは画面を縦横半分（960x540）で描く。** WARP は描く画素の数でほぼ時間が決まり、HDR・PBR・レイトレの影が入ってから 1920x1080 では1フレーム約 1.2 秒かかって、台本10本（約500フレーム）が CI の 10 分に収まらなくなった（2026-11-01）。
+  半分にすると、この PC で起動テスト 41 秒・台本10本 172 秒。UI は画面の高さで伸縮し、クリックで選ぶのも 0〜1 の位置なので、台本の結果は変わらない。台本を足すときは、WARP で全部が 10 分に収まるかを気にする。
 - **Development で流す**: 命令の登録表（台本が使う）が入っていて、Debug のように DX12 の警告で止まる（デバッガの無い所で落ちる）設定が無いから。
 - いつ動くか: master への push・master への PR・手動（Actions のタブ）。作業用のブランチは PR を開くと動く。
 

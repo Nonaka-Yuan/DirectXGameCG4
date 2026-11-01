@@ -161,7 +161,10 @@ namespace EwanEngine {
 #endif
 
 		DirectXCommon::UseWarpAdapter(options.warp);
-		Initialize(game->GetTitle(), kClientWidth, kClientHeight);
+		// WARP（ソフトウェアの GPU）は描く画素の数でほぼ時間が決まる。CI の自動テストが時間内に終わるよう、縦横半分（画素は 1/4）で描く。
+		// UI は画面の高さに合わせて伸縮し、クリックで選ぶのも 0〜1 の位置なので、結果は変わらない
+		const int32_t clientDivisor = options.warp ? 2 : 1;
+		Initialize(game->GetTitle(), kClientWidth / clientDivisor, kClientHeight / clientDivisor);
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 		WinApp* winApp = WinApp::GetInstance();
