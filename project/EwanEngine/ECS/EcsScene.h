@@ -33,6 +33,7 @@ namespace EwanEngine {
 		void DrawUI() override;
 		void DrawImGui() override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override;
+		void DrawGameViewToolbar() override;
 		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }
 		const char* GetDebugName() const override { return "EcsScene"; }
 

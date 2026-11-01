@@ -68,6 +68,8 @@ namespace EwanEngine {
 
 		/// <summary>いちばん上のシーンの DrawGameViewOverlay</summary>
 		void DrawGameViewOverlay(float left, float top, float width, float height);
+		/// <summary>いちばん上のシーンの DrawGameViewToolbar</summary>
+		void DrawGameViewToolbar();
 		bool GameViewOverlayWantsMouse() const { return !stack_.empty() && stack_.back()->GameViewOverlayWantsMouse(); }
 
 		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>

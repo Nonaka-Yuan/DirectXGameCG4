@@ -64,6 +64,9 @@ namespace EwanEngine {
 		/// </summary>
 		void DrawGameViewOverlay(World& world, RenderSystem* render, float left, float top, float width, float height);
 
+		/// <summary>「Game」パネルの絵の上の帯: 真ん中に 再生・停止・持ち帰り・一時停止・コマ送り のアイコン、右にゲームのフレーム数</summary>
+		void DrawGameViewToolbar(World& world);
+
 		/// <summary>
 		/// 画面の点（0〜1。左上が (0,0)）で選ぶ（クリックと同じ）。同じ点をもう一度選ぶと、奥の物へ移る。当たらなければ選びを外して nullptr
 		/// </summary>
@@ -85,8 +88,6 @@ namespace EwanEngine {
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 		void DrawHierarchyNode(World& world, Entity& entity);
 		void DrawInspector(World& world);
-		/// <summary>Game パネルの絵の上の真ん中: 再生・一時停止・コマ送り・停止・持ち帰り。ボタンの上にマウスがあれば true</summary>
-		bool DrawPlayControls(World& world, float left, float top, float width);
 		PlayMode* playMode_ = nullptr;
 
 		EntityId selected_ = kInvalidEntity;

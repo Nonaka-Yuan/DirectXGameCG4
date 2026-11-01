@@ -289,6 +289,9 @@ namespace EwanEngine {
 			const bool overlayWantsMouse = game->GameViewOverlayWantsMouse();
 			ImGui::Begin("Game", nullptr, overlayWantsMouse ? ImGuiWindowFlags_NoMove : 0);
 			{
+				// 絵の上の1行（再生・停止のボタン）。置いた分だけ、下の絵の場所が狭くなる
+				game->DrawGameViewToolbar();
+
 				// **描画先の縦横比を保ったまま枠に収めます。** 枠いっぱいに伸ばすと、
 				// 球が卵形に見えるなど、ゲームが正しく描いた形がこのパネルの中だけで歪みます。
 				// 余った分は上下か左右に残し、絵は真ん中に置きます

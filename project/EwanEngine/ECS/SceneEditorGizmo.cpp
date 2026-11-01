@@ -7,6 +7,7 @@
 #include "3D/PrimitiveDrawer.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -124,54 +125,120 @@ namespace EwanEngine {
 		}
 	}
 
-	bool SceneEditor::DrawPlayControls(World& world, float left, float top, float width) {
+	namespace {
 #ifdef USE_IMGUI
-		if (!playMode_) { return false; }
+		/// <summary>帯のボタンの絵（ImGui のフォントにアイコンが無いので、三角・四角・棒で描く）</summary>
+		enum class ToolbarIcon { Play, Stop, Keep, Pause, Step };
+
+		void DrawToolbarIcon(ImDrawList* drawList, ToolbarIcon icon, ImVec2 min, float size, ImU32 color) {
+			// 0〜1 の位置をボタンの中の画面の位置に
+			auto at = [&](float x, float y) { return ImVec2(min.x + x * size, min.y + y * size); };
+			switch (icon) {
+			case ToolbarIcon::Play:
+				drawList->AddTriangleFilled(at(0.34f, 0.24f), at(0.34f, 0.76f), at(0.76f, 0.5f), color);
+				break;
+			case ToolbarIcon::Stop:
+				drawList->AddRectFilled(at(0.29f, 0.29f), at(0.71f, 0.71f), color, size * 0.04f);
+				break;
+			case ToolbarIcon::Pause:
+				drawList->AddRectFilled(at(0.30f, 0.26f), at(0.43f, 0.74f), color);
+				drawList->AddRectFilled(at(0.57f, 0.26f), at(0.70f, 0.74f), color);
+				break;
+			case ToolbarIcon::Step:
+				// 1つ進める（三角と、止まる所の棒）
+				drawList->AddTriangleFilled(at(0.28f, 0.26f), at(0.28f, 0.74f), at(0.60f, 0.5f), color);
+				drawList->AddRectFilled(at(0.62f, 0.26f), at(0.72f, 0.74f), color);
+				break;
+			case ToolbarIcon::Keep: {
+				// 持ち帰る（下向きの矢印と受け皿）
+				const float thick = size * 0.08f;
+				drawList->AddLine(at(0.5f, 0.20f), at(0.5f, 0.52f), color, thick);
+				drawList->AddTriangleFilled(at(0.34f, 0.46f), at(0.66f, 0.46f), at(0.5f, 0.64f), color);
+				const ImVec2 tray[] = { at(0.24f, 0.58f), at(0.24f, 0.78f), at(0.76f, 0.78f), at(0.76f, 0.58f) };
+				drawList->AddPolyline(tray, 4, color, ImDrawFlags_None, thick);
+				break;
+			}
+			}
+		}
+
+		/// <summary>四角いアイコンのボタン。`lit` なら青く光らせる（今の状態）。押されたら true</summary>
+		bool ToolbarButton(const char* id, ToolbarIcon icon, float size, bool enabled, bool lit, const char* tooltip) {
+			ImGui::BeginDisabled(!enabled);
+			const bool pressed = ImGui::InvisibleButton(id, { size, size });
+			const bool hovered = ImGui::IsItemHovered();
+			const bool held = ImGui::IsItemActive();
+			ImGui::EndDisabled();
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) { ImGui::SetTooltip("%s", tooltip); }
+
+			ImDrawList* drawList = ImGui::GetWindowDrawList();
+			const ImVec2 min = ImGui::GetItemRectMin();
+			const ImVec2 max = ImGui::GetItemRectMax();
+			ImU32 background = ImGui::GetColorU32(held ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
+			if (lit) { background = held || hovered ? IM_COL32(70, 140, 245, 255) : IM_COL32(52, 120, 230, 255); }
+			drawList->AddRectFilled(min, max, background, size * 0.18f);
+			const ImU32 iconColor = enabled ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 70);
+			DrawToolbarIcon(drawList, icon, min, size, iconColor);
+			return pressed && enabled;
+		}
+#endif
+	}
+
+	void SceneEditor::DrawGameViewToolbar(World& world) {
+#ifdef USE_IMGUI
+		if (!playMode_) { return; }
 		const PlayMode::State state = playMode_->GetState();
 		const bool inPlay = playMode_->InPlay();
 		const ImGuiStyle& style = ImGui::GetStyle();
-		const char* labels[] = { "Play", "Pause", "Step", "Stop", "Keep" };
-		float groupWidth = 0.0f;
-		for (const char* label : labels) { groupWidth += ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f + style.ItemSpacing.x; }
+		const float size = ImGui::GetFrameHeight() * 1.2f;
+		const float spacing = style.ItemSpacing.x;
+		constexpr int kButtons = 5;
+		const float groupWidth = size * kButtons + spacing * (kButtons - 1);
 
-		const ImVec2 cursorBefore = ImGui::GetCursorScreenPos();
-		ImGui::SetCursorScreenPos({ left + (width - groupWidth) * 0.5f, top + 6.0f });
-		ImGui::BeginGroup();
-		auto lit = [](bool on) { if (on) { ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)); } return on; };
-		// 再生: 編集中なら今のシーンを写してから、一時停止中なら続きから
-		const bool playing = lit(state == PlayMode::State::kPlaying);
-		if (ImGui::SmallButton("Play")) { playMode_->RequestPlay(); }
-		if (playing) { ImGui::PopStyleColor(); }
-		ImGui::SetItemTooltip("Ctrl+P  play (the scene is saved in memory; Stop brings it back)");
-		ImGui::SameLine();
-		const bool paused = lit(state == PlayMode::State::kPaused);
-		ImGui::BeginDisabled(state != PlayMode::State::kPlaying);
-		if (ImGui::SmallButton("Pause")) { playMode_->Pause(); }
-		ImGui::EndDisabled();
-		if (paused) { ImGui::PopStyleColor(); }
-		ImGui::SetItemTooltip("Ctrl+Shift+P  pause (nothing moves; Play resumes)");
-		ImGui::SameLine();
-		ImGui::BeginDisabled(state != PlayMode::State::kPaused);
-		if (ImGui::SmallButton("Step")) { playMode_->Step(); }
-		ImGui::EndDisabled();
-		ImGui::SetItemTooltip("Ctrl+Alt+P  advance one update (only while paused)");
-		ImGui::SameLine();
-		ImGui::BeginDisabled(!inPlay);
-		if (ImGui::SmallButton("Stop")) { playMode_->RequestStop(); }
-		ImGui::SetItemTooltip("Ctrl+P  stop and bring everything back to when Play started");
-		ImGui::SameLine();
-		if (ImGui::SmallButton("Keep")) { playMode_->KeepTransforms(world, { selected_ }); }
-		ImGui::SetItemTooltip("Ctrl+K  keep the selected entity's Transform through Stop\n(entities spawned while playing cannot be kept)");
-		ImGui::EndDisabled();
-		ImGui::EndGroup();
-		const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-		// 置く位置を戻す（戻したあとに何も置かずに窓を閉じると ImGui が止まるので、空の物を置く）
-		ImGui::SetCursorScreenPos(cursorBefore);
+		// 帯の下地（パネルの幅いっぱい）
+		const ImVec2 rowMin = ImGui::GetCursorScreenPos();
+		const float rowWidth = ImGui::GetContentRegionAvail().x;
+		ImGui::GetWindowDrawList()->AddRectFilled({ rowMin.x - style.WindowPadding.x, rowMin.y - 2.0f },
+			{ rowMin.x + rowWidth + style.WindowPadding.x, rowMin.y + size + 2.0f }, ImGui::GetColorU32(ImGuiCol_MenuBarBg));
+
+		// 真ん中: 再生・停止・持ち帰り・一時停止・コマ送り（Unity / TomoEngine と同じ並び）
+		ImGui::SetCursorScreenPos({ rowMin.x + (std::max)((rowWidth - groupWidth) * 0.5f, 0.0f), rowMin.y });
+		if (ToolbarButton("##play", ToolbarIcon::Play, size, state != PlayMode::State::kPlaying, inPlay,
+			"Play (Ctrl+P)\nThe scene is saved in memory; Stop brings it back. While paused: resume")) {
+			playMode_->RequestPlay();
+		}
+		ImGui::SameLine(0.0f, spacing);
+		if (ToolbarButton("##stop", ToolbarIcon::Stop, size, inPlay, false, "Stop (Ctrl+P)\nBring everything back to when Play started")) {
+			playMode_->RequestStop();
+		}
+		ImGui::SameLine(0.0f, spacing);
+		if (ToolbarButton("##keep", ToolbarIcon::Keep, size, inPlay, false,
+			"Keep (Ctrl+K)\nKeep the selected entity's Transform through Stop\n(entities spawned while playing cannot be kept)")) {
+			playMode_->KeepTransforms(world, { selected_ });
+		}
+		ImGui::SameLine(0.0f, spacing);
+		if (ToolbarButton("##pause", ToolbarIcon::Pause, size, state == PlayMode::State::kPlaying, state == PlayMode::State::kPaused,
+			"Pause (Ctrl+Shift+P)\nNothing moves; Play resumes")) {
+			playMode_->Pause();
+		}
+		ImGui::SameLine(0.0f, spacing);
+		if (ToolbarButton("##step", ToolbarIcon::Step, size, state == PlayMode::State::kPaused, false,
+			"Step (Ctrl+Alt+P)\nAdvance one update (only while paused)")) {
+			playMode_->Step();
+		}
+
+		// 右: 描画の速さ（1秒に何回描いているか。ImGui が均して数えている）
+		char fps[32];
+		std::snprintf(fps, sizeof(fps), "%.0f FPS", ImGui::GetIO().Framerate);
+		const float fpsWidth = ImGui::CalcTextSize(fps).x;
+		ImGui::SameLine(0.0f, 0.0f);
+		ImGui::SetCursorScreenPos({ rowMin.x + rowWidth - fpsWidth, rowMin.y + (size - ImGui::GetTextLineHeight()) * 0.5f });
+		ImGui::TextDisabled("%s", fps);
+
+		// 帯の下から絵が始まるように
+		ImGui::SetCursorScreenPos({ rowMin.x, rowMin.y + size + style.ItemSpacing.y + 2.0f });
 		ImGui::Dummy({ 0.0f, 0.0f });
-		return hovered;
 #else
-		(void)world; (void)left; (void)top; (void)width;
-		return false;
+		(void)world;
 #endif
 	}
 
@@ -188,8 +255,6 @@ namespace EwanEngine {
 		}
 
 		gizmoWantsMouse_ = false;
-		// 再生・停止のボタン（絵の上の真ん中。どちらのビューでも）
-		const bool overPlayControls = DrawPlayControls(world, left, top, width);
 		if (playMode_ && playMode_->InPlay()) {
 			// 再生中は絵を色の枠で囲む（今いじった値が停止で戻ることが分かるように）。一時停止は黄色
 			const ImU32 color = playMode_->IsPaused() ? IM_COL32(255, 200, 60, 220) : IM_COL32(80, 200, 255, 220);
@@ -231,7 +296,7 @@ namespace EwanEngine {
 		ImGui::SameLine();
 		ImGui::TextColored({ 1.0f, 0.85f, 0.3f, 1.0f }, "DEBUG VIEW  [Tab] game view");
 		ImGui::EndGroup();
-		const bool overToolbar = ImGui::IsItemHovered() || overPlayControls;
+		const bool overToolbar = ImGui::IsItemHovered();
 		// 置く位置を戻す。戻したあとに何も置かずに窓を閉じると、ImGui は「位置だけ動かして窓を広げた」と見なして止まるので、空の物を置く
 		ImGui::SetCursorScreenPos(cursorBefore);
 		ImGui::Dummy({ 0.0f, 0.0f });

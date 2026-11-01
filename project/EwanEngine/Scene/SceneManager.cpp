@@ -116,6 +116,10 @@ namespace EwanEngine {
 		if (!stack_.empty()) { stack_.back()->DrawGameViewOverlay(left, top, width, height); }
 	}
 
+	void SceneManager::DrawGameViewToolbar() {
+		if (!stack_.empty()) { stack_.back()->DrawGameViewToolbar(); }
+	}
+
 	void SceneManager::DrawImGui() {
 #ifdef USE_IMGUI
 		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること

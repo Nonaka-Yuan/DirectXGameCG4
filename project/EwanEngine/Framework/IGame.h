@@ -52,6 +52,12 @@ namespace EwanEngine {
 		virtual void DrawGameViewOverlay(float left, float top, float width, float height) { (void)left; (void)top; (void)width; (void)height; }
 
 		/// <summary>
+		/// エディタの「Game」パネルの、絵の上の1行（再生・停止のボタンなど）。Debug だけ、絵を置く前に呼ばれる。
+		/// ここで置いた分だけ絵の場所が下がる（絵に重ならない）。ImGui の今の窓は「Game」パネル
+		/// </summary>
+		virtual void DrawGameViewToolbar() {}
+
+		/// <summary>
 		/// 前のフレームで、絵の上に重ねた物（ギズモ）がマウスを使っていたか。true の間、エンジンは絵の上のクリックを
 		/// 自分で受け止めない（受け止めると ImGuizmo が「ほかの物の上」と見なして掴めない）
 		/// </summary>

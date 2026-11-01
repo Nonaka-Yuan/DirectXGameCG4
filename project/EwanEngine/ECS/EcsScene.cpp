@@ -111,6 +111,10 @@ namespace EwanEngine {
 		return nullptr;
 	}
 
+	void EcsScene::DrawGameViewToolbar() {
+		editor_.DrawGameViewToolbar(world_);
+	}
+
 	void EcsScene::DrawGameViewOverlay(float left, float top, float width, float height) {
 		editor_.DrawGameViewOverlay(world_, FindRenderSystem(), left, top, width, height);
 	}

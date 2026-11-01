@@ -105,13 +105,14 @@ ImGuizmo の `ViewManipulate` が自由なカメラのビュー行列を直接�
 
 ## 再生・一時停止・コマ送り・停止（2026-11-01・`ECS/PlayMode`）
 TomoEngine の Play Mode を参考にした。Unity と同じく、**Debug で起動したら止まって始まる**（編集してから再生する）。
-| 操作 | ボタン（Game パネルの絵の上の真ん中） | キー | 窓口 |
+| 操作 | ボタン（Game パネルの上の帯の真ん中。アイコン） | キー | 窓口 |
 |---|---|---|---|
 | 再生（編集中なら今のシーンを写してから。一時停止中なら続きから） | Play | Ctrl+P | `play.start` |
 | 一時停止 | Pause | Ctrl+Shift+P | `play.pause` |
 | コマ送り（一時停止中に更新1回） | Step | Ctrl+Alt+P | `play.step {seconds?}` |
 | 停止（再生する前の写しへ戻す） | Stop | Ctrl+P | `play.stop` |
 | 持ち帰り（選んだ物の Transform を停止の戻り先へ写す） | Keep | Ctrl+K | `play.keep {name?}` |
+- ボタンは Game パネルの絵の上の帯（`IGame::DrawGameViewToolbar`。絵に重ねないので、ギズモやクリックで選ぶのとぶつからない）。並びは Unity / TomoEngine と同じ 再生・停止・持ち帰り・一時停止・コマ送り。アイコンは ImGui のフォントに無いので三角・四角・棒で描く。今の状態のボタンは青く光り、使えないボタンは薄くなる。帯の右に描画の FPS（ImGui が均して数えた値）。
 - 再生中は絵を水色、一時停止中は黄色の枠で囲む（いじった値が停止で戻ることが分かるように）。今の状態は `play.state`。
 - **止めている間（編集中・一時停止）は、ゲームを進めないシステムだけ回す**（`ISystem::RunsWhileStopped`: Transform・Camera・Render・UI）。入力・動き・当たり・C# の Behaviour は回らない。Render の中のアニメーションと雲も `World::IsSimulating` で止める。
 - **停止は World を消して、写しから同じ番号で作り直す**（`World::CreateWithId`）。番号が同じなので、描画の分身（モデル）は読み直さず、再生する前の「元に戻す」の履歴もそのまま使える。再生中に積んだ手順は外す（`EditorHistory::BeginPlayMark` / `EndPlayMark`）。再生中に戻す・やり直すをしたら、つじつまが合わないので履歴を捨てる。

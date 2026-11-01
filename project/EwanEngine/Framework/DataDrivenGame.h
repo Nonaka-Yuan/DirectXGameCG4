@@ -40,6 +40,7 @@ namespace EwanEngine {
 		void DrawUI() override { scenes_.DrawUI(); }
 		void DrawImGui() override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override { scenes_.DrawGameViewOverlay(left, top, width, height); }
+		void DrawGameViewToolbar() override { scenes_.DrawGameViewToolbar(); }
 		bool GameViewOverlayWantsMouse() const override { return scenes_.GameViewOverlayWantsMouse(); }
 		bool WantsQuit() const override { return scenes_.WantsQuit(); }
 
