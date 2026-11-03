@@ -52,6 +52,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/time.md` | ゲームの時間（固定の刻み＋DeltaTime・秒とフレーム・スロー・ヒットストップ・C# の `Time`） |
 | `docs/design/rendering.md` | 描画の流れ（HDR とトーンマップ・ブルーム・PBR の `Material`・空を焼いた映り込み・点光源とスポットライト・レイトレの AO・UI は `DrawUI`） |
 | `docs/design/sky_and_shadows.md` | 空（`Sky`。大気の散乱／グラデーション・流れる雲）とレイトレの影（DXR 1.1 の RayQuery・BLAS / TLAS）・空からの環境光 |
+| `docs/design/effects.md` | エフェクト（Effekseer 風のノードの木・`.effect.json`・値の4つの形・フレームで書く・`EffectEmitter` と `Effects`・C# の `Effect.Play`・見た目だけ・書き換えで読み直し） |
+| `docs/design/effect_editor.md` | エフェクトエディタ（メニューの Effect・自分のプレビュー・木・値の4つの形の欄とカーブ・時間軸・JSON を直接書き換える・元に戻す・保存したときだけシーンへ・`effecteditor.*`） |
 | `docs/design/scenes.md` | ゲームシーン（名前で開く・`Scene.Load` と暗転・シーンをまたぐ `GameState`・再生したまま移って停止で戻る・起動シーンの `game.json`・File / Scene メニューと保存の確認） |
 
 ## ハマりどころ（どこでも）
@@ -98,5 +100,6 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: エディタの再生・一時停止・コマ送り・停止・持ち帰り（`ECS/PlayMode`。TomoEngine を参考に）。Debug は止まって始まる（ユーザーと決めた）。再生中は保存しない。
 - 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
 - 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `resources/game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
+- 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。次は GPU の粒。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

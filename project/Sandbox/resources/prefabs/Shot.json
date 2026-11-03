@@ -20,6 +20,9 @@
         "Shot": {
           "speed": 36.0,
           "lifeSeconds": 1.5
+        },
+        "EffectEmitter": {
+          "effect": "shot_trail"
         }
       }
     },

@@ -38,6 +38,11 @@ namespace EwanEngine {
 		return &instance;
 	}
 
+	HdrPostProcess::~HdrPostProcess() {
+		// エンジンの1つは Finalize で片付け済み（levelCount_ が 0）。別に作った物は GPU が使い終わってから捨てる
+		if (levelCount_ > 0) { ReleaseLevels(); }
+	}
+
 	void HdrPostProcess::ReleaseLevels() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (Level& level : levels_) {
@@ -141,59 +146,87 @@ namespace EwanEngine {
 		barriers.Flush(commandList);
 	}
 
-	void HdrPostProcess::Resolve(bool grayscale) {
+	D3D12_GPU_DESCRIPTOR_HANDLE HdrPostProcess::BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
-		const HdrSettings settings = settings_;
-		settings_ = HdrSettings{}; // 次のフレームは、また受け取らなければ既定
+		outIntensity = 0.0f;
+		// にじみなしのときは何か有効な物を渡す（強さ 0）
+		if (!settings.bloom || settings.bloomIntensity <= 0.0f) { return src; }
 
-		// --- ブルーム: 明るい所を取り出して縮め、小さいほうから足し戻す ---
-		D3D12_GPU_DESCRIPTOR_HANDLE bloomSrv = dx->GetSurfaceSRV(); // にじみなしのときは何か有効な物を渡す（強さ 0）
-		const bool bloom = settings.bloom && settings.bloomIntensity > 0.0f;
-		if (bloom) {
-			EnsureLevels(dx->GetWidth(), dx->GetHeight());
-			for (int i = 0; i < levelCount_; ++i) {
-				const bool first = i == 0;
-				const float srcW = first ? static_cast<float>(dx->GetWidth()) : static_cast<float>(levels_[i - 1].width);
-				const float srcH = first ? static_cast<float>(dx->GetHeight()) : static_cast<float>(levels_[i - 1].height);
-				DownsampleParams p{};
-				p.texelSize[0] = 1.0f / srcW;
-				p.texelSize[1] = 1.0f / srcH;
-				// 露出を掛けた後の明るさで「明るい所」を決める（露出を上げたらにじむ所も増える）
-				p.threshold = settings.bloomThreshold / (std::max)(settings.exposure, 1e-4f);
-				p.knee = settings.bloomKnee / (std::max)(settings.exposure, 1e-4f);
-				p.prefilter = first ? 1 : 0;
-				const D3D12_GPU_DESCRIPTOR_HANDLE src = first ? dx->GetSurfaceSRV() : dx->GetSrvGPUHandle(levels_[i - 1].srvIndex);
-				DrawPass("BloomDownsample", false, levels_[i], src, &p, sizeof(p));
-			}
-			for (int i = levelCount_ - 2; i >= 0; --i) {
-				UpsampleParams p{};
-				p.texelSize[0] = 1.0f / static_cast<float>(levels_[i + 1].width);
-				p.texelSize[1] = 1.0f / static_cast<float>(levels_[i + 1].height);
-				p.radius = settings.bloomRadius;
-				DrawPass("BloomUpsample", true, levels_[i], dx->GetSrvGPUHandle(levels_[i + 1].srvIndex), &p, sizeof(p));
-			}
-			bloomSrv = dx->GetSrvGPUHandle(levels_[0].srvIndex);
+		// --- 明るい所を取り出して縮め、小さいほうから足し戻す ---
+		EnsureLevels(width, height);
+		for (int i = 0; i < levelCount_; ++i) {
+			const bool first = i == 0;
+			const float srcW = first ? static_cast<float>(width) : static_cast<float>(levels_[i - 1].width);
+			const float srcH = first ? static_cast<float>(height) : static_cast<float>(levels_[i - 1].height);
+			DownsampleParams p{};
+			p.texelSize[0] = 1.0f / srcW;
+			p.texelSize[1] = 1.0f / srcH;
+			// 露出を掛けた後の明るさで「明るい所」を決める（露出を上げたらにじむ所も増える）
+			p.threshold = settings.bloomThreshold / (std::max)(settings.exposure, 1e-4f);
+			p.knee = settings.bloomKnee / (std::max)(settings.exposure, 1e-4f);
+			p.prefilter = first ? 1 : 0;
+			const D3D12_GPU_DESCRIPTOR_HANDLE from = first ? src : dx->GetSrvGPUHandle(levels_[i - 1].srvIndex);
+			DrawPass("BloomDownsample", false, levels_[i], from, &p, sizeof(p));
 		}
+		for (int i = levelCount_ - 2; i >= 0; --i) {
+			UpsampleParams p{};
+			p.texelSize[0] = 1.0f / static_cast<float>(levels_[i + 1].width);
+			p.texelSize[1] = 1.0f / static_cast<float>(levels_[i + 1].height);
+			p.radius = settings.bloomRadius;
+			DrawPass("BloomUpsample", true, levels_[i], dx->GetSrvGPUHandle(levels_[i + 1].srvIndex), &p, sizeof(p));
+		}
+		// 段の数だけ足し合わせているので、段の数で割ってから強さを掛ける
+		outIntensity = settings.bloomIntensity / static_cast<float>(levelCount_);
+		return dx->GetSrvGPUHandle(levels_[0].srvIndex);
+	}
 
-		// --- トーンマップ: 画面の絵へ（PreDrawToPostEffect で描画先・画面いっぱいのビューポートに戻る） ---
-		dx->PreDrawToPostEffect();
+	void HdrPostProcess::DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale) {
+		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		commandList->SetGraphicsRootSignature(pipelines->GetRootSignature("Tonemap"));
 		commandList->SetPipelineState(pipelines->GetPipelineState("Tonemap", BlendMode::kNone));
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-		commandList->SetGraphicsRootDescriptorTable(0, dx->GetSurfaceSRV());
-		commandList->SetGraphicsRootDescriptorTable(1, bloomSrv);
+		commandList->SetGraphicsRootDescriptorTable(0, src);
+		commandList->SetGraphicsRootDescriptorTable(1, bloom);
 		TonemapParams p{};
 		p.exposure = settings.exposure;
-		// 段の数だけ足し合わせているので、段の数で割ってから強さを掛ける
-		p.bloomIntensity = bloom ? settings.bloomIntensity / static_cast<float>(levelCount_) : 0.0f;
+		p.bloomIntensity = bloomIntensity;
 		p.tonemap = static_cast<int32_t>(settings.tonemap);
 		p.flags = (settings.encodeSrgb ? kFlagSrgb : 0) | (grayscale ? kFlagGrayscale : 0);
 		const auto upload = dx->AllocateUpload(sizeof(p));
 		std::memcpy(upload.cpu, &p, sizeof(p));
 		commandList->SetGraphicsRootConstantBufferView(2, upload.gpu);
 		commandList->DrawInstanced(3, 1, 0, 0);
+	}
+
+	void HdrPostProcess::Resolve(bool grayscale) {
+		DirectXCommon* dx = DirectXCommon::GetInstance();
+		const HdrSettings settings = settings_;
+		settings_ = HdrSettings{}; // 次のフレームは、また受け取らなければ既定
+
+		float bloomIntensity = 0.0f;
+		const D3D12_GPU_DESCRIPTOR_HANDLE bloom = BuildBloom(settings, dx->GetSurfaceSRV(), dx->GetWidth(), dx->GetHeight(), bloomIntensity);
+
+		// --- トーンマップ: 画面の絵へ（PreDrawToPostEffect で描画先・画面いっぱいのビューポートに戻る） ---
+		dx->PreDrawToPostEffect();
+		DrawTonemap(settings, dx->GetSurfaceSRV(), bloom, bloomIntensity, grayscale);
+	}
+
+	void HdrPostProcess::ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
+		D3D12_CPU_DESCRIPTOR_HANDLE dst, int dstWidth, int dstHeight) {
+		DirectXCommon* dx = DirectXCommon::GetInstance();
+		float bloomIntensity = 0.0f;
+		const D3D12_GPU_DESCRIPTOR_HANDLE bloom = BuildBloom(settings, src, srcWidth, srcHeight, bloomIntensity);
+
+		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
+		commandList->OMSetRenderTargets(1, &dst, false, nullptr);
+		dx->SetRenderTargetFormat(DirectXCommon::kDisplayFormat);
+		const D3D12_VIEWPORT viewport = { 0.0f, 0.0f, static_cast<float>(dstWidth), static_cast<float>(dstHeight), 0.0f, 1.0f };
+		const D3D12_RECT scissor = { 0, 0, dstWidth, dstHeight };
+		commandList->RSSetViewports(1, &viewport);
+		commandList->RSSetScissorRects(1, &scissor);
+		DrawTonemap(settings, src, bloom, bloomIntensity, false);
 	}
 
 	void HdrPostProcess::Finalize() {

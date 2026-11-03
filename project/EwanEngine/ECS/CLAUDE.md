@@ -62,6 +62,13 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 形の計算は `Physics/ShapeContact`（ECS に依存しない）。中ではカプセルと箱の2種類だけ。詳しくは `docs/design/collision.md`。
 - 形を線で見るのは `ColliderGizmo` システム（View。`runtime.shape` を読むだけ）。切り替えは static の `visible`（シーンの読み直しでシステムが作り直されても消えないように）。
 
+## エフェクト（`Effects/`）
+- `EffectEmitter` 部品と `Effects` システム。**`"systems"` では Render の後・UI の前**（Render が使ったカメラで、Render の描いた絵に重ねる）。
+- 粒は `EffectInstance`（CPU だけ・GPU を知らない）が部品の runtime に持つ。描くのは Draw で粒を読むだけ。絵（テクスチャ）とモデルは Update で読む。
+- エフェクトエディタ（`EffectEditor`。Debug だけ）は DataDrivenGame が持つ（シーンを切り替えても消えない）。この窓に触っている間は SceneMenu / SceneEditor の Ctrl+S / Ctrl+Z を効かせない（`EffectEditor::HasFocus`）。詳しくは `docs/design/effect_editor.md`。
+- 4つの描き方は PS が1つ（`EffectSurface.PS.hlsl`）で、GPU へ送る並び（`SurfaceGpu` など）は `EffectCommon.hlsli` と各 VS と1対1（`static_assert` で大きさを縛ってある）。
+- ファイルは名前で引く（`EffectLibrary`）。書き換えを見て読み直す。**知らないキーは問題として報告する**ので、キーを足したら `EffectAsset.cpp` の `CheckKeys` にも足す。詳しくは `docs/design/effects.md`。
+
 ## ハマりどころ
 - nlohmann の `value()` は**コピーを返す**。`x.value(...).items()` を範囲 for に直接書くと、消えた map を辿って落ちる。いったん変数に受ける。
 - ImGui のフォントは日本語を持たない。パネルの表示は ASCII で（日本語のエラー文は化ける）。

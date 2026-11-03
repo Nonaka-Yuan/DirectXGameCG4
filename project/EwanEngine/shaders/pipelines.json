@@ -184,6 +184,62 @@
       "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" } ],
       "cull": "none", "depth": "read", "blends": "all"
     },
+    "EffectSprite": {
+      "_comment": "エフェクトの板の粒（EffectSystem）。頂点は VS が番号から作る（板1枚 = 6頂点）。4つの描き方でルートの並びは同じ（カメラ 0・粒の並び 1・絵 2）。深さは見るが書かない",
+      "vs": "EffectSprite.VS.hlsl", "ps": "EffectSurface.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "Camera" },
+        { "type": "srvRoot", "register": 0, "visibility": "vertex", "_name": "Instances / Vertices (StructuredBuffer)" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
+    },
+    "EffectRing": {
+      "_comment": "エフェクトの広がる輪。頂点は VS が番号から作る（48 に切る）",
+      "vs": "EffectRing.VS.hlsl", "ps": "EffectSurface.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "Camera" },
+        { "type": "srvRoot", "register": 0, "visibility": "vertex", "_name": "Instances / Vertices (StructuredBuffer)" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
+    },
+    "EffectModel": {
+      "_comment": "エフェクトの粒としてのモデル。形はモデルの頂点（Pbr と同じ並び）、置き方は粒の並び",
+      "vs": "EffectModel.VS.hlsl", "ps": "EffectSurface.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "Camera" },
+        { "type": "srvRoot", "register": 0, "visibility": "vertex", "_name": "Instances / Vertices (StructuredBuffer)" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
+    },
+    "EffectRibbon": {
+      "_comment": "エフェクトの帯（粒を古い順につないだ物）。頂点は CPU が作って並びで渡す。TRIANGLESTRIP",
+      "vs": "EffectRibbon.VS.hlsl", "ps": "EffectSurface.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "Camera" },
+        { "type": "srvRoot", "register": 0, "visibility": "vertex", "_name": "Instances / Vertices (StructuredBuffer)" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "Texture" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
+    },
+    "EffectGrid": {
+      "_comment": "エフェクトエディタのプレビューの背景と床のグリッド（EffectPreview）。全画面の三角形1枚で、床に当たった所は深さも書く",
+      "vs": "Fullscreen.VS.hlsl", "ps": "EffectGrid.PS.hlsl",
+      "rootParameters": [ { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "GridParams" } ],
+      "samplers": [],
+      "inputLayout": [],
+      "cull": "none", "depth": "readwrite", "blends": "all"
+    },
     "CopyImage": {
       "vs": "Fullscreen.VS.hlsl", "ps": "CopyImage.PS.hlsl",
       "rootParameters": [ { "type": "srv", "register": 0, "visibility": "pixel" } ],

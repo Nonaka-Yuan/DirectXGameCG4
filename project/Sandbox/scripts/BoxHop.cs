@@ -20,6 +20,10 @@ public sealed class BoxHop : Behaviour
     /// <summary>1回転にかけるフレーム数（1フレーム ＝ 1/60 秒のゲームの時間。スローなら遅く回る）</summary>
     public float spinFrames = 24.0f;
     public string jumpAction = "Jump";
+    /// <summary>着地したときに足元に出すエフェクト（resources/effects/）。空なら出さない</summary>
+    public string landEffect = "land_ring";
+    /// <summary>足元が中心からどれだけ下か（箱の半分）。エフェクトを地面の少し上に出す</summary>
+    public float footOffset = 0.48f;
 
     float groundY;
     float velocityY;
@@ -60,6 +64,10 @@ public sealed class BoxHop : Behaviour
             {
                 t.Position.Y = groundY;
                 inAir = false;
+                if (landEffect.Length > 0)
+                {
+                    Effect.Play(landEffect, new Vector3(t.Position.X, groundY - footOffset, t.Position.Z));
+                }
             }
         }
 

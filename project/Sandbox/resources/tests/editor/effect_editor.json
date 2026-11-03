@@ -1,0 +1,42 @@
+{
+  "description": "エフェクトエディタ（Debug だけ。CI の Development では流さないので、このフォルダは resources/tests の直下ではない）: 開く・プレビューが進む・値を変えると変更あり・元に戻す・ノードを足す・知らないキーは問題に出る・時刻へ飛ぶ・プレビューの絵を書き出す。保存はしない",
+  "steps": [
+    { "do": "effecteditor.open", "args": { "name": "hit_spark", "discard": true } },
+    { "wait": 0.1 },
+    { "expect": "effecteditor.state", "args": {}, "at": "visible", "equals": true },
+    { "expect": "effecteditor.state", "args": {}, "at": "particles", "greater": 20 },
+    { "expect": "effecteditor.state", "args": {}, "at": "nodes.2.name", "equals": "Trail" },
+    { "expect": "effecteditor.state", "args": {}, "at": "nodes.2.depth", "equals": 1 },
+
+    { "log": "change a value, then undo" },
+    { "do": "effecteditor.set", "args": { "node": "Sparks", "key": "size", "value": 0.5 } },
+    { "expect": "effecteditor.state", "args": {}, "at": "dirty", "equals": true },
+    { "do": "effecteditor.undo", "args": {} },
+    { "expect": "effecteditor.state", "args": {}, "at": "dirty", "equals": false },
+    { "do": "effecteditor.redo", "args": {} },
+    { "expect": "effecteditor.state", "args": {}, "at": "dirty", "equals": true },
+
+    { "log": "add a child to Flash: it comes right after Flash in the tree" },
+    { "do": "effecteditor.select", "args": { "node": "Flash" } },
+    { "do": "effecteditor.add", "args": { "child": true } },
+    { "expect": "effecteditor.state", "args": {}, "at": "nodes.1.depth", "equals": 1 },
+    { "expect": "effecteditor.state", "args": {}, "at": "selected", "equals": "/nodes/0/children/0" },
+
+    { "log": "a typo in a key shows up as a problem of the effect (not counted by the engine until saved)" },
+    { "do": "effecteditor.set", "args": { "key": "colour", "value": [ 1, 0, 0 ] } },
+    { "expect": "effecteditor.state", "args": {}, "at": "problems.0", "contains": "unknown key \"colour\"" },
+    { "do": "effecteditor.undo", "args": {} },
+    { "expect": "effecteditor.state", "args": {}, "at": "problems", "equals": [] },
+
+    { "log": "jump to a frame (pauses), and write the preview image" },
+    { "do": "effecteditor.time", "args": { "frames": 10 } },
+    { "expect": "effecteditor.state", "args": {}, "at": "timeFrames", "equals": 10 },
+    { "expect": "effecteditor.state", "args": {}, "at": "playing", "equals": false },
+    { "do": "effecteditor.capture", "args": { "path": "logs/tests/effect_editor_preview.png" } },
+    { "screenshot": "logs/tests/effect_editor.png" },
+
+    { "log": "leave without saving" },
+    { "do": "effecteditor.open", "args": { "name": "campfire", "discard": true } },
+    { "do": "effecteditor.show", "args": { "visible": false } }
+  ]
+}

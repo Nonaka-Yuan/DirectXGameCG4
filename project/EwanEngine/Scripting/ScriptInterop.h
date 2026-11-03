@@ -76,6 +76,13 @@ namespace EwanEngine::ScriptInterop {
 		/// <summary>GameState に JSON の値を入れる（"null" なら消す）。壊れた JSON なら 0</summary>
 		int32_t (*SetGameState)(const char* key, const char* json);
 		void (*ClearGameState)();
+
+		// ---- エフェクト（EffectSystem） ----
+
+		/// <summary>名前のエフェクトを今すぐ出す（終わったら消えるエンティティ）。at が null なら原点。見つからなければ 0（理由は問題として報告）</summary>
+		uint64_t (*PlayEffect)(void* world, const char* name, const TransformData* at);
+		/// <summary>エフェクトを新しく出すのをやめる（出ている粒は寿命まで）。EffectEmitter が無ければ 0</summary>
+		int32_t (*StopEffect)(void* world, uint64_t id);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

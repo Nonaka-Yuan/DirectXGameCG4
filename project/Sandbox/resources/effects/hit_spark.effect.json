@@ -1,0 +1,35 @@
+{
+  "description": "弾が当たった所の火花（一発）。光る玉が一瞬ふくらみ、線の火花が飛び散って落ちる。火花の1粒ごとに短い尾を引く",
+  "nodes": [
+    {
+      "name": "Flash",
+      "spawn": { "count": 1 },
+      "lifeFrames": 8,
+      "size": { "from": 0.6, "to": 1.6, "ease": "out" },
+      "color": { "from": [ 1.0, 0.85, 0.5, 1.0 ], "to": [ 1.0, 0.5, 0.2, 0.0 ] },
+      "intensity": 6
+    },
+    {
+      "name": "Sparks",
+      "spawn": { "count": 24 },
+      "shape": { "type": "sphere", "radius": 0.05, "spreadDegrees": 180 },
+      "lifeFrames": { "random": [ 12, 24 ] },
+      "speed": { "from": { "random": [ 6, 11 ] }, "to": 0, "ease": "out" },
+      "gravity": [ 0, -9.8, 0 ],
+      "size": { "from": 0.06, "to": 0.0 },
+      "color": { "from": [ 1.0, 0.8, 0.4 ], "to": [ 1.0, 0.3, 0.1 ] },
+      "intensity": 8,
+      "renderer": { "align": "velocity", "stretchSeconds": 0.04 },
+      "children": [
+        {
+          "name": "Trail",
+          "spawn": { "count": -1, "intervalFrames": 1 },
+          "lifeFrames": 8,
+          "size": { "from": 0.05, "to": 0.0 },
+          "color": { "from": [ 1.0, 0.5, 0.2, 0.8 ], "to": [ 0.6, 0.1, 0.0, 0.0 ] },
+          "intensity": 3
+        }
+      ]
+    }
+  ]
+}

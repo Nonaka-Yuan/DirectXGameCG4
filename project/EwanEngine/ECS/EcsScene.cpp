@@ -221,7 +221,6 @@ namespace EwanEngine {
 		});
 #ifdef USE_IMGUI
 		menu_.DrawPopups(MenuContext());
-		if (flow_) { flow_->UpdateWindowTitle(SceneCatalog::NameOf(scenePath_), editor_.GetHistory().IsDirty()); }
 #endif
 	}
 }

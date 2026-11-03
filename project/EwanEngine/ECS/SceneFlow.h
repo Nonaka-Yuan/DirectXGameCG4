@@ -26,7 +26,7 @@ namespace EwanEngine {
 	public:
 		/// <param name="fallbackStartPath">game.json が無いときに開くシーン（ゲームのフォルダからの相対パス）</param>
 		/// <param name="windowTitle">ウィンドウの題（後ろにシーンの名前を付ける）</param>
-		SceneFlow(SceneManager& scenes, std::string fallbackStartPath, std::wstring windowTitle);
+		SceneFlow(SceneManager& scenes, std::string fallbackStartPath);
 		~SceneFlow();
 		SceneFlow(const SceneFlow&) = delete;
 		SceneFlow& operator=(const SceneFlow&) = delete;
@@ -56,8 +56,6 @@ namespace EwanEngine {
 		std::unique_ptr<PlayOrigin> TakeRestore();
 		/// <summary>シーンを開いた（最近開いたシーンに足す）</summary>
 		void OnSceneOpened(const std::string& path);
-		/// <summary>ウィンドウの題を「ゲーム - シーン *」に（変わったときだけ書く）</summary>
-		void UpdateWindowTitle(const std::string& sceneName, bool dirty);
 
 		// ---- 一覧・起動シーン・新しいシーン ----
 
@@ -87,8 +85,6 @@ namespace EwanEngine {
 
 		SceneManager& scenes_;
 		std::string fallbackStartPath_;
-		std::wstring windowTitle_;
-		std::wstring shownTitle_;
 
 		std::string currentPath_;
 		/// <summary>切り替えを頼んで、次のシーンがまだ入っていない</summary>

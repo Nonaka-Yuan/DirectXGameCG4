@@ -26,5 +26,8 @@ GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU �
 - カメラは ECS では `RenderSystem` が `SetViewProjection` で渡す（古い `Camera` の物は要らない）。渡されなかったフレームは描かない（行列は描くたびに忘れる）。
 - 頂点は `PerFrameBuffer`。線を積むのはそのフレームの描画の間だけにする。
 
+## 自分の描画先を ImGui に出す
+- パイプラインは a（不透明度）を書かない（書き込みマスクが RGB）。描く前に不透明の色で消しておく（消す色は作ったときの ClearValue と同じに）。
+
 ## 絵の取り込み
 `DirectXCommon::CaptureFinalImage` はポストエフェクト後の絵（ImGui なし）を PNG に書く。GPU の完了を待つので、そのフレームは少し止まる。使い方は `docs/design/remote_console.md`。

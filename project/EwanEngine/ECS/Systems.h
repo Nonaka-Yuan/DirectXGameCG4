@@ -17,6 +17,14 @@
 
 namespace EwanEngine {
 
+	class Model;
+
+	/// <summary>
+	/// MeshRenderer と同じ名前でモデルを読む（"engine:cube" → エンジンの resources/cube/cube.obj、"Name" → ゲームの resources/Name/Name.glb か .obj）。
+	/// 無ければ nullptr。エフェクトの model も同じ名前の決まりにするために外へ出してある
+	/// </summary>
+	std::unique_ptr<Model> LoadEcsModel(const std::string& name);
+
 	/// <summary>
 	/// Transform からワールド行列を作ります（CPU だけ）。**親を先に計算する**ので、子は親に付いていきます。
 	/// </summary>

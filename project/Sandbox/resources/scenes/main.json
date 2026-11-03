@@ -1,5 +1,5 @@
 {
-  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "UI", "ColliderGizmo" ],
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "Effects", "UI", "ColliderGizmo" ],
   "entities": [
     {
       "name": "Light",
@@ -306,6 +306,23 @@
           "emissiveIntensity": 1.0,
           "metallic": 0.849,
           "roughness": 0.253
+        }
+      }
+    },
+    {
+      "name": "Campfire",
+      "components": {
+        "Transform": {
+          "position": [ -5.0, 0.0, -1.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "EffectEmitter": {
+          "destroyWhenDone": false,
+          "effect": "campfire",
+          "loop": true,
+          "playOnStart": true,
+          "seed": 0
         }
       }
     },

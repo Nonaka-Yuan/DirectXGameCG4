@@ -40,7 +40,16 @@ namespace EwanEngine {
 	/// </remarks>
 	class HdrPostProcess {
 	public:
+		/// <summary>ゲームの絵（オフスクリーン）を仕上げる、エンジンに1つの物</summary>
 		static HdrPostProcess* GetInstance();
+
+		/// <summary>
+		/// 自分の描画先を仕上げたいときは、別に作って持つ（エフェクトエディタのプレビュー）。ブルームの縮小した絵は持ち主ごと
+		/// </summary>
+		HdrPostProcess() = default;
+		~HdrPostProcess();
+		HdrPostProcess(const HdrPostProcess&) = delete;
+		HdrPostProcess& operator=(const HdrPostProcess&) = delete;
 
 		/// <summary>このフレームの決まり。Resolve で使ったら既定に戻る</summary>
 		void SetFrameSettings(const HdrSettings& settings) { settings_ = settings; }
@@ -51,6 +60,13 @@ namespace EwanEngine {
 		/// </summary>
 		/// <param name="grayscale">白黒にする（デバッグの PostEffect パネルの Grayscale）</param>
 		void Resolve(bool grayscale);
+
+		/// <summary>
+		/// 好きな HDR の絵（src。テクスチャとして読める状態）を、好きな描画先（dst。kDisplayFormat・描画先の状態）へ仕上げる。
+		/// 終わったとき、描画先は dst のまま
+		/// </summary>
+		void ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
+			D3D12_CPU_DESCRIPTOR_HANDLE dst, int dstWidth, int dstHeight);
 
 		void Finalize();
 
@@ -64,6 +80,10 @@ namespace EwanEngine {
 			int height = 0;
 		};
 
+		/// <summary>ブルームを作る。にじみの絵（作らなければ src）と、トーンマップで足す強さを返す</summary>
+		D3D12_GPU_DESCRIPTOR_HANDLE BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity);
+		/// <summary>今の描画先へトーンマップ（全画面の三角形1枚）</summary>
+		void DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale);
 		void EnsureLevels(int width, int height);
 		void ReleaseLevels();
 		/// <summary>全画面の三角形1枚で、src を読んで target へ描く</summary>

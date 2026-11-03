@@ -18,8 +18,12 @@ public sealed class Shot : Behaviour
 
     float age;
 
+    /// <summary>当たった所に出すエフェクト（resources/effects/）。空なら出さない</summary>
+    public string hitEffect = "hit_spark";
+
     public override void OnHitEnter(Hit hit)
     {
+        if (hitEffect.Length > 0) { Effect.Play(hitEffect, hit.Point); }
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");

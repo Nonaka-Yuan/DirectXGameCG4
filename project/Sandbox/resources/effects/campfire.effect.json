@@ -1,0 +1,38 @@
+{
+  "description": "たき火（終わり無く出し続ける）。炎・火の粉・煙の3つ",
+  "nodes": [
+    {
+      "name": "Flame",
+      "spawn": { "count": -1, "intervalFrames": 1, "perSpawn": 2 },
+      "shape": { "type": "circle", "radius": 0.25 },
+      "lifeFrames": { "random": [ 24, 40 ] },
+      "velocity": { "random": [ [ -0.1, 1.2, -0.1 ], [ 0.1, 2.0, 0.1 ] ] },
+      "size": { "curve": [ [ 0, 0.15 ], [ 0.3, 0.55 ], [ 1, 0.1 ] ] },
+      "rotation": { "random": [ 0, 360 ] },
+      "color": { "curve": [ [ 0, [ 1.0, 0.9, 0.5, 0.0 ] ], [ 0.15, [ 1.0, 0.75, 0.3, 0.9 ] ], [ 0.6, [ 1.0, 0.35, 0.08, 0.6 ] ], [ 1, [ 0.6, 0.1, 0.02, 0.0 ] ] ] },
+      "intensity": 3
+    },
+    {
+      "name": "Embers",
+      "spawn": { "count": -1, "intervalFrames": 6 },
+      "shape": { "type": "circle", "radius": 0.2, "direction": [ 0, 1, 0 ], "spreadDegrees": 25 },
+      "lifeFrames": { "random": [ 40, 70 ] },
+      "speed": { "random": [ 1.5, 3.0 ] },
+      "velocity": { "curve": [ [ 0, [ 0, 0, 0 ] ], [ 0.5, [ 0.3, 0, 0.2 ] ], [ 1, [ -0.2, 0, 0.3 ] ] ] },
+      "size": 0.04,
+      "color": { "from": [ 1.0, 0.6, 0.2, 1.0 ], "to": [ 1.0, 0.3, 0.1, 0.0 ] },
+      "intensity": 10
+    },
+    {
+      "name": "Smoke",
+      "spawn": { "count": -1, "intervalSeconds": 0.15 },
+      "shape": { "type": "circle", "radius": 0.2, "offset": [ 0, 0.6, 0 ] },
+      "lifeSeconds": { "random": [ 2, 3 ] },
+      "velocity": { "random": [ [ -0.15, 0.6, -0.15 ], [ 0.15, 0.9, 0.15 ] ] },
+      "size": { "from": 0.4, "to": 1.6, "ease": "out" },
+      "rotation": { "random": [ 0, 360 ] },
+      "color": { "curve": [ [ 0, [ 0.25, 0.25, 0.25, 0.0 ] ], [ 0.2, [ 0.3, 0.3, 0.3, 0.35 ] ], [ 1, [ 0.4, 0.4, 0.4, 0.0 ] ] ] },
+      "renderer": { "blend": "normal" }
+    }
+  ]
+}

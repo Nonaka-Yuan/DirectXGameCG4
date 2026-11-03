@@ -1,5 +1,7 @@
 #include "AssetBrowser.h"
 #include "Base/AssetPath.h"
+#include "Effects/EffectAsset.h"
+#include "Effects/EffectEditor.h"
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -21,6 +23,7 @@ namespace EwanEngine {
 			case AssetKind::Texture: return "Texture";
 			case AssetKind::Font: return "Font";
 			case AssetKind::Scene: return "Scene";
+			case AssetKind::Effect: return "Effect";
 			}
 			return "?";
 		}
@@ -86,6 +89,8 @@ namespace EwanEngine {
 						out.push_back({ kind, kind == Kind::Prefab ? stem : reference(file.path()), stem });
 					}
 				}
+				// エフェクト（resources/effects/ の中の 名前.effect.json。名前で呼ぶ）
+				for (const EffectLibrary::Entry& e : EffectLibrary::List()) { out.push_back({ Kind::Effect, e.name, e.name }); }
 			}
 			// 絵とフォント（中のフォルダも全部）
 			for (const auto& file : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
@@ -130,7 +135,7 @@ namespace EwanEngine {
 		ImGui::TextDisabled("Drop an entity from Hierarchy here to save it as a prefab.");
 
 		const std::string filter = Lower(filter_);
-		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Texture, Kind::Font, Kind::Scene }) {
+		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Effect, Kind::Texture, Kind::Font, Kind::Scene }) {
 			const bool open = ImGui::CollapsingHeader(EditorDragDrop::ToString(kind),
 				kind == Kind::Prefab || kind == Kind::Model ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 			if (!open) { continue; }
@@ -143,6 +148,8 @@ namespace EwanEngine {
 				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
 					if ((kind == Kind::Prefab || kind == Kind::Model) && actions.place) { actions.place(asset); }
 					if (kind == Kind::Scene && actions.openScene) { actions.openScene(asset.reference); }
+					// エフェクトはエフェクトエディタで開く（EffectEmitter の effect の欄へはドラッグで入れる）
+					if (kind == Kind::Effect && EffectEditor::Active()) { EffectEditor::Active()->RequestOpen(asset.reference); }
 				}
 				ImGui::SetItemTooltip("%s", asset.reference.c_str());
 				if (ImGui::BeginDragDropSource()) {

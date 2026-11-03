@@ -4,6 +4,7 @@
 #include "Prefab.h"
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
+#include "Effects/EffectEditor.h"
 #include <algorithm>
 
 #ifdef USE_IMGUI
@@ -111,7 +112,8 @@ namespace EwanEngine {
 
 		// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 元に戻す / やり直す。文字を打っている間は ImGui の文字の取り消しに任せる
 		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
-		if (!ImGui::GetIO().WantTextInput) {
+		// エフェクトエディタの窓に触っている間は、エフェクトの元に戻すが効く
+		if (!ImGui::GetIO().WantTextInput && !EffectEditor::HasFocus()) {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) { RequestUndo(); }
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { RequestRedo(); }
 			// 再生・停止（Unity と同じキー）。持ち帰りは Ctrl+K（K だけだと、再生中のゲームのキーとぶつかる）

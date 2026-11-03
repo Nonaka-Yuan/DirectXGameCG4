@@ -45,17 +45,10 @@ namespace EwanEngine {
 			return ordered_json::parse(file, nullptr, false);
 		}
 
-		std::wstring ToWide(const std::string& utf8) {
-			if (utf8.empty()) { return {}; }
-			const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
-			std::wstring wide(static_cast<size_t>(size), L'\0');
-			MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), size);
-			return wide;
-		}
 	}
 
-	SceneFlow::SceneFlow(SceneManager& scenes, std::string fallbackStartPath, std::wstring windowTitle)
-		: scenes_(scenes), fallbackStartPath_(std::move(fallbackStartPath)), windowTitle_(std::move(windowTitle)) {
+	SceneFlow::SceneFlow(SceneManager& scenes, std::string fallbackStartPath)
+		: scenes_(scenes), fallbackStartPath_(std::move(fallbackStartPath)) {
 		g_active = this;
 		LoadEditorState();
 		RegisterRemoteCommands();
@@ -164,14 +157,6 @@ namespace EwanEngine {
 
 	std::string SceneFlow::CurrentName() const {
 		return currentPath_.empty() ? std::string() : SceneCatalog::NameOf(currentPath_);
-	}
-
-	void SceneFlow::UpdateWindowTitle(const std::string& sceneName, bool dirty) {
-		std::wstring title = windowTitle_;
-		if (!sceneName.empty()) { title += L" - " + ToWide(sceneName) + (dirty ? L" *" : L""); }
-		if (title == shownTitle_) { return; }
-		shownTitle_ = title;
-		SetWindowTextW(WinApp::GetInstance()->GetHwnd(), title.c_str());
 	}
 
 	std::string SceneFlow::StartupScene() const {

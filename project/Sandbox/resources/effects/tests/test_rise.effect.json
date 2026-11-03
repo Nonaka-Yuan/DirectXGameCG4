@@ -1,0 +1,13 @@
+{
+  "description": "台本 effects.json 用。粒1つが真上へ毎秒 6 m で 1 秒（60 フレーム）動いて消える",
+  "nodes": [
+    {
+      "name": "Dot",
+      "spawn": { "count": 1 },
+      "shape": { "direction": [ 0, 1, 0 ] },
+      "lifeFrames": 60,
+      "speed": 6,
+      "size": 0.3
+    }
+  ]
+}

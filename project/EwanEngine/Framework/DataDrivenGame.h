@@ -8,6 +8,7 @@
 namespace EwanEngine {
 
 	class SceneFlow;
+	class EffectEditor;
 
 	/// <summary>
 	/// 最初のシーンの JSON を開くだけのゲーム。**ゲーム側にコードを書かずに始めるための入口**です。
@@ -43,10 +44,10 @@ namespace EwanEngine {
 		void Initialize() override;
 		void Finalize() override;
 		void Update() override;
-		void Draw() override { scenes_.Draw(); }
+		void Draw() override;
 		void DrawUI() override { scenes_.DrawUI(); }
 		void DrawImGui() override;
-		void DrawMainMenu() override { scenes_.DrawMainMenu(); }
+		void DrawMainMenu() override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override { scenes_.DrawGameViewOverlay(left, top, width, height); }
 		void DrawGameViewToolbar() override { scenes_.DrawGameViewToolbar(); }
 		bool GameViewOverlayWantsMouse() const override { return scenes_.GameViewOverlayWantsMouse(); }
@@ -57,5 +58,7 @@ namespace EwanEngine {
 		SceneManager scenes_;
 		/// <summary>シーンの切り替え役（名前で開く・再生したまま移る・起動シーン）。scenes_ を指すので、scenes_ より後ろに置く（先に壊れる）</summary>
 		std::unique_ptr<SceneFlow> flow_;
+		/// <summary>エフェクトエディタ（Debug だけ）。シーンを切り替えても編集中の物が消えないよう、シーンではなくここが持つ</summary>
+		std::unique_ptr<EffectEditor> effectEditor_;
 	};
 }

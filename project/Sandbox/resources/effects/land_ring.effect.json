@@ -1,0 +1,38 @@
+{
+  "description": "着地の衝撃波（一発）。地面に広がる輪（ring）・パラパラ漫画の衝撃（flipbook）・外へ飛ぶ土ぼこり",
+  "nodes": [
+    {
+      "name": "Wave",
+      "spawn": { "count": 1 },
+      "lifeFrames": 20,
+      "color": { "from": [ 0.8, 0.9, 1.0, 0.9 ], "to": [ 0.6, 0.8, 1.0, 0.0 ] },
+      "intensity": 2,
+      "renderer": {
+        "type": "ring",
+        "innerRadius": { "from": 0.3, "to": 1.8, "ease": "out" },
+        "outerRadius": { "from": 0.5, "to": 2.0, "ease": "out" }
+      }
+    },
+    {
+      "name": "Burst",
+      "spawn": { "count": 1 },
+      "shape": { "offset": [ 0, 0.8, 0 ] },
+      "lifeFrames": 16,
+      "size": 1.6,
+      "color": [ 0.85, 0.95, 1.0, 0.8 ],
+      "intensity": 1.5,
+      "renderer": { "texture": "resources/effects/textures/burst_4x4.png", "flipbook": { "columns": 4, "rows": 4 } }
+    },
+    {
+      "name": "Dust",
+      "spawn": { "count": 16 },
+      "shape": { "type": "circle", "radius": 0.4, "surface": true, "radial": true },
+      "lifeFrames": { "random": [ 18, 30 ] },
+      "speed": { "from": { "random": [ 2.0, 3.5 ] }, "to": 0, "ease": "out" },
+      "velocity": [ 0, 0.4, 0 ],
+      "size": { "from": 0.3, "to": 0.7 },
+      "color": { "from": [ 0.7, 0.65, 0.6, 0.5 ], "to": [ 0.7, 0.65, 0.6, 0.0 ] },
+      "renderer": { "blend": "normal" }
+    }
+  ]
+}

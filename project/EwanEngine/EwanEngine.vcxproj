@@ -164,6 +164,14 @@
     <ClCompile Include="ECS\Collision\ColliderGizmo.cpp" />
     <ClCompile Include="ECS\UI\UIComponents.cpp" />
     <ClCompile Include="ECS\UI\UISystem.cpp" />
+    <ClCompile Include="ECS\Effects\EffectAsset.cpp" />
+    <ClCompile Include="ECS\Effects\EffectInstance.cpp" />
+    <ClCompile Include="ECS\Effects\EffectComponent.cpp" />
+    <ClCompile Include="ECS\Effects\EffectSystem.cpp" />
+    <ClCompile Include="ECS\Effects\EffectDrawer.cpp" />
+    <ClCompile Include="ECS\Effects\EffectEditorFields.cpp" />
+    <ClCompile Include="ECS\Effects\EffectEditor.cpp" />
+    <ClCompile Include="ECS\Effects\EffectPreview.cpp" />
     <ClCompile Include="Scene\SceneManager.cpp" />
     <ClCompile Include="Scene\FadeTransition.cpp" />
     <ClCompile Include="..\externals\imgui\imgui.cpp">
@@ -297,6 +305,13 @@
     <ClInclude Include="ECS\Collision\ColliderGizmo.h" />
     <ClInclude Include="ECS\UI\UIComponents.h" />
     <ClInclude Include="ECS\UI\UISystem.h" />
+    <ClInclude Include="ECS\Effects\EffectAsset.h" />
+    <ClInclude Include="ECS\Effects\EffectInstance.h" />
+    <ClInclude Include="ECS\Effects\EffectComponent.h" />
+    <ClInclude Include="ECS\Effects\EffectSystem.h" />
+    <ClInclude Include="ECS\Effects\EffectDrawer.h" />
+    <ClInclude Include="ECS\Effects\EffectEditor.h" />
+    <ClInclude Include="ECS\Effects\EffectPreview.h" />
     <ClInclude Include="Scene\IScene.h" />
     <ClInclude Include="Scene\ISceneTransition.h" />
     <ClInclude Include="Scene\SceneManager.h" />
@@ -341,6 +356,13 @@
     <None Include="shaders\Sprite.hlsli" />
     <None Include="shaders\Sprite.PS.hlsl" />
     <None Include="shaders\Sprite.VS.hlsl" />
+    <None Include="shaders\EffectCommon.hlsli" />
+    <None Include="shaders\EffectSprite.VS.hlsl" />
+    <None Include="shaders\EffectSurface.PS.hlsl" />
+    <None Include="shaders\EffectGrid.PS.hlsl" />
+    <None Include="shaders\EffectRing.VS.hlsl" />
+    <None Include="shaders\EffectModel.VS.hlsl" />
+    <None Include="shaders\EffectRibbon.VS.hlsl" />
     <None Include="shaders\UpdateParticle.CS.hlsl" />
     <None Include="shaders\WaveSprite.PS.hlsl" />
   </ItemGroup>

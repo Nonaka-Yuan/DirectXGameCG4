@@ -1,5 +1,5 @@
 {
-  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "UI", "ColliderGizmo" ],
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "Effects", "UI", "ColliderGizmo" ],
   "entities": [
     {
       "name": "Light",

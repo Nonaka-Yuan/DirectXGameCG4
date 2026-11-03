@@ -1,0 +1,1021 @@
+// エフェクトエディタ（Debug だけ）。ファイル・元に戻す・再生・プレビュー・ノードの木・時間軸・メニュー・小窓・窓口の命令。
+// 値の欄（インスペクタ・カーブ）は EffectEditorFields.cpp
+#include "EffectEditor.h"
+#ifdef USE_IMGUI
+#include "EffectAsset.h"
+#include "EffectInstance.h"
+#include "ECS/SceneSerializer.h"
+#include "Base/Logger.h"
+#include "Debug/RemoteConsole.h"
+#include "Framework/EngineCommands.h"
+#include "Base/DirectXCommon.h"
+#include "externals/imgui/imgui.h"
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <numbers>
+
+using nlohmann::json;
+using nlohmann::ordered_json;
+using MyMath::Matrix4x4;
+using MyMath::Vector3;
+
+namespace EwanEngine {
+
+	namespace {
+		EffectEditor* g_active = nullptr;
+		bool g_focused = false;
+
+		constexpr const char* kUnsavedPopup = "Unsaved Effect###EffectUnsaved";
+		constexpr const char* kNewPopup = "New Effect###EffectNew";
+		constexpr const char* kSaveAsPopup = "Save Effect As###EffectSaveAs";
+		constexpr size_t kMaxRecent = 5;
+		constexpr size_t kMaxUndo = 200;
+		/// <summary>時間軸で飛べるいちばん先（頭から進め直すので、長すぎると重い）</summary>
+		constexpr float kMaxSeekFrames = 600.0f;
+		/// <summary>終わってから頭に戻るまでの間（フレーム）</summary>
+		constexpr float kLoopWaitFrames = 20.0f;
+
+		constexpr const char* kCommandNames[] = {
+			"effecteditor.show", "effecteditor.open", "effecteditor.new", "effecteditor.state", "effecteditor.select",
+			"effecteditor.set", "effecteditor.add", "effecteditor.remove", "effecteditor.save", "effecteditor.undo",
+			"effecteditor.redo", "effecteditor.time", "effecteditor.play", "effecteditor.camera", "effecteditor.hide", "effecteditor.capture",
+		};
+
+		std::filesystem::path ToPath(const std::string& utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
+
+		/// <summary>新しいノードの中身（何か見える物が出るように）</summary>
+		ordered_json DefaultNode(const std::string& name) {
+			ordered_json node = ordered_json::object();
+			node["name"] = name;
+			node["spawn"] = { { "count", 12 } };
+			node["shape"] = { { "spreadDegrees", 180 } };
+			node["lifeFrames"] = 30;
+			node["speed"] = { { "from", 3.0 }, { "to", 0.0 }, { "ease", "out" } };
+			node["size"] = { { "from", 0.25 }, { "to", 0.0 } };
+			node["color"] = ordered_json::array({ 1.0, 0.8, 0.4, 1.0 });
+			node["intensity"] = 3;
+			return node;
+		}
+
+		/// <summary>"/nodes/0/children/1" → 親の配列 "/nodes/0/children" と番号 1</summary>
+		bool SplitPath(const std::string& path, std::string& parent, size_t& index) {
+			const size_t slash = path.find_last_of('/');
+			if (slash == std::string::npos || slash == 0) { return false; }
+			parent = path.substr(0, slash);
+			try { index = static_cast<size_t>(std::stoul(path.substr(slash + 1))); } catch (...) { return false; }
+			return true;
+		}
+
+		ordered_json* At(ordered_json& root, const std::string& path) {
+			try {
+				ordered_json& j = root.at(ordered_json::json_pointer(path));
+				return &j;
+			} catch (...) {
+				return nullptr;
+			}
+		}
+
+		/// <summary>寿命のいちばん長い値（フレーム）</summary>
+		float MaxLife(const EffectNode& node) {
+			const auto& v = node.lifeFrames;
+			return v.kind == EffectValue<float>::Kind::kRandom ? (std::max)(v.a, v.b) : v.a;
+		}
+	}
+
+	EffectEditor* EffectEditor::Active() { return g_active; }
+	bool EffectEditor::HasFocus() { return g_active && g_focused; }
+
+	EffectEditor::EffectEditor() {
+		g_active = this;
+		RegisterRemoteCommands();
+	}
+
+	EffectEditor::~EffectEditor() {
+		if (commandsRegistered_) {
+			for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
+		}
+		if (g_active == this) { g_active = nullptr; }
+		g_focused = false;
+	}
+
+	// ---------------- ファイル ----------------
+
+	bool EffectEditor::IsDirty() const { return !path_.empty() && doc_.dump() != savedText_; }
+
+	bool EffectEditor::OpenNow(const std::string& name, std::string* error) {
+		std::string path;
+		for (const EffectLibrary::Entry& e : EffectLibrary::List()) {
+			if (e.name == name) {
+				if (e.duplicate) { if (error) { *error = "the name " + name + " is used twice; rename one of the files"; } return false; }
+				path = e.path;
+			}
+		}
+		if (path.empty()) { if (error) { *error = "effect not found: " + name; } return false; }
+		std::ifstream file(ToPath(path), std::ios::binary);
+		ordered_json j = ordered_json::parse(file, nullptr, false, true);
+		if (j.is_discarded() || !j.is_object()) { if (error) { *error = "broken JSON: " + path; } return false; }
+
+		name_ = name;
+		path_ = path;
+		doc_ = std::move(j);
+		savedText_ = committedText_ = doc_.dump();
+		parsedText_.clear();
+		undo_.clear();
+		redo_.clear();
+		hidden_.clear();
+		selected_ = doc_.contains("nodes") && doc_["nodes"].is_array() && !doc_["nodes"].empty() ? "/nodes/0" : "";
+		playing_ = true;
+		loopWait_ = 0.0f;
+		recent_.erase(std::remove(recent_.begin(), recent_.end(), name), recent_.end());
+		recent_.insert(recent_.begin(), name);
+		if (recent_.size() > kMaxRecent) { recent_.resize(kMaxRecent); }
+		visible_ = true;
+		ReparseIfChanged();
+		Rebuild(0.0f);
+		Log("[EffectEditor] opened " + path + "\n");
+		return true;
+	}
+
+	std::string EffectEditor::ValidateNewName(const std::string& nameWithFolder) const {
+		if (nameWithFolder.empty()) { return "enter a name"; }
+		for (unsigned char c : nameWithFolder) {
+			if (!(std::isalnum(c) || c == '_' || c == '-' || c == '/')) { return "use only A-Z a-z 0-9 _ - (and / for a folder)"; }
+		}
+		if (nameWithFolder.front() == '/' || nameWithFolder.back() == '/' || nameWithFolder.find("//") != std::string::npos) { return "a folder or the name is empty"; }
+		const std::string name = nameWithFolder.substr(nameWithFolder.find_last_of('/') + 1);
+		for (const EffectLibrary::Entry& e : EffectLibrary::List()) {
+			if (e.name == name) { return "an effect named " + name + " already exists (" + e.path + ")"; }
+		}
+		return {};
+	}
+
+	bool EffectEditor::CreateNow(const std::string& nameWithFolder, std::string* error) {
+		if (const std::string problem = ValidateNewName(nameWithFolder); !problem.empty()) { if (error) { *error = problem; } return false; }
+		ordered_json doc = ordered_json::object();
+		doc["description"] = "";
+		doc["nodes"] = ordered_json::array({ DefaultNode("Sparks") });
+		const std::string path = std::string(EffectLibrary::kFolder) + "/" + nameWithFolder + EffectLibrary::kExtension;
+		std::error_code ec;
+		std::filesystem::create_directories(ToPath(path).parent_path(), ec);
+		std::ofstream file(ToPath(path), std::ios::binary);
+		if (!file) { if (error) { *error = "cannot write " + path; } return false; }
+		file << SceneSerializer::ToText(doc);
+		file.close();
+		return OpenNow(nameWithFolder.substr(nameWithFolder.find_last_of('/') + 1), error);
+	}
+
+	bool EffectEditor::SaveNow(std::string* error) {
+		if (path_.empty()) { if (error) { *error = "no effect is open"; } return false; }
+		std::ofstream file(ToPath(path_), std::ios::binary);
+		if (!file) { if (error) { *error = "cannot write " + path_; } return false; }
+		file << SceneSerializer::ToText(doc_);
+		file.close();
+		savedText_ = doc_.dump();
+		// ゲームのシーンで動いている同じエフェクトは、EffectLibrary がファイルの書き換えを見て読み直す
+		Log("[EffectEditor] saved " + path_ + "\n");
+		return true;
+	}
+
+	bool EffectEditor::SaveAsNow(const std::string& nameWithFolder, std::string* error) {
+		if (const std::string problem = ValidateNewName(nameWithFolder); !problem.empty()) { if (error) { *error = problem; } return false; }
+		const std::string path = std::string(EffectLibrary::kFolder) + "/" + nameWithFolder + EffectLibrary::kExtension;
+		std::error_code ec;
+		std::filesystem::create_directories(ToPath(path).parent_path(), ec);
+		path_ = path;
+		name_ = nameWithFolder.substr(nameWithFolder.find_last_of('/') + 1);
+		return SaveNow(error);
+	}
+
+	void EffectEditor::Revert() {
+		if (path_.empty()) { return; }
+		std::string error;
+		const std::string selected = selected_;
+		if (OpenNow(name_, &error)) {
+			if (FindNode(selected)) { selected_ = selected; }
+		} else {
+			Log("[EffectEditor] revert failed: " + error + "\n");
+		}
+	}
+
+	void EffectEditor::RunAfterSaveCheck(std::function<void()> action) {
+		if (!IsDirty()) { action(); return; }
+		pending_ = std::move(action);
+		openRequest_ = kUnsavedPopup;
+	}
+
+	void EffectEditor::RequestOpen(const std::string& name) {
+		RunAfterSaveCheck([this, name] {
+			std::string error;
+			if (!OpenNow(name, &error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
+		});
+	}
+
+	// ---------------- 元に戻す ----------------
+
+	void EffectEditor::CommitIfChanged(bool force) {
+		const std::string now = doc_.dump();
+		if (now == committedText_) { return; }
+		// ドラッグの途中は積まない（離したときに1手）
+		if (!force && ImGui::IsAnyItemActive()) { return; }
+		undo_.push_back(committedText_);
+		if (undo_.size() > kMaxUndo) { undo_.erase(undo_.begin()); }
+		redo_.clear();
+		committedText_ = now;
+	}
+
+	void EffectEditor::Undo() {
+		CommitIfChanged(true);
+		if (undo_.empty()) { return; }
+		redo_.push_back(committedText_);
+		committedText_ = undo_.back();
+		undo_.pop_back();
+		doc_ = ordered_json::parse(committedText_);
+		if (!FindNode(selected_)) { selected_.clear(); }
+	}
+
+	void EffectEditor::Redo() {
+		CommitIfChanged(true);
+		if (redo_.empty()) { return; }
+		undo_.push_back(committedText_);
+		committedText_ = redo_.back();
+		redo_.pop_back();
+		doc_ = ordered_json::parse(committedText_);
+		if (!FindNode(selected_)) { selected_.clear(); }
+	}
+
+	// ---------------- 読み直しとプレビュー ----------------
+
+	void EffectEditor::ReparseIfChanged() {
+		if (path_.empty()) { return; }
+		const std::string text = doc_.dump();
+		if (text == parsedText_) { return; }
+		parsedText_ = text;
+		problems_.clear();
+		const json plain = json::parse(text);
+		asset_ = EffectAsset::Parse(plain, name_, path_, problems_);
+		drawer_.Prepare(*asset_);
+		// 今見ている時刻のまま、新しい値で作り直す（同じ種なので、値の違いだけが見える）
+		Rebuild(time_);
+	}
+
+	MyMath::Matrix4x4 EffectEditor::RootFrame(float frames) const {
+		constexpr float kPeriod = 120.0f; // 2 秒で1周・1往復
+		const float a = 2.0f * std::numbers::pi_v<float> * frames / kPeriod;
+		if (motion_ == 1) {
+			// 半径 2.5m の円。進む向きを前（+Z）に
+			const float r = 2.5f;
+			return MyMath::MakeAffineMatrix(Vector3{ 1.0f, 1.0f, 1.0f }, Vector3{ 0.0f, -a, 0.0f }, Vector3{ std::cos(a) * r, 0.0f, std::sin(a) * r });
+		}
+		if (motion_ == 2) {
+			// 左右に 3m の往復。進む向きを前（+Z）に
+			const float x = 3.0f * std::sin(a);
+			const float yaw = std::cos(a) >= 0.0f ? std::numbers::pi_v<float> * 0.5f : -std::numbers::pi_v<float> * 0.5f;
+			return MyMath::MakeAffineMatrix(Vector3{ 1.0f, 1.0f, 1.0f }, Vector3{ 0.0f, yaw, 0.0f }, Vector3{ x, 0.0f, 0.0f });
+		}
+		return MyMath::MakeIdentity4x4();
+	}
+
+	void EffectEditor::Rebuild(float frames) {
+		instance_.reset();
+		loopWait_ = 0.0f;
+		frames = (std::clamp)(frames, 0.0f, kMaxSeekFrames);
+		time_ = 0.0f;
+		if (!asset_) { return; }
+		instance_ = std::make_unique<EffectInstance>(asset_, seed_, RootFrame(0.0f));
+		// 1 フレームずつ進める（遊んでいるときと同じ刻みにして、同じ絵にする）
+		instance_->Advance(0.0f, RootFrame(0.0f));
+		while (time_ < frames) {
+			const float step = (std::min)(1.0f, frames - time_);
+			instance_->Advance(step, RootFrame(time_));
+			time_ += step;
+		}
+	}
+
+	float EffectEditor::EstimatedLength() const {
+		if (!asset_) { return 60.0f; }
+		float length = 30.0f;
+		bool endless = false;
+		std::vector<float> starts(asset_->nodes.size(), 0.0f);
+		for (size_t i = 0; i < asset_->nodes.size(); ++i) {
+			const EffectNode& node = asset_->nodes[i];
+			const float base = node.parent >= 0 ? starts[node.parent] : 0.0f;
+			starts[i] = base + node.spawn.delayFrames;
+			if (node.spawn.count < 0) { endless = true; continue; }
+			const int batches = node.spawn.intervalFrames > 0.0f ? (node.spawn.count + node.spawn.perSpawn - 1) / node.spawn.perSpawn : 1;
+			const float emitEnd = starts[i] + node.spawn.intervalFrames * static_cast<float>((std::max)(batches - 1, 0));
+			// 子は親の粒が生きている間ずっと出るかもしれないので、親の寿命も足しておく
+			const float parentLife = node.parent >= 0 ? MaxLife(asset_->nodes[node.parent]) : 0.0f;
+			length = (std::max)(length, emitEnd + MaxLife(node) + parentLife);
+		}
+		if (endless) { length = (std::max)(length, 180.0f); }
+		return (std::min)(length + 10.0f, kMaxSeekFrames);
+	}
+
+	void EffectEditor::Update() {
+		if (!visible_ || !asset_) { return; }
+		if (!instance_) { Rebuild(0.0f); }
+		if (!playing_) { return; }
+		if (loopWait_ > 0.0f) {
+			loopWait_ -= speed_;
+			if (loopWait_ <= 0.0f) { Rebuild(0.0f); }
+			return;
+		}
+		instance_->Advance(speed_, RootFrame(time_));
+		time_ += speed_;
+		if (instance_->IsFinished()) {
+			if (loop_) { loopWait_ = kLoopWaitFrames; } else { playing_ = false; }
+		}
+	}
+
+	void EffectEditor::Draw() {
+		if (!visible_ || previewSize_ <= 0) { return; }
+		std::vector<const EffectInstance*> instances;
+		if (instance_ && loopWait_ <= 0.0f) { instances.push_back(instance_.get()); }
+		preview_.Render(previewSize_, view_, instances, &hiddenIndices_, grid_, background_, drawer_);
+		lastDrawn_ = preview_.GetLastDrawn();
+		if (captureRequest_ != 0) {
+			// GPU を待って読むので、描画の途中ではなく、フレームの絵ができた後で
+			EngineCommands::RunAfterFinalImage([this, request = captureRequest_, path = capturePath_] {
+				std::string error;
+				if (preview_.Capture(path, error)) {
+					RemoteConsole::Complete(request, json{ { "path", std::filesystem::absolute(path).string() } });
+				} else {
+					RemoteConsole::Fail(request, error);
+				}
+			});
+			captureRequest_ = 0;
+		}
+	}
+
+	// ---------------- ノード ----------------
+
+	std::vector<EffectEditor::NodeRef> EffectEditor::CollectNodes() {
+		std::vector<NodeRef> out;
+		int index = 0;
+		std::function<void(ordered_json&, const std::string&, int)> walk = [&](ordered_json& array, const std::string& path, int depth) {
+			if (!array.is_array()) { return; }
+			for (size_t i = 0; i < array.size(); ++i) {
+				const std::string p = path + "/" + std::to_string(i);
+				out.push_back({ p, &array[i], depth, index++ });
+				if (array[i].is_object() && array[i].contains("children")) { walk(array[i]["children"], p + "/children", depth + 1); }
+			}
+		};
+		if (doc_.is_object() && doc_.contains("nodes")) { walk(doc_["nodes"], "/nodes", 0); }
+		return out;
+	}
+
+	ordered_json* EffectEditor::FindNode(const std::string& path) {
+		if (path.empty()) { return nullptr; }
+		ordered_json* j = At(doc_, path);
+		return j && j->is_object() ? j : nullptr;
+	}
+
+	std::string EffectEditor::ResolveNode(const std::string& nameOrPath) {
+		if (nameOrPath.starts_with("/")) { return FindNode(nameOrPath) ? nameOrPath : std::string(); }
+		for (const NodeRef& n : CollectNodes()) {
+			if (n.json->value("name", std::string()) == nameOrPath) { return n.path; }
+		}
+		return {};
+	}
+
+	void EffectEditor::AddNode(bool asChild) {
+		if (path_.empty()) { return; }
+		const int count = static_cast<int>(CollectNodes().size());
+		ordered_json node = DefaultNode("Node" + std::to_string(count + 1));
+		ordered_json* selected = FindNode(selected_);
+		if (asChild && selected) {
+			ordered_json& children = (*selected)["children"];
+			if (!children.is_array()) { children = ordered_json::array(); }
+			children.push_back(node);
+			selected_ += "/children/" + std::to_string(children.size() - 1);
+		} else if (selected) {
+			std::string parent;
+			size_t index = 0;
+			SplitPath(selected_, parent, index);
+			ordered_json* array = At(doc_, parent);
+			array->insert(array->begin() + static_cast<std::ptrdiff_t>(index + 1), node);
+			selected_ = parent + "/" + std::to_string(index + 1);
+		} else {
+			ordered_json& nodes = doc_["nodes"];
+			if (!nodes.is_array()) { nodes = ordered_json::array(); }
+			nodes.push_back(node);
+			selected_ = "/nodes/" + std::to_string(nodes.size() - 1);
+		}
+		hidden_.clear();
+		CommitIfChanged(true);
+	}
+
+	void EffectEditor::DuplicateNode() {
+		ordered_json* selected = FindNode(selected_);
+		std::string parent;
+		size_t index = 0;
+		if (!selected || !SplitPath(selected_, parent, index)) { return; }
+		ordered_json copy = *selected;
+		copy["name"] = copy.value("name", std::string("Node")) + " copy";
+		ordered_json* array = At(doc_, parent);
+		array->insert(array->begin() + static_cast<std::ptrdiff_t>(index + 1), copy);
+		selected_ = parent + "/" + std::to_string(index + 1);
+		hidden_.clear();
+		CommitIfChanged(true);
+	}
+
+	void EffectEditor::DeleteNode() {
+		std::string parent;
+		size_t index = 0;
+		if (!FindNode(selected_) || !SplitPath(selected_, parent, index)) { return; }
+		ordered_json* array = At(doc_, parent);
+		array->erase(array->begin() + static_cast<std::ptrdiff_t>(index));
+		// 子が無くなった "children" は消す（ファイルを手で書いた形に近く保つ）
+		if (array->empty() && parent.ends_with("/children")) {
+			if (ordered_json* owner = At(doc_, parent.substr(0, parent.size() - std::string("/children").size()))) { owner->erase("children"); }
+		}
+		if (!array->empty()) {
+			selected_ = parent + "/" + std::to_string(index > 0 ? index - 1 : 0);
+		} else {
+			selected_ = parent.ends_with("/children") ? parent.substr(0, parent.size() - std::string("/children").size()) : std::string();
+		}
+		if (!FindNode(selected_)) { selected_.clear(); }
+		hidden_.clear();
+		CommitIfChanged(true);
+	}
+
+	void EffectEditor::MoveNode(int direction) {
+		std::string parent;
+		size_t index = 0;
+		if (!FindNode(selected_) || !SplitPath(selected_, parent, index)) { return; }
+		ordered_json* array = At(doc_, parent);
+		const long long to = static_cast<long long>(index) + direction;
+		if (to < 0 || to >= static_cast<long long>(array->size())) { return; }
+		std::swap((*array)[index], (*array)[static_cast<size_t>(to)]);
+		selected_ = parent + "/" + std::to_string(to);
+		hidden_.clear();
+		CommitIfChanged(true);
+	}
+
+	// ---------------- メニューと小窓 ----------------
+
+	void EffectEditor::DrawOpenList(bool forMenu) {
+		ImGui::SetNextItemWidth(220.0f);
+		ImGui::InputTextWithHint("##effectSearch", "search", search_, sizeof(search_));
+		std::string filter = search_;
+		std::transform(filter.begin(), filter.end(), filter.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		const auto entries = EffectLibrary::List();
+		if (entries.empty()) { ImGui::TextDisabled("(no effects under %s)", EffectLibrary::kFolder); }
+		for (const EffectLibrary::Entry& e : entries) {
+			std::string lower = e.name;
+			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			if (!filter.empty() && lower.find(filter) == std::string::npos) { continue; }
+			ImGui::BeginDisabled(e.duplicate);
+			const bool current = e.name == name_;
+			const bool clicked = forMenu ? ImGui::MenuItem(e.name.c_str(), e.duplicate ? "(name used twice)" : nullptr, current)
+				: ImGui::Selectable(e.name.c_str(), current);
+			if (clicked && !current) { RequestOpen(e.name); }
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) { ImGui::SetTooltip("%s", e.path.c_str()); }
+			ImGui::EndDisabled();
+		}
+	}
+
+	void EffectEditor::DrawMainMenu() {
+		if (!ImGui::BeginMenu("Effect")) { return; }
+		if (ImGui::MenuItem("Effect Editor", nullptr, visible_)) { visible_ = !visible_; }
+		ImGui::Separator();
+		if (ImGui::MenuItem("New Effect...")) {
+			RunAfterSaveCheck([this] { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; });
+		}
+		if (ImGui::BeginMenu("Open")) {
+			DrawOpenList(true);
+			ImGui::EndMenu();
+		}
+		if (ImGui::BeginMenu("Recent", !recent_.empty())) {
+			for (const std::string& name : recent_) {
+				if (ImGui::MenuItem(name.c_str(), nullptr, name == name_) && name != name_) { RequestOpen(name); }
+			}
+			ImGui::EndMenu();
+		}
+		ImGui::Separator();
+		if (ImGui::MenuItem("Save", "Ctrl+S (in editor)", false, !path_.empty())) {
+			std::string error;
+			if (!SaveNow(&error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
+		}
+		if (ImGui::MenuItem("Save As...", nullptr, false, !path_.empty())) {
+			strncpy_s(nameInput_, name_.c_str(), _TRUNCATE);
+			nameError_.clear();
+			openRequest_ = kSaveAsPopup;
+		}
+		if (ImGui::MenuItem("Revert", nullptr, false, IsDirty())) { Revert(); }
+		ImGui::EndMenu();
+	}
+
+	void EffectEditor::DrawPopups() {
+		if (!openRequest_.empty()) {
+			ImGui::OpenPopup(openRequest_.c_str());
+			openRequest_.clear();
+		}
+		const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+
+		ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (ImGui::BeginPopupModal(kUnsavedPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::Text("The effect '%s' has unsaved changes.", name_.c_str());
+			ImGui::Text("Save before continuing?");
+			ImGui::Separator();
+			if (ImGui::Button("Save", ImVec2(110, 0))) {
+				std::string error;
+				if (SaveNow(&error)) {
+					if (pending_) { auto action = std::move(pending_); pending_ = nullptr; action(); }
+				} else {
+					ReportProblem("[EffectEditor] " + error + "\n");
+				}
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Don't Save", ImVec2(110, 0))) {
+				// 変更を捨てる（保存した形へ戻してから、頼まれたことをする）
+				savedText_ = doc_.dump();
+				if (pending_) { auto action = std::move(pending_); pending_ = nullptr; action(); }
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Cancel", ImVec2(110, 0))) {
+				pending_ = nullptr;
+				wantClose_ = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+
+		for (const char* popup : { kNewPopup, kSaveAsPopup }) {
+			const bool isNew = popup == kNewPopup;
+			ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+			if (!ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { continue; }
+			ImGui::Text(isNew ? "Name of the new effect (resources/effects/<name>.effect.json)" : "Save the effect as (resources/effects/<name>.effect.json)");
+			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
+			const bool enter = ImGui::InputText("##name", nameInput_, sizeof(nameInput_), ImGuiInputTextFlags_EnterReturnsTrue);
+			ImGui::TextDisabled("A-Z a-z 0-9 _ -   use / for a folder (fx/hit)");
+			if (!nameError_.empty()) { ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", nameError_.c_str()); }
+			if (ImGui::Button(isNew ? "Create" : "Save", ImVec2(110, 0)) || enter) {
+				std::string error;
+				if (isNew ? CreateNow(nameInput_, &error) : SaveAsNow(nameInput_, &error)) {
+					ImGui::CloseCurrentPopup();
+				} else {
+					nameError_ = error;
+				}
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Cancel", ImVec2(110, 0))) { ImGui::CloseCurrentPopup(); }
+			ImGui::EndPopup();
+		}
+	}
+
+	// ---------------- 窓 ----------------
+
+	void EffectEditor::DrawImGui() {
+		DrawPopups();
+		g_focused = false;
+		if (!visible_) { previewSize_ = 0; return; }
+
+		ImGui::SetNextWindowSize(ImVec2(1100, 720), ImGuiCond_FirstUseEver);
+		const std::string title = (name_.empty() ? std::string("Effect Editor") : "Effect Editor - " + name_ + (IsDirty() ? " *" : "")) + "###EffectEditor";
+		bool open = true;
+		if (!ImGui::Begin(title.c_str(), &open)) {
+			previewSize_ = 0;
+			ImGui::End();
+			if (!open) { RunAfterSaveCheck([this] { visible_ = false; }); }
+			return;
+		}
+		g_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+
+		// ショートカット（この窓に触っている間だけ。シーンの Ctrl+S / Ctrl+Z はこの間は効かない）
+		if (g_focused && !ImGui::GetIO().WantTextInput) {
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
+				std::string error;
+				if (!SaveNow(&error)) { Log("[EffectEditor] " + error + "\n"); }
+			}
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) { Undo(); }
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { Redo(); }
+		}
+
+		if (path_.empty()) {
+			ImGui::TextWrapped("No effect is open. Use the Effect menu (New Effect... / Open) or double-click an effect in the Assets panel.");
+			if (ImGui::Button("New Effect...")) { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; }
+			ImGui::SameLine();
+			if (ImGui::Button("Open...")) { ImGui::OpenPopup("##openList"); }
+			if (ImGui::BeginPopup("##openList")) { DrawOpenList(false); ImGui::EndPopup(); }
+			previewSize_ = 0;
+			ImGui::End();
+			if (!open) { visible_ = false; }
+			return;
+		}
+
+		DrawToolbar();
+
+		const ImVec2 avail = ImGui::GetContentRegionAvail();
+		const float timelineHeight = (std::clamp)(avail.y * 0.25f, 110.0f, 220.0f);
+		const float upperHeight = (std::max)(avail.y - timelineHeight - ImGui::GetStyle().ItemSpacing.y, 100.0f);
+		const float leftWidth = (std::max)(avail.x * 0.45f, 260.0f);
+
+		ImGui::BeginChild("##left", ImVec2(leftWidth, upperHeight), ImGuiChildFlags_ResizeX);
+		{
+			const ImVec2 leftAvail = ImGui::GetContentRegionAvail();
+			const float treeHeight = (std::clamp)(leftAvail.y * 0.3f, 120.0f, 260.0f);
+			DrawPreview(leftAvail.x, leftAvail.y - treeHeight - ImGui::GetStyle().ItemSpacing.y);
+			ImGui::BeginChild("##tree", ImVec2(0, 0), ImGuiChildFlags_Borders);
+			DrawTree();
+			ImGui::EndChild();
+		}
+		ImGui::EndChild();
+		ImGui::SameLine();
+		ImGui::BeginChild("##inspector", ImVec2(0, upperHeight), ImGuiChildFlags_Borders);
+		DrawInspector();
+		if (inspectorScroll_ >= 0.0f) { ImGui::SetScrollY(inspectorScroll_); inspectorScroll_ = -1.0f; }
+		ImGui::EndChild();
+
+		ImGui::BeginChild("##timeline", ImVec2(0, 0), ImGuiChildFlags_Borders);
+		DrawTimeline(timelineHeight);
+		ImGui::EndChild();
+
+		ImGui::End();
+
+		// 変わった値を読み直してプレビューへ。離したときに元に戻すの1手にする
+		ReparseIfChanged();
+		CommitIfChanged(false);
+		// 隠しているノードの番号（プレビューで描かない）
+		const std::vector<NodeRef> nodes = CollectNodes();
+		hiddenIndices_.assign(nodes.size(), false);
+		for (const NodeRef& n : nodes) { if (hidden_.contains(n.path)) { hiddenIndices_[n.index] = true; } }
+
+		if (!open) { RunAfterSaveCheck([this] { visible_ = false; }); }
+	}
+
+	void EffectEditor::DrawToolbar() {
+		// 1 行目: ファイル
+		ImGui::Text("%s%s", name_.c_str(), IsDirty() ? " *" : "");
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("%s", path_.c_str()); }
+		ImGui::SameLine();
+		if (ImGui::Button("Save")) {
+			std::string error;
+			if (!SaveNow(&error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
+		}
+		ImGui::SameLine();
+		ImGui::BeginDisabled(undo_.empty() && doc_.dump() == committedText_);
+		if (ImGui::Button("Undo")) { Undo(); }
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		ImGui::BeginDisabled(redo_.empty());
+		if (ImGui::Button("Redo")) { Redo(); }
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		ImGui::TextDisabled("|");
+		ImGui::SameLine();
+		// 2 行目に分けず、再生の操作も同じ行に
+		if (ImGui::Button(playing_ ? "Pause" : "Play")) {
+			playing_ = !playing_;
+			if (playing_ && instance_ && instance_->IsFinished()) { Rebuild(0.0f); }
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Restart")) { Rebuild(0.0f); playing_ = true; }
+		ImGui::SameLine();
+		ImGui::Checkbox("Loop", &loop_);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(90.0f);
+		ImGui::SliderFloat("##speed", &speed_, 0.05f, 2.0f, "speed %.2f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(80.0f);
+		const char* motions[] = { "still", "circle", "line" };
+		if (ImGui::Combo("##motion", &motion_, motions, 3)) { Rebuild(0.0f); }
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("move the effect's parent (to see trails and follow)"); }
+		ImGui::SameLine();
+		if (ImGui::Button("New Seed")) { ++seed_; Rebuild(0.0f); }
+		ImGui::SameLine();
+		ImGui::Checkbox("Grid", &grid_);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(80.0f);
+		ImGui::SliderFloat("##bg", &background_, 0.0f, 1.0f, "bg %.2f");
+
+		ImGui::Text("frame %.0f (%.2f s)   particles %d   drawn %d", time_, time_ / 60.0f,
+			instance_ ? static_cast<int>(instance_->AliveCount()) : 0, lastDrawn_);
+		if (!problems_.empty()) {
+			ImGui::SameLine();
+			ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "  %d problem(s): %s", static_cast<int>(problems_.size()), problems_.front().c_str());
+			if (ImGui::IsItemHovered()) {
+				ImGui::BeginTooltip();
+				for (const std::string& p : problems_) { ImGui::TextUnformatted(p.c_str()); }
+				ImGui::EndTooltip();
+			}
+		}
+	}
+
+	void EffectEditor::DrawPreview(float width, float height) {
+		// 正方形。32 画素ごとに丸めて、窓の大きさを少し変えるたびに作り直さないようにする
+		const float side = (std::max)((std::min)(width, height), 64.0f);
+		previewSize_ = (std::max)(64, static_cast<int>(side) / 32 * 32);
+		const ImVec2 cursor = ImGui::GetCursorScreenPos();
+		ImGui::InvisibleButton("##preview", ImVec2(side, side),
+			ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+		ImDrawList* draw = ImGui::GetWindowDrawList();
+		const D3D12_GPU_DESCRIPTOR_HANDLE image = preview_.GetImage();
+		if (image.ptr != 0) {
+			draw->AddImage(static_cast<ImTextureID>(image.ptr), cursor, ImVec2(cursor.x + side, cursor.y + side));
+		} else {
+			draw->AddRectFilled(cursor, ImVec2(cursor.x + side, cursor.y + side), IM_COL32(30, 30, 34, 255));
+		}
+
+		// 見回す: 左か右のドラッグで回る、中のドラッグで動かす、ホイールで近づく、ダブルクリックで戻す
+		const ImGuiIO& io = ImGui::GetIO();
+		if (ImGui::IsItemActive()) {
+			if (ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+				view_.yawDegrees += io.MouseDelta.x * 0.4f;
+				view_.pitchDegrees = (std::clamp)(view_.pitchDegrees + io.MouseDelta.y * 0.4f, -89.0f, 89.0f);
+			}
+			if (ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
+				const Matrix4x4 r = MyMath::MakeAffineMatrix(Vector3{ 1.0f, 1.0f, 1.0f },
+					Vector3{ view_.pitchDegrees * std::numbers::pi_v<float> / 180.0f, view_.yawDegrees * std::numbers::pi_v<float> / 180.0f, 0.0f }, Vector3{});
+				const Vector3 right = { r.m[0][0], r.m[0][1], r.m[0][2] };
+				const Vector3 up = { r.m[1][0], r.m[1][1], r.m[1][2] };
+				const float k = view_.distance * 0.002f;
+				view_.target = view_.target - right * (io.MouseDelta.x * k) + up * (io.MouseDelta.y * k);
+			}
+		}
+		if (ImGui::IsItemHovered()) {
+			if (io.MouseWheel != 0.0f) { view_.distance = (std::clamp)(view_.distance * (1.0f - io.MouseWheel * 0.1f), 0.5f, 200.0f); }
+			if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) { view_ = EffectPreview::View{}; }
+			ImGui::SetTooltip("drag: orbit   middle drag: pan   wheel: zoom   double-click: reset view");
+		}
+	}
+
+	void EffectEditor::DrawTree() {
+		if (ImGui::Button("+ Node")) { AddNode(false); }
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!FindNode(selected_));
+		if (ImGui::Button("+ Child")) { AddNode(true); }
+		ImGui::SameLine();
+		if (ImGui::Button("Dup")) { DuplicateNode(); }
+		ImGui::SameLine();
+		if (ImGui::Button("Del")) { DeleteNode(); }
+		ImGui::SameLine();
+		if (ImGui::ArrowButton("##up", ImGuiDir_Up)) { MoveNode(-1); }
+		ImGui::SameLine();
+		if (ImGui::ArrowButton("##down", ImGuiDir_Down)) { MoveNode(+1); }
+		ImGui::EndDisabled();
+		ImGui::Separator();
+
+		if (ImGui::Selectable("(effect settings)", selected_.empty())) { selected_.clear(); }
+
+		// 木: 親子の深さで字下げ。左の [o] / [-] でプレビューに出す・隠す
+		std::string action;
+		for (const NodeRef& n : CollectNodes()) {
+			ImGui::PushID(n.path.c_str());
+			const bool hidden = hidden_.contains(n.path);
+			if (ImGui::SmallButton(hidden ? "-" : "o")) {
+				if (hidden) { hidden_.erase(n.path); } else { hidden_.insert(n.path); }
+			}
+			if (ImGui::IsItemHovered()) { ImGui::SetTooltip(hidden ? "hidden in the preview (click to show)" : "shown in the preview (click to hide)"); }
+			ImGui::SameLine();
+			ImGui::Indent(static_cast<float>(n.depth) * 16.0f);
+			const std::string name = n.json->value("name", std::string("(no name)"));
+			const std::string type = n.json->contains("renderer") && (*n.json)["renderer"].is_object()
+				? (*n.json)["renderer"].value("type", std::string("sprite")) : std::string("sprite");
+			const std::string label = name + "  [" + type + "]";
+			if (hidden) { ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+			if (ImGui::Selectable(label.c_str(), selected_ == n.path)) { selected_ = n.path; }
+			if (hidden) { ImGui::PopStyleColor(); }
+			if (ImGui::BeginPopupContextItem("##ctx")) {
+				selected_ = n.path;
+				if (ImGui::MenuItem("Add Child")) { action = "child"; }
+				if (ImGui::MenuItem("Add Sibling")) { action = "sibling"; }
+				if (ImGui::MenuItem("Duplicate")) { action = "dup"; }
+				if (ImGui::MenuItem("Move Up")) { action = "up"; }
+				if (ImGui::MenuItem("Move Down")) { action = "down"; }
+				ImGui::Separator();
+				if (ImGui::MenuItem("Delete")) { action = "delete"; }
+				ImGui::EndPopup();
+			}
+			ImGui::Unindent(static_cast<float>(n.depth) * 16.0f);
+			ImGui::PopID();
+		}
+		// 木を回し終えてから構造を変える（回している途中で JSON の配列を変えると、指している所が外れる）
+		if (action == "child") { AddNode(true); }
+		else if (action == "sibling") { AddNode(false); }
+		else if (action == "dup") { DuplicateNode(); }
+		else if (action == "up") { MoveNode(-1); }
+		else if (action == "down") { MoveNode(+1); }
+		else if (action == "delete") { DeleteNode(); }
+	}
+
+	void EffectEditor::DrawTimeline(float height) {
+		(void)height;
+		if (!asset_) { ImGui::TextDisabled("(the effect cannot be read)"); return; }
+		const float length = EstimatedLength();
+		const std::vector<NodeRef> nodes = CollectNodes();
+		const ImVec2 origin = ImGui::GetCursorScreenPos();
+		const float width = ImGui::GetContentRegionAvail().x;
+		constexpr float kLabelWidth = 150.0f;
+		constexpr float kRuler = 18.0f;
+		constexpr float kRow = 17.0f;
+		const float barLeft = origin.x + kLabelWidth;
+		const float barWidth = (std::max)(width - kLabelWidth - 8.0f, 50.0f);
+		const float rowsHeight = kRuler + kRow * static_cast<float>((std::max)(nodes.size(), size_t{ 1 }));
+		const auto toX = [&](float frame) { return barLeft + frame / length * barWidth; };
+		ImDrawList* draw = ImGui::GetWindowDrawList();
+
+		// 目盛り（フレーム）。幅に合わせて間隔を選ぶ
+		float step = 10.0f;
+		for (float s : { 5.0f, 10.0f, 30.0f, 60.0f, 120.0f }) { step = s; if (barWidth / (length / s) >= 40.0f) { break; } }
+		draw->AddRectFilled(ImVec2(barLeft, origin.y), ImVec2(barLeft + barWidth, origin.y + kRuler), IM_COL32(45, 45, 50, 255));
+		for (float f = 0.0f; f <= length; f += step) {
+			const float x = toX(f);
+			draw->AddLine(ImVec2(x, origin.y + kRuler - 6.0f), ImVec2(x, origin.y + rowsHeight), IM_COL32(70, 70, 76, 255));
+			char text[16];
+			snprintf(text, sizeof(text), "%.0f", f);
+			draw->AddText(ImVec2(x + 2.0f, origin.y + 1.0f), IM_COL32(170, 170, 170, 255), text);
+		}
+		draw->AddText(ImVec2(origin.x, origin.y + 1.0f), IM_COL32(150, 150, 150, 255), "frames (60 = 1 s)");
+
+		// ノードごとの帯: 出している間（濃い）と、最後の粒が消えるまで（薄い）。子は親の出始めからの目安
+		std::vector<float> starts(asset_->nodes.size(), 0.0f);
+		for (const NodeRef& n : nodes) {
+			if (n.index >= static_cast<int>(asset_->nodes.size())) { break; }
+			const EffectNode& node = asset_->nodes[n.index];
+			const float y = origin.y + kRuler + kRow * static_cast<float>(&n - nodes.data());
+			const float base = node.parent >= 0 ? starts[node.parent] : 0.0f;
+			const float start = base + node.spawn.delayFrames;
+			starts[n.index] = start;
+			const bool endless = node.spawn.count < 0;
+			const int batches = node.spawn.intervalFrames > 0.0f && !endless ? (node.spawn.count + node.spawn.perSpawn - 1) / node.spawn.perSpawn : 1;
+			const float emitEnd = endless ? length : start + node.spawn.intervalFrames * static_cast<float>((std::max)(batches - 1, 0));
+			const float lifeEnd = (std::min)(emitEnd + MaxLife(node), length);
+			const bool selected = n.path == selected_;
+			const bool hidden = hidden_.contains(n.path);
+			const ImU32 strong = hidden ? IM_COL32(90, 90, 90, 255) : selected ? IM_COL32(255, 170, 60, 255) : IM_COL32(90, 150, 230, 255);
+			const ImU32 weak = hidden ? IM_COL32(60, 60, 60, 255) : selected ? IM_COL32(120, 85, 40, 255) : IM_COL32(50, 75, 110, 255);
+			draw->AddRectFilled(ImVec2(toX(start), y + 3.0f), ImVec2((std::max)(toX(lifeEnd), toX(start) + 2.0f), y + kRow - 3.0f), weak, 2.0f);
+			draw->AddRectFilled(ImVec2(toX(start), y + 3.0f), ImVec2((std::max)(toX(emitEnd), toX(start) + 3.0f), y + kRow - 3.0f), strong, 2.0f);
+			if (endless) { draw->AddText(ImVec2(barLeft + barWidth - 22.0f, y), IM_COL32(220, 220, 220, 255), "inf"); }
+
+			// 名前（押すと選ぶ）
+			ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(n.depth) * 10.0f, y));
+			ImGui::PushID(n.path.c_str());
+			const std::string name = n.json->value("name", std::string("(no name)"));
+			if (ImGui::Selectable(name.c_str(), selected, 0, ImVec2(kLabelWidth - 6.0f - static_cast<float>(n.depth) * 10.0f, kRow - 2.0f))) { selected_ = n.path; }
+			ImGui::PopID();
+		}
+
+		// 今の時刻（終わって待っている間は端に）
+		const float playhead = (std::min)(loopWait_ > 0.0f ? length : time_, length);
+		draw->AddLine(ImVec2(toX(playhead), origin.y), ImVec2(toX(playhead), origin.y + rowsHeight), IM_COL32(255, 80, 80, 255), 2.0f);
+
+		// 帯の所を押す・ドラッグすると、その時刻へ飛ぶ（止めてから）
+		ImGui::SetCursorScreenPos(ImVec2(barLeft, origin.y));
+		ImGui::InvisibleButton("##scrub", ImVec2(barWidth, rowsHeight));
+		if (ImGui::IsItemActive()) {
+			const float frame = (std::clamp)((ImGui::GetIO().MousePos.x - barLeft) / barWidth * length, 0.0f, length);
+			playing_ = false;
+			if (std::abs(frame - time_) >= 0.5f || loopWait_ > 0.0f) { Rebuild(std::round(frame)); }
+		}
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("click or drag to jump to a frame (pauses)"); }
+	}
+
+	// ---------------- 窓口の命令 ----------------
+
+	json EffectEditor::StateJson() {
+		json nodes = json::array();
+		for (const NodeRef& n : CollectNodes()) {
+			nodes.push_back({ { "path", n.path }, { "name", n.json->value("name", std::string()) }, { "index", n.index },
+				{ "depth", n.depth }, { "hidden", hidden_.contains(n.path) } });
+		}
+		return json{
+			{ "visible", visible_ }, { "name", name_ }, { "path", path_ }, { "dirty", IsDirty() }, { "selected", selected_ },
+			{ "nodes", nodes }, { "timeFrames", time_ }, { "playing", playing_ }, { "loop", loop_ }, { "seed", seed_ },
+			{ "particles", instance_ ? static_cast<int>(instance_->AliveCount()) : 0 }, { "drawn", lastDrawn_ },
+			{ "previewSize", previewSize_ }, { "problems", problems_ }, { "undo", undo_.size() }, { "redo", redo_.size() },
+			{ "camera", { { "yaw", view_.yawDegrees }, { "pitch", view_.pitchDegrees }, { "distance", view_.distance } } },
+		};
+	}
+
+	void EffectEditor::RegisterRemoteCommands() {
+		using Result = std::optional<json>;
+		commandsRegistered_ = true;
+		RemoteConsole::Register("effecteditor.show", "show or hide the Effect Editor window. args: {visible?: bool} (default true)", [this](const json& args, uint64_t) -> Result {
+			visible_ = args.value("visible", true);
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.open", "open an effect by name. args: {name, discard?: bool} (unsaved changes are an error unless discard)", [this](const json& args, uint64_t) -> Result {
+			if (IsDirty() && !args.value("discard", false)) { throw std::runtime_error("unsaved changes in " + name_ + " (save, or pass discard: true)"); }
+			std::string error;
+			if (!OpenNow(args.at("name").get<std::string>(), &error)) { throw std::runtime_error(error); }
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.new", "create a new effect file and open it. args: {name} (\"fx/hit\" for a folder)", [this](const json& args, uint64_t) -> Result {
+			if (IsDirty() && !args.value("discard", false)) { throw std::runtime_error("unsaved changes in " + name_ + " (save, or pass discard: true)"); }
+			std::string error;
+			if (!CreateNow(args.at("name").get<std::string>(), &error)) { throw std::runtime_error(error); }
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.state", "the open effect, nodes, selection, time, particles, problems", [this](const json&, uint64_t) -> Result {
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.select", "select a node. args: {node: name or JSON path (\"/nodes/0\")} or {} for the effect settings", [this](const json& args, uint64_t) -> Result {
+			if (!args.contains("node")) { selected_.clear(); return StateJson(); }
+			const std::string path = ResolveNode(args["node"].get<std::string>());
+			if (path.empty()) { throw std::runtime_error("node not found: " + args["node"].get<std::string>()); }
+			selected_ = path;
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.set",
+			"set a value like the editor fields do. args: {node?: name or path (default selected; \"\" = effect), key: \"size\" or \"renderer/type\", value} (value null removes the key)",
+			[this](const json& args, uint64_t) -> Result {
+				std::string base = selected_;
+				if (args.contains("node")) {
+					const std::string node = args["node"].get<std::string>();
+					base = node.empty() ? std::string() : ResolveNode(node);
+					if (!node.empty() && base.empty()) { throw std::runtime_error("node not found: " + node); }
+				}
+				const std::string key = args.at("key").get<std::string>();
+				ordered_json* owner = base.empty() ? &doc_ : FindNode(base);
+				if (!owner) { throw std::runtime_error("no node selected"); }
+				// "renderer/type" → renderer の中の type。途中のオブジェクトは無ければ作る
+				std::string rest = key;
+				while (rest.find('/') != std::string::npos) {
+					const std::string part = rest.substr(0, rest.find('/'));
+					rest = rest.substr(rest.find('/') + 1);
+					ordered_json& next = (*owner)[part];
+					if (!next.is_object()) { next = ordered_json::object(); }
+					owner = &next;
+				}
+				const json& value = args.at("value");
+				if (value.is_null()) { owner->erase(rest); } else { (*owner)[rest] = ordered_json::parse(value.dump()); }
+				CommitIfChanged(true);
+				ReparseIfChanged();
+				return StateJson();
+			});
+		RemoteConsole::Register("effecteditor.add", "add a node after the selected one (or a child). args: {child?: bool}", [this](const json& args, uint64_t) -> Result {
+			AddNode(args.value("child", false));
+			ReparseIfChanged();
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.remove", "delete the selected node (and its children)", [this](const json&, uint64_t) -> Result {
+			DeleteNode();
+			ReparseIfChanged();
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.save", "save the open effect (scenes playing it reload it)", [this](const json&, uint64_t) -> Result {
+			std::string error;
+			if (!SaveNow(&error)) { throw std::runtime_error(error); }
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.undo", "undo in the effect editor", [this](const json&, uint64_t) -> Result { Undo(); ReparseIfChanged(); return StateJson(); });
+		RemoteConsole::Register("effecteditor.redo", "redo in the effect editor", [this](const json&, uint64_t) -> Result { Redo(); ReparseIfChanged(); return StateJson(); });
+		RemoteConsole::Register("effecteditor.time", "jump to a frame in the preview (pauses). args: {frames}", [this](const json& args, uint64_t) -> Result {
+			playing_ = false;
+			Rebuild(args.at("frames").get<float>());
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.play", "play or pause the preview. args: {on?: bool, restart?: bool, loop?: bool, motion?: 0|1|2}", [this](const json& args, uint64_t) -> Result {
+			if (args.contains("loop")) { loop_ = args["loop"].get<bool>(); }
+			if (args.contains("motion")) { motion_ = (std::clamp)(args["motion"].get<int>(), 0, 2); Rebuild(0.0f); }
+			if (args.value("restart", false)) { Rebuild(0.0f); }
+			playing_ = args.value("on", true);
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.camera", "the preview camera and background. args: {yaw?, pitch?, distance?, target?: [x,y,z], background?: 0-1, grid?: bool, inspectorScroll?: pixels}", [this](const json& args, uint64_t) -> Result {
+			view_.yawDegrees = args.value("yaw", view_.yawDegrees);
+			view_.pitchDegrees = args.value("pitch", view_.pitchDegrees);
+			view_.distance = args.value("distance", view_.distance);
+			background_ = args.value("background", background_);
+			inspectorScroll_ = args.value("inspectorScroll", -1.0f);
+			grid_ = args.value("grid", grid_);
+			if (args.contains("target")) { const json& t = args["target"]; view_.target = { t.at(0).get<float>(), t.at(1).get<float>(), t.at(2).get<float>() }; }
+			return StateJson();
+		});
+		RemoteConsole::Register("effecteditor.capture", "write the preview image (after the finish: bloom and tonemap) to a PNG. args: {path}", [this](const json& args, uint64_t requestId) -> Result {
+			if (!visible_ || path_.empty()) { throw std::runtime_error("the Effect Editor is not open"); }
+			const std::string path = args.at("path").get<std::string>();
+			capturePath_ = std::filesystem::path(std::u8string(path.begin(), path.end())).wstring();
+			captureRequest_ = requestId;
+			return std::nullopt; // 次に描いたときに答える
+		});
+		RemoteConsole::Register("effecteditor.hide", "hide or show a node in the preview. args: {node, hidden: bool}", [this](const json& args, uint64_t) -> Result {
+			const std::string path = ResolveNode(args.at("node").get<std::string>());
+			if (path.empty()) { throw std::runtime_error("node not found"); }
+			if (args.value("hidden", true)) { hidden_.insert(path); } else { hidden_.erase(path); }
+			return StateJson();
+		});
+	}
+}
+#else
+// ImGui の無い構成（Development・Release）では作らない（DataDrivenGame が作らない）。リンクのための空の物だけ
+#include "EffectAsset.h"
+#include "EffectInstance.h"
+namespace EwanEngine {
+	EffectEditor* EffectEditor::Active() { return nullptr; }
+	bool EffectEditor::HasFocus() { return false; }
+	EffectEditor::EffectEditor() = default;
+	EffectEditor::~EffectEditor() = default;
+	void EffectEditor::Update() {}
+	void EffectEditor::Draw() {}
+	void EffectEditor::DrawImGui() {}
+	void EffectEditor::DrawMainMenu() {}
+	void EffectEditor::RequestOpen(const std::string&) {}
+}
+#endif

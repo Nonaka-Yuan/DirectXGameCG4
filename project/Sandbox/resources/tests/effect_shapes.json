@@ -1,0 +1,42 @@
+{
+  "description": "エフェクトの描き方: 輪（ring）とパラパラ漫画・モデル（縁の光・ディゾルブ）と輪・弾の尾の帯（ribbon）が出て、寿命で消える",
+  "steps": [
+    { "log": "land_ring: a ring, a flipbook burst and 16 dust puffs" },
+    { "do": "effect.play", "args": { "effect": "land_ring", "position": [ -2, 0.02, 1 ] } },
+    { "wait": 0.0167 },
+    { "expect": "effect.state", "args": { "name": "land_ring" }, "at": "particles", "equals": 18 },
+
+    { "log": "barrier: a sphere model and two rings that follow the entity" },
+    { "do": "effect.play", "args": { "effect": "barrier", "position": [ 2, 1.2, 1 ] } },
+    { "wait": 0.25 },
+    { "expect": "effect.state", "args": { "name": "barrier" }, "at": "particles", "equals": 3 },
+    { "screenshot": "logs/tests/effect_shapes.png" },
+
+    { "log": "the barrier moves with its entity (follow always)" },
+    { "do": "entity.set", "args": { "name": "barrier", "component": "Transform", "value": { "position": [ 2, 3.2, 1 ] } } },
+    { "wait": 0.0333 },
+    { "expect": "effect.state", "args": { "name": "barrier", "particles": 1 }, "at": "list.0.position.1", "near": 3.2, "tolerance": 0.01 },
+
+    { "log": "a shot leaves a ribbon trail" },
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
+    { "wait": 0.0333 },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.1 },
+    { "expect": "effect.state", "args": { "name": "Shot" }, "at": "particles", "greater": 3 },
+    { "screenshot": "logs/tests/effect_ribbon.png" },
+
+    { "log": "the shot hits the coin and is destroyed; its trail keeps fading out instead of vanishing" },
+    { "wait": 0.0833 },
+    { "expect": "entity.get", "args": { "name": "Shot" }, "error": "not found" },
+    { "expect": "effect.stats", "args": {}, "at": "orphans", "equals": 1 },
+    { "wait": 0.25 },
+    { "expect": "effect.stats", "args": {}, "at": "orphans", "equals": 0 },
+
+    { "log": "both one-shot effects end and their entities are destroyed" },
+    { "wait": 0.4 },
+    { "screenshot": "logs/tests/effect_dissolve.png" },
+    { "wait": 0.75 },
+    { "expect": "entity.get", "args": { "name": "land_ring" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "barrier" }, "error": "not found" }
+  ]
+}

@@ -12,6 +12,9 @@
 #include "ECS/Registry.h"
 #include "ECS/SceneFlow.h"
 #include "ECS/World.h"
+#include "ECS/Effects/EffectAsset.h"
+#include "ECS/Effects/EffectComponent.h"
+#include "ECS/Effects/EffectSystem.h"
 #include <Windows.h>
 #include <cstring>
 #include <algorithm>
@@ -208,6 +211,20 @@ namespace EwanEngine {
 				return 1;
 			},
 			.ClearGameState = [] { GameState::Clear(); },
+			.PlayEffect = [](void* world, const char* name, const TransformData* at) -> uint64_t {
+				if (!world || !name) { return 0; }
+				if (!EffectLibrary::Get(name)) { return 0; } // 見つからない・読めない理由は表が報告する
+				const MyMath::Vector3 position = at ? MyMath::Vector3{ at->px, at->py, at->pz } : MyMath::Vector3{ 0.0f, 0.0f, 0.0f };
+				const MyMath::Quaternion rotation = at ? MyMath::Quaternion{ at->qx, at->qy, at->qz, at->qw } : MyMath::Quaternion{ 0.0f, 0.0f, 0.0f, 1.0f };
+				return EffectSystem::Play(*static_cast<World*>(world), name, position, rotation);
+			},
+			.StopEffect = [](void* world, uint64_t id) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				EffectEmitterComponent* emitter = entity ? entity->Get<EffectEmitterComponent>() : nullptr;
+				if (!emitter) { return 0; }
+				emitter->runtime.requestStop = true;
+				return 1;
+			},
 		};
 
 		// ---------------- .NET の起動 ----------------

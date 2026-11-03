@@ -191,6 +191,12 @@ namespace EwanEngine {
 		}
 	}
 
+	std::unique_ptr<Model> LoadEcsModel(const std::string& name) {
+		std::string directory;
+		std::string file;
+		return LoadModelByName(name, directory, file);
+	}
+
 	RenderSystem::RenderSystem() = default;
 	RenderSystem::~RenderSystem() {
 		// シーンの読み直しやスクリプトの入れ替えで壊されるとき、前のフレームはまだ GPU が描いているかもしれない。

@@ -25,6 +25,7 @@ ECS のゲームの物の描き方。空とレイトレの影は `docs/design/sk
 | `tonemap` | `"aces"` | `"aces"`（映画の色の決まりを近い式にした物）/ `"reinhard"` / `"none"`（1 を超えた所を切る） |
 | `bloom` / `bloomThreshold` / `bloomIntensity` / `bloomRadius` | true / 1 / 0.15 / 1 | にじみ。`bloomThreshold` より明るい所がにじむ |
 
+- 自分の描画先を同じ決まりで仕上げたいときは、`HdrPostProcess` を別に作って `ResolveTo`（ブルームの縮小した絵は持ち主ごと。エフェクトエディタのプレビュー）。
 - 部品が無くても、ECS の絵は既定の値で仕上げる（線形の HDR で描いているので、丸めないと白く飛ぶ）。
 - `RenderSystem::Draw` が毎フレーム `HdrPostProcess::SetFrameSettings` で渡す。**受け取らなかったフレームは素通し**（丸めない・sRGB に直さない・にじまない）。旧 API のゲームの見た目はこれで変わらない。
 - ブルーム: 明るい所を半分の大きさに取り出し（13 点の縮小。最初の段だけ明るい所を取り出す）、さらに半分ずつ6段まで縮めてから、小さいほうから拡大して足し戻す。縮めるほど広くにじむので、近くは鋭く遠くは柔らかい光になる。

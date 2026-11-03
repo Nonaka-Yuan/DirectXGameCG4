@@ -65,7 +65,11 @@ Sandbox.exe -test resources/tests
 | `editor_undo` | 値の変更・名前（子の parent も）・子ごと消す・プレハブを出す、を戻す・やり直す。消して戻した物に、その前の手順も戻せる |
 | `editor_pick` | Debug ビューの自由なカメラで、画面の真ん中を選ぶと Crate・もう一度で奥の Ground・空で外す・ゲームのカメラは動かない |
 | `scene_switch` | 扉に触れると C# の `Scene.Load` で room2 へ（暗転・再生のまま・GameState が残る）・再生中に main を開いても再生が続く・停止で再生を始めたシーンと再生前の GameState へ・変更の印（dirty）・無い名前は失敗 |
+| `effects` | 粒が毎秒の速さで動く・ヒットストップで止まる・寿命で消えると `Effect.Play` のエンティティも消える・火花が出て消える・シーンのたき火が出続ける・知らない名前は失敗 |
+| `effect_shapes` | 輪とパラパラ漫画と土ぼこりの数・モデルの球と輪が出てエンティティに付いて動く・弾の尾の帯・弾が消えても尾は寿命まで残る（`effect.stats` の orphans）・寿命で消える。絵を3枚撮る |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
+
+- エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `Sandbox.exe -test resources/tests/editor`。
 
 ## CI で流す
 - `.github/workflows/DevelopmentBuild.yml` が、ビルドの後に `-warp -smoke` と `-warp -test resources/tests` を流す。落ちたらジョブが落ちる。`logs/`（smoke.json・test.json・絵・ログ）は成果物 `sandbox-logs` として残る。

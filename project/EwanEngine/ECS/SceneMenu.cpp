@@ -1,5 +1,6 @@
 #include "SceneMenu.h"
 #include "SceneFlow.h"
+#include "Effects/EffectEditor.h"
 #include "Base/Logger.h"
 #include <algorithm>
 #include <cstring>
@@ -211,7 +212,8 @@ namespace EwanEngine {
 	void SceneMenu::DrawPopups(const Context& context) {
 #ifdef USE_IMGUI
 		// ショートカット（文字を打っている間・別の窓が開いている間は効かせない）
-		if (!ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+		// エフェクトエディタの窓に触っている間は、Ctrl+S などはエフェクトの方に効く
+		if (!ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !EffectEditor::HasFocus()) {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_N) && !context.inPlay) {
 				nameInput_[0] = '\0';
 				nameError_.clear();

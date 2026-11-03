@@ -33,6 +33,10 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<byte*, byte*, int, int> GetGameState;
     public delegate* unmanaged<byte*, byte*, int> SetGameState;
     public delegate* unmanaged<void> ClearGameState;
+
+    // ---- エフェクト ----
+    public delegate* unmanaged<nint, byte*, TransformData*, ulong> PlayEffect;
+    public delegate* unmanaged<nint, ulong, int> StopEffect;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

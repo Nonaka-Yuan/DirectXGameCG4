@@ -40,6 +40,9 @@
     <Filter Include="ECS\UI">
       <UniqueIdentifier>{4d8a2f61-b7c3-4e95-8a1d-6f0b3c9e2d47}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ECS\Effects">
+      <UniqueIdentifier>{9e4c7b12-3a6d-4f58-b2e1-7c0d5a8f3e69}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripting">
       <UniqueIdentifier>{c7e2a9b4-1d3f-4e85-a6c0-9b8d7f2e1a36}</UniqueIdentifier>
     </Filter>
@@ -345,6 +348,30 @@
     </ClCompile>
     <ClCompile Include="ECS\UI\UISystem.cpp">
       <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectAsset.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectInstance.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectComponent.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectSystem.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectDrawer.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectEditorFields.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectEditor.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectPreview.cpp">
+      <Filter>ECS\Effects</Filter>
     </ClCompile>
     <ClCompile Include="Scene\SceneManager.cpp">
       <Filter>Scene</Filter>
@@ -661,6 +688,27 @@
     <ClInclude Include="ECS\UI\UISystem.h">
       <Filter>ECS\UI</Filter>
     </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectAsset.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectInstance.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectComponent.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectSystem.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectDrawer.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectEditor.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectPreview.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\IScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -787,6 +835,27 @@
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\Sprite.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectCommon.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectSprite.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectSurface.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectGrid.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectRing.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectModel.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectRibbon.VS.hlsl">
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\UpdateParticle.CS.hlsl">

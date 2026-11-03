@@ -175,6 +175,40 @@ public static class GameState
     }
 }
 
+/// <summary>
+/// エフェクト（resources/effects/名前.effect.json）を出す。
+/// </summary>
+/// <remarks>
+/// - 出すとエフェクトだけを持つエンティティができ、終わると勝手に消えます（当たった時の火花・爆発）。
+/// - ずっと出し続ける物（たき火・ブースター）は、シーンかプレハブのエンティティに EffectEmitter 部品を付けます。
+/// - **見た目だけです。** 粒の場所はゲームのロジックから読めません。当たる物はエンティティと Collider で作ります。
+/// </remarks>
+public static class Effect
+{
+    /// <summary>名前のエフェクトを位置に出します。見つからなければ null（問題として報告されます）</summary>
+    public static Entity? Play(string name, Vector3 position) => Play(name, position, Quaternion.Identity);
+
+    /// <summary>向きも決めて出します（エフェクトの「上」や向きは、この回転で回ります）</summary>
+    public static unsafe Entity? Play(string name, Vector3 position, Quaternion rotation)
+    {
+        if (Time.CurrentWorld == 0) { return null; }
+        var at = new TransformData
+        {
+            PX = position.X, PY = position.Y, PZ = position.Z,
+            QX = rotation.X, QY = rotation.Y, QZ = rotation.Z, QW = rotation.W,
+            SX = 1, SY = 1, SZ = 1,
+        };
+        fixed (byte* n = Utf8.Z(name))
+        {
+            ulong id = Host.Api->PlayEffect(Time.CurrentWorld, n, &at);
+            return id == 0 ? null : new Entity(new World(Time.CurrentWorld), id);
+        }
+    }
+
+    /// <summary>新しく出すのをやめます（出ている粒は寿命まで動いてから消えます）。EffectEmitter が無ければ false</summary>
+    public static unsafe bool Stop(Entity entity) => Host.Api->StopEffect(entity.World.Ptr, entity.Id) != 0;
+}
+
 public static class Debug
 {
     public static unsafe void Log(string message)

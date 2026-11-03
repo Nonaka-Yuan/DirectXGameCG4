@@ -27,6 +27,7 @@ namespace EwanEngine::EngineCommands {
 		std::vector<Capture> g_captures;
 		/// <summary>エディタ込み（画面に出す絵そのもの）の取り込み</summary>
 		std::vector<Capture> g_screenCaptures;
+		std::vector<std::function<void()>> g_afterFinalImage;
 
 		const char* kNames[] = { "ping", "stats", "log.tail", "problems", "screenshot", "frame.wait", "quit" };
 	}
@@ -118,7 +119,12 @@ namespace EwanEngine::EngineCommands {
 		}
 	}
 
+	void RunAfterFinalImage(std::function<void()> fn) { g_afterFinalImage.push_back(std::move(fn)); }
+
 	void AfterFinalImage() {
+		std::vector<std::function<void()>> calls;
+		calls.swap(g_afterFinalImage);
+		for (auto& call : calls) { call(); }
 		RunCaptures(g_captures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureFinalImage(path, error); });
 	}
 

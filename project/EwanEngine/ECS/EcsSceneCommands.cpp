@@ -12,6 +12,10 @@
 #include "Input/InputComponents.h"
 #include "Collision/ColliderComponent.h"
 #include "Collision/ColliderGizmo.h"
+#include "Effects/EffectAsset.h"
+#include "Effects/EffectComponent.h"
+#include "Effects/EffectInstance.h"
+#include "Effects/EffectSystem.h"
 #include <algorithm>
 
 using nlohmann::json;
@@ -26,7 +30,7 @@ namespace EwanEngine {
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
-			"time.state", "time.scale", "time.hitstop",
+			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -388,6 +392,76 @@ namespace EwanEngine {
 				return EntityToJson(*root);
 			});
 
+		RemoteConsole::Register("effect.list", "effect names in resources/effects/ (name.effect.json)", [](const json&, uint64_t) -> Result {
+			json names = json::array();
+			for (const EffectLibrary::Entry& e : EffectLibrary::List()) {
+				names.push_back({ { "name", e.name }, { "path", e.path }, { "duplicate", e.duplicate } });
+			}
+			return names;
+		});
+		RemoteConsole::Register("effect.play",
+			"play an effect now on a new entity that is destroyed when it ends (same as C# Effect.Play). "
+			"args: {effect, position?: [x,y,z], rotation?: [deg x,y,z]} -> the entity",
+			[this](const json& args, uint64_t) -> Result {
+				MyMath::Vector3 position{};
+				MyMath::Quaternion rotation{ 0.0f, 0.0f, 0.0f, 1.0f };
+				if (args.contains("position")) {
+					const json& p = args["position"];
+					position = { p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>() };
+				}
+				if (args.contains("rotation")) {
+					const json& r = args["rotation"];
+					constexpr float kDegToRad = 3.14159265f / 180.0f;
+					rotation = MyMath::MakeQuaternionFromEuler({ r.at(0).get<float>() * kDegToRad, r.at(1).get<float>() * kDegToRad, r.at(2).get<float>() * kDegToRad });
+				}
+				const std::string effect = args.at("effect").get<std::string>();
+				// 無い名前は問題にしない（窓口の打ち間違い）。あるのに読めない物は表が問題として報告する
+				const auto entries = EffectLibrary::List();
+				if (std::none_of(entries.begin(), entries.end(), [&](const EffectLibrary::Entry& e) { return e.name == effect; })) {
+					throw std::runtime_error("effect not found: " + effect + " (effect.list shows the names)");
+				}
+				if (!EffectLibrary::Get(effect)) { throw std::runtime_error("effect cannot be read: " + effect + " (see problems)"); }
+				Entity* entity = world_.Find(EffectSystem::Play(world_, effect, position, rotation));
+				return EntityToJson(*entity);
+			});
+		RemoteConsole::Register("effect.stop", "stop emitting new particles (the ones out keep moving until their life ends). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				EffectEmitterComponent* emitter = entity.Get<EffectEmitterComponent>();
+				if (!emitter) { throw std::runtime_error("no EffectEmitter on " + entity.GetName()); }
+				emitter->runtime.requestStop = true;
+				return json{ { "name", entity.GetName() } };
+			});
+		RemoteConsole::Register("effect.state",
+			"a playing effect: time (frames), live particles, stopping. args: {name} or {id}, particles?: N (also list N particles: node, world position, life ratio)",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				EffectEmitterComponent* emitter = entity.Get<EffectEmitterComponent>();
+				if (!emitter) { throw std::runtime_error("no EffectEmitter on " + entity.GetName()); }
+				json result = { { "name", entity.GetName() }, { "effect", emitter->effect }, { "playing", emitter->runtime.instance != nullptr } };
+				const EffectInstance* instance = emitter->runtime.instance.get();
+				if (!instance) { return result; }
+				result["timeFrames"] = instance->Time();
+				result["particles"] = instance->AliveCount();
+				result["stopping"] = instance->IsStopping();
+				result["seed"] = instance->Seed();
+				const int listCount = args.value("particles", 0);
+				if (listCount > 0) {
+					json list = json::array();
+					for (const EffectInstance::Particle& p : instance->Particles()) {
+						if (!p.alive) { continue; }
+						if (static_cast<int>(list.size()) >= listCount) { break; }
+						list.push_back({
+							{ "node", instance->Asset().nodes[p.node].name },
+							{ "position", { p.worldPosition.x, p.worldPosition.y, p.worldPosition.z } },
+							{ "life", p.LifeRatio() },
+						});
+					}
+					result["list"] = list;
+				}
+				return result;
+			});
+
 		RemoteConsole::Register("input.press",
 			"press an input action for some seconds without touching the OS keyboard (rounded to updates, at least one). "
 			"args: {action: \"Jump\", seconds?: 0.1, axis?: [x, y], name?: entity with InputCommand (default: the first)}",
@@ -416,6 +490,15 @@ namespace EwanEngine {
 				command->runtime.injections.push_back(injection);
 				return json{ { "action", action }, { "updates", injection.updatesLeft } };
 			});
+
+		RemoteConsole::Register("effect.stats", "effects drawn in the last frame, and effects still finishing after their entity was destroyed", [this](const json&, uint64_t) -> Result {
+			for (const auto& system : scene_.systems) {
+				if (const auto* effects = dynamic_cast<const EffectSystem*>(system.get())) {
+					return json{ { "drawn", effects->GetLastDrawn() }, { "orphans", effects->GetOrphanCount() } };
+				}
+			}
+			throw std::runtime_error("no Effects system in this scene");
+		});
 
 		RemoteConsole::Register("render.stats", "meshes drawn and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {
 			for (const auto& system : scene_.systems) {

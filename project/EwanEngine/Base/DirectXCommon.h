@@ -139,6 +139,14 @@ namespace EwanEngine {
 		bool CaptureScreen(const std::wstring& path, std::string& error);
 
 		/// <summary>
+		/// 自分で持っている描画先（R8G8B8A8・テクスチャとして読める状態）を PNG に書く（エフェクトエディタのプレビュー）。
+		/// GPU の完了を待ち、コマンドリストを開き直すので、**呼んだ後は描画先を設定し直すこと**
+		/// </summary>
+		bool CaptureTexture(GpuResource& texture, const std::wstring& path, std::string& error) {
+			return CaptureResource(texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, path, error);
+		}
+
+		/// <summary>
 		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
 		/// スワップチェーンの再アロケーション、深度・オフスクリーン用テクスチャの再生成を安全に行います。
 		/// </summary>

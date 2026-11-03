@@ -1,0 +1,38 @@
+{
+  "description": "エフェクト: 粒が毎秒の速さで動く・ヒットストップで止まる・寿命で消えると出したエンティティも消える・シーンのたき火が出続ける・知らない名前は失敗",
+  "steps": [
+    { "log": "test_rise: one dot goes up at 6 m/s (0.1 m per frame) for 60 frames" },
+    { "do": "effect.play", "args": { "effect": "test_rise", "position": [ 0, 1, 0 ] } },
+    { "wait": 0.0167 },
+    { "expect": "effect.state", "args": { "name": "test_rise" }, "at": "particles", "equals": 1 },
+    { "wait": 0.5 },
+    { "expect": "effect.state", "args": { "name": "test_rise", "particles": 1 }, "at": "list.0.position.1", "near": 4.0, "tolerance": 0.15 },
+
+    { "log": "hit stop: the dot does not move while game time is stopped" },
+    { "do": "time.hitstop", "args": { "frames": 30 } },
+    { "wait": 0.25 },
+    { "expect": "effect.state", "args": { "name": "test_rise", "particles": 1 }, "at": "list.0.position.1", "near": 4.0, "tolerance": 0.15 },
+    { "wait": 0.5 },
+    { "expect": "effect.state", "args": { "name": "test_rise", "particles": 1 }, "at": "list.0.position.1", "near": 5.5, "tolerance": 0.2 },
+
+    { "log": "after its life the effect ends and its entity is destroyed" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "test_rise" }, "error": "not found" },
+
+    { "log": "hit_spark: a flash and 24 sparks (each with a trail), gone after about half a second" },
+    { "do": "effect.play", "args": { "effect": "hit_spark", "position": [ 0, 1, 2 ] } },
+    { "wait": 0.0167 },
+    { "expect": "effect.state", "args": { "name": "hit_spark" }, "at": "particles", "greater": 24 },
+    { "wait": 0.1 },
+    { "screenshot": "logs/tests/effects_hit_spark.png" },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "hit_spark" }, "error": "not found" },
+
+    { "log": "the campfire in the scene keeps burning" },
+    { "expect": "effect.state", "args": { "name": "Campfire" }, "at": "playing", "equals": true },
+    { "expect": "effect.state", "args": { "name": "Campfire" }, "at": "particles", "greater": 30 },
+
+    { "log": "an unknown name is an error" },
+    { "expect": "effect.play", "args": { "effect": "no_such_effect" }, "error": "not found" }
+  ]
+}
