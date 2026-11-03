@@ -1,0 +1,199 @@
+# 付録 部品の一覧
+
+<!-- このファイルは project/tools/guide/build.mjs が ECS/EditorLabels.cpp から作る。直接書き換えない（表を直してから作り直す） -->
+
+エンジンが持っている部品と、JSON のキー・エディタに出る名前・説明。C# の部品（Sandbox の `scripts/`）は、public なフィールドの名前がそのままキーになる。
+エディタでは、欄の名前にマウスを乗せると同じ説明と JSON のキーが出る。
+
+## Transform
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `position` | 位置 | 親から見た位置（m） |
+| `rotation` | 回転（度） | X → Y → Z の順に回す角度 |
+| `scale` | 大きさ | 各軸の倍率 |
+| `parent` | 親 | 親のエンティティの名前。空なら親なし。Hierarchy でドラッグしても変えられる |
+
+## MeshRenderer
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `model` | モデル | engine:cube = エンジンの素材 / 名前 = resources/名前/名前.(glb\|obj) Enter で読み直す。Assets からモデルを落とせる |
+| `color` | 色 | モデルの色に掛ける色（sRGB）。a が 1 未満なら半透明 |
+| `blend` | 合成 | none / normal（半透明）/ add（足して光る）/ subtract / multiply / screen |
+
+## Material
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `metallic` | 金属っぽさ | 0 = 金属でない（プラスチック・木・石）、1 = 金属 |
+| `roughness` | ざらつき | 0 = つるつる（くっきり映り込む）、1 = ざらざら |
+| `emissive` | 発光の色 | 自分で光る色（sRGB） |
+| `emissiveIntensity` | 発光の強さ | 1 より大きいと、ブルームで光がにじむ |
+
+## Animation
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `clip` | クリップ | モデルの中のアニメーションの名前。空なら最初の1つ |
+| `speed` | 速さ | 再生の速さの倍率 |
+| `loop` | 繰り返す | 終わったら頭から |
+
+## Camera
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `fov` | 視野角（度） | 縦の見える角度 |
+| `near` | 近い面 | これより近い物は描かない（m） |
+| `far` | 遠い面 | これより遠い物は描かない（m） |
+| `active` | 使う | 使うカメラの最初の1つで描く |
+
+## DirectionalLight
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `color` | 色 | 光の色（sRGB） |
+| `direction` | 向き | 光が進む向き（空の太陽はこの逆にある） |
+| `intensity` | 強さ | 光の強さ |
+| `shadows` | 影（レイトレ） | DXR 1.1 の使える GPU だけ。使えなければ影なし |
+| `shadowSoftness` | 影のぼけ（度） | 太陽の見かけの半径。0 = くっきり、大きいほど縁がぼける（光線を4本に） |
+
+## PointLight
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `color` | 色 | 光の色（sRGB） |
+| `intensity` | 強さ | 光の強さ |
+| `range` | 届く距離 | ここで明るさが 0 になる（m） |
+| `shadows` | 影（レイトレ） | 光の所まで光線を飛ばす影。DXR 1.1 が要る |
+
+## SpotLight
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `color` | 色 | 光の色（sRGB） |
+| `intensity` | 強さ | 光の強さ |
+| `range` | 届く距離 | ここで明るさが 0 になる（m） |
+| `angle` | 開き（度） | 円すいの半分の開き |
+| `innerAngle` | 内側の開き（度） | ここまでは同じ明るさ。外へなめらかに暗くなる |
+| `shadows` | 影（レイトレ） | 光の所まで光線を飛ばす影。DXR 1.1 が要る |
+
+## AmbientOcclusion
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `radius` | 光線の長さ | 物の影で暗くなる所を探す距離（m） |
+| `samples` | 本数 | 画素ごとの光線の数。少ないと粒が見える |
+| `strength` | 強さ | 0〜1 |
+
+## PostProcess
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `exposure` | 露出 | 丸める前に掛ける明るさ |
+| `tonemap` | トーンマップ | aces / reinhard / none |
+| `bloom` | ブルーム | 明るい所をにじませる |
+| `bloomThreshold` | にじむ明るさ | これより明るい所がにじむ |
+| `bloomIntensity` | にじみの強さ |  |
+| `bloomRadius` | にじみの広がり |  |
+
+## Sky
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `mode` | 方式 | atmosphere（大気の散乱）/ gradient（上・地平・下の3色） |
+| `exposure` | 明るさ | 空の明るさの倍率 |
+| `sunIntensity` | 太陽の強さ |  |
+| `sunSizeDegrees` | 太陽の大きさ（度） |  |
+| `sunColor` | 太陽の色 |  |
+| `zenithColor` | 天頂の色 | 真上の色（gradient のとき） |
+| `horizonColor` | 地平の色 | 地平線の色（gradient のとき） |
+| `groundColor` | 地面の色 | 地平線より下の色 |
+| `ambientIntensity` | 環境光の強さ | 空から物に当たる光の強さ |
+| `tintSunLight` | 夕方の光の色 | 太陽が低いと光を赤く・弱くする（atmosphere のとき） |
+| `clouds` | 雲 | 流れる雲を出す |
+| `cloudCoverage` | 雲の量 | 0〜1 |
+| `cloudHeight` | 雲の高さ |  |
+| `cloudScale` | 雲の大きさ |  |
+| `cloudDensity` | 雲の濃さ | 0〜1 |
+| `cloudWind` | 雲の流れ | 1秒に流れる量（XZ） |
+| `cloudColor` | 雲の色 |  |
+
+## Collider
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `shape` | 形 | sphere（球）/ capsule / aabb（回らない箱）/ obb（回る箱） |
+| `center` | 中心 | Transform から見た形の中心（m） |
+| `radius` | 半径 | 球・カプセルの半径（m） |
+| `height` | 高さ | カプセルの高さ（m） |
+| `size` | 大きさ | 箱の大きさ（m） |
+| `layer` | レイヤー | 自分の種類の名前（Wall・Enemy など） |
+| `hits` | 当たる相手 | 当たりを知りたい相手のレイヤー（, で区切る。* で全部） |
+| `solid` | 押し離す | めり込んだら押し戻す |
+| `movable` | 動かされる | 押し離すときに自分も動く（壁は false） |
+| `sweep` | すり抜け防止 | 速い物が1回の更新で通り過ぎても当てる |
+| `enabled` | 有効 |  |
+
+## InputCommand
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `map` | 割り当て | 操作の割り当ての JSON（resources/input/） |
+
+## PlayerInput
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `pad` | パッドの番号 | どのゲームパッドを読むか |
+| `enabled` | 有効 |  |
+
+## CommandMove
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `action` | 操作の名前 | 動かすのに読む操作（2軸） |
+| `speed` | 速さ（/秒） | 1秒に進む距離（m） |
+| `cameraRelative` | カメラ基準 | カメラから見た前後左右で動く |
+| `faceMove` | 進む向きを向く |  |
+
+## UIRect
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `anchor` | 寄せる所 | 画面のどこを起点にするか（(0,0) 左上・(1,0) 右上・(0.5,0.5) 真ん中・(0.5,1) 下の真ん中） |
+| `position` | 位置 | 寄せた所からのずれ（1920x1080 基準の画素） |
+| `size` | 大きさ | 1920x1080 基準の画素 |
+| `pivot` | 基準点 | 自分のどこを位置に合わせるか（0〜1） |
+| `order` | 描く順 | 大きいほど手前 |
+| `visible` | 表示 |  |
+
+## Image
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `texture` | 絵 | engine:... か、ゲームのフォルダからのパス。Assets から落とせる |
+| `color` | 色 | 絵に掛ける色 |
+
+## Label
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `text` | 文字 | 出す文字 |
+| `font` | フォント | engine:NotoSansJP か、ゲームのフォルダからのパス |
+| `fontSize` | 字の大きさ | 1920x1080 基準の画素 |
+| `weight` | 太さ | 100〜900（400 が普通、700 が太字） |
+| `color` | 色 |  |
+| `align` | 揃え | left / center / right |
+| `shadow` | 影 | 文字の影を付ける |
+| `shadowColor` | 影の色 |  |
+
+## EffectEmitter
+
+| キー | 名前 | 説明 |
+|---|---|---|
+| `effect` | エフェクト | resources/effects/ の名前（.effect.json を除いた名前）。Assets から落とせる |
+| `playOnStart` | 始めに出す | シーンが始まったら出す |
+| `loop` | 繰り返す | 終わったら頭から（種を変えて） |
+| `destroyWhenDone` | 終わったら消す | 終わったらエンティティごと消す（Effect.Play で出した物） |
+| `seed` | 乱数の種 | 0 ならエンティティの番号と出した回数から決める |

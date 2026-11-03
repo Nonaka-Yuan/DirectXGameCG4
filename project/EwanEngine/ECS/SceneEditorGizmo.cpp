@@ -203,26 +203,26 @@ namespace EwanEngine {
 		// 真ん中: 再生・停止・持ち帰り・一時停止・コマ送り（Unity / TomoEngine と同じ並び）
 		ImGui::SetCursorScreenPos({ rowMin.x + (std::max)((rowWidth - groupWidth) * 0.5f, 0.0f), rowMin.y });
 		if (ToolbarButton("##play", ToolbarIcon::Play, size, state != PlayMode::State::kPlaying, inPlay,
-			"Play (Ctrl+P)\nThe scene is saved in memory; Stop brings it back. While paused: resume")) {
+			"再生（Ctrl+P）\nシーンをメモリに写してから始める。停止で戻る。一時停止中なら続きから")) {
 			playMode_->RequestPlay();
 		}
 		ImGui::SameLine(0.0f, spacing);
-		if (ToolbarButton("##stop", ToolbarIcon::Stop, size, inPlay, false, "Stop (Ctrl+P)\nBring everything back to when Play started")) {
+		if (ToolbarButton("##stop", ToolbarIcon::Stop, size, inPlay, false, "停止（Ctrl+P）\n再生を始めたときの状態に全部戻す")) {
 			playMode_->RequestStop();
 		}
 		ImGui::SameLine(0.0f, spacing);
 		if (ToolbarButton("##keep", ToolbarIcon::Keep, size, inPlay, false,
-			"Keep (Ctrl+K)\nKeep the selected entity's Transform through Stop\n(entities spawned while playing cannot be kept)")) {
+			"持ち帰り（Ctrl+K）\n選んでいるエンティティの Transform を、停止しても残す\n（再生中に出した物は持ち帰れない）")) {
 			playMode_->KeepTransforms(world, { selected_ });
 		}
 		ImGui::SameLine(0.0f, spacing);
 		if (ToolbarButton("##pause", ToolbarIcon::Pause, size, state == PlayMode::State::kPlaying, state == PlayMode::State::kPaused,
-			"Pause (Ctrl+Shift+P)\nNothing moves; Play resumes")) {
+			"一時停止（Ctrl+Shift+P）\n何も動かない。再生で続きから")) {
 			playMode_->Pause();
 		}
 		ImGui::SameLine(0.0f, spacing);
 		if (ToolbarButton("##step", ToolbarIcon::Step, size, state == PlayMode::State::kPaused, false,
-			"Step (Ctrl+Alt+P)\nAdvance one update (only while paused)")) {
+			"コマ送り（Ctrl+Alt+P）\n更新を1回だけ進める（一時停止中だけ）")) {
 			playMode_->Step();
 		}
 
@@ -261,7 +261,7 @@ namespace EwanEngine {
 			drawList->AddRect({ left, top }, { left + width, top + height }, color, 0.0f, 0, 3.0f);
 		}
 		if (!EditorView::IsDebug()) {
-			drawList->AddText({ left + 8.0f, top + 6.0f }, IM_COL32(255, 255, 255, 140), "GAME VIEW  [Tab] debug view");
+			drawList->AddText({ left + 8.0f, top + 6.0f }, IM_COL32(255, 255, 255, 140), "ゲームビュー  [Tab] で Debug ビュー");
 			looking_ = false;
 			panning_ = false;
 			return;
@@ -288,13 +288,13 @@ namespace EwanEngine {
 			if (active) { ImGui::PopStyleColor(); }
 			ImGui::SameLine();
 		};
-		toolButton("Move (W)", GizmoTool::Translate);
-		toolButton("Rotate (E)", GizmoTool::Rotate);
-		toolButton("Scale (R)", GizmoTool::Scale);
-		if (ImGui::SmallButton(localSpace_ ? "Local" : "World")) { localSpace_ = !localSpace_; }
-		ImGui::SetItemTooltip("Gizmo axes: Local = the object's own axes, World = world axes (Scale is always local)");
+		toolButton("移動 (W)", GizmoTool::Translate);
+		toolButton("回転 (E)", GizmoTool::Rotate);
+		toolButton("拡大縮小 (R)", GizmoTool::Scale);
+		if (ImGui::SmallButton(localSpace_ ? "ローカル" : "ワールド")) { localSpace_ = !localSpace_; }
+		ImGui::SetItemTooltip("ギズモの軸: ローカル = 物の向きの軸、ワールド = 世界の軸（拡大縮小はいつもローカル）");
 		ImGui::SameLine();
-		ImGui::TextColored({ 1.0f, 0.85f, 0.3f, 1.0f }, "DEBUG VIEW  [Tab] game view");
+		ImGui::TextColored({ 1.0f, 0.85f, 0.3f, 1.0f }, "Debug ビュー  [Tab] でゲームビュー");
 		ImGui::EndGroup();
 		const bool overToolbar = ImGui::IsItemHovered();
 		// 置く位置を戻す。戻したあとに何も置かずに窓を閉じると、ImGui は「位置だけ動かして窓を広げた」と見なして止まるので、空の物を置く

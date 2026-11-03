@@ -12,10 +12,10 @@
 namespace EwanEngine {
 
 	namespace {
-		constexpr const char* kUnsavedPopup = "Unsaved Changes###SceneUnsaved";
-		constexpr const char* kNewPopup = "New Scene###SceneNew";
-		constexpr const char* kSaveAsPopup = "Save Scene As###SceneSaveAs";
-		constexpr const char* kOpenPopup = "Open Scene###SceneOpen";
+		constexpr const char* kUnsavedPopup = "保存していない変更###SceneUnsaved";
+		constexpr const char* kNewPopup = "新しいシーン###SceneNew";
+		constexpr const char* kSaveAsPopup = "シーンを別名で保存###SceneSaveAs";
+		constexpr const char* kOpenPopup = "シーンを開く###SceneOpen";
 
 		std::string Lower(std::string s) {
 			std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -40,7 +40,7 @@ namespace EwanEngine {
 	}
 
 	void SceneMenu::RequestOpen(const Context& context, const std::string& nameOrPath) {
-		RunAfterSaveCheck(context, "opening " + SceneCatalog::NameOf(nameOrPath.ends_with(".json") ? nameOrPath : nameOrPath + ".json"),
+		RunAfterSaveCheck(context, SceneCatalog::NameOf(nameOrPath.ends_with(".json") ? nameOrPath : nameOrPath + ".json") + " を開く",
 			[open = context.open, nameOrPath] {
 				std::string error;
 				if (open && !open(nameOrPath, error)) { Log("[Scene] cannot open " + nameOrPath + ": " + error + "\n"); }
@@ -52,18 +52,18 @@ namespace EwanEngine {
 		auto prepareNew = [this] { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; };
 
 		if (ImGui::BeginMenu("File")) {
-			if (ImGui::MenuItem("New Scene...", "Ctrl+N", false, !context.inPlay)) { prepareNew(); }
-			if (ImGui::MenuItem("Open Scene...", "Ctrl+O")) { search_[0] = '\0'; openSelected_.clear(); openRequest_ = kOpenPopup; }
+			if (ImGui::MenuItem("新しいシーン...", "Ctrl+N", false, !context.inPlay)) { prepareNew(); }
+			if (ImGui::MenuItem("シーンを開く...", "Ctrl+O")) { search_[0] = '\0'; openSelected_.clear(); openRequest_ = kOpenPopup; }
 			ImGui::Separator();
-			if (ImGui::MenuItem("Save", "Ctrl+S", false, !context.inPlay) && context.save) { context.save(); }
-			if (ImGui::MenuItem("Save As...", "Ctrl+Shift+S", false, !context.inPlay)) {
+			if (ImGui::MenuItem("保存", "Ctrl+S", false, !context.inPlay) && context.save) { context.save(); }
+			if (ImGui::MenuItem("別名で保存...", "Ctrl+Shift+S", false, !context.inPlay)) {
 				strncpy_s(nameInput_, SceneCatalog::NameOf(context.currentPath).c_str(), _TRUNCATE);
 				nameError_.clear();
 				openRequest_ = kSaveAsPopup;
 			}
 			ImGui::Separator();
-			if (ImGui::MenuItem("Reload (discard changes)") && context.reload) { context.reload(); }
-			if (context.inPlay) { ImGui::TextDisabled("Stop Play to create or save scenes."); }
+			if (ImGui::MenuItem("読み直す（変更を捨てる）") && context.reload) { context.reload(); }
+			if (context.inPlay) { ImGui::TextDisabled("シーンを作る・保存するには再生を止めてください"); }
 			ImGui::EndMenu();
 		}
 
@@ -85,7 +85,7 @@ namespace EwanEngine {
 			search_[0] = '\0';
 		}
 
-		if (ImGui::MenuItem("New Scene...", "Ctrl+N", false, !context.inPlay)) {
+		if (ImGui::MenuItem("新しいシーン...", "Ctrl+N", false, !context.inPlay)) {
 			nameInput_[0] = '\0';
 			nameError_.clear();
 			openRequest_ = kNewPopup;
@@ -93,7 +93,7 @@ namespace EwanEngine {
 		ImGui::Separator();
 		ImGui::SetNextItemWidth(240.0f);
 		if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
-		ImGui::InputTextWithHint("##SceneSearch", "search", search_, sizeof(search_));
+		ImGui::InputTextWithHint("##SceneSearch", "探す", search_, sizeof(search_));
 
 		if (search_[0] != '\0') {
 			DrawSceneList(context, false);
@@ -101,7 +101,7 @@ namespace EwanEngine {
 		}
 
 		if (context.flow && !context.flow->RecentScenes().empty()) {
-			ImGui::SeparatorText("Recent");
+			ImGui::SeparatorText("最近開いたシーン");
 			ImGui::PushID("recent");
 			for (const std::string& name : context.flow->RecentScenes()) {
 				auto it = std::find_if(entries_.begin(), entries_.end(), [&](const SceneCatalog::Entry& e) { return e.name == name; });
@@ -109,10 +109,10 @@ namespace EwanEngine {
 			}
 			ImGui::PopID();
 		}
-		ImGui::SeparatorText("All scenes");
-		if (entries_.empty()) { ImGui::TextDisabled("No scenes in %s", SceneCatalog::kFolder); }
+		ImGui::SeparatorText("全部のシーン");
+		if (entries_.empty()) { ImGui::TextDisabled("%s にシーンがありません", SceneCatalog::kFolder); }
 		DrawFolder(context, "");
-		if (context.inPlay) { ImGui::TextDisabled("Playing: the game keeps running in the next scene."); }
+		if (context.inPlay) { ImGui::TextDisabled("再生中: 次のシーンでもゲームは動き続けます"); }
 #else
 		(void)context;
 #endif
@@ -155,12 +155,12 @@ namespace EwanEngine {
 		if (ImGui::MenuItem(label.c_str(), hint, entry.path == context.currentPath, !entry.duplicate)) {
 			RequestOpen(context, entry.path);
 		}
-		ImGui::SetItemTooltip("%s\nRight-click: startup scene", entry.path.c_str());
+		ImGui::SetItemTooltip("%s\n右クリック: 起動シーンにする", entry.path.c_str());
 		if (context.flow && ImGui::BeginPopupContextItem("startup")) {
 			std::string error;
 			if (isStartup) {
-				if (ImGui::MenuItem("Clear startup scene") && !context.flow->SetStartupScene("", &error)) { Log("[Scene] " + error + "\n"); }
-			} else if (ImGui::MenuItem("Set as startup scene") && !context.flow->SetStartupScene(entry.name, &error)) {
+				if (ImGui::MenuItem("起動シーンをやめる") && !context.flow->SetStartupScene("", &error)) { Log("[Scene] " + error + "\n"); }
+			} else if (ImGui::MenuItem("起動シーンにする") && !context.flow->SetStartupScene(entry.name, &error)) {
 				Log("[Scene] " + error + "\n");
 			}
 			startup_ = context.flow->StartupScene();
@@ -202,7 +202,7 @@ namespace EwanEngine {
 			}
 			ImGui::PopID();
 		}
-		if (!any) { ImGui::TextDisabled("No match"); }
+		if (!any) { ImGui::TextDisabled("見つかりません"); }
 #else
 		(void)context;
 		(void)forOpenWindow;
@@ -245,23 +245,23 @@ namespace EwanEngine {
 
 		// ---- 保存の確認 ----
 		if (ImGui::BeginPopupModal(kUnsavedPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-			ImGui::Text("%s has unsaved changes.", SceneCatalog::NameOf(context.currentPath).c_str());
-			ImGui::Text("Save them before %s?", pendingWhat_.c_str());
+			ImGui::Text("%s に保存していない変更があります。", SceneCatalog::NameOf(context.currentPath).c_str());
+			ImGui::Text("%s前に保存しますか？", pendingWhat_.c_str());
 			ImGui::Spacing();
-			if (ImGui::Button("Save", { 120.0f, 0.0f })) {
+			if (ImGui::Button("保存する", { 120.0f, 0.0f })) {
 				// 保存できなかったら進まない（変更を失わないように）
 				if (context.save && context.save() && pending_) { pending_(); }
 				pending_ = nullptr;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Don't Save", { 120.0f, 0.0f })) {
+			if (ImGui::Button("保存しない", { 120.0f, 0.0f })) {
 				if (pending_) { pending_(); }
 				pending_ = nullptr;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Cancel", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+			if (ImGui::Button("やめる", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 				pending_ = nullptr;
 				ImGui::CloseCurrentPopup();
 			}
@@ -271,8 +271,8 @@ namespace EwanEngine {
 		// ---- 名前を打つ窓（新しいシーン・別名で保存） ----
 		auto nameWindow = [&](const char* popup, const char* action, const std::function<void(const std::string&)>& onAccept) {
 			if (!ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { return; }
-			ImGui::TextDisabled("Name (A-Z a-z 0-9 _ -). Use / for a folder: stages/stage1");
-			ImGui::TextDisabled("Saved as %s/<name>.json", SceneCatalog::kFolder);
+			ImGui::TextDisabled("名前（A-Z a-z 0-9 _ -）。フォルダは / で: stages/stage1");
+			ImGui::TextDisabled("%s/<名前>.json に保存します", SceneCatalog::kFolder);
 			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 			ImGui::SetNextItemWidth(360.0f);
 			const bool entered = ImGui::InputText("##SceneName", nameInput_, sizeof(nameInput_), ImGuiInputTextFlags_EnterReturnsTrue);
@@ -285,16 +285,16 @@ namespace EwanEngine {
 				}
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Cancel", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
+			if (ImGui::Button("やめる", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
 			ImGui::EndPopup();
 		};
-		nameWindow(kNewPopup, "Create", [&](const std::string& name) {
-			RunAfterSaveCheck(context, "creating " + name, [create = context.createAndOpen, name] {
+		nameWindow(kNewPopup, "作る", [&](const std::string& name) {
+			RunAfterSaveCheck(context, name + " を作る", [create = context.createAndOpen, name] {
 				std::string error;
 				if (create && !create(name, error)) { Log("[Scene] cannot create " + name + ": " + error + "\n"); }
 			});
 		});
-		nameWindow(kSaveAsPopup, "Save", [&](const std::string& name) {
+		nameWindow(kSaveAsPopup, "保存する", [&](const std::string& name) {
 			std::string error;
 			if (context.saveAs && !context.saveAs(name, error)) { Log("[Scene] cannot save as " + name + ": " + error + "\n"); }
 		});
@@ -303,19 +303,19 @@ namespace EwanEngine {
 		if (ImGui::BeginPopupModal(kOpenPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 			ImGui::SetNextItemWidth(360.0f);
-			ImGui::InputTextWithHint("##OpenSearch", "search", search_, sizeof(search_));
+			ImGui::InputTextWithHint("##OpenSearch", "探す", search_, sizeof(search_));
 			ImGui::BeginChild("##OpenList", { 360.0f, 260.0f }, ImGuiChildFlags_Borders);
 			DrawSceneList(context, true);
 			ImGui::EndChild();
 			ImGui::BeginDisabled(openSelected_.empty());
-			if (ImGui::Button("Open", { 120.0f, 0.0f })) {
+			if (ImGui::Button("開く", { 120.0f, 0.0f })) {
 				ImGui::CloseCurrentPopup();
 				RequestOpen(context, openSelected_);
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			if (ImGui::Button("Cancel", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
-			if (context.inPlay) { ImGui::TextDisabled("Playing: the game keeps running in the next scene."); }
+			if (ImGui::Button("やめる", { 120.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
+			if (context.inPlay) { ImGui::TextDisabled("再生中: 次のシーンでもゲームは動き続けます"); }
 			ImGui::EndPopup();
 		}
 

@@ -64,7 +64,7 @@ C# の Scene.Load("room2") ─┐
 
 ## エディタ（Debug だけ）
 
-画面の上のメニューバー（`IGame::DrawMainMenu` → `SceneManager` → いちばん上のシーン）。表示は ASCII。
+画面の上のメニューバー（`IGame::DrawMainMenu` → `SceneManager` → いちばん上のシーン）。見出し（File / Scene）は英語、中身は日本語。
 
 | メニュー | 中身 |
 |---|---|

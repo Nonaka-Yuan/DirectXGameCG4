@@ -37,7 +37,8 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - シーンに置いたものは `"prefab"` と違う所だけを保存する。**プレハブの子はシーンに書かない**（`IsPrefabChild`）。部品の `Save()` の形を変えると、違いの取り方（`Prefab::SaveInstance`）にも効く。詳しくは `docs/design/prefab.md`。
 
 ## エディタ（`SceneEditor`・`AssetBrowser`・`Hierarchy`）
-- Hierarchy・Inspector・Assets の3枚（Debug だけ）。表示は ASCII。
+- Hierarchy・Inspector・Assets の3枚（Debug だけ）。**操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語**（`docs/design/editor.md` の「画面の言葉」）。
+- インスペクタの欄の名前と説明は `EditorLabels` の表から引く（`EditorLabels::Label("key")` と `Help("key")`）。**部品にキーを足したら表にも足す。**
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
 - Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
@@ -71,4 +72,4 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 
 ## ハマりどころ
 - nlohmann の `value()` は**コピーを返す**。`x.value(...).items()` を範囲 for に直接書くと、消えた map を辿って落ちる。いったん変数に受ける。
-- ImGui のフォントは日本語を持たない。パネルの表示は ASCII で（日本語のエラー文は化ける）。
+- ImGui の文字は Noto Sans JP（日本語が出る）。ただし C++ の文字列で `\n` を node や bash 越しに書き換えると本物の改行になってコンパイルが止まる。日本語の文字列を足すときは Edit で。

@@ -1,0 +1,94 @@
+# 5. C# スクリプト
+
+（2026-11-03 時点）
+
+## 書く場所と入れ替え
+- `project/Sandbox/scripts/*.cs`。.NET 10・名前空間は `Sandbox`。
+- **Debug でエンジンが動いている間に保存すると、裏でビルドして入れ替わる**（Scripts パネルに「入れ替えた」）。入れ替えでは public なフィールドの値は残り、それ以外は消える。
+- ビルドに失敗したら、前のコードのまま動く（Scripts パネルに理由）。
+
+## Behaviour（部品になるスクリプト）
+```csharp
+using System.Numerics;
+using EwanEngine;
+
+namespace Sandbox;
+
+public sealed class Mover : Behaviour
+{
+    public float speed = 3.0f;        // public は保存され、インスペクタに出る
+    [SerializeField] float limit = 5; // private でも [SerializeField] なら保存
+    float elapsed;                    // それ以外は保存されない（入れ替え・読み直しで消える）
+
+    public override void Start() { }  // 最初の Update の前に1回
+
+    public override void Update()     // 1 秒に 60 回（固定の刻み）
+    {
+        Transform t = Transform;
+        t.Position += t.Forward * (speed * Time.DeltaTime);
+        Transform = t;                // 書き戻して初めて動く
+    }
+}
+```
+- クラスを書くだけで、**クラスの名前**で部品になる（シーンの JSON・インスペクタの「+ 部品を足す」）。別の名前にしたいときは `[ComponentName("名前")]`。
+- 動くのは、シーンの `"systems"` に `"Behaviours"` があるとき（基本の形には入っている）。
+- エディタで止めている間は Update が呼ばれない。
+
+## よく使う物
+| 書き方 | 中身 |
+|---|---|
+| `Transform`（`Position`・`Rotation`・`Scale`・`Forward`・`EulerRadians`） | 自分の位置。読んで、変えて、`Transform = t;` で書き戻す |
+| `Rotations.AxisAngle(軸, ラジアン)`・`Rotations.Then(先, 後)`・`Rotations.FromEuler(v)` | 回転を作る・組み合わせる（System.Numerics の掛け算は順番の決まりが違うので、こちらを使う） |
+| `Input("Jump")` | 操作（`.Down`・`.Pressed`・`.Released`・`.DoubleTap`・`.SingleTap`・`.Axis`）→ [6. 入力](06_input.md) |
+| `Time.DeltaTime`・`Time.FrameDelta` | この更新で進んだ秒・フレーム → [12. 時間](12_time.md) |
+| `Entity`・`Entity.Name`・`Entity.Has("Collider")` | 自分のエンティティ |
+| `World.Instantiate("Shot", 位置, 回転)` | プレハブを出す（出せなければ null）→ [8. プレハブ](08_prefabs.md) |
+| `Entity.Destroy()`・`other.Destroy()` | 消す（子もまとめて。更新の最後に消える） |
+| `World.Query("ScoreBoard")` | その部品を持つエンティティを全部 |
+| `Entity.SetText("SCORE 1")` | 同じエンティティの Label の文字 |
+| `Effect.Play("hit_spark", 位置)` | エフェクトを一発出す → [10. エフェクト](10_effects.md) |
+| `Scene.Load("stage2")`・`GameState` | シーンの切り替え・シーンをまたぐ値 → [4. シーン](04_scenes.md) |
+| `Debug.Log("...")`・`Debug.LogError("...")` | ログ。直してほしいことは LogError（起動テストで数えられる） |
+
+## 当たりを受ける
+```csharp
+public override void OnHitEnter(Hit hit)   // 触れた瞬間（OnHitStay: 触れている間、OnHitExit: 離れた）
+{
+    if (hit.Other.Has("Collectible")) { hit.Other.Destroy(); }
+    Effect.Play("hit_spark", hit.Point);
+}
+```
+- 呼ばれるのは、自分の Collider の「当たる相手」に相手のレイヤーを書いたときだけ → [7. 当たり判定](07_collision.md)。
+- `hit.Other`（相手）・`hit.Normal`（自分を相手から離す向き）・`hit.Point`（だいたいの場所。見た目用）・`hit.Depth`。
+
+## ほかの部品と話す
+Behaviour どうしは、相手の部品の値を **JSON で読み書き**する（相手の C# の型を直接は触らない）。
+```csharp
+string? json = board.GetComponentJson("ScoreBoard");   // {"score":3,"format":"SCORE {0}"}
+board.SetComponentJson("ScoreBoard", "{\"score\":4}"); // 書いたキーだけ変わる
+```
+例: `scripts/Shot.cs` の `AddScore`。
+
+## ScriptSystem（数が多い物をまとめて動かす）
+```csharp
+[SystemName("EnemyAI")]
+public sealed class EnemyAI : ScriptSystem
+{
+    public override void Update(World world)
+    {
+        foreach (Entity e in world.Query("Enemy")) { ... }
+    }
+}
+```
+シーンの `"systems"` に名前で並べると回る。
+
+## 決まり
+- 動く物は「毎秒の値 × `Time.DeltaTime`」。フレームで数えたい物（攻撃の発生・硬直）は `Time.FrameDelta` を足して数える。
+- 何を出すか（弾の種類など）は C# に書き込まず、プレハブやエフェクトの**名前**を public なフィールドで受け取る（中身は JSON 側）。
+- 例外が出た Behaviour は止まり、`Debug.LogError` に出る。
+
+## 例（Sandbox の `scripts/`）
+`BoxHop`（跳ぶ・回る・着地のエフェクト）・`Shooter`（撃つ）・`Shot`（飛ぶ・当たる・点を足す）・`ScoreBoard`（点数の表示）・`SceneDoor`（シーンの切り替え）・`TouchTint`（触れると色が変わる）
+
+## くわしく
+`project/EwanEngine/Scripting/CLAUDE.md`・C# の API そのものは `project/EwanEngine/Scripting/Managed/Api.cs` と `Behaviour.cs`

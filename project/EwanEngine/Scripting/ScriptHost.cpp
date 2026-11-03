@@ -608,24 +608,24 @@ namespace EwanEngine {
 		if (g_assemblyName.empty()) { return; }
 		ImGui::Begin("Scripts");
 		if (!g_hot.enabled) {
-			ImGui::TextDisabled("hot reload: off (no scripts/*.csproj)");
+			ImGui::TextDisabled("実行中の入れ替え: 無し（scripts/*.csproj が無い）");
 		} else {
 			switch (g_hot.status) {
-			case HotReload::Status::Idle: ImGui::TextUnformatted("Watching scripts/ for changes"); break;
-			case HotReload::Status::Building: ImGui::TextUnformatted("Building..."); break;
-			case HotReload::Status::Succeeded: ImGui::Text("Reloaded (%d)", g_hot.reloadCount); break;
+			case HotReload::Status::Idle: ImGui::TextUnformatted("scripts/ の書き換えを見ています"); break;
+			case HotReload::Status::Building: ImGui::TextUnformatted("ビルド中..."); break;
+			case HotReload::Status::Succeeded: ImGui::Text("入れ替えた（%d 回）", g_hot.reloadCount); break;
 			case HotReload::Status::Failed:
-				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Build failed. Still running the old code.");
+				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "ビルドに失敗しました。前のコードのまま動いています");
 				ImGui::TextWrapped("%s", g_hot.lastError.c_str());
 				break;
 			}
-			if (ImGui::Button("Rebuild now") && g_hot.status != HotReload::Status::Building) {
+			if (ImGui::Button("今ビルドする") && g_hot.status != HotReload::Status::Building) {
 				StartBuild();
 			}
 		}
-		ImGui::SeparatorText("C# components");
+		ImGui::SeparatorText("C# の部品");
 		for (const std::string& name : g_componentNames) { ImGui::BulletText("%s", name.c_str()); }
-		ImGui::SeparatorText("C# systems");
+		ImGui::SeparatorText("C# のシステム");
 		for (const std::string& name : g_systemNames) { ImGui::BulletText("%s", name.c_str()); }
 		ImGui::End();
 #endif

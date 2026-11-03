@@ -48,12 +48,12 @@ namespace EwanEngine {
 
 	void PostEffect::DrawImGui() {
 #ifdef USE_IMGUI
-		// ラベルは他のパネルに合わせてASCIIのみ。既定フォントに日本語の字形が無いため
+		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
 		static const char* kEffectNames[] = { "None (Copy)", "Grayscale" };
 
 		ImGui::Begin("PostEffect");
 		int current = static_cast<int>(effect_);
-		if (ImGui::Combo("Effect", &current, kEffectNames, IM_ARRAYSIZE(kEffectNames))) {
+		if (ImGui::Combo("かける物", &current, kEffectNames, IM_ARRAYSIZE(kEffectNames))) {
 			effect_ = static_cast<PostEffectType>(current);
 		}
 		ImGui::End();

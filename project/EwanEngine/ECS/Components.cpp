@@ -1,5 +1,6 @@
 #include "Components.h"
 #include "EditorDragDrop.h"
+#include "EditorLabels.h"
 #include "Math/JsonConverter.h"
 #include <cmath>
 #include <numbers>
@@ -63,17 +64,21 @@ namespace EwanEngine {
 
 	void TransformComponent::Inspect() {
 #ifdef USE_IMGUI
-		ImGui::DragFloat3("Position", &position.x, 0.05f);
+		ImGui::DragFloat3(EditorLabels::Label("position"), &position.x, 0.05f);
+		EditorLabels::Help("position");
 		Vector3 degrees = GetEulerDegrees();
-		if (ImGui::DragFloat3("Rotation (deg)", &degrees.x, 0.5f)) {
+		if (ImGui::DragFloat3(EditorLabels::Label("rotation"), &degrees.x, 0.5f)) {
 			SetEulerDegrees(degrees);
 		}
-		ImGui::DragFloat3("Scale", &scale.x, 0.01f);
+		EditorLabels::Help("rotation");
+		ImGui::DragFloat3(EditorLabels::Label("scale"), &scale.x, 0.01f);
+		EditorLabels::Help("scale");
 		char buffer[128] = {};
 		parent.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText("Parent", buffer, sizeof(buffer))) {
+		if (ImGui::InputText(EditorLabels::Label("parent"), buffer, sizeof(buffer))) {
 			parent = buffer;
 		}
+		EditorLabels::Help("parent");
 #endif
 	}
 
@@ -99,19 +104,21 @@ namespace EwanEngine {
 		char buffer[128] = {};
 		model.copy(buffer, sizeof(buffer) - 1);
 		// 1文字打つたびに読み直さないよう、確定（Enter）したときだけ書き換える
-		if (ImGui::InputText("Model", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
+		if (ImGui::InputText(EditorLabels::Label("model"), buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
 			model = buffer;
 		}
-		ImGui::SetItemTooltip("engine:cube = engine asset\nName = resources/Name/Name.(glb|obj)\nPress Enter to reload, or drop a model from Assets");
+		EditorLabels::Help("model");
 		EditorDragDrop::AcceptAssetInto(model);
-		ImGui::ColorEdit4("Color", &color.x);
+		ImGui::ColorEdit4(EditorLabels::Label("color"), &color.x);
+		EditorLabels::Help("color");
 		static const char* kBlends[] = { "none", "normal", "add", "subtract", "multiply", "screen" };
-		if (ImGui::BeginCombo("Blend", blend.c_str())) {
+		if (ImGui::BeginCombo(EditorLabels::Label("blend"), blend.c_str())) {
 			for (const char* b : kBlends) {
 				if (ImGui::Selectable(b, blend == b)) { blend = b; }
 			}
 			ImGui::EndCombo();
 		}
+		EditorLabels::Help("blend");
 #endif
 	}
 	// ---------------- Material ----------------
@@ -132,11 +139,14 @@ namespace EwanEngine {
 
 	void MaterialComponent::Inspect() {
 #ifdef USE_IMGUI
-		ImGui::SliderFloat("Metallic", &metallic, 0.0f, 1.0f);
-		ImGui::SliderFloat("Roughness", &roughness, 0.0f, 1.0f);
-		ImGui::ColorEdit3("Emissive", &emissive.x);
-		ImGui::DragFloat("Emissive intensity", &emissiveIntensity, 0.05f, 0.0f, 100.0f);
-		ImGui::SetItemTooltip("Above 1, the glow bleeds out with bloom");
+		ImGui::SliderFloat(EditorLabels::Label("metallic"), &metallic, 0.0f, 1.0f);
+		EditorLabels::Help("metallic");
+		ImGui::SliderFloat(EditorLabels::Label("roughness"), &roughness, 0.0f, 1.0f);
+		EditorLabels::Help("roughness");
+		ImGui::ColorEdit3(EditorLabels::Label("emissive"), &emissive.x);
+		EditorLabels::Help("emissive");
+		ImGui::DragFloat(EditorLabels::Label("emissiveIntensity"), &emissiveIntensity, 0.05f, 0.0f, 100.0f);
+		EditorLabels::Help("emissiveIntensity");
 #endif
 	}
 
@@ -167,10 +177,14 @@ namespace EwanEngine {
 
 	void CameraComponent::Inspect() {
 #ifdef USE_IMGUI
-		ImGui::DragFloat("FOV (deg)", &fovDegrees, 0.2f, 5.0f, 170.0f);
-		ImGui::DragFloat("Near", &nearZ, 0.01f, 0.01f, 10.0f);
-		ImGui::DragFloat("Far", &farZ, 1.0f, 1.0f, 10000.0f);
-		ImGui::Checkbox("Active", &active);
+		ImGui::DragFloat(EditorLabels::Label("fov"), &fovDegrees, 0.2f, 5.0f, 170.0f);
+		EditorLabels::Help("fov");
+		ImGui::DragFloat(EditorLabels::Label("near"), &nearZ, 0.01f, 0.01f, 10.0f);
+		EditorLabels::Help("near");
+		ImGui::DragFloat(EditorLabels::Label("far"), &farZ, 1.0f, 1.0f, 10000.0f);
+		EditorLabels::Help("far");
+		ImGui::Checkbox(EditorLabels::Label("active"), &active);
+		EditorLabels::Help("active");
 #endif
 	}
 
@@ -193,13 +207,16 @@ namespace EwanEngine {
 
 	void DirectionalLightComponent::Inspect() {
 #ifdef USE_IMGUI
-		ImGui::ColorEdit4("Color", &color.x);
-		ImGui::DragFloat3("Direction", &direction.x, 0.01f, -1.0f, 1.0f);
-		ImGui::DragFloat("Intensity", &intensity, 0.01f, 0.0f, 10.0f);
-		ImGui::Checkbox("Shadows (ray traced)", &shadows);
-		ImGui::SetItemTooltip("Needs a GPU with DXR 1.1. Without it, nothing is shadowed");
-		ImGui::DragFloat("Shadow softness (deg)", &shadowSoftness, 0.01f, 0.0f, 10.0f);
-		ImGui::SetItemTooltip("Apparent radius of the sun. 0 = sharp shadow edges, larger = softer (4 rays per pixel)");
+		ImGui::ColorEdit4(EditorLabels::Label("color"), &color.x);
+		EditorLabels::Help("color");
+		ImGui::DragFloat3(EditorLabels::Label("direction"), &direction.x, 0.01f, -1.0f, 1.0f);
+		EditorLabels::Help("direction");
+		ImGui::DragFloat(EditorLabels::Label("intensity"), &intensity, 0.01f, 0.0f, 10.0f);
+		EditorLabels::Help("intensity");
+		ImGui::Checkbox(EditorLabels::Label("shadows"), &shadows);
+		EditorLabels::Help("shadows");
+		ImGui::DragFloat(EditorLabels::Label("shadowSoftness"), &shadowSoftness, 0.01f, 0.0f, 10.0f);
+		EditorLabels::Help("shadowSoftness");
 #endif
 	}
 

@@ -1,4 +1,5 @@
 #include "ColliderComponent.h"
+#include "ECS/EditorLabels.h"
 #include "Math/JsonConverter.h"
 #include <sstream>
 
@@ -104,46 +105,59 @@ namespace EwanEngine {
 	void ColliderComponent::Inspect() {
 #ifdef USE_IMGUI
 		int current = static_cast<int>(shape);
-		if (ImGui::Combo("Shape", &current, kShapeNames, 4)) {
+		if (ImGui::Combo(EditorLabels::Label("shape"), &current, kShapeNames, 4)) {
 			shape = static_cast<ShapeType>(current);
 			runtime.unknownShape.clear();
 		}
+		EditorLabels::Help("shape");
 		if (!runtime.unknownShape.empty()) {
-			ImGui::TextColored({ 1.0f, 0.4f, 0.3f, 1.0f }, "unknown shape \"%s\" (used as %s)", runtime.unknownShape.c_str(), ToString(shape));
+			ImGui::TextColored({ 1.0f, 0.4f, 0.3f, 1.0f }, "知らない形 \"%s\"（%s として扱っている）", runtime.unknownShape.c_str(), ToString(shape));
 		}
-		ImGui::DragFloat3("Center", &center.x, 0.01f);
+		ImGui::DragFloat3(EditorLabels::Label("center"), &center.x, 0.01f);
+		EditorLabels::Help("center");
 		if (shape == ShapeType::Sphere || shape == ShapeType::Capsule) {
-			ImGui::DragFloat("Radius", &radius, 0.01f, 0.0f, 1000.0f);
+			ImGui::DragFloat(EditorLabels::Label("radius"), &radius, 0.01f, 0.0f, 1000.0f);
+			EditorLabels::Help("radius");
 		}
 		if (shape == ShapeType::Capsule) {
-			ImGui::DragFloat("Height", &height, 0.01f, 0.0f, 1000.0f);
+			ImGui::DragFloat(EditorLabels::Label("height"), &height, 0.01f, 0.0f, 1000.0f);
+			EditorLabels::Help("height");
 		}
 		if (shape == ShapeType::Aabb || shape == ShapeType::Obb) {
-			ImGui::DragFloat3("Size", &size.x, 0.01f, 0.0f, 1000.0f);
+			ImGui::DragFloat3(EditorLabels::Label("size"), &size.x, 0.01f, 0.0f, 1000.0f);
+			EditorLabels::Help("size");
 		}
 
 		char buffer[128] = {};
 		layer.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText("Layer", buffer, sizeof(buffer))) { layer = buffer; }
+		if (ImGui::InputText(EditorLabels::Label("layer"), buffer, sizeof(buffer))) { layer = buffer; }
+		EditorLabels::Help("layer");
 
 		char list[256] = {};
 		JoinList(hits).copy(list, sizeof(list) - 1);
-		if (ImGui::InputText("Hits (comma)", list, sizeof(list))) { hits = SplitList(list); }
+		if (ImGui::InputText(EditorLabels::Label("hits"), list, sizeof(list))) { hits = SplitList(list); }
+		EditorLabels::Help("hits");
 
-		ImGui::Checkbox("Solid", &solid);
+		ImGui::Checkbox(EditorLabels::Label("solid"), &solid);
+		EditorLabels::Help("solid");
 		if (solid) {
 			ImGui::SameLine();
-			ImGui::Checkbox("Movable", &movable);
+			ImGui::Checkbox(EditorLabels::Label("movable"), &movable);
+			EditorLabels::Help("movable");
 		}
-		if (shape == ShapeType::Sphere) { ImGui::Checkbox("Sweep", &sweep); }
-		ImGui::Checkbox("Enabled", &enabled);
+		if (shape == ShapeType::Sphere) {
+			ImGui::Checkbox(EditorLabels::Label("sweep"), &sweep);
+			EditorLabels::Help("sweep");
+		}
+		ImGui::Checkbox(EditorLabels::Label("enabled"), &enabled);
+		EditorLabels::Help("enabled");
 
 		// 今の当たり（実行時だけ。保存されない）
 		if (!runtime.hits.empty()) {
-			ImGui::TextDisabled("hits this frame: %d", static_cast<int>(runtime.hits.size()));
+			ImGui::TextDisabled("この更新の当たり: %d", static_cast<int>(runtime.hits.size()));
 			for (const ColliderHit& hit : runtime.hits) {
 				static constexpr const char* kPhase[] = { "enter", "stay", "exit" };
-				ImGui::TextDisabled("  #%llu %s depth %.3f", static_cast<unsigned long long>(hit.other), kPhase[static_cast<int>(hit.phase)], hit.depth);
+				ImGui::TextDisabled("  #%llu %s 深さ %.3f", static_cast<unsigned long long>(hit.other), kPhase[static_cast<int>(hit.phase)], hit.depth);
 			}
 		}
 #endif

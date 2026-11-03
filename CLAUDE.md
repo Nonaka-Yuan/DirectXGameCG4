@@ -4,6 +4,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 今は **ECS＋データ駆動への作り替え中**（2026-10-30 に `ecs-overhaul` の作業を master に入れた）。
 
 ## 文書の置き方
+- **`docs/guide/`（ゲームの作り方の手引き）**: エンジンを使ってゲームを作る人向け。**仕組みを足す・使い方を変えたら、同じ作業の中で手引きの章も直し**（無ければ章を足す。章の頭の日付も）、`node project/tools/guide/build.mjs` で HTML（`docs/guide/html/`。エディタのメニューの Help から開く）を作り直す。正は Markdown。付録の部品の一覧は `ECS/EditorLabels.cpp` から作る。
 - **ここ（直下の CLAUDE.md）**: どこを触っても守る決まり・構成・索引・ビルドと確認・進め方・これから。
 - **フォルダの CLAUDE.md**: そのフォルダの約束とハマりどころ（そのフォルダのファイルを読むときに読み込まれる）。
 - **`docs/design/<仕組み>.md`**: 仕組みを1つ作ったら1本足す（なぜ要るか・形・決まり・使い方・気をつけること）。
@@ -35,6 +36,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `project/EwanEngine/Scripting/` | C# の組み込み（C++ 側）と `Managed/`（C# 側の API） | `Scripting/CLAUDE.md` |
 | `project/EwanEngine/Debug/`, `Framework/` | 外からの操作の窓口・起動の引数・メインループ | `docs/design/remote_console.md` |
 | `project/Sandbox/` | ECS 版の試し場。中身は `resources/` の JSON と `scripts/` の C# だけ | |
+| `docs/guide/` | ゲームの作り方の手引き（Markdown が正。`html/` は `project/tools/guide/build.mjs` で作る） | 上の「文書の置き方」 |
 | `project/tools/ewan/` | 窓口のクライアント（`ewanctl.mjs`）と MCP サーバー（`mcp.mjs`。直下の `.mcp.json` で登録） | |
 | `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない**。ThrustLimit は 2026-10-30 にソリューションから外した（ファイルは残してある。エンジンの API 変更でビルドが通らないため） | |
 | `project/Common.props` | エンジンとゲームで揃える設定（/MT と USE_IMGUI など。食い違うと原因の見えないクラッシュ） | |
@@ -47,7 +49,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
 | `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
-| `docs/design/editor.md` | エディタ（Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
+| `docs/design/editor.md` | エディタ（画面の言葉は日本語・データの名前は英語と `EditorLabels`・Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
 | `docs/design/tests.md` | 操作の流れの自動テスト（`-test`・台本の JSON・1回の描画に更新1回） |
 | `docs/design/time.md` | ゲームの時間（固定の刻み＋DeltaTime・秒とフレーム・スロー・ヒットストップ・C# の `Time`） |
 | `docs/design/rendering.md` | 描画の流れ（HDR とトーンマップ・ブルーム・PBR の `Material`・空を焼いた映り込み・点光源とスポットライト・レイトレの AO・UI は `DrawUI`） |
@@ -101,5 +103,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
 - 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `resources/game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
 - 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。次は GPU の粒。
+- 2026-11-03: ImGui を日本語にした。操作の言葉（メニューの中身・ボタン・説明・欄の名前）は日本語、データの名前（部品・JSON のキー）とパネルの名前・ログは英語、フォントは全部 Noto Sans JP（ユーザーと決めた。`docs/design/editor.md` の「画面の言葉」）。
+- 2026-11-03: ゲームの作り方の手引き（`docs/guide/`）。Markdown が正で、そこから HTML を作る（ユーザーと決めた）。エディタのメニューの Help から章を開ける。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

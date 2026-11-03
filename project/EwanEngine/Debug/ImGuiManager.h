@@ -52,6 +52,12 @@ namespace EwanEngine {
 		/// </summary>
 		void Draw();
 
+		/// <summary>エディタの文字の大きさ（画素）。imgui.ini に覚える。既定 16</summary>
+		static float GetFontSize();
+		static void SetFontSize(float size);
+		static constexpr float kMinFontSize = 12.0f;
+		static constexpr float kMaxFontSize = 28.0f;
+
 	private:
 		// シングルトン運用のための隠蔽
 		ImGuiManager() = default;

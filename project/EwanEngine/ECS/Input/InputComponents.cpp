@@ -1,4 +1,5 @@
 #include "InputComponents.h"
+#include "ECS/EditorLabels.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -23,25 +24,26 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		char buffer[256] = {};
 		map.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText("Map", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
+		if (ImGui::InputText(EditorLabels::Label("map"), buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
 			map = buffer;
 		}
+		EditorLabels::Help("map");
 		ImGui::SameLine();
-		if (ImGui::SmallButton("Reload")) {
+		if (ImGui::SmallButton("読み直す")) {
 			runtime.reloadRequested = true;
 		}
 		if (!runtime.map) {
-			ImGui::TextDisabled("(map not loaded)");
+			ImGui::TextDisabled("（割り当てを読めていない）");
 			return;
 		}
 
 		// 1フレームしか立たない判定は目で追えないので、回数で見せる
 		if (ImGui::BeginTable("actions", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit)) {
-			ImGui::TableSetupColumn("Action");
-			ImGui::TableSetupColumn("Value");
-			ImGui::TableSetupColumn("Press");
-			ImGui::TableSetupColumn("Double");
-			ImGui::TableSetupColumn("Single");
+			ImGui::TableSetupColumn("操作");
+			ImGui::TableSetupColumn("値");
+			ImGui::TableSetupColumn("押した");
+			ImGui::TableSetupColumn("2回");
+			ImGui::TableSetupColumn("1回");
 			ImGui::TableHeadersRow();
 			const auto& defs = runtime.map->GetActions();
 			for (size_t i = 0; i < defs.size() && i < runtime.actions.size(); ++i) {
@@ -52,7 +54,7 @@ namespace EwanEngine {
 				if (defs[i].type == InputActionType::Axis2) {
 					ImGui::Text("%+.2f %+.2f", s.axis.x, s.axis.y);
 				} else {
-					ImGui::TextUnformatted(s.down ? "down" : "-");
+					ImGui::TextUnformatted(s.down ? "押している" : "-");
 				}
 				ImGui::TableNextColumn(); ImGui::Text("%d", s.counts.pressed);
 				ImGui::TableNextColumn(); ImGui::Text("%d", s.counts.doubleTap);
@@ -110,8 +112,10 @@ namespace EwanEngine {
 
 	void PlayerInputComponent::Inspect() {
 #ifdef USE_IMGUI
-		ImGui::SliderInt("Pad", &pad, 0, 3);
-		ImGui::Checkbox("Enabled", &enabled);
+		ImGui::SliderInt(EditorLabels::Label("pad"), &pad, 0, 3);
+		EditorLabels::Help("pad");
+		ImGui::Checkbox(EditorLabels::Label("enabled"), &enabled);
+		EditorLabels::Help("enabled");
 #endif
 	}
 
@@ -132,12 +136,16 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		char buffer[64] = {};
 		action.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText("Action", buffer, sizeof(buffer))) {
+		if (ImGui::InputText(EditorLabels::Label("action"), buffer, sizeof(buffer))) {
 			action = buffer;
 		}
-		ImGui::DragFloat("Speed (/s)", &speed, 0.1f, 0.0f, 200.0f);
-		ImGui::Checkbox("Camera relative", &cameraRelative);
-		ImGui::Checkbox("Face move", &faceMove);
+		EditorLabels::Help("action");
+		ImGui::DragFloat(EditorLabels::Label("speed"), &speed, 0.1f, 0.0f, 200.0f);
+		EditorLabels::Help("speed");
+		ImGui::Checkbox(EditorLabels::Label("cameraRelative"), &cameraRelative);
+		EditorLabels::Help("cameraRelative");
+		ImGui::Checkbox(EditorLabels::Label("faceMove"), &faceMove);
+		EditorLabels::Help("faceMove");
 #endif
 	}
 }

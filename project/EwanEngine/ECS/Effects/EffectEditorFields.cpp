@@ -25,13 +25,15 @@ namespace EwanEngine {
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) { ImGui::SetTooltip("%s", text); }
 		}
 
-		/// <summary>名前（無いキーは灰色＝既定値）と、値の欄を置く位置へ</summary>
-		void Label(const char* label, bool present, const char* help) {
+		/// <summary>名前（無いキーは灰色＝既定値）と、値の欄を置く位置へ。マウスを乗せると説明と JSON のキー</summary>
+		void Label(const char* label, bool present, const char* help, const char* key) {
 			if (!present) { ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); }
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextUnformatted(label);
 			if (!present) { ImGui::PopStyleColor(); }
-			if (help) { Help(help); }
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+				if (help && help[0] != '\0') { ImGui::SetTooltip("%s\nJSON: %s", help, key); } else { ImGui::SetTooltip("JSON: %s", key); }
+			}
 			ImGui::SameLine(kLabelWidth);
 		}
 
@@ -40,7 +42,7 @@ namespace EwanEngine {
 			if (!present) { return false; }
 			ImGui::SameLine();
 			const bool pressed = ImGui::SmallButton("x");
-			Help("remove this key (use the default value)");
+			Help("このキーを消して既定値に戻す");
 			return pressed;
 		}
 
@@ -291,7 +293,7 @@ namespace EwanEngine {
 				drag = -1;
 				changed = true;
 			}
-			if (ImGui::IsItemHovered()) { ImGui::SetTooltip("drag a point / double-click: add / right-click: delete"); }
+			if (ImGui::IsItemHovered()) { ImGui::SetTooltip("点をドラッグで動かす / ダブルクリックで足す / 右クリックで消す"); }
 			storage->SetInt(dragId, drag);
 			storage->SetInt(selectedId, selected);
 
@@ -401,7 +403,7 @@ namespace EwanEngine {
 				drag = -1;
 				changed = true;
 			}
-			if (ImGui::IsItemHovered()) { ImGui::SetTooltip("drag a marker / double-click the bar: add / right-click a marker: delete\nlower strip = opacity (white = opaque)"); }
+			if (ImGui::IsItemHovered()) { ImGui::SetTooltip("印をドラッグで動かす / 帯をダブルクリックで足す / 印を右クリックで消す\n下の細い帯は不透明度（白 = 不透明）"); }
 			storage->SetInt(dragId, drag);
 			storage->SetInt(selectedId, selected);
 
@@ -424,11 +426,11 @@ namespace EwanEngine {
 			const bool present = owner.contains(key);
 			ordered_json value = present ? owner[key] : def;
 			int form = FormOf(value);
-			Label(label, present, help);
-			const char* forms[] = { "value", "random", "from -> to", "curve" };
+			Label(label, present, help, key);
+			const char* forms[] = { "固定", "範囲", "始め → 終わり", "カーブ" };
 			ImGui::SetNextItemWidth(100.0f);
 			if (ImGui::Combo("##form", &form, forms, onlyConstant ? 2 : 4)) { value = ToForm(value, form); }
-			Help("value: one number / random: picked once when a particle is born\nfrom -> to: start to end of the particle's life / curve: points over its life");
+			Help("固定: 1つの値 / 範囲: 粒が出るときに2つの値の間から1つ選ぶ\n始め → 終わり: 粒の寿命の始めから終わりへ / カーブ: 寿命の中の点をつなぐ");
 			bool reset = ResetButton(present);
 
 			ImGui::Indent(16.0f);
@@ -437,19 +439,19 @@ namespace EwanEngine {
 				ScalarEdit("##v", value, type, speed);
 				break;
 			case 1:
-				ScalarEdit("min##r", value["random"][0], type, speed);
-				ScalarEdit("max##r", value["random"][1], type, speed);
+				ScalarEdit("最小##r", value["random"][0], type, speed);
+				ScalarEdit("最大##r", value["random"][1], type, speed);
 				break;
 			case 2:
 				for (const char* side : { "from", "to" }) {
 					ImGui::PushID(side);
 					bool random = FormOf(value[side]) == 1;
-					if (ImGui::Checkbox("rand", &random)) {
+					if (ImGui::Checkbox("範囲", &random)) {
 						value[side] = random ? ordered_json{ { "random", ordered_json::array({ value[side], value[side] }) } } : FirstValue(value[side]);
 					}
-					Help("pick this end at random between two values");
+					Help("この端を、2つの値の間から粒ごとに選ぶ");
 					ImGui::SameLine();
-					ImGui::TextUnformatted(side);
+					ImGui::TextUnformatted(std::string_view(side) == "from" ? "始め" : "終わり");
 					ImGui::SameLine(110.0f);
 					if (FormOf(value[side]) == 1) {
 						ImGui::BeginGroup();
@@ -467,8 +469,8 @@ namespace EwanEngine {
 					const std::string current = value.value("ease", std::string("linear"));
 					for (int i = 0; i < 4; ++i) { if (current == eases[i]) { ease = i; } }
 					ImGui::SetNextItemWidth(100.0f);
-					if (ImGui::Combo("ease", &ease, eases, 4)) { value["ease"] = eases[ease]; }
-					Help("in: slow start / out: slow end (fast then settles) / inOut: slow at both ends");
+					if (ImGui::Combo("緩急", &ease, eases, 4)) { value["ease"] = eases[ease]; }
+					Help("in: ゆっくり始まる / out: ゆっくり終わる（速く動いて落ち着く）/ inOut: 両端がゆっくり\nJSON: ease");
 				}
 				break;
 			case 3: {
@@ -507,7 +509,7 @@ namespace EwanEngine {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			float v = present ? AsFloat(owner[key], def) : def;
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = ImGui::DragFloat("##v", &v, speed, lo, hi, "%.3f");
 			if (changed) { owner[key] = v; }
@@ -520,7 +522,7 @@ namespace EwanEngine {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			int v = present && owner[key].is_number() ? owner[key].get<int>() : def;
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = ImGui::DragInt("##v", &v, 0.2f, lo, hi);
 			if (changed) { owner[key] = (std::clamp)(v, lo, hi); }
@@ -533,7 +535,7 @@ namespace EwanEngine {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			bool v = present && owner[key].is_boolean() ? owner[key].get<bool>() : def;
-			Label(label, present, help);
+			Label(label, present, help, key);
 			bool changed = ImGui::Checkbox("##v", &v);
 			if (changed) { owner[key] = v; }
 			if (ResetButton(present)) { owner.erase(key); changed = true; }
@@ -547,7 +549,7 @@ namespace EwanEngine {
 			const std::string current = present && owner[key].is_string() ? owner[key].get<std::string>() : options.front();
 			int index = 0;
 			for (size_t i = 0; i < options.size(); ++i) { if (current == options[i]) { index = static_cast<int>(i); } }
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = ImGui::Combo("##v", &index, options.data(), static_cast<int>(options.size()));
 			if (changed) { owner[key] = options[index]; }
@@ -563,7 +565,7 @@ namespace EwanEngine {
 			float v[3] = {};
 			std::copy(def.begin(), def.end(), v);
 			if (present) { AsFloats(owner[key], v, count, 0.0f); }
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = count == 2 ? ImGui::DragFloat2("##v", v, speed, 0.0f, 0.0f, "%.3f") : ImGui::DragFloat3("##v", v, speed, 0.0f, 0.0f, "%.3f");
 			if (changed) { owner[key] = Floats(v, count); }
@@ -578,7 +580,7 @@ namespace EwanEngine {
 			float v[3] = {};
 			std::copy(def.begin(), def.end(), v);
 			if (present) { AsFloats(owner[key], v, 3, 0.0f); }
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = ImGui::ColorEdit3("##v", v, ImGuiColorEditFlags_Float);
 			if (changed) { owner[key] = Floats(v, 3); }
@@ -594,7 +596,7 @@ namespace EwanEngine {
 			std::string v = present && owner[key].is_string() ? owner[key].get<std::string>() : std::string();
 			char buffer[260];
 			strncpy_s(buffer, v.c_str(), _TRUNCATE);
-			Label(label, present, help);
+			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = false;
 			if (ImGui::InputTextWithHint("##v", hint, buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) { v = buffer; changed = true; }
@@ -626,9 +628,9 @@ namespace EwanEngine {
 			// 単位: 変えると値を直す（60 フレーム = 1 秒）
 			ImGui::Indent(16.0f);
 			int unit = seconds ? 1 : 0;
-			const char* units[] = { "frames", "seconds" };
+			const char* units[] = { "フレーム", "秒" };
 			ImGui::SetNextItemWidth(100.0f);
-			if (ImGui::Combo("unit", &unit, units, 2) && (unit == 1) != seconds) {
+			if (ImGui::Combo("単位", &unit, units, 2) && (unit == 1) != seconds) {
 				const std::string from = seconds ? secondsKey : framesKey;
 				const std::string to = seconds ? framesKey : secondsKey;
 				const float scale = seconds ? 60.0f : 1.0f / 60.0f;
@@ -646,7 +648,7 @@ namespace EwanEngine {
 				}
 				changed = true;
 			}
-			Help("frames: 60 = 1 second (good for fighting-game timing) / seconds");
+			Help("フレーム: 60 で1秒（格闘の発生・硬直と合わせやすい）/ 秒\n変えると値を直し、キーも ...Frames / ...Seconds に書き換える");
 			ImGui::Unindent(16.0f);
 			ImGui::PopID();
 			return changed;
@@ -674,18 +676,19 @@ namespace EwanEngine {
 	}
 
 	void EffectEditor::DrawEffectSettings() {
-		ImGui::SeparatorText("Effect");
+		ImGui::SeparatorText("エフェクト全体");
 		ImGui::TextDisabled("%s", path_.c_str());
-		EnumField("time", doc_, "time", { "game", "ignoreHitStop", "unscaled" },
-			"game: slow motion and hit stop apply (default)\nignoreHitStop: keeps moving during hit stop (slow motion still applies)\nunscaled: neither applies");
+		EnumField("時間", doc_, "time", { "game", "ignoreHitStop", "unscaled" },
+			"game: スローとヒットストップが効く（既定）\nignoreHitStop: ヒットストップでも止まらない（スローは効く）\nunscaled: どちらも効かない");
 		std::string description = doc_.value("description", std::string());
 		char buffer[1024];
 		strncpy_s(buffer, description.c_str(), _TRUNCATE);
-		ImGui::TextUnformatted("description");
+		ImGui::TextUnformatted("説明");
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("このエフェクトのメモ\nJSON: description"); }
 		ImGui::InputTextMultiline("##description", buffer, sizeof(buffer), ImVec2(-1.0f, 80.0f));
 		if (ImGui::IsItemDeactivatedAfterEdit()) { doc_["description"] = std::string(buffer); }
 		ImGui::Spacing();
-		ImGui::TextWrapped("Select a node in the tree to edit it. Grey labels use the default value; [x] removes a key.");
+		ImGui::TextWrapped("木でノードを選ぶと、その値を編集できます。灰色の名前は書いていない（既定値）、x で消して既定値へ戻します。");
 	}
 
 	void EffectEditor::DrawNodeFields(ordered_json& node) {
@@ -694,7 +697,7 @@ namespace EwanEngine {
 			std::string name = node.value("name", std::string());
 			char buffer[128];
 			strncpy_s(buffer, name.c_str(), _TRUNCATE);
-			Label("name", true, nullptr);
+			Label("名前", true, nullptr, "name");
 			ImGui::SetNextItemWidth(-40.0f);
 			ImGui::InputText("##name", buffer, sizeof(buffer));
 			if (ImGui::IsItemDeactivatedAfterEdit()) { node["name"] = std::string(buffer); }
@@ -702,123 +705,123 @@ namespace EwanEngine {
 		const std::string rendererType = node.contains("renderer") && node["renderer"].is_object()
 			? node["renderer"].value("type", std::string("sprite")) : std::string("sprite");
 
-		if (ImGui::CollapsingHeader("Spawn", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("出方", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "spawn", [&](ordered_json& s) {
 				bool changed = false;
-				changed |= TimeField("delay", s, "delay", 0.0f, "wait this long before the first particle", false);
+				changed |= TimeField("遅れ", s, "delay", 0.0f, "最初の粒を出すまで待つ時間", false);
 				bool endless = s.value("count", 1) < 0;
-				Label("endless", true, "keep emitting forever (needs an interval above 0)");
+				Label("終わり無く", true, "ずっと出し続ける（間隔が 0 より大きいこと）。count が -1 になる", "count");
 				if (ImGui::Checkbox("##endless", &endless)) {
 					s["count"] = endless ? -1 : 10;
 					if (endless && s.value("intervalFrames", 0.0f) <= 0.0f && s.value("intervalSeconds", 0.0f) <= 0.0f) { s["intervalFrames"] = 2; }
 					changed = true;
 				}
-				if (!endless) { changed |= IntField("count", s, "count", 1, "how many particles in total", 0, 100000); }
-				changed |= TimeField("interval", s, "interval", 0.0f, "time between emissions (0 = all at once at the delay)", false);
-				changed |= IntField("per spawn", s, "perSpawn", 1, "particles per emission", 1, 10000);
+				if (!endless) { changed |= IntField("数", s, "count", 1, "出す粒の合計", 0, 100000); }
+				changed |= TimeField("間隔", s, "interval", 0.0f, "出す間隔（0 なら遅れの時にまとめて全部）", false);
+				changed |= IntField("1回に出す数", s, "perSpawn", 1, "1回の間隔で出す粒の数", 1, 10000);
 				return changed;
 			});
 		}
 
-		if (ImGui::CollapsingHeader("Shape", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("出る場所", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "shape", [&](ordered_json& s) {
 				bool changed = false;
-				changed |= EnumField("type", s, "type", { "point", "sphere", "circle", "box" }, "where particles are born (circle = flat ring on the ground, XZ)");
+				changed |= EnumField("形", s, "type", { "point", "sphere", "circle", "box" }, "粒が出る所の形（point: 点 / sphere: 球 / circle: 地面と平行な円 / box: 箱）");
 				const std::string type = s.value("type", std::string("point"));
 				if (type == "sphere" || type == "circle") {
-					changed |= NumberField("radius", s, "radius", 0.0f, 0.01f, "radius (m)", 0.0f, 1000.0f);
-					changed |= BoolField("surface", s, "surface", false, "only on the surface / edge (not filled)");
+					changed |= NumberField("半径", s, "radius", 0.0f, 0.01f, "半径（m）", 0.0f, 1000.0f);
+					changed |= BoolField("面だけ", s, "surface", false, "中を埋めず、面（円なら縁）の上だけに出す");
 				}
-				if (type == "box") { changed |= VectorField("size", s, "size", { 1.0f, 1.0f, 1.0f }, 0.01f, "box size (m)"); }
-				changed |= VectorField("offset", s, "offset", { 0.0f, 0.0f, 0.0f }, 0.01f, "move the birth place (m, parent local)");
-				changed |= VectorField("direction", s, "direction", { 0.0f, 1.0f, 0.0f }, 0.01f, "the direction of speed");
-				changed |= NumberField("spread", s, "spreadDegrees", 0.0f, 0.5f, "cone angle around the direction (degrees, 180 = all directions)", 0.0f, 180.0f);
-				changed |= BoolField("radial", s, "radial", false, "move outward from the shape's center instead");
+				if (type == "box") { changed |= VectorField("大きさ", s, "size", { 1.0f, 1.0f, 1.0f }, 0.01f, "箱の大きさ（m）"); }
+				changed |= VectorField("ずらす", s, "offset", { 0.0f, 0.0f, 0.0f }, 0.01f, "出る所をずらす（m・親のローカル）");
+				changed |= VectorField("向き", s, "direction", { 0.0f, 1.0f, 0.0f }, 0.01f, "速さ（speed）の向き");
+				changed |= NumberField("広がり（度）", s, "spreadDegrees", 0.0f, 0.5f, "向きのまわりの円すいの開き（180 で全方向）", 0.0f, 180.0f);
+				changed |= BoolField("外へ", s, "radial", false, "向きの代わりに、形の中心から外へ向かう");
 				return changed;
 			});
 		}
 
-		if (ImGui::CollapsingHeader("Life & Motion", ImGuiTreeNodeFlags_DefaultOpen)) {
-			TimeField("life", node, "life", 60.0f, "how long each particle lives", true);
-			EnumField("follow", node, "follow", { "spawn", "always" },
-				"spawn: leaves the parent after birth (trails stay behind)\nalways: moves with the parent");
-			ValueField("speed", node, "speed", ordered_json(0.0), VType::kFloat, 0.05f, "speed along the direction (m per second)");
-			ValueField("velocity", node, "velocity", ordered_json::array({ 0.0, 0.0, 0.0 }), VType::kVec3, 0.05f, "extra velocity (m per second)");
-			VectorField("gravity", node, "gravity", { 0.0f, 0.0f, 0.0f }, 0.05f, "acceleration (m per second^2), e.g. [0, -9.8, 0]");
+		if (ImGui::CollapsingHeader("寿命と動き", ImGuiTreeNodeFlags_DefaultOpen)) {
+			TimeField("寿命", node, "life", 60.0f, "粒1つが生きている時間", true);
+			EnumField("親に付く", node, "follow", { "spawn", "always" },
+				"spawn: 出たら親から離れて動く（軌跡が残る）\nalways: 親に付いて動く");
+			ValueField("速さ", node, "speed", ordered_json(0.0), VType::kFloat, 0.05f, "向きに沿った速さ（m/秒）");
+			ValueField("足す速度", node, "velocity", ordered_json::array({ 0.0, 0.0, 0.0 }), VType::kVec3, 0.05f, "さらに足す速度（m/秒）");
+			VectorField("重力", node, "gravity", { 0.0f, 0.0f, 0.0f }, 0.05f, "加速度（m/秒²）。地球なら [0, -9.8, 0]");
 		}
 
-		if (ImGui::CollapsingHeader("Look", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("見た目", ImGuiTreeNodeFlags_DefaultOpen)) {
 			if (rendererType != "ring") {
-				ValueField("size", node, "size", ordered_json(0.2), VType::kFloat, 0.01f,
-					rendererType == "ribbon" ? "ribbon width (m)" : rendererType == "model" ? "model scale" : "sprite size (m)");
+				ValueField("大きさ", node, "size", ordered_json(0.2), VType::kFloat, 0.01f,
+					rendererType == "ribbon" ? "帯の幅（m）" : rendererType == "model" ? "モデルの倍率" : "板の一辺（m）");
 			}
-			ValueField("color", node, "color", ordered_json::array({ 1.0, 1.0, 1.0, 1.0 }), VType::kColor, 0.01f, "color and opacity");
-			ValueField("intensity", node, "intensity", ordered_json(1.0), VType::kFloat, 0.05f, "brightness; above 1 glows (bloom)");
+			ValueField("色", node, "color", ordered_json::array({ 1.0, 1.0, 1.0, 1.0 }), VType::kColor, 0.01f, "色と不透明度");
+			ValueField("明るさ", node, "intensity", ordered_json(1.0), VType::kFloat, 0.05f, "明るさの倍率。1 を超えるとブルームで光る");
 			if (rendererType == "sprite") {
-				ValueField("rotation", node, "rotation", ordered_json(0.0), VType::kFloat, 1.0f, "rotation on the screen (degrees)");
+				ValueField("回転（度）", node, "rotation", ordered_json(0.0), VType::kFloat, 1.0f, "画面の中での回転");
 			} else {
-				ValueField("angles", node, "angles", ordered_json::array({ 0.0, 0.0, 0.0 }), VType::kVec3, 1.0f, "orientation (degrees, X then Y then Z) on top of the parent's");
+				ValueField("向き（度）", node, "angles", ordered_json::array({ 0.0, 0.0, 0.0 }), VType::kVec3, 1.0f, "X → Y → Z の順に回す角度。親の向きに重ねる。寿命で変えると回る");
 				if (rendererType != "ribbon") {
-					ValueField("scale", node, "scale", ordered_json::array({ 1.0, 1.0, 1.0 }), VType::kVec3, 0.01f, "stretch (multiplies size)");
+					ValueField("伸び", node, "scale", ordered_json::array({ 1.0, 1.0, 1.0 }), VType::kVec3, 0.01f, "軸ごとの伸び（大きさに掛ける）");
 				}
 			}
-			ValueField("dissolve", node, "dissolve", ordered_json(0.0), VType::kFloat, 0.01f, "0 = solid, 1 = gone. Make it rise over life to crumble away");
+			ValueField("溶ける", node, "dissolve", ordered_json(0.0), VType::kFloat, 0.01f, "0 = そのまま、1 = 全部消える。寿命で 0 → 1 にすると崩れて消える");
 		}
 
-		if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("描き方", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "renderer", [&](ordered_json& r) {
 				bool changed = false;
-				changed |= EnumField("type", r, "type", { "sprite", "ring", "model", "ribbon", "none" },
-					"sprite: board facing the camera / ring: flat ring / model: a mesh / ribbon: a band joining the particles / none: draw nothing");
+				changed |= EnumField("種類", r, "type", { "sprite", "ring", "model", "ribbon", "none" },
+					"sprite: カメラを向く板 / ring: 寝た輪 / model: モデル / ribbon: 粒をつないだ帯 / none: 描かない");
 				const std::string type = r.value("type", std::string("sprite"));
 				if (type != "none") {
-					changed |= EnumField("blend", r, "blend", { "add", "normal" }, "add: glows / normal: smoke and solid things");
-					changed |= StringField("texture", r, "texture", "drop a texture from Assets. empty = soft shape", "(soft shape)");
+					changed |= EnumField("合成", r, "blend", { "add", "normal" }, "add: 足して光る / normal: 煙や光らない物");
+					changed |= StringField("絵", r, "texture", "Assets から絵を落とせる。空ならやわらかい形", "（やわらかい形）");
 				}
 				if (type == "sprite") {
-					changed |= EnumField("align", r, "align", { "camera", "velocity" }, "velocity: stretch along the movement (line sparks)");
+					changed |= EnumField("向け方", r, "align", { "camera", "velocity" }, "camera: カメラを向く / velocity: 動く向きに伸びる（線の火花）");
 					if (r.value("align", std::string("camera")) == "velocity") {
-						changed |= NumberField("stretch", r, "stretchSeconds", 0.05f, 0.005f, "extra length = speed x these seconds", 0.0f, 10.0f);
+						changed |= NumberField("伸び（秒）", r, "stretchSeconds", 0.05f, 0.005f, "速さ × この秒だけ長くする", 0.0f, 10.0f);
 					}
 				}
 				if (type == "ribbon") {
-					changed |= EnumField("align", r, "align", { "camera", "local" }, "camera: width faces the camera / local: width along the particle's up (+Y), for blade trails");
+					changed |= EnumField("向け方", r, "align", { "camera", "local" }, "camera: 幅がカメラを向く / local: 幅が粒の上（+Y）の向き（剣の軌跡）");
 				}
 				if (type == "model") {
-					changed |= StringField("model", r, "model", "\"engine:sphere\", \"engine:cube\" or a folder under resources/ (drop from Assets)", "engine:sphere");
+					changed |= StringField("モデル", r, "model", "engine:sphere・engine:cube か、resources/ の下のフォルダの名前（Assets から落とせる）", "engine:sphere");
 				}
 				if (type == "ring") {
-					changed |= ValueField("inner radius", r, "innerRadius", ordered_json(0.4), VType::kFloat, 0.01f, "inner radius (m)");
-					changed |= ValueField("outer radius", r, "outerRadius", ordered_json(0.5), VType::kFloat, 0.01f, "outer radius (m)");
-					changed |= ValueField("arc", r, "arcDegrees", ordered_json(360.0), VType::kFloat, 1.0f, "360 = full ring, less = a fan");
+					changed |= ValueField("内の半径", r, "innerRadius", ordered_json(0.4), VType::kFloat, 0.01f, "内側の半径（m）");
+					changed |= ValueField("外の半径", r, "outerRadius", ordered_json(0.5), VType::kFloat, 0.01f, "外側の半径（m）");
+					changed |= ValueField("開き（度）", r, "arcDegrees", ordered_json(360.0), VType::kFloat, 1.0f, "360 で丸ごと、小さくすると扇");
 				}
 				return changed;
 			});
 		}
 
-		if (rendererType != "none" && ImGui::CollapsingHeader("Appearance")) {
+		if (rendererType != "none" && ImGui::CollapsingHeader("見た目の項目")) {
 			SubObject(node, "renderer", [&](ordered_json& r) {
 				bool changed = false;
-				changed |= VectorField("uv scroll", r, "uvScroll", { 0.0f, 0.0f }, 0.01f, "move the texture (images per second)");
-				ImGui::SeparatorText("flipbook");
+				changed |= VectorField("絵の流れ", r, "uvScroll", { 0.0f, 0.0f }, 0.01f, "絵を流す速さ（1秒に絵の何枚分）");
+				ImGui::SeparatorText("パラパラ漫画");
 				SubObject(r, "flipbook", [&](ordered_json& f) {
 					bool c = false;
-					c |= IntField("columns", f, "columns", 1, "cut the texture into columns x rows pictures", 1, 64);
-					c |= IntField("rows", f, "rows", 1, "", 1, 64);
-					c |= IntField("count", f, "count", 0, "how many pictures (0 = all)", 0, 4096);
-					c |= BoolField("over life", f, "overLife", !f.contains("fps"), "play once over the particle's life (off: loop at fps)");
-					if (!f.value("overLife", !f.contains("fps"))) { c |= NumberField("fps", f, "fps", 30.0f, 0.5f, "pictures per second", 0.0f, 240.0f); }
+					c |= IntField("横の数", f, "columns", 1, "絵を 横 × 縦 のコマに切る", 1, 64);
+					c |= IntField("縦の数", f, "rows", 1, "", 1, 64);
+					c |= IntField("コマの数", f, "count", 0, "使うコマの数（0 なら全部）", 0, 4096);
+					c |= BoolField("寿命で1回", f, "overLife", !f.contains("fps"), "粒の寿命の間に1回通す（外すと fps の速さで繰り返す）");
+					if (!f.value("overLife", !f.contains("fps"))) { c |= NumberField("1秒のコマ数", f, "fps", 30.0f, 0.5f, "1秒に進むコマの数", 0.0f, 240.0f); }
 					changed |= c;
 					return c;
 				});
-				ImGui::SeparatorText("dissolve edge");
-				changed |= NumberField("edge width", r, "dissolveEdgeWidth", 0.05f, 0.005f, "width of the glowing edge while dissolving", 0.0f, 1.0f);
-				changed |= ColorField("edge color", r, "dissolveEdgeColor", { 1.0f, 0.6f, 0.2f }, "color of the dissolving edge");
-				changed |= NumberField("edge glow", r, "dissolveEdgeIntensity", 4.0f, 0.05f, "brightness of the edge");
-				ImGui::SeparatorText("rim (ring / model)");
-				changed |= NumberField("rim power", r, "rimPower", 0.0f, 0.05f, "edges glow; 0 = off, larger = thinner edge", 0.0f, 32.0f);
-				changed |= NumberField("rim glow", r, "rimIntensity", 2.0f, 0.05f, "brightness of the rim");
-				changed |= BoolField("rim alpha", r, "rimAlpha", false, "the center is see-through (barriers, ghosts)");
+				ImGui::SeparatorText("溶ける縁");
+				changed |= NumberField("縁の幅", r, "dissolveEdgeWidth", 0.05f, 0.005f, "溶けている所の光る縁の幅", 0.0f, 1.0f);
+				changed |= ColorField("縁の色", r, "dissolveEdgeColor", { 1.0f, 0.6f, 0.2f }, "溶けている縁の色");
+				changed |= NumberField("縁の明るさ", r, "dissolveEdgeIntensity", 4.0f, 0.05f, "溶けている縁の明るさ");
+				ImGui::SeparatorText("縁の光（輪・モデル）");
+				changed |= NumberField("縁の鋭さ", r, "rimPower", 0.0f, 0.05f, "面がカメラに対して横を向く所を光らせる。0 で無し、大きいほど縁が細い", 0.0f, 32.0f);
+				changed |= NumberField("縁の光の強さ", r, "rimIntensity", 2.0f, 0.05f, "縁の光の明るさ");
+				changed |= BoolField("真ん中を透かす", r, "rimAlpha", false, "縁ほど不透明にして、真ん中を透かす（バリア・霊体）");
 				return changed;
 			});
 		}

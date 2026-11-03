@@ -127,12 +127,12 @@ namespace EwanEngine {
 	void AssetBrowser::Draw(const Actions& actions) {
 #ifdef USE_IMGUI
 		if (!scanned_) { Scan(); }
-		if (ImGui::Button("Refresh")) { Scan(); }
+		if (ImGui::Button("読み直す")) { Scan(); }
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-1.0f);
-		ImGui::InputTextWithHint("##filter", "filter", filter_, sizeof(filter_));
-		ImGui::TextDisabled("Double-click: place / open.  Drag: into Hierarchy or an Inspector field.");
-		ImGui::TextDisabled("Drop an entity from Hierarchy here to save it as a prefab.");
+		ImGui::InputTextWithHint("##filter", "絞り込む", filter_, sizeof(filter_));
+		ImGui::TextDisabled("ダブルクリック: 置く・開く。ドラッグ: Hierarchy か Inspector の欄へ");
+		ImGui::TextDisabled("Hierarchy のエンティティをここへ落とすと、プレハブとして書き出します");
 
 		const std::string filter = Lower(filter_);
 		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Effect, Kind::Texture, Kind::Font, Kind::Scene }) {

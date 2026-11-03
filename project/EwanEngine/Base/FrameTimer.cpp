@@ -247,63 +247,63 @@ namespace EwanEngine {
 
 	void FrameTimer::DrawImGui() {
 #ifdef USE_IMGUI
-		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
 		ImGui::Begin("Frame");
 
-		ImGui::Text("Render : %6.1f fps  (%.2f ms)", renderFps_, lastFrameSeconds_ * 1000.0);
-		ImGui::Text("Update : %6.1f /s   (game speed %.0f%%)",
+		ImGui::Text("描画: %6.1f fps（%.2f ms）", renderFps_, lastFrameSeconds_ * 1000.0);
+		ImGui::Text("更新: %6.1f 回/秒（ゲームの速さ %.0f%%）",
 			updatesPerSecond_, updatesPerSecond_ / static_cast<float>(kFixedUpdateRate) * 100.0f);
 		if (refreshHz_ > 0) {
-			ImGui::Text("Monitor: %d Hz", refreshHz_);
+			ImGui::Text("画面: %d Hz", refreshHz_);
 		} else {
-			ImGui::TextDisabled("Monitor: unknown");
+			ImGui::TextDisabled("画面: 分からない");
 		}
-		ImGui::Text("Updates this frame: %d   Late frames: %d", lastUpdates_, lateFrames_);
+		ImGui::Text("このフレームの更新: %d   遅れたフレーム: %d", lastUpdates_, lateFrames_);
 		ImGui::SameLine();
-		if (ImGui::SmallButton("Reset")) {
+		if (ImGui::SmallButton("0 に戻す")) {
 			lateFrames_ = 0;
 		}
-		ImGui::SetItemTooltip("Late frame = rendering fell behind and the game slowed down.");
+		ImGui::SetItemTooltip("遅れたフレーム = 描画が追いつかず、ゲームが遅くなったフレーム");
 
 		ImGui::PlotLines("##frameMs", frameMsHistory_.data(), static_cast<int>(kHistorySize),
-			static_cast<int>(historyOffset_), "frame time (0-50 ms)", 0.0f, 50.0f, ImVec2(-1.0f, 60.0f));
+			static_cast<int>(historyOffset_), "1フレームの時間（0〜50 ms）", 0.0f, 50.0f, ImVec2(-1.0f, 60.0f));
 
 		ImGui::SeparatorText("VSync");
-		ImGui::Checkbox("VSync", &settings_.vsync);
+		ImGui::Checkbox("垂直同期", &settings_.vsync);
 		if (settings_.vsync) {
-			ImGui::SliderInt("Sync interval", &settings_.syncInterval, 1, 4);
-			ImGui::SetItemTooltip("Refreshes to wait per present. 2 on a 60 Hz monitor = 30 fps.");
-			ImGui::Checkbox("Snap to refresh", &settings_.snapToRefresh);
+			ImGui::SliderInt("待つ回数", &settings_.syncInterval, 1, 4);
+			ImGui::SetItemTooltip("1回の表示で待つ画面の書き換えの数。60 Hz の画面で 2 なら 30 fps");
+			ImGui::Checkbox("書き換えに合わせる", &settings_.snapToRefresh);
 			ImGui::SetItemTooltip(
-				"Treat frame times near a multiple of the refresh period as exact.\n"
-				"Prevents 0/2 update jitter on 60 Hz monitors.");
+				"画面の書き換えの間隔の倍数に近いフレームの時間を、ちょうどその値として扱う\n"
+				"60 Hz の画面で、更新が 0 回・2 回とばらつくのを防ぐ");
 		} else {
 			ImGui::TextDisabled(DirectXCommon::GetInstance()->IsTearingSupported()
-				? "Tearing: supported (present does not wait)"
-				: "Tearing: not supported (compositor may still cap)");
+				? "ティアリング: 使える（表示で待たない）"
+				: "ティアリング: 使えない（Windows が上限を掛けることがある）");
 		}
 
-		ImGui::SeparatorText("Render cap");
+		ImGui::SeparatorText("描画の上限");
 		static constexpr int kCapPresets[] = { 0, 30, 60, 120, 144, 240 };
 		for (size_t i = 0; i < std::size(kCapPresets); ++i) {
 			if (i > 0) {
 				ImGui::SameLine();
 			}
 			const int preset = kCapPresets[i];
-			const std::string label = (preset == 0) ? "Off" : std::to_string(preset);
+			const std::string label = (preset == 0) ? "無し" : std::to_string(preset);
 			if (ImGui::RadioButton(label.c_str(), settings_.renderFpsCap == preset)) {
 				settings_.renderFpsCap = preset;
 			}
 		}
-		ImGui::DragInt("FPS cap (0 = off)", &settings_.renderFpsCap, 1.0f, 0, 1000);
+		ImGui::DragInt("fps の上限（0 = 無し）", &settings_.renderFpsCap, 1.0f, 0, 1000);
 		settings_.renderFpsCap = (std::max)(settings_.renderFpsCap, 0);
 
-		ImGui::SeparatorText("Update");
-		ImGui::SliderInt("Max updates / frame", &settings_.maxUpdatesPerFrame, 1, 4);
+		ImGui::SeparatorText("更新");
+		ImGui::SliderInt("1フレームの更新の上限", &settings_.maxUpdatesPerFrame, 1, 4);
 		ImGui::SetItemTooltip(
-			"1: slow down when rendering drops below 60 fps.\n"
-			"2+: catch up instead, but GPUParticle bursts can be lost\n"
-			"(emitter constants are overwritten before the GPU reads them).");
+			"1: 描画が 60 fps を割るとゲームが遅くなる\n"
+			"2 以上: 遅れを取り戻すが、旧 API の GPUParticle の一度に出す粒が抜けることがある\n"
+			"（GPU が読む前に、出し方の定数が上書きされるため）");
 
 		ImGui::End();
 #endif

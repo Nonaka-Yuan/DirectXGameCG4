@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. プレハブ - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html" class="current">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">8. プレハブ</h1><div class="toc"><a href="#h1">作る</a><a href="#h2">シーンに置く</a><a href="#h3">C# から出す・消す</a><a href="#h4">例（Sandbox）</a><a href="#h5">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<p>プレハブは<strong>エンティティのひな形</strong>（親子ごと）。<code>resources/prefabs/&lt;名前&gt;.json</code> に置き、シーンに置いたり、C# から出したりする。</p>
+<h2 id="h1">作る</h2>
+<ul><li><strong>エディタ</strong>: Hierarchy のエンティティを Assets へドラッグ（か右クリック → プレハブとして書き出す）。子ごと書き出し、置いてあった物はそのプレハブにつながる。</li><li><strong>手で書く</strong>: シーンの <code>"entities"</code> と同じ形。<strong>最初の1つが親</strong>。</li></ul>
+<pre><code class="lang-json">{ "entities": [
+    { "name": "Shot", "components": { "Transform": { "scale": [0.25, 0.25, 0.25] }, "Collider": { "shape": "sphere", "radius": 0.6 }, "Shot": { "speed": 36.0 } } },
+    { "name": "Glow", "components": { "Transform": { "parent": "Shot" }, "MeshRenderer": { "blend": "add" } } }
+] }</code></pre>
+<ul><li>直すのも今は JSON を手で（エディタでプレハブを開いて直す仕組みはまだ無い）。直すと、置いた物全部に効く（シーンを読み直したとき）。</li></ul>
+<h2 id="h2">シーンに置く</h2>
+<ul><li>Assets のプレハブを<strong>ダブルクリック</strong>か Hierarchy へ<strong>ドラッグ</strong>。</li><li>シーンにはプレハブと<strong>違う所だけ</strong>が保存される（<code>"prefab": "Coin"</code> と、変えた値だけ）。</li></ul>
+<h2 id="h3">C# から出す・消す</h2>
+<pre><code class="lang-csharp">Entity? shot = World.Instantiate("Shot", t.Position + t.Forward * 0.8f, t.Rotation);
+if (shot is null) { Debug.LogError("Shot が無い"); }
+shot?.Destroy();</code></pre>
+<ul><li>出すのはすぐ（その更新から当たり・描画に入る。Behaviour の Update は次の更新から）。消すのは更新の最後（子ごと）。</li><li>出すたびに名前が付け直される（<code>Shot</code>・<code>Shot#2</code>…）。</li><li><strong>何を出すかは名前で受け取る</strong>（<code>public string prefab = "Shot";</code>）。中身はプレハブの JSON に置く。</li></ul>
+<h2 id="h4">例（Sandbox）</h2>
+<p><code>Coin</code>（拾える物）・<code>Shot</code>（弾。尾のエフェクト付き）・<code>Door</code>（触れるとシーンを移る）</p>
+<h2 id="h5">くわしく</h2>
+<p><code>docs/design/prefab.md</code></p><div class="pager"><span><a href="07_collision.html">← 7. 当たり判定</a></span><span><a href="09_ui.html">9. 画面の 2D（UI） →</a></span></div></main></div></body></html>

@@ -27,9 +27,9 @@ namespace EwanEngine {
 		EffectEditor* g_active = nullptr;
 		bool g_focused = false;
 
-		constexpr const char* kUnsavedPopup = "Unsaved Effect###EffectUnsaved";
-		constexpr const char* kNewPopup = "New Effect###EffectNew";
-		constexpr const char* kSaveAsPopup = "Save Effect As###EffectSaveAs";
+		constexpr const char* kUnsavedPopup = "保存していない変更###EffectUnsaved";
+		constexpr const char* kNewPopup = "新しいエフェクト###EffectNew";
+		constexpr const char* kSaveAsPopup = "エフェクトを別名で保存###EffectSaveAs";
 		constexpr size_t kMaxRecent = 5;
 		constexpr size_t kMaxUndo = 200;
 		/// <summary>時間軸で飛べるいちばん先（頭から進め直すので、長すぎると重い）</summary>
@@ -458,18 +458,18 @@ namespace EwanEngine {
 
 	void EffectEditor::DrawOpenList(bool forMenu) {
 		ImGui::SetNextItemWidth(220.0f);
-		ImGui::InputTextWithHint("##effectSearch", "search", search_, sizeof(search_));
+		ImGui::InputTextWithHint("##effectSearch", "探す", search_, sizeof(search_));
 		std::string filter = search_;
 		std::transform(filter.begin(), filter.end(), filter.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		const auto entries = EffectLibrary::List();
-		if (entries.empty()) { ImGui::TextDisabled("(no effects under %s)", EffectLibrary::kFolder); }
+		if (entries.empty()) { ImGui::TextDisabled("（%s にエフェクトがありません）", EffectLibrary::kFolder); }
 		for (const EffectLibrary::Entry& e : entries) {
 			std::string lower = e.name;
 			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			if (!filter.empty() && lower.find(filter) == std::string::npos) { continue; }
 			ImGui::BeginDisabled(e.duplicate);
 			const bool current = e.name == name_;
-			const bool clicked = forMenu ? ImGui::MenuItem(e.name.c_str(), e.duplicate ? "(name used twice)" : nullptr, current)
+			const bool clicked = forMenu ? ImGui::MenuItem(e.name.c_str(), e.duplicate ? "（名前が2つある）" : nullptr, current)
 				: ImGui::Selectable(e.name.c_str(), current);
 			if (clicked && !current) { RequestOpen(e.name); }
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) { ImGui::SetTooltip("%s", e.path.c_str()); }
@@ -481,30 +481,30 @@ namespace EwanEngine {
 		if (!ImGui::BeginMenu("Effect")) { return; }
 		if (ImGui::MenuItem("Effect Editor", nullptr, visible_)) { visible_ = !visible_; }
 		ImGui::Separator();
-		if (ImGui::MenuItem("New Effect...")) {
+		if (ImGui::MenuItem("新しいエフェクト...")) {
 			RunAfterSaveCheck([this] { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; });
 		}
-		if (ImGui::BeginMenu("Open")) {
+		if (ImGui::BeginMenu("開く")) {
 			DrawOpenList(true);
 			ImGui::EndMenu();
 		}
-		if (ImGui::BeginMenu("Recent", !recent_.empty())) {
+		if (ImGui::BeginMenu("最近開いたエフェクト", !recent_.empty())) {
 			for (const std::string& name : recent_) {
 				if (ImGui::MenuItem(name.c_str(), nullptr, name == name_) && name != name_) { RequestOpen(name); }
 			}
 			ImGui::EndMenu();
 		}
 		ImGui::Separator();
-		if (ImGui::MenuItem("Save", "Ctrl+S (in editor)", false, !path_.empty())) {
+		if (ImGui::MenuItem("保存", "Ctrl+S（窓の中で）", false, !path_.empty())) {
 			std::string error;
 			if (!SaveNow(&error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
 		}
-		if (ImGui::MenuItem("Save As...", nullptr, false, !path_.empty())) {
+		if (ImGui::MenuItem("別名で保存...", nullptr, false, !path_.empty())) {
 			strncpy_s(nameInput_, name_.c_str(), _TRUNCATE);
 			nameError_.clear();
 			openRequest_ = kSaveAsPopup;
 		}
-		if (ImGui::MenuItem("Revert", nullptr, false, IsDirty())) { Revert(); }
+		if (ImGui::MenuItem("保存した形に戻す", nullptr, false, IsDirty())) { Revert(); }
 		ImGui::EndMenu();
 	}
 
@@ -517,10 +517,10 @@ namespace EwanEngine {
 
 		ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 		if (ImGui::BeginPopupModal(kUnsavedPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-			ImGui::Text("The effect '%s' has unsaved changes.", name_.c_str());
-			ImGui::Text("Save before continuing?");
+			ImGui::Text("エフェクト %s に保存していない変更があります。", name_.c_str());
+			ImGui::Text("先に保存しますか？");
 			ImGui::Separator();
-			if (ImGui::Button("Save", ImVec2(110, 0))) {
+			if (ImGui::Button("保存する", ImVec2(110, 0))) {
 				std::string error;
 				if (SaveNow(&error)) {
 					if (pending_) { auto action = std::move(pending_); pending_ = nullptr; action(); }
@@ -530,14 +530,14 @@ namespace EwanEngine {
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Don't Save", ImVec2(110, 0))) {
+			if (ImGui::Button("保存しない", ImVec2(110, 0))) {
 				// 変更を捨てる（保存した形へ戻してから、頼まれたことをする）
 				savedText_ = doc_.dump();
 				if (pending_) { auto action = std::move(pending_); pending_ = nullptr; action(); }
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Cancel", ImVec2(110, 0))) {
+			if (ImGui::Button("やめる", ImVec2(110, 0))) {
 				pending_ = nullptr;
 				wantClose_ = false;
 				ImGui::CloseCurrentPopup();
@@ -549,12 +549,12 @@ namespace EwanEngine {
 			const bool isNew = popup == kNewPopup;
 			ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 			if (!ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { continue; }
-			ImGui::Text(isNew ? "Name of the new effect (resources/effects/<name>.effect.json)" : "Save the effect as (resources/effects/<name>.effect.json)");
+			ImGui::Text(isNew ? "新しいエフェクトの名前（resources/effects/<名前>.effect.json）" : "別の名前で保存（resources/effects/<名前>.effect.json）");
 			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 			const bool enter = ImGui::InputText("##name", nameInput_, sizeof(nameInput_), ImGuiInputTextFlags_EnterReturnsTrue);
-			ImGui::TextDisabled("A-Z a-z 0-9 _ -   use / for a folder (fx/hit)");
+			ImGui::TextDisabled("A-Z a-z 0-9 _ -   フォルダは / で（fx/hit）");
 			if (!nameError_.empty()) { ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", nameError_.c_str()); }
-			if (ImGui::Button(isNew ? "Create" : "Save", ImVec2(110, 0)) || enter) {
+			if (ImGui::Button(isNew ? "作る" : "保存する", ImVec2(110, 0)) || enter) {
 				std::string error;
 				if (isNew ? CreateNow(nameInput_, &error) : SaveAsNow(nameInput_, &error)) {
 					ImGui::CloseCurrentPopup();
@@ -563,7 +563,7 @@ namespace EwanEngine {
 				}
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Cancel", ImVec2(110, 0))) { ImGui::CloseCurrentPopup(); }
+			if (ImGui::Button("やめる", ImVec2(110, 0))) { ImGui::CloseCurrentPopup(); }
 			ImGui::EndPopup();
 		}
 	}
@@ -597,10 +597,10 @@ namespace EwanEngine {
 		}
 
 		if (path_.empty()) {
-			ImGui::TextWrapped("No effect is open. Use the Effect menu (New Effect... / Open) or double-click an effect in the Assets panel.");
-			if (ImGui::Button("New Effect...")) { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; }
+			ImGui::TextWrapped("エフェクトを開いていません。メニューの Effect（新しいエフェクト / 開く）か、Assets パネルのエフェクトをダブルクリックで開きます。");
+			if (ImGui::Button("新しいエフェクト...")) { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; }
 			ImGui::SameLine();
-			if (ImGui::Button("Open...")) { ImGui::OpenPopup("##openList"); }
+			if (ImGui::Button("開く...")) { ImGui::OpenPopup("##openList"); }
 			if (ImGui::BeginPopup("##openList")) { DrawOpenList(false); ImGui::EndPopup(); }
 			previewSize_ = 0;
 			ImGui::End();
@@ -653,51 +653,51 @@ namespace EwanEngine {
 		ImGui::Text("%s%s", name_.c_str(), IsDirty() ? " *" : "");
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("%s", path_.c_str()); }
 		ImGui::SameLine();
-		if (ImGui::Button("Save")) {
+		if (ImGui::Button("保存")) {
 			std::string error;
 			if (!SaveNow(&error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
 		}
 		ImGui::SameLine();
 		ImGui::BeginDisabled(undo_.empty() && doc_.dump() == committedText_);
-		if (ImGui::Button("Undo")) { Undo(); }
+		if (ImGui::Button("元に戻す")) { Undo(); }
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		ImGui::BeginDisabled(redo_.empty());
-		if (ImGui::Button("Redo")) { Redo(); }
+		if (ImGui::Button("やり直す")) { Redo(); }
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		ImGui::TextDisabled("|");
 		ImGui::SameLine();
 		// 2 行目に分けず、再生の操作も同じ行に
-		if (ImGui::Button(playing_ ? "Pause" : "Play")) {
+		if (ImGui::Button(playing_ ? "一時停止" : "再生")) {
 			playing_ = !playing_;
 			if (playing_ && instance_ && instance_->IsFinished()) { Rebuild(0.0f); }
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Restart")) { Rebuild(0.0f); playing_ = true; }
+		if (ImGui::Button("頭から")) { Rebuild(0.0f); playing_ = true; }
 		ImGui::SameLine();
-		ImGui::Checkbox("Loop", &loop_);
+		ImGui::Checkbox("繰り返す", &loop_);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(90.0f);
-		ImGui::SliderFloat("##speed", &speed_, 0.05f, 2.0f, "speed %.2f");
+		ImGui::SliderFloat("##speed", &speed_, 0.05f, 2.0f, "速さ %.2f");
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(80.0f);
-		const char* motions[] = { "still", "circle", "line" };
+		const char* motions[] = { "止まる", "円を描く", "往復" };
 		if (ImGui::Combo("##motion", &motion_, motions, 3)) { Rebuild(0.0f); }
-		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("move the effect's parent (to see trails and follow)"); }
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("エフェクトの親を動かす（軌跡や「親に付く」を見る）"); }
 		ImGui::SameLine();
-		if (ImGui::Button("New Seed")) { ++seed_; Rebuild(0.0f); }
+		if (ImGui::Button("乱数を変える")) { ++seed_; Rebuild(0.0f); }
 		ImGui::SameLine();
-		ImGui::Checkbox("Grid", &grid_);
+		ImGui::Checkbox("床", &grid_);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(80.0f);
-		ImGui::SliderFloat("##bg", &background_, 0.0f, 1.0f, "bg %.2f");
+		ImGui::SliderFloat("##bg", &background_, 0.0f, 1.0f, "背景 %.2f");
 
-		ImGui::Text("frame %.0f (%.2f s)   particles %d   drawn %d", time_, time_ / 60.0f,
+		ImGui::Text("%.0f フレーム（%.2f 秒）   粒 %d   描いた数 %d", time_, time_ / 60.0f,
 			instance_ ? static_cast<int>(instance_->AliveCount()) : 0, lastDrawn_);
 		if (!problems_.empty()) {
 			ImGui::SameLine();
-			ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "  %d problem(s): %s", static_cast<int>(problems_.size()), problems_.front().c_str());
+			ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "  問題 %d 件: %s", static_cast<int>(problems_.size()), problems_.front().c_str());
 			if (ImGui::IsItemHovered()) {
 				ImGui::BeginTooltip();
 				for (const std::string& p : problems_) { ImGui::TextUnformatted(p.c_str()); }
@@ -740,19 +740,19 @@ namespace EwanEngine {
 		if (ImGui::IsItemHovered()) {
 			if (io.MouseWheel != 0.0f) { view_.distance = (std::clamp)(view_.distance * (1.0f - io.MouseWheel * 0.1f), 0.5f, 200.0f); }
 			if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) { view_ = EffectPreview::View{}; }
-			ImGui::SetTooltip("drag: orbit   middle drag: pan   wheel: zoom   double-click: reset view");
+			ImGui::SetTooltip("ドラッグ: 回る   中ボタンのドラッグ: 動かす   ホイール: 近づく   ダブルクリック: 元の見え方");
 		}
 	}
 
 	void EffectEditor::DrawTree() {
-		if (ImGui::Button("+ Node")) { AddNode(false); }
+		if (ImGui::Button("+ ノード")) { AddNode(false); }
 		ImGui::SameLine();
 		ImGui::BeginDisabled(!FindNode(selected_));
-		if (ImGui::Button("+ Child")) { AddNode(true); }
+		if (ImGui::Button("+ 子")) { AddNode(true); }
 		ImGui::SameLine();
-		if (ImGui::Button("Dup")) { DuplicateNode(); }
+		if (ImGui::Button("複製")) { DuplicateNode(); }
 		ImGui::SameLine();
-		if (ImGui::Button("Del")) { DeleteNode(); }
+		if (ImGui::Button("消す")) { DeleteNode(); }
 		ImGui::SameLine();
 		if (ImGui::ArrowButton("##up", ImGuiDir_Up)) { MoveNode(-1); }
 		ImGui::SameLine();
@@ -760,7 +760,7 @@ namespace EwanEngine {
 		ImGui::EndDisabled();
 		ImGui::Separator();
 
-		if (ImGui::Selectable("(effect settings)", selected_.empty())) { selected_.clear(); }
+		if (ImGui::Selectable("（エフェクト全体の設定）", selected_.empty())) { selected_.clear(); }
 
 		// 木: 親子の深さで字下げ。左の [o] / [-] でプレビューに出す・隠す
 		std::string action;
@@ -770,10 +770,10 @@ namespace EwanEngine {
 			if (ImGui::SmallButton(hidden ? "-" : "o")) {
 				if (hidden) { hidden_.erase(n.path); } else { hidden_.insert(n.path); }
 			}
-			if (ImGui::IsItemHovered()) { ImGui::SetTooltip(hidden ? "hidden in the preview (click to show)" : "shown in the preview (click to hide)"); }
+			if (ImGui::IsItemHovered()) { ImGui::SetTooltip(hidden ? "プレビューで隠している（押すと出す）" : "プレビューに出している（押すと隠す）"); }
 			ImGui::SameLine();
 			ImGui::Indent(static_cast<float>(n.depth) * 16.0f);
-			const std::string name = n.json->value("name", std::string("(no name)"));
+			const std::string name = n.json->value("name", std::string("（名前なし）"));
 			const std::string type = n.json->contains("renderer") && (*n.json)["renderer"].is_object()
 				? (*n.json)["renderer"].value("type", std::string("sprite")) : std::string("sprite");
 			const std::string label = name + "  [" + type + "]";
@@ -782,13 +782,13 @@ namespace EwanEngine {
 			if (hidden) { ImGui::PopStyleColor(); }
 			if (ImGui::BeginPopupContextItem("##ctx")) {
 				selected_ = n.path;
-				if (ImGui::MenuItem("Add Child")) { action = "child"; }
-				if (ImGui::MenuItem("Add Sibling")) { action = "sibling"; }
-				if (ImGui::MenuItem("Duplicate")) { action = "dup"; }
-				if (ImGui::MenuItem("Move Up")) { action = "up"; }
-				if (ImGui::MenuItem("Move Down")) { action = "down"; }
+				if (ImGui::MenuItem("子を足す")) { action = "child"; }
+				if (ImGui::MenuItem("後ろに足す")) { action = "sibling"; }
+				if (ImGui::MenuItem("複製")) { action = "dup"; }
+				if (ImGui::MenuItem("上へ")) { action = "up"; }
+				if (ImGui::MenuItem("下へ")) { action = "down"; }
 				ImGui::Separator();
-				if (ImGui::MenuItem("Delete")) { action = "delete"; }
+				if (ImGui::MenuItem("消す")) { action = "delete"; }
 				ImGui::EndPopup();
 			}
 			ImGui::Unindent(static_cast<float>(n.depth) * 16.0f);
@@ -805,7 +805,7 @@ namespace EwanEngine {
 
 	void EffectEditor::DrawTimeline(float height) {
 		(void)height;
-		if (!asset_) { ImGui::TextDisabled("(the effect cannot be read)"); return; }
+		if (!asset_) { ImGui::TextDisabled("（エフェクトを読めない）"); return; }
 		const float length = EstimatedLength();
 		const std::vector<NodeRef> nodes = CollectNodes();
 		const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -830,7 +830,7 @@ namespace EwanEngine {
 			snprintf(text, sizeof(text), "%.0f", f);
 			draw->AddText(ImVec2(x + 2.0f, origin.y + 1.0f), IM_COL32(170, 170, 170, 255), text);
 		}
-		draw->AddText(ImVec2(origin.x, origin.y + 1.0f), IM_COL32(150, 150, 150, 255), "frames (60 = 1 s)");
+		draw->AddText(ImVec2(origin.x, origin.y + 1.0f), IM_COL32(150, 150, 150, 255), "フレーム（60 で1秒）");
 
 		// ノードごとの帯: 出している間（濃い）と、最後の粒が消えるまで（薄い）。子は親の出始めからの目安
 		std::vector<float> starts(asset_->nodes.size(), 0.0f);
@@ -851,12 +851,12 @@ namespace EwanEngine {
 			const ImU32 weak = hidden ? IM_COL32(60, 60, 60, 255) : selected ? IM_COL32(120, 85, 40, 255) : IM_COL32(50, 75, 110, 255);
 			draw->AddRectFilled(ImVec2(toX(start), y + 3.0f), ImVec2((std::max)(toX(lifeEnd), toX(start) + 2.0f), y + kRow - 3.0f), weak, 2.0f);
 			draw->AddRectFilled(ImVec2(toX(start), y + 3.0f), ImVec2((std::max)(toX(emitEnd), toX(start) + 3.0f), y + kRow - 3.0f), strong, 2.0f);
-			if (endless) { draw->AddText(ImVec2(barLeft + barWidth - 22.0f, y), IM_COL32(220, 220, 220, 255), "inf"); }
+			if (endless) { draw->AddText(ImVec2(barLeft + barWidth - 22.0f, y), IM_COL32(220, 220, 220, 255), "∞"); }
 
 			// 名前（押すと選ぶ）
 			ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(n.depth) * 10.0f, y));
 			ImGui::PushID(n.path.c_str());
-			const std::string name = n.json->value("name", std::string("(no name)"));
+			const std::string name = n.json->value("name", std::string("（名前なし）"));
 			if (ImGui::Selectable(name.c_str(), selected, 0, ImVec2(kLabelWidth - 6.0f - static_cast<float>(n.depth) * 10.0f, kRow - 2.0f))) { selected_ = n.path; }
 			ImGui::PopID();
 		}
@@ -873,7 +873,7 @@ namespace EwanEngine {
 			playing_ = false;
 			if (std::abs(frame - time_) >= 0.5f || loopWait_ > 0.0f) { Rebuild(std::round(frame)); }
 		}
-		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("click or drag to jump to a frame (pauses)"); }
+		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("押す・ドラッグでその時刻へ飛ぶ（止まる）"); }
 	}
 
 	// ---------------- 窓口の命令 ----------------

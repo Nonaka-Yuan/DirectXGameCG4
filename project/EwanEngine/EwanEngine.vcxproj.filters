@@ -205,6 +205,9 @@
     <ClCompile Include="ECS\SceneEditor.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\EditorLabels.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\Input\InputMap.cpp">
       <Filter>ECS\Input</Filter>
     </ClCompile>
@@ -251,6 +254,9 @@
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Debug\RemoteConsole.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\HelpMenu.cpp">
       <Filter>Debug</Filter>
     </ClCompile>
     <ClCompile Include="Framework\LaunchOptions.cpp">
@@ -574,6 +580,9 @@
     <ClInclude Include="ECS\SceneEditor.h">
       <Filter>ECS</Filter>
     </ClInclude>
+    <ClInclude Include="ECS\EditorLabels.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
     <ClInclude Include="ECS\Input\InputMap.h">
       <Filter>ECS\Input</Filter>
     </ClInclude>
@@ -617,6 +626,9 @@
       <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Debug\RemoteConsole.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\HelpMenu.h">
       <Filter>Debug</Filter>
     </ClInclude>
     <ClInclude Include="Framework\LaunchOptions.h">

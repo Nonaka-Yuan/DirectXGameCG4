@@ -127,24 +127,24 @@ namespace EwanEngine {
 
 	void SceneManager::DrawImGui() {
 #ifdef USE_IMGUI
-		// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
 		ImGui::Begin("Scenes");
 
-		ImGui::Text("Stack (bottom -> top)");
+		ImGui::Text("積み重ね（下 → 上）");
 		for (size_t i = 0; i < stack_.size(); ++i) {
 			ImGui::BulletText("%s  (%d F)", stackNames_[i].c_str(), stack_[i]->frame_);
 		}
 
 		if (transition_) {
 			const bool isOut = (stage_ == ISceneTransition::Stage::Out);
-			ImGui::Text("Transition: %s %d / %d  -> %s", isOut ? "Out" : "In", transitionFrame_,
+			ImGui::Text("切り替え: %s %d / %d  → %s", isOut ? "消える" : "現れる", transitionFrame_,
 				transition_->GetFrames(stage_), isOut ? pendingName_.c_str() : "");
 		} else {
-			ImGui::TextDisabled("Transition: none");
+			ImGui::TextDisabled("切り替え: 無し");
 		}
-		ImGui::TextDisabled("Retired (waiting for GPU): %zu", retired_.size());
+		ImGui::TextDisabled("捨てる前（GPU を待っている）: %zu", retired_.size());
 
-		ImGui::SeparatorText("Jump");
+		ImGui::SeparatorText("移る");
 		for (size_t i = 0; i < registry_.size(); ++i) {
 			if (i > 0) {
 				ImGui::SameLine();

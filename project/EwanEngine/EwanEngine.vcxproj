@@ -117,6 +117,7 @@
     <ClCompile Include="ECS\BuiltinEcs.cpp" />
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
+    <ClCompile Include="ECS\EditorLabels.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
     <ClCompile Include="ECS\EcsSceneCommands.cpp" />
     <ClCompile Include="ECS\Prefab.cpp" />
@@ -131,6 +132,7 @@
     <ClCompile Include="Framework\TestRunner.cpp" />
     <ClCompile Include="Framework\LaunchOptions.cpp" />
     <ClCompile Include="Debug\RemoteConsole.cpp" />
+    <ClCompile Include="Debug\HelpMenu.cpp" />
     <ClCompile Include="Graphics\PerFrameBuffer.cpp" />
     <ClCompile Include="Graphics\FrameUploadRing.cpp" />
     <ClCompile Include="Framework\EngineContext.cpp" />
@@ -268,11 +270,13 @@
     <ClInclude Include="ECS\AssetBrowser.h" />
     <ClInclude Include="ECS\EditorDragDrop.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
+    <ClInclude Include="ECS\EditorLabels.h" />
     <ClInclude Include="ECS\EcsScene.h" />
     <ClInclude Include="Framework\EngineCommands.h" />
     <ClInclude Include="Framework\TestRunner.h" />
     <ClInclude Include="Framework\LaunchOptions.h" />
     <ClInclude Include="Debug\RemoteConsole.h" />
+    <ClInclude Include="Debug\HelpMenu.h" />
     <ClInclude Include="Graphics\PerFrameBuffer.h" />
     <ClInclude Include="Graphics\FrameConstant.h" />
     <ClInclude Include="Graphics\FrameUploadRing.h" />

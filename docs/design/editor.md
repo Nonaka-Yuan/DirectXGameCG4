@@ -1,7 +1,19 @@
 # エディタ（Hierarchy・Inspector・Assets）
 
 Debug でだけ出る ImGui のパネル。実行中の World を見て直す。Unity と同じ3枚に分けた（以前は "ECS" パネル1枚に一覧とインスペクタが縦に並んでいた）。
-パネルの文字は ASCII だけ（ImGui のフォントは日本語を持たない）。
+画面の言葉は「操作は日本語・データの名前とパネルの名前は英語」（下の「画面の言葉」）。
+
+## 画面の言葉（2026-11-03 にユーザーと決めた）
+| 日本語にする | 英語のまま |
+|---|---|
+| メニューの中身・ボタン・確認の小窓・説明（ツールチップ）・見出し | パネルの名前（Hierarchy・Inspector・Game・Assets・Effect Editor…）とメニューバーの見出し（File / Scene / Effect） |
+| インスペクタの欄の名前（「位置」「寿命」）。マウスを乗せると説明と **JSON のキー** | データの名前: 部品の名前（Transform）・システムの名前・JSON のキー・エンティティの名前 |
+| | ログ・窓口の返事・元に戻すの手順の名前（検索や道具が読むため） |
+- **フォントは全部 Noto Sans JP**（`EwanEngine/resources/fonts/`。ゲームの UI と同じ）。ImGui 1.92 は使った字だけをその場で読み込むので、日本語の字を前もって積まない（字の範囲も指定しない）。可変フォントは ImGui では既定の太さで出るので、`RasterizerMultiply` で少し濃くしている（`Debug/ImGuiManager.cpp`）。
+- **文字の大きさ**は Engine パネルの「文字の大きさ」（12〜28）。`imgui.ini` の `[EwanEditor][Settings]` に覚える。
+- **欄の日本語の名前と説明は `ECS/EditorLabels` の表1つ。** 部品の名前とキーで引く。SceneEditor が部品ごとに `EditorLabels::ComponentScope` を作り、その間の `Label(key)` / `Help(key)` がその部品の表を引く。自動の欄（`JsonInspector`）も、部品の `Inspect` も同じ表。**部品にキーを足したら表にも足す**（無ければキーのまま出るだけ）。C# の部品のフィールドはキーのまま。
+- ImGui の ID はキーで決める（`"位置###position"`）。名前を直しても欄の状態は変わらない。パネルも `"表示名###ID"` にすれば ID を保ったまま名前を変えられる（今は英語のまま）。
+- データの値そのもの（`"add"`・`"sphere"`・`"camera"` など、JSON に書く文字）は英語のまま選ばせる。意味は説明に日本語で書く。
 
 ## 3枚のパネル
 | パネル | 中身 |

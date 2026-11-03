@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EwanEngine ゲームの作り方 - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html" class="current">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">EwanEngine ゲームの作り方</h1>
+<p>EwanEngine でゲームを作るための手引き。<strong>エンジンの中身（C++）を知らなくても、シーンの JSON・エディタ・C# のスクリプトでゲームが作れる</strong>ように書いている。</p>
+<ul><li>エンジンの仕組みの「なぜ」と細かい決まりは設計文書（<code>docs/design/</code>）に、各章の最後にその行き先を書いた。</li><li><strong>この手引きはエンジンと一緒に育てる。</strong> 仕組みを足したり変えたりしたら、この手引きも直す（CLAUDE.md の決まり）。書いてある時点の状態は各章の頭の日付。</li><li>読むのは Markdown のままでも、ブラウザでも。ブラウザ用の HTML は <code>node project/tools/guide/build.mjs</code> で <code>docs/guide/html/index.html</code> に作る（Markdown が正。HTML は書き換えない）。</li></ul>
+<h2 id="h1">目次</h2>
+<div class="table"><table><thead><tr><th>章</th><th>中身</th></tr></thead><tbody><tr><td><a href="01_overview.html">1. 考え方</a></td><td>エンジンの形（ECS・データ駆動）と、何をどこに書くか</td></tr><tr><td><a href="02_editor.html">2. エディタ</a></td><td>起動・再生と停止・Hierarchy / Inspector / Assets・カメラ・ギズモ・保存</td></tr><tr><td><a href="03_tutorial.html">3. はじめてのゲーム</a></td><td>箱を動かし、コインを撃って点を数え、火花を出すまで（手を動かす章）</td></tr><tr><td><a href="04_scenes.html">4. シーンとエンティティ</a></td><td>シーンの JSON・部品・システムの順番・シーンの切り替え・シーンをまたぐ値</td></tr><tr><td><a href="05_scripts.html">5. C# スクリプト</a></td><td>Behaviour・保存される値・Transform・入力・時間・出す/消す・当たり・ほかの部品と話す</td></tr><tr><td><a href="06_input.html">6. 入力</a></td><td>操作の名前と割り当て（キー・パッド）・押した瞬間・ダブルタップ</td></tr><tr><td><a href="07_collision.html">7. 当たり判定</a></td><td>Collider の形・レイヤー・押し離す・すり抜け防止・C# で受ける</td></tr><tr><td><a href="08_prefabs.html">8. プレハブ</a></td><td>ひな形を作る・置く・C# から出す</td></tr><tr><td><a href="09_ui.html">9. 画面の 2D（UI）</a></td><td>UIRect・Image・Label・点数の表示</td></tr><tr><td><a href="10_effects.html">10. エフェクト</a></td><td>エフェクトエディタ・JSON の書き方・C# から出す</td></tr><tr><td><a href="11_look.html">11. 見た目</a></td><td>光・空・材質・仕上げ（ブルーム）</td></tr><tr><td><a href="12_time.html">12. 時間</a></td><td>毎秒の値 × DeltaTime・フレームで数える・スロー・ヒットストップ</td></tr><tr><td><a href="13_testing.html">13. 確かめる</a></td><td>自動テストの台本・起動テスト・外からの操作の窓口</td></tr><tr><td><a href="14_trouble.html">14. 困ったとき</a></td><td>問題（Problem）の見方・よくあるつまずき</td></tr><tr><td><a href="15_components.html">付録 部品の一覧</a></td><td>エンジンの部品とキー（<code>ECS/EditorLabels.cpp</code> から自動で作る）</td></tr></tbody></table></div>
+<h2 id="h2">いちばん短い流れ</h2>
+<ol><li>Visual Studio で <code>project/DirectXGameCG.slnx</code> を開き、<strong>Sandbox</strong> を Debug でビルドして起動する。</li><li>メニューの <strong>Scene → 新しいシーン...</strong> でシーンを作る（空・地面・カメラ・光が入っている）。</li><li>Hierarchy の <strong>+ エンティティ</strong> で物を作り、Inspector の <strong>+ 部品を足す</strong> で部品を付ける。</li><li>動きは <code>project/Sandbox/scripts/</code> に C# を書く（保存すると動いているエンジンに入れ替わる）。</li><li>▶（Ctrl+P）で遊ぶ。■ で止めると、遊ぶ前の状態に戻る。<strong>保存（Ctrl+S）は止めているときに。</strong></li></ol><div class="pager"><span></span><span><a href="01_overview.html">1. 考え方 →</a></span></div></main></div></body></html>

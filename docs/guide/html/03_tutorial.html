@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. はじめてのゲーム - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html" class="current">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">3. はじめてのゲーム</h1><div class="toc"><a href="#h1">1. シーンを作る</a><a href="#h2">2. 動かせる箱（プレイヤー）</a><a href="#h3">3. 撃つ</a><a href="#h4">4. コインを置く</a><a href="#h5">5. 点数を出す</a><a href="#h6">6. 自分で C# を書く: コインを回す</a><a href="#h7">7. 保存する</a><a href="#h8">次に</a></div>
+<p>（2026-11-03 時点）</p>
+<p>箱を WASD で動かし、J で弾を撃ってコインを取り、点数を出す。当たった所には火花が出る。 Sandbox にある部品・スクリプト・プレハブを組み合わせ、最後に C# を1本書く。</p>
+<h2 id="h1">1. シーンを作る</h2>
+<ol><li>Sandbox を Debug で起動する。</li><li><strong>File → 新しいシーン...</strong> で <code>tutorial</code> と打って作る。光・空・地面・カメラが入ったシーンが開く。</li></ol>
+<h2 id="h2">2. 動かせる箱（プレイヤー）</h2>
+<ol><li>Hierarchy の <strong>+ エンティティ</strong> で作り、Inspector で名前を <code>Player</code> にする。</li><li><strong>+ 部品を足す</strong> で次を付けて、値を入れる。</li></ol>
+<div class="table"><table><thead><tr><th>部品</th><th>値</th><th>役目</th></tr></thead><tbody><tr><td>Transform</td><td>位置 <code>0, 0.5, 0</code></td><td>置く場所</td></tr><tr><td>MeshRenderer</td><td>モデル <code>engine:cube</code>、色は好きに</td><td>見た目</td></tr><tr><td>InputCommand</td><td>割り当て <code>resources/input/default.json</code></td><td>操作の名前（Move・Jump・Fire）を読む</td></tr><tr><td>PlayerInput</td><td>（そのまま）</td><td>キーボード・パッドを読む</td></tr><tr><td>CommandMove</td><td>操作の名前 <code>Move</code>、速さ <code>6</code>、カメラ基準 ✓、進む向きを向く ✓</td><td>Move で動かす</td></tr></tbody></table></div>
+<ol><li>▶（Ctrl+P）で再生して WASD で動けば成功。■ で止める。</li></ol>
+<blockquote>部品は「値」、動かすのはシステム。シーンの <code>"systems"</code> に <code>PlayerInput</code>・<code>InputCommand</code>・<code>CommandMove</code> が並んでいるので動く（基本の形に入っている）。</blockquote>
+<h2 id="h3">3. 撃つ</h2>
+<ol><li>Player に <strong>Shooter</strong>（C# の部品）を足す。Fire（J キー・パッドの X）で、前にプレハブ <code>Shot</code> を出す。</li><li>再生して J を押すと、弾が前へ飛ぶ。</li></ol>
+<p><code>Shot</code> プレハブ（<code>resources/prefabs/Shot.json</code>）は、弾の見た目・当たり判定・<code>Shot</code> スクリプト・尾のエフェクトを持っている。</p>
+<h2 id="h4">4. コインを置く</h2>
+<ol><li>Assets の <strong>Prefab → Coin</strong> を Hierarchy へドラッグ（かダブルクリック）して、Player の前に置く。</li><li>再生して撃つと、コインに当たって両方消え、当たった所に火花（エフェクト <code>hit_spark</code>）が出る。</li></ol>
+<p>当たると何が起きるかは <code>scripts/Shot.cs</code> の <code>OnHitEnter</code> に書いてある（相手が <code>Collectible</code> なら点を足して消す）。</p>
+<h2 id="h5">5. 点数を出す</h2>
+<ol><li><strong>+ エンティティ</strong> で <code>Score</code> を作り、次を付ける。</li></ol>
+<div class="table"><table><thead><tr><th>部品</th><th>値</th></tr></thead><tbody><tr><td>UIRect</td><td>寄せる所 <code>1, 0</code>（右上）、基準点 <code>1, 0</code>、位置 <code>-40, 40</code>、大きさ <code>300, 80</code></td></tr><tr><td>Label</td><td>文字 <code>SCORE 0</code>、字の大きさ <code>56</code>、太さ <code>700</code></td></tr><tr><td>ScoreBoard</td><td>（そのまま）</td></tr></tbody></table></div>
+<ol><li>再生してコインを取ると <code>SCORE 1</code> になる。<code>Shot</code> が <code>ScoreBoard</code> を持つ物の <code>score</code> を足し、<code>ScoreBoard</code> が Label の文字を書き換えている。</li></ol>
+<h2 id="h6">6. 自分で C# を書く: コインを回す</h2>
+<p><code>project/Sandbox/scripts/Spinner.cs</code> を作る。</p>
+<pre><code class="lang-csharp">using System.Numerics;
+using EwanEngine;
+
+namespace Sandbox;
+
+/// &lt;summary&gt;Y 軸のまわりに回り続ける&lt;/summary&gt;
+public sealed class Spinner : Behaviour
+{
+    /// &lt;summary&gt;1秒に回る角度（public なのでインスペクタに出て、シーンに保存される）&lt;/summary&gt;
+    public float degreesPerSecond = 90.0f;
+
+    public override void Update()
+    {
+        Transform t = Transform;
+        // 毎秒の値 × この更新で進んだ秒
+        float angle = degreesPerSecond * MathF.PI / 180.0f * Time.DeltaTime;
+        t.Rotation = Rotations.Then(t.Rotation, Rotations.AxisAngle(Vector3.UnitY, angle));
+        Transform = t;
+    }
+}</code></pre>
+<ol><li>保存すると、動いているエンジンが自動でビルドして入れ替える（Scripts パネルに「入れ替えた」）。</li><li>Coin を選び、<strong>+ 部品を足す → Spinner</strong>。再生すると回る。インスペクタで <code>degreesPerSecond</code> を変えるとすぐ変わる。</li><li>全部のコインを回したいなら、プレハブのファイル <code>resources/prefabs/Coin.json</code> の <code>components</code> に <code>"Spinner": {}</code> を足す（エディタでプレハブを開いて直す仕組みはまだ無い。→ <a href="08_prefabs.html">8. プレハブ</a>）。シーンを読み直すと、置いたコイン全部が回る。</li></ol>
+<h2 id="h7">7. 保存する</h2>
+<p>止めてから <strong>Ctrl+S</strong>。<code>resources/scenes/tutorial.json</code> に書かれる。中を開くと、エディタで作った物がそのまま JSON になっている（→ <a href="04_scenes.html">4. シーンとエンティティ</a>）。</p>
+<h2 id="h8">次に</h2>
+<ul><li>跳ぶ: Player に <code>BoxHop</code>（Space で跳ぶ・2回で回る。着地で輪のエフェクト）</li><li>壁: 箱に <code>Collider</code>（形 aabb・レイヤー <code>Wall</code>）を付けると、Player が止まる（Player の Collider の当たる相手に <code>Wall</code>）→ <a href="07_collision.html">7. 当たり判定</a></li><li>別のシーンへ: 扉のプレハブ <code>Door</code> と <code>SceneDoor</code>（→ <a href="04_scenes.html">4. シーンとエンティティ</a>）</li></ul><div class="pager"><span><a href="02_editor.html">← 2. エディタ</a></span><span><a href="04_scenes.html">4. シーンとエンティティ →</a></span></div></main></div></body></html>

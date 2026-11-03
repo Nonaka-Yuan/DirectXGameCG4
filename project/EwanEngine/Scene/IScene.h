@@ -55,7 +55,7 @@ namespace EwanEngine {
 		/// <summary>自分が上に積まれているとき、下のシーンも描くか</summary>
 		virtual bool DrawsBelow() const { return false; }
 
-		/// <summary>ImGui に出す名前（ASCII）</summary>
+		/// <summary>ImGui に出す名前（Scenes パネル）</summary>
 		virtual const char* GetDebugName() const { return "Scene"; }
 
 	protected:

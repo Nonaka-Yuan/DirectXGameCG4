@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. 時間 - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html" class="current">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">12. 時間</h1><div class="toc"><a href="#h1">決まった刻みで回る</a><a href="#h2">動く物は「毎秒の値 × DeltaTime」</a><a href="#h3">フレームで数える</a><a href="#h4">スローとヒットストップ</a><a href="#h5">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<h2 id="h1">決まった刻みで回る</h2>
+<p>ゲームの更新は <strong>1 秒に 60 回の決まった刻み</strong>で回る（描画が遅くても速くても同じ）。だから同じ入力なら同じ結果になり、自動テストが毎回同じに通る。</p>
+<h2 id="h2">動く物は「毎秒の値 × DeltaTime」</h2>
+<pre><code class="lang-csharp">t.Position += velocity * Time.DeltaTime;   // velocity は m/秒</code></pre>
+<ul><li><code>Time.DeltaTime</code> はこの更新で進んだゲームの秒。スロー・ヒットストップが効く。</li></ul>
+<h2 id="h3">フレームで数える</h2>
+<p>格闘の発生・持続・硬直のように「何フレーム」で決めたい物は、<code>Time.FrameDelta</code>（この更新で進んだフレーム数）を足して数える。</p>
+<pre><code class="lang-csharp">public float cooldownFrames = 8.0f;   // JSON のキーは単位を名前に書く（...Frames / ...Seconds）
+float cooldown;
+public override void Update()
+{
+    if (cooldown &gt; 0.0f) { cooldown -= Time.FrameDelta; }
+}</code></pre>
+<ul><li>1 フレーム ＝ 1/60 秒のゲームの時間（<code>Time.FrameSeconds</code>、<code>Time.Frames(8)</code> で秒に直せる）。</li><li>猶予や寿命は秒、格闘のタイミングはフレーム、が目安。</li></ul>
+<h2 id="h4">スローとヒットストップ</h2>
+<pre><code class="lang-csharp">Time.TimeScale = 0.5f;   // 半分の速さ（1 で元に戻す）
+Time.HitStop(6);         // 実際のフレームで 6 フレーム、ゲームの時間を止める</code></pre>
+<ul><li>ヒットストップ中は DeltaTime が 0 になり、エフェクトも止まる。</li><li>人の手の速さで決まる物（入力の猶予）は <code>Time.UnscaledDeltaTime</code>（スローの影響を受けない）。</li></ul>
+<h2 id="h5">くわしく</h2>
+<p><code>docs/design/time.md</code></p><div class="pager"><span><a href="11_look.html">← 11. 見た目</a></span><span><a href="13_testing.html">13. 確かめる →</a></span></div></main></div></body></html>

@@ -1,5 +1,6 @@
 #include "JsonInspector.h"
 #include "EditorDragDrop.h"
+#include "EditorLabels.h"
 #include <string>
 
 #ifdef USE_IMGUI
@@ -100,7 +101,9 @@ namespace EwanEngine {
 			} else {
 				type = GuessType(v);
 			}
-			changed |= EditValue(key.c_str(), v, type);
+			// 欄の名前は今の部品の表の日本語（無ければキーのまま）。マウスを乗せると説明と JSON のキー
+			changed |= EditValue(EditorLabels::Label(key), v, type);
+			EditorLabels::Help(key);
 		}
 		return changed;
 #else

@@ -47,7 +47,7 @@ EffectEditor（DataDrivenGame が持つ。シーンを切り替えても編集�
 - 保存は `SceneSerializer::ToText`（数だけの配列は1行）。保存していない変更があれば、別のエフェクトを開く・新しく作る・窓を閉じる前に聞く（Save / Don't Save / Cancel）。
 - **この窓に触っている間、Ctrl+S / Ctrl+Z / Ctrl+Y はエフェクトの方に効く**（`EffectEditor::HasFocus`。SceneMenu と SceneEditor が見る）。
 - プレビューは `DataDrivenGame::Draw` でシーンを描いた後に描き、`BindOffscreen` でゲームの絵に戻す。
-- 表示は ASCII（ImGui のフォントは日本語を持たない）。Development・Release では作らない（空の関数だけ）。
+- 画面の言葉は日本語、JSON のキーと値（"sprite"・"add"）は英語。欄の名前にマウスを乗せると説明と JSON のキーが出る（`docs/design/editor.md` の「画面の言葉」）。Development・Release では作らない（空の関数だけ）。
 
 ## 窓口の命令（`effecteditor.*`。Debug だけ）
 | 命令 | args | 中身 |

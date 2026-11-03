@@ -1,0 +1,68 @@
+{
+  "chapters": [
+    {
+      "title": "はじめに・目次",
+      "file": "index.html"
+    },
+    {
+      "title": "1. 考え方",
+      "file": "01_overview.html"
+    },
+    {
+      "title": "2. エディタ",
+      "file": "02_editor.html"
+    },
+    {
+      "title": "3. はじめてのゲーム",
+      "file": "03_tutorial.html"
+    },
+    {
+      "title": "4. シーンとエンティティ",
+      "file": "04_scenes.html"
+    },
+    {
+      "title": "5. C# スクリプト",
+      "file": "05_scripts.html"
+    },
+    {
+      "title": "6. 入力",
+      "file": "06_input.html"
+    },
+    {
+      "title": "7. 当たり判定",
+      "file": "07_collision.html"
+    },
+    {
+      "title": "8. プレハブ",
+      "file": "08_prefabs.html"
+    },
+    {
+      "title": "9. 画面の 2D（UI）",
+      "file": "09_ui.html"
+    },
+    {
+      "title": "10. エフェクト",
+      "file": "10_effects.html"
+    },
+    {
+      "title": "11. 見た目",
+      "file": "11_look.html"
+    },
+    {
+      "title": "12. 時間",
+      "file": "12_time.html"
+    },
+    {
+      "title": "13. 確かめる",
+      "file": "13_testing.html"
+    },
+    {
+      "title": "14. 困ったとき",
+      "file": "14_trouble.html"
+    },
+    {
+      "title": "付録 部品の一覧",
+      "file": "15_components.html"
+    }
+  ]
+}

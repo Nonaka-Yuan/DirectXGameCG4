@@ -22,7 +22,7 @@ namespace EwanEngine {
 	///   **消す・部品を外すは予約だけして、次の `ApplyPending` で実行します**（パネルを描くのは描画の後なので、
 	///   その場で消すと、もう GPU に積んだ描画が消えた物を指してしまうため）。
 	/// - Hierarchy の木は Transform の `parent`（名前）から作ります。ドラッグで親を変えると、画面の上の位置はそのまま（Hierarchy::SetParent）。
-	/// - パネルの文字は ASCII だけ（ImGui のフォントは日本語を持たない）。
+	/// - 操作の言葉は日本語、データの名前とパネルの名前は英語。欄の名前は EditorLabels の表から。
 	/// - 3枚は、初めて出すときだけ "Engine" パネルと同じ場所に重ねて出します（その後は imgui.ini の配置のまま）。
 	/// </remarks>
 	class SceneEditor {

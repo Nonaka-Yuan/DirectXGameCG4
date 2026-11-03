@@ -1,5 +1,12 @@
 #include "ImGuiManager.h"
 #include "Base/WinApp.h"
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "externals/imgui/imgui_internal.h"
+#include <algorithm>
+#include <cstring>
+#include <cstdio>
+#include <filesystem>
 #include <vector>
 
 namespace EwanEngine {
@@ -46,6 +53,45 @@ namespace EwanEngine {
 		}
 	}
 #endif
+
+#ifdef USE_IMGUI
+	namespace {
+		/// <summary>エディタの文字の大きさ。imgui.ini の [EwanEditor][Settings] に書く（ImGui の窓の並びと同じファイル）</summary>
+		float g_fontSize = 16.0f;
+
+		void* SettingsReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name) {
+			return std::strcmp(name, "Settings") == 0 ? reinterpret_cast<void*>(1) : nullptr;
+		}
+		void SettingsReadLine(ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
+			float size = 0.0f;
+			if (sscanf_s(line, "FontSize=%f", &size) == 1) { ImGuiManager::SetFontSize(size); }
+		}
+		void SettingsWriteAll(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out) {
+			out->appendf("[%s][Settings]\nFontSize=%g\n\n", handler->TypeName, g_fontSize);
+		}
+	}
+#endif
+
+	float ImGuiManager::GetFontSize() {
+#ifdef USE_IMGUI
+		return g_fontSize;
+#else
+		return 16.0f;
+#endif
+	}
+
+	void ImGuiManager::SetFontSize(float size) {
+#ifdef USE_IMGUI
+		g_fontSize = (std::clamp)(size, kMinFontSize, kMaxFontSize);
+		if (ImGui::GetCurrentContext()) {
+			// 1.92 のフォントは大きさを変えると、その大きさの字をその場で作る（作り直しの手間は要らない）
+			ImGui::GetStyle().FontSizeBase = g_fontSize;
+			ImGui::MarkIniSettingsDirty();
+		}
+#else
+		(void)size;
+#endif
+	}
 
 	// インスタンスの取得
 	ImGuiManager* ImGuiManager::GetInstance() {
@@ -95,6 +141,29 @@ namespace EwanEngine {
 		//   ここで Fonts->Build() を呼ぶ必要はない。
 		ImGuiIO& io = ImGui::GetIO();
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+		// 日本語を出すため、エディタの字は全部 Noto Sans JP（ゲームの UI と同じ）。
+		// 1.92 は使った字だけをその場で読み込むので、日本語の字を全部あらかじめ積まなくてよい（字の範囲も指定しない）
+		const std::string fontPath = EngineAsset("resources/fonts/NotoSansJP-VF.ttf");
+		std::error_code ec;
+		if (std::filesystem::exists(std::filesystem::path(std::u8string(fontPath.begin(), fontPath.end())), ec)) {
+			ImFontConfig config;
+			config.OversampleH = 2;
+			// 細い線の字が薄く見えないよう、少し濃く
+			config.RasterizerMultiply = 1.25f;
+			if (!io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 0.0f, &config)) { Log("[ImGui] cannot read " + fontPath + "; using the built-in font\n"); }
+		} else {
+			Log("[ImGui] font not found: " + fontPath + "; using the built-in font (no Japanese)\n");
+		}
+		// 文字の大きさは imgui.ini に覚える（最初の NewFrame で ini を読むので、その前に読み手を足す）
+		ImGuiSettingsHandler handler;
+		handler.TypeName = "EwanEditor";
+		handler.TypeHash = ImHashStr("EwanEditor");
+		handler.ReadOpenFn = SettingsReadOpen;
+		handler.ReadLineFn = SettingsReadLine;
+		handler.WriteAllFn = SettingsWriteAll;
+		ImGui::AddSettingsHandler(&handler);
+		ImGui::GetStyle().FontSizeBase = g_fontSize;
 #endif
 	}
 

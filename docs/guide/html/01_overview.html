@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. 考え方 - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html" class="current">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">1. 考え方</h1><div class="toc"><a href="#h1">ゲームは「データ」と「スクリプト」で作る</a><a href="#h2">3つの言葉</a><a href="#h3">何をどこに書くか</a><a href="#h4">守るといい決まり（エンジンの約束）</a><a href="#h5">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<h2 id="h1">ゲームは「データ」と「スクリプト」で作る</h2>
+<p>EwanEngine は <strong>ECS</strong>（エンティティ・コンポーネント・システム）のエンジン。ゲームの中身は次の2つで作る。</p>
+<div class="table"><table><thead><tr><th>何で</th><th>何を</th></tr></thead><tbody><tr><td><strong>シーンの JSON</strong>（エディタで作る）</td><td>何が・どこに・どんな部品を持って置いてあるか。見た目・当たり判定・光・UI・エフェクトの値</td></tr><tr><td><strong>C# のスクリプト</strong></td><td>ゲームのルール。動かし方・点数・勝ち負け・シーンの切り替え</td></tr></tbody></table></div>
+<p>C++ を書くのは「エンジンに機能を足すとき」だけ。ゲームの都合で C++ を書かない。</p>
+<h2 id="h2">3つの言葉</h2>
+<div class="table"><table><thead><tr><th>言葉</th><th>中身</th><th>Unity でいうと</th></tr></thead><tbody><tr><td><strong>エンティティ</strong></td><td>ゲームの中の「もの」1つ。名前と部品の入れ物（自分では何もしない）</td><td>GameObject</td></tr><tr><td><strong>部品（コンポーネント）</strong></td><td>エンティティに付ける値のかたまり（<code>Transform</code> = 位置、<code>MeshRenderer</code> = 見た目…）</td><td>Component</td></tr><tr><td><strong>システム</strong></td><td>部品を持つエンティティを全部まとめて動かす係（<code>Render</code> = 描く、<code>Collision</code> = 当たり…）</td><td>（Unity では部品の中に隠れている）</td></tr></tbody></table></div>
+<p>C# の <strong>Behaviour</strong> は「振る舞いを持つ部品」で、Unity の MonoBehaviour とほぼ同じ書き方ができる。</p>
+<h2 id="h3">何をどこに書くか</h2>
+<pre><code class="lang-text">project/Sandbox/              ← ゲームのフォルダ（今はこの試し場でゲームを作る）
+  resources/
+    game.json                 ← 起動するシーンの名前
+    scenes/*.json             ← シーン（エディタで作って保存）
+    prefabs/*.json            ← プレハブ（ひな形）
+    effects/*.effect.json     ← エフェクト（エフェクトエディタで作る）
+    input/default.json        ← 操作の名前とキー・パッドの割り当て
+    tests/*.json              ← 自動テストの台本
+  scripts/*.cs                ← C# のスクリプト</code></pre>
+<ul><li>物は<strong>名前</strong>で呼ぶ: シーンは <code>"stage1"</code>、プレハブは <code>"Coin"</code>、エフェクトは <code>"hit_spark"</code>、モデルは <code>"engine:cube"</code> や <code>"Player"</code>（<code>resources/Player/Player.glb</code>）。</li><li>新しいゲーム用のフォルダを作る手順はまだ決めていない。<strong>今は Sandbox の中で作る。</strong></li></ul>
+<h2 id="h4">守るといい決まり（エンジンの約束）</h2>
+<ul><li><strong>動く物は「毎秒の値 × DeltaTime」。</strong> 更新は 1 秒に 60 回の決まった刻みで回る（同じ入力なら同じ結果）。→ <a href="12_time.html">12. 時間</a></li><li><strong>挙動の根拠は JSON の値。</strong> アニメーションの長さを、攻撃の長さなどの根拠にしない。</li><li><strong>キャラ名などでコードを分けない。</strong> 違いは JSON の値やプレハブで持つ（C# は「何を出すか」を名前で受け取るだけ）。</li><li><strong>見た目だけの物（エフェクト）を、ゲームの判定に使わない。</strong> 当たる物はエンティティと Collider で作る。</li><li>直してほしいことは <code>Debug.LogError</code> で出す（起動テストで数えられる）。</li></ul>
+<h2 id="h5">くわしく</h2>
+<ul><li>エンジン全体の決まり: リポジトリ直下の <code>CLAUDE.md</code></li><li>ECS の約束: <code>project/EwanEngine/ECS/CLAUDE.md</code></li></ul><div class="pager"><span><a href="index.html">← EwanEngine ゲームの作り方</a></span><span><a href="02_editor.html">2. エディタ →</a></span></div></main></div></body></html>

@@ -1,5 +1,6 @@
 #include "Application.h"
 #include "EwanEngine.h"
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include "EwanEngine/Debug/LivePP.h"
@@ -7,6 +8,7 @@
 #include "Framework/EngineCommands.h"
 #include "Framework/LaunchOptions.h"
 #include "Framework/TestRunner.h"
+#include "Debug/HelpMenu.h"
 #include <fstream>
 
 #ifdef USE_IMGUI
@@ -105,21 +107,29 @@ namespace EwanEngine {
 
 		void DrawEngineImGui() {
 #ifdef USE_IMGUI
-			// ImGuiのフォントが日本語を持っていないので、表示文字列はASCIIにすること
+			// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
 			ImGui::Begin("Engine");
-			ImGui::Text("SRV in use : %u", DirectXCommon::GetInstance()->GetSrvInUseCount());
-			ImGui::Text("Textures   : engine %zu / game %zu",
+			ImGui::Text("使っている SRV: %u", DirectXCommon::GetInstance()->GetSrvInUseCount());
+			ImGui::Text("テクスチャ: エンジン %zu / ゲーム %zu",
 				TextureManager::GetInstance()->GetLoadedCount(true),
 				TextureManager::GetInstance()->GetLoadedCount(false));
 			// ImGui は UTF-8 を受け取る。generic_string() だと日本語のパスで例外になりうる
 			const std::u8string root = GetGameRoot().generic_u8string();
-			ImGui::TextDisabled("Game root  : %s", reinterpret_cast<const char*>(root.c_str()));
+			ImGui::TextDisabled("ゲームのフォルダ: %s", reinterpret_cast<const char*>(root.c_str()));
 
-			if (ImGui::Button("Restart Game")) {
+			if (ImGui::Button("ゲームを作り直す")) {
 				RequestRestartGame();
 			}
-			ImGui::SetItemTooltip("Unload everything the game loaded and start it again.\n"
-				"If the numbers above return to the same values, nothing leaked.");
+			ImGui::SetItemTooltip("ゲームが読んだ物を全部捨てて、最初から始め直します。\n"
+				"上の数が同じ値に戻れば、捨て忘れはありません。");
+
+			ImGui::SeparatorText("エディタ");
+			float fontSize = ImGuiManager::GetFontSize();
+			ImGui::SetNextItemWidth(160.0f);
+			if (ImGui::SliderFloat("文字の大きさ", &fontSize, ImGuiManager::kMinFontSize, ImGuiManager::kMaxFontSize, "%.0f")) {
+				ImGuiManager::SetFontSize(std::round(fontSize));
+			}
+			ImGui::SetItemTooltip("エディタの字の大きさ（画素）。imgui.ini に覚えます");
 			ImGui::End();
 #endif
 		}
@@ -248,6 +258,8 @@ namespace EwanEngine {
 			// 画面の上のメニューバー（File・Scene など。中身はゲームが決める）。ドックスペースより先に出すと、その分だけドックスペースが下がる
 			if (ImGui::BeginMainMenuBar()) {
 				game->DrawMainMenu();
+				// 最後に Help（ゲームの作り方の手引きを開く）
+				HelpMenu::Draw();
 				ImGui::EndMainMenuBar();
 			}
 

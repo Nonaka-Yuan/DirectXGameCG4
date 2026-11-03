@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. C# スクリプト - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html" class="current">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">5. C# スクリプト</h1><div class="toc"><a href="#h1">書く場所と入れ替え</a><a href="#h2">Behaviour（部品になるスクリプト）</a><a href="#h3">よく使う物</a><a href="#h4">当たりを受ける</a><a href="#h5">ほかの部品と話す</a><a href="#h6">ScriptSystem（数が多い物をまとめて動かす）</a><a href="#h7">決まり</a><a href="#h8">例（Sandbox の scripts/）</a><a href="#h9">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<h2 id="h1">書く場所と入れ替え</h2>
+<ul><li><code>project/Sandbox/scripts/*.cs</code>。.NET 10・名前空間は <code>Sandbox</code>。</li><li><strong>Debug でエンジンが動いている間に保存すると、裏でビルドして入れ替わる</strong>（Scripts パネルに「入れ替えた」）。入れ替えでは public なフィールドの値は残り、それ以外は消える。</li><li>ビルドに失敗したら、前のコードのまま動く（Scripts パネルに理由）。</li></ul>
+<h2 id="h2">Behaviour（部品になるスクリプト）</h2>
+<pre><code class="lang-csharp">using System.Numerics;
+using EwanEngine;
+
+namespace Sandbox;
+
+public sealed class Mover : Behaviour
+{
+    public float speed = 3.0f;        // public は保存され、インスペクタに出る
+    [SerializeField] float limit = 5; // private でも [SerializeField] なら保存
+    float elapsed;                    // それ以外は保存されない（入れ替え・読み直しで消える）
+
+    public override void Start() { }  // 最初の Update の前に1回
+
+    public override void Update()     // 1 秒に 60 回（固定の刻み）
+    {
+        Transform t = Transform;
+        t.Position += t.Forward * (speed * Time.DeltaTime);
+        Transform = t;                // 書き戻して初めて動く
+    }
+}</code></pre>
+<ul><li>クラスを書くだけで、<strong>クラスの名前</strong>で部品になる（シーンの JSON・インスペクタの「+ 部品を足す」）。別の名前にしたいときは <code>[ComponentName("名前")]</code>。</li><li>動くのは、シーンの <code>"systems"</code> に <code>"Behaviours"</code> があるとき（基本の形には入っている）。</li><li>エディタで止めている間は Update が呼ばれない。</li></ul>
+<h2 id="h3">よく使う物</h2>
+<div class="table"><table><thead><tr><th>書き方</th><th>中身</th></tr></thead><tbody><tr><td><code>Transform</code>（<code>Position</code>・<code>Rotation</code>・<code>Scale</code>・<code>Forward</code>・<code>EulerRadians</code>）</td><td>自分の位置。読んで、変えて、<code>Transform = t;</code> で書き戻す</td></tr><tr><td><code>Rotations.AxisAngle(軸, ラジアン)</code>・<code>Rotations.Then(先, 後)</code>・<code>Rotations.FromEuler(v)</code></td><td>回転を作る・組み合わせる（System.Numerics の掛け算は順番の決まりが違うので、こちらを使う）</td></tr><tr><td><code>Input("Jump")</code></td><td>操作（<code>.Down</code>・<code>.Pressed</code>・<code>.Released</code>・<code>.DoubleTap</code>・<code>.SingleTap</code>・<code>.Axis</code>）→ <a href="06_input.html">6. 入力</a></td></tr><tr><td><code>Time.DeltaTime</code>・<code>Time.FrameDelta</code></td><td>この更新で進んだ秒・フレーム → <a href="12_time.html">12. 時間</a></td></tr><tr><td><code>Entity</code>・<code>Entity.Name</code>・<code>Entity.Has("Collider")</code></td><td>自分のエンティティ</td></tr><tr><td><code>World.Instantiate("Shot", 位置, 回転)</code></td><td>プレハブを出す（出せなければ null）→ <a href="08_prefabs.html">8. プレハブ</a></td></tr><tr><td><code>Entity.Destroy()</code>・<code>other.Destroy()</code></td><td>消す（子もまとめて。更新の最後に消える）</td></tr><tr><td><code>World.Query("ScoreBoard")</code></td><td>その部品を持つエンティティを全部</td></tr><tr><td><code>Entity.SetText("SCORE 1")</code></td><td>同じエンティティの Label の文字</td></tr><tr><td><code>Effect.Play("hit_spark", 位置)</code></td><td>エフェクトを一発出す → <a href="10_effects.html">10. エフェクト</a></td></tr><tr><td><code>Scene.Load("stage2")</code>・<code>GameState</code></td><td>シーンの切り替え・シーンをまたぐ値 → <a href="04_scenes.html">4. シーン</a></td></tr><tr><td><code>Debug.Log("...")</code>・<code>Debug.LogError("...")</code></td><td>ログ。直してほしいことは LogError（起動テストで数えられる）</td></tr></tbody></table></div>
+<h2 id="h4">当たりを受ける</h2>
+<pre><code class="lang-csharp">public override void OnHitEnter(Hit hit)   // 触れた瞬間（OnHitStay: 触れている間、OnHitExit: 離れた）
+{
+    if (hit.Other.Has("Collectible")) { hit.Other.Destroy(); }
+    Effect.Play("hit_spark", hit.Point);
+}</code></pre>
+<ul><li>呼ばれるのは、自分の Collider の「当たる相手」に相手のレイヤーを書いたときだけ → <a href="07_collision.html">7. 当たり判定</a>。</li><li><code>hit.Other</code>（相手）・<code>hit.Normal</code>（自分を相手から離す向き）・<code>hit.Point</code>（だいたいの場所。見た目用）・<code>hit.Depth</code>。</li></ul>
+<h2 id="h5">ほかの部品と話す</h2>
+<p>Behaviour どうしは、相手の部品の値を <strong>JSON で読み書き</strong>する（相手の C# の型を直接は触らない）。</p>
+<pre><code class="lang-csharp">string? json = board.GetComponentJson("ScoreBoard");   // {"score":3,"format":"SCORE {0}"}
+board.SetComponentJson("ScoreBoard", "{\"score\":4}"); // 書いたキーだけ変わる</code></pre>
+<p>例: <code>scripts/Shot.cs</code> の <code>AddScore</code>。</p>
+<h2 id="h6">ScriptSystem（数が多い物をまとめて動かす）</h2>
+<pre><code class="lang-csharp">[SystemName("EnemyAI")]
+public sealed class EnemyAI : ScriptSystem
+{
+    public override void Update(World world)
+    {
+        foreach (Entity e in world.Query("Enemy")) { ... }
+    }
+}</code></pre>
+<p>シーンの <code>"systems"</code> に名前で並べると回る。</p>
+<h2 id="h7">決まり</h2>
+<ul><li>動く物は「毎秒の値 × <code>Time.DeltaTime</code>」。フレームで数えたい物（攻撃の発生・硬直）は <code>Time.FrameDelta</code> を足して数える。</li><li>何を出すか（弾の種類など）は C# に書き込まず、プレハブやエフェクトの<strong>名前</strong>を public なフィールドで受け取る（中身は JSON 側）。</li><li>例外が出た Behaviour は止まり、<code>Debug.LogError</code> に出る。</li></ul>
+<h2 id="h8">例（Sandbox の <code>scripts/</code>）</h2>
+<p><code>BoxHop</code>（跳ぶ・回る・着地のエフェクト）・<code>Shooter</code>（撃つ）・<code>Shot</code>（飛ぶ・当たる・点を足す）・<code>ScoreBoard</code>（点数の表示）・<code>SceneDoor</code>（シーンの切り替え）・<code>TouchTint</code>（触れると色が変わる）</p>
+<h2 id="h9">くわしく</h2>
+<p><code>project/EwanEngine/Scripting/CLAUDE.md</code>・C# の API そのものは <code>project/EwanEngine/Scripting/Managed/Api.cs</code> と <code>Behaviour.cs</code></p><div class="pager"><span><a href="04_scenes.html">← 4. シーンとエンティティ</a></span><span><a href="06_input.html">6. 入力 →</a></span></div></main></div></body></html>

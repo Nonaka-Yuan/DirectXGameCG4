@@ -5,6 +5,7 @@
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
 #include "Effects/EffectEditor.h"
+#include "EditorLabels.h"
 #include <algorithm>
 
 #ifdef USE_IMGUI
@@ -108,7 +109,7 @@ namespace EwanEngine {
 
 	void SceneEditor::DrawImGui(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
-		// ImGui のフォントは日本語を持っていないので、表示は ASCII で
+		// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
 
 		// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 元に戻す / やり直す。文字を打っている間は ImGui の文字の取り消しに任せる
 		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
@@ -169,14 +170,14 @@ namespace EwanEngine {
 		ImGui::TextDisabled("%s", scenePath);
 		// 再生中は保存しない（走った後の位置・出た物が焼かれる）
 		ImGui::BeginDisabled(playMode_ && playMode_->InPlay());
-		if (ImGui::Button("Save") && callbacks.save) { callbacks.save(); }
+		if (ImGui::Button("保存") && callbacks.save) { callbacks.save(); }
 		ImGui::EndDisabled();
-		if (playMode_ && playMode_->InPlay()) { ImGui::SetItemTooltip("Stop Play before saving"); }
+		if (playMode_ && playMode_->InPlay()) { ImGui::SetItemTooltip("保存するには再生を止めてください"); }
 		ImGui::SameLine();
-		if (ImGui::Button("Reload") && callbacks.reload) { callbacks.reload(); }
-		ImGui::SetItemTooltip("Discard unsaved changes and read the file again");
+		if (ImGui::Button("読み直す") && callbacks.reload) { callbacks.reload(); }
+		ImGui::SetItemTooltip("保存していない変更を捨てて、ファイルから読み直します");
 		ImGui::SameLine();
-		if (ImGui::Button("+ Entity")) {
+		if (ImGui::Button("+ エンティティ")) {
 			// 作るのはすぐでよい（GPU の物はまだ何も持っていない）
 			Entity& entity = world.Create(Prefab::UniqueName(world, "Entity"));
 			entity.Add<TransformComponent>();
@@ -184,26 +185,26 @@ namespace EwanEngine {
 			history_.RecordCreate("Create " + entity.GetName(), world, { entity.GetId() });
 		}
 		ImGui::SameLine();
-		ImGui::Checkbox("Colliders", &ColliderGizmoSystem::visible);
-		ImGui::SetItemTooltip("Draw Collider shapes as lines (needs \"ColliderGizmo\" in systems)\nred = touching, green = solid, cyan = trigger");
+		ImGui::Checkbox("当たり判定", &ColliderGizmoSystem::visible);
+		ImGui::SetItemTooltip("Collider の形を線で見せる（systems に \"ColliderGizmo\" が要る）\n赤 = 触れている、緑 = 押し離す、水色 = 当たりだけ");
 		// 元に戻す / やり直す（次に戻す手順の名前を出す）
 		ImGui::BeginDisabled(!history_.CanUndo());
-		if (ImGui::Button("Undo")) { RequestUndo(); }
+		if (ImGui::Button("元に戻す")) { RequestUndo(); }
 		ImGui::EndDisabled();
 		ImGui::SetItemTooltip("Ctrl+Z  %s", history_.UndoLabel().c_str());
 		ImGui::SameLine();
 		ImGui::BeginDisabled(!history_.CanRedo());
-		if (ImGui::Button("Redo")) { RequestRedo(); }
+		if (ImGui::Button("やり直す")) { RequestRedo(); }
 		ImGui::EndDisabled();
 		ImGui::SetItemTooltip("Ctrl+Y / Ctrl+Shift+Z  %s", history_.RedoLabel().c_str());
 
-		if (ImGui::CollapsingHeader("Systems (update order)")) {
+		if (ImGui::CollapsingHeader("システム（更新の順）")) {
 			for (size_t i = 0; i < systemNames.size(); ++i) {
 				if (SystemRegistry::FindByName(systemNames[i])) {
 					ImGui::BulletText("%zu. %s", i + 1, systemNames[i].c_str());
 				} else {
 					// 登録されていない名前。動かないが、保存では消さない
-					ImGui::BulletText("%zu. %s (not registered)", i + 1, systemNames[i].c_str());
+					ImGui::BulletText("%zu. %s（登録されていない）", i + 1, systemNames[i].c_str());
 				}
 			}
 		}
@@ -283,26 +284,26 @@ namespace EwanEngine {
 
 		if (ImGui::BeginPopupContextItem()) {
 			selected_ = id;
-			if (ImGui::MenuItem("Create child")) {
+			if (ImGui::MenuItem("子を作る")) {
 				Entity& child = world.Create(Prefab::UniqueName(world, "Entity"));
 				child.Add<TransformComponent>().parent = entity.GetName();
 				selected_ = child.GetId();
 				history_.RecordCreate("Create " + child.GetName(), world, { child.GetId() });
 			}
 			const TransformComponent* t = entity.Get<TransformComponent>();
-			if (ImGui::MenuItem("Unparent", nullptr, false, t && !t->parent.empty())) {
+			if (ImGui::MenuItem("親から外す", nullptr, false, t && !t->parent.empty())) {
 				auto before = std::vector{ EditorHistory::Capture(entity) };
 				Hierarchy::SetParent(world, entity, nullptr);
 				history_.RecordModify("Unparent " + entity.GetName(), std::move(before), world);
 			}
-			if (ImGui::MenuItem("Save as prefab")) {
+			if (ImGui::MenuItem("プレハブとして書き出す")) {
 				auto before = EditorHistory::CaptureTree(world, entity);
 				Prefab::SaveAsPrefab(world, entity);
 				history_.RecordModify("Save prefab " + entity.GetName(), std::move(before), world);
 				assets_.Refresh();
 			}
 			ImGui::Separator();
-			if (ImGui::MenuItem("Delete")) { RequestDelete(world, id); }
+			if (ImGui::MenuItem("消す")) { RequestDelete(world, id); }
 			ImGui::EndPopup();
 		}
 
@@ -319,7 +320,7 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		Entity* entity = world.Find(selected_);
 		if (!entity) {
-			ImGui::TextDisabled("(select an entity in Hierarchy)");
+			ImGui::TextDisabled("（Hierarchy でエンティティを選んでください）");
 			inspectorEditing_ = false;
 			return;
 		}
@@ -332,23 +333,23 @@ namespace EwanEngine {
 
 		char name[128] = {};
 		entity->GetName().copy(name, sizeof(name) - 1);
-		if (ImGui::InputText("Name", name, sizeof(name))) {
+		if (ImGui::InputText("名前", name, sizeof(name))) {
 			// 子は親を名前で指しているので、子の parent も一緒に書き換える
 			Hierarchy::Rename(world, *entity, name);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Delete")) {
+		if (ImGui::Button("消す")) {
 			// 子・孫とプレハブの部品もまとめて
 			RequestDelete(world, entity->GetId());
 			structuralClick = true;
 		}
 		if (const Entity::PrefabLink& link = entity->GetPrefabLink(); !link.prefab.empty()) {
 			if (entity->IsPrefabRoot()) {
-				ImGui::TextColored(kPrefabColor, "prefab: %s", link.prefab.c_str());
-				ImGui::SetItemTooltip("Saved in the scene as differences from resources/prefabs/%s.json", link.prefab.c_str());
+				ImGui::TextColored(kPrefabColor, "プレハブ: %s", link.prefab.c_str());
+				ImGui::SetItemTooltip("シーンには resources/prefabs/%s.json と違う所だけを保存します", link.prefab.c_str());
 			} else {
-				ImGui::TextColored(kPrefabColor, "part of prefab %s as \"%s\"", link.prefab.c_str(), link.localName.c_str());
-				ImGui::SetItemTooltip("Not saved by itself; its differences go into the root's \"children\"");
+				ImGui::TextColored(kPrefabColor, "プレハブ %s の中の \"%s\"", link.prefab.c_str(), link.localName.c_str());
+				ImGui::SetItemTooltip("これだけでは保存しません。違う所はプレハブの親の \"children\" に書きます");
 			}
 		}
 
@@ -360,7 +361,7 @@ namespace EwanEngine {
 			ImGui::PushID(label);
 			const bool open = ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
 			ImGui::SameLine(ImGui::GetContentRegionAvail().x - 50.0f);
-			if (ImGui::SmallButton("Remove")) {
+			if (ImGui::SmallButton("外す")) {
 				structuralClick = true;
 				const EntityId id = entity->GetId();
 				const std::string typeName = label;
@@ -373,6 +374,8 @@ namespace EwanEngine {
 				});
 			}
 			if (open) {
+				// 欄の日本語の名前と説明は、この部品の表を引く（EditorLabels）
+				EditorLabels::ComponentScope scope(label);
 				entity->GetRaw(type)->Inspect();
 			}
 			ImGui::PopID();
@@ -382,10 +385,10 @@ namespace EwanEngine {
 		auto& unregistered = entity->GetUnregistered();
 		for (size_t i = 0; i < unregistered.size(); ++i) {
 			ImGui::PushID(static_cast<int>(i) + 10000);
-			ImGui::TextDisabled("%s (not registered)", unregistered[i].first.c_str());
+			ImGui::TextDisabled("%s（登録されていない）", unregistered[i].first.c_str());
 			ImGui::SetItemTooltip("%s", unregistered[i].second.dump(2).c_str());
 			ImGui::SameLine(ImGui::GetContentRegionAvail().x - 50.0f);
-			if (ImGui::SmallButton("Remove")) {
+			if (ImGui::SmallButton("外す")) {
 				structuralClick = true;
 				const EntityId id = entity->GetId();
 				const std::string typeName = unregistered[i].first;
@@ -400,7 +403,7 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 
-		if (ImGui::BeginCombo("##add", "+ Component")) {
+		if (ImGui::BeginCombo("##add", "+ 部品を足す")) {
 			for (const ComponentRegistry::Info& info : ComponentRegistry::GetAll()) {
 				if (entity->GetRaw(info.id)) { continue; }
 				if (ImGui::Selectable(info.name.c_str())) {

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. シーンとエンティティ - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html" class="current">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">4. シーンとエンティティ</h1><div class="toc"><a href="#h1">シーンの JSON</a><a href="#h2">システムの順番（"systems"）</a><a href="#h3">シーンを切り替える（C#）</a><a href="#h4">シーンをまたぐ値（GameState）</a><a href="#h5">シーンのルールを書く場所</a><a href="#h6">例（Sandbox）</a><a href="#h7">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<h2 id="h1">シーンの JSON</h2>
+<p>エディタで保存すると <code>resources/scenes/&lt;名前&gt;.json</code> になる。手で書いてもよい（同じ形）。</p>
+<pre><code class="lang-json">{
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "Effects", "UI", "ColliderGizmo" ],
+  "entities": [
+    {
+      "name": "Coin",
+      "components": {
+        "Transform": { "position": [ 0.0, 0.6, 3.0 ], "rotation": [ 45.0, 45.0, 0.0 ], "scale": [ 0.4, 0.4, 0.4 ] },
+        "MeshRenderer": { "model": "engine:cube", "color": [ 1.0, 0.85, 0.2, 1.0 ] },
+        "Spinner": { "degreesPerSecond": 90.0 }
+      }
+    }
+  ]
+}</code></pre>
+<ul><li><code>components</code> のキーが部品の名前。エンジンの部品（<code>Transform</code> など）も C# の部品（<code>Spinner</code>）も同じ書き方。</li><li>部品の中のキーと意味は <a href="15_components.html">付録 部品の一覧</a>。エディタでは欄にマウスを乗せると JSON のキーが出る。</li><li>親子は <code>Transform</code> の <code>"parent": "親の名前"</code>。位置は親から見た値になる。</li><li>知らない部品の名前を書いても消えない（動かないが、保存で書き戻す）。</li></ul>
+<h2 id="h2">システムの順番（<code>"systems"</code>）</h2>
+<p>1回の更新は、ここに書いた順にシステムを回す。<strong>新しいシーンの基本の形にはもう入っている</strong>ので、ふつうは触らなくてよい。</p>
+<div class="table"><table><thead><tr><th>システム</th><th>役目</th><th>置く所</th></tr></thead><tbody><tr><td><code>PlayerInput</code> → <code>InputCommand</code></td><td>キー・パッドを読み、操作の名前にする</td><td>最初</td></tr><tr><td><code>CommandMove</code></td><td>操作で動かす</td><td>入力の後</td></tr><tr><td><code>Behaviours</code></td><td>C# の Behaviour の Update</td><td>動かす物は Transform より前</td></tr><tr><td><code>Transform</code></td><td>位置・回転から行列を作る（親が先）</td><td></td></tr><tr><td><code>Collision</code></td><td>当たり判定・押し離し</td><td>Transform の後・Camera の前</td></tr><tr><td><code>Camera</code> → <code>Render</code></td><td>カメラと 3D の描画</td><td></td></tr><tr><td><code>Effects</code></td><td>エフェクト</td><td>Render の後・UI の前</td></tr><tr><td><code>UI</code></td><td>画面の 2D</td><td>Render の後</td></tr><tr><td><code>ColliderGizmo</code></td><td>当たり判定の形を線で見る（Hierarchy の「当たり判定」）</td><td>どこでも</td></tr></tbody></table></div>
+<p>C# の <code>ScriptSystem</code> も、クラスの名前でここに書ける。</p>
+<h2 id="h3">シーンを切り替える（C#）</h2>
+<pre><code class="lang-csharp">Scene.Load("stage2");        // 暗転して切り替える（予約。この更新は最後まで回る）
+Scene.Load("stage2", false); // 暗転しない
+Scene.Reload();              // 今のシーンをやり直す
+string now = Scene.Name;     // 今のシーンの名前</code></pre>
+<ul><li>名前はファイル名（フォルダは含めない）。同じ名前のファイルが2つあると開けない。</li><li>切り替えると、前のシーンの物（エンティティ・C# のフィールド）は全部消える。</li></ul>
+<h2 id="h4">シーンをまたぐ値（<code>GameState</code>）</h2>
+<p>点数・進み具合・選んだキャラなどは <code>GameState</code> に置く。シーンを替えても、C# を入れ替えても残る。</p>
+<pre><code class="lang-csharp">GameState.SetInt("coins", GameState.GetInt("coins") + 1);
+string from = GameState.GetString("cameFrom");
+if (GameState.Has("cleared")) { ... }
+GameState.Remove("cleared");</code></pre>
+<ul><li>消えるのは、ゲームを最初からやり直したときと <code>GameState.Clear()</code> だけ。</li><li>エディタでは、停止すると再生を始めたときの値へ戻る。</li><li><strong>static のフィールドに置かない</strong>（スクリプトの入れ替えで消える）。</li></ul>
+<h2 id="h5">シーンのルールを書く場所</h2>
+<p>「制限時間・勝ち負け」のようなシーン全体のルールは、<strong>空のエンティティに C# の Behaviour を付けて</strong>書く（専用の仕組みは無い）。例: <code>GameRule</code> エンティティに <code>StageTimer</code> を付ける。</p>
+<h2 id="h6">例（Sandbox）</h2>
+<ul><li>扉: プレハブ <code>Door</code> と <code>scripts/SceneDoor.cs</code>。プレイヤーが触れると <code>GameState</code> に来た所を書いて <code>Scene.Load</code>。</li><li><code>room2</code> の <code>SceneInfo</code> が、<code>GameState</code> の値を画面に出す。</li></ul>
+<h2 id="h7">くわしく</h2>
+<p><code>docs/design/scenes.md</code></p><div class="pager"><span><a href="03_tutorial.html">← 3. はじめてのゲーム</a></span><span><a href="05_scripts.html">5. C# スクリプト →</a></span></div></main></div></body></html>

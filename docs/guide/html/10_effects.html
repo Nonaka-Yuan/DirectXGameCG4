@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. エフェクト - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html" class="current">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
+<main><h1 id="h0">10. エフェクト</h1><div class="toc"><a href="#h1">エフェクトエディタで作る</a><a href="#h2">値の4つの形</a><a href="#h3">描き方</a><a href="#h4">時間はフレームで</a><a href="#h5">ゲームで出す</a><a href="#h6">例（Sandbox の resources/effects/）</a><a href="#h7">くわしく</a></div>
+<p>（2026-11-03 時点）</p>
+<p>火花・爆発・たき火・弾の尾・衝撃波のような<strong>見た目だけの演出</strong>。<code>resources/effects/&lt;名前&gt;.effect.json</code> に置き、名前で出す。 手本は Effekseer の「ノードの木」: 1つのノード＝粒を出す口1つ。子のノードは、親の粒1つごとに出る（火花の1粒ずつが尾を引く、など）。</p>
+<h2 id="h1">エフェクトエディタで作る</h2>
+<ol><li>メニューの <strong>Effect → 新しいエフェクト...</strong>（か、Assets のエフェクトをダブルクリック）。</li><li>窓の中:<ul><li><strong>左上 プレビュー</strong>: 繰り返し再生される。ドラッグで回る・ホイールで近づく。上の帯の「円を描く / 往復」で親を動かすと、尾や「親に付く」が分かる。</li><li><strong>左下 ノードの木</strong>: + ノード・+ 子・複製・消す・上下。左の <code>o</code> でプレビューだけ隠す。</li><li><strong>右 値</strong>: 出方・出る場所・寿命と動き・見た目・描き方・見た目の項目。灰色の名前は既定値（触ると書く・x で既定値へ）。</li><li><strong>下 時間軸</strong>: ノードごとに出している間を帯で。押すとその時刻へ飛ぶ。</li></ul></li><li><strong>保存（窓の中で Ctrl+S）すると、ゲームのシーンで動いている同じエフェクトもその場で変わる。</strong></li></ol>
+<h2 id="h2">値の4つの形</h2>
+<p>どの値も、名前の右の選び欄で形を選べる。</p>
+<div class="table"><table><thead><tr><th>形</th><th>JSON</th><th>例</th></tr></thead><tbody><tr><td>固定</td><td><code>0.5</code></td><td>いつも同じ</td></tr><tr><td>範囲</td><td><code>{"random": [0.3, 0.6]}</code></td><td>粒が出るときに1つ選ぶ（ばらつき）</td></tr><tr><td>始め → 終わり</td><td><code>{"from": 1, "to": 0, "ease": "out"}</code></td><td>寿命の間に変わる（小さくなって消える）</td></tr><tr><td>カーブ</td><td><code>{"curve": [[0, 0], [0.3, 1], [1, 0]]}</code></td><td>寿命の中の点をつなぐ（ふくらんでしぼむ）。グラフで点をドラッグ</td></tr></tbody></table></div>
+<h2 id="h3">描き方</h2>
+<div class="table"><table><thead><tr><th>種類</th><th>形</th><th>使い道</th></tr></thead><tbody><tr><td><code>sprite</code></td><td>カメラを向く板（動く向きに伸ばせる）</td><td>火花・光・煙</td></tr><tr><td><code>ring</code></td><td>寝た輪（内と外の半径・扇）</td><td>衝撃波・魔法陣</td></tr><tr><td><code>model</code></td><td>モデル（縁だけ光る・溶けて消える）</td><td>バリア・破片</td></tr><tr><td><code>ribbon</code></td><td>粒を出た順につないだ帯</td><td>弾の尾・剣の軌跡</td></tr></tbody></table></div>
+<p>見た目の項目: 絵の流れ・パラパラ漫画・溶ける縁・縁の光。光らせるなら「明るさ」を 3〜10 に（1 を超えるとブルームでにじむ）。</p>
+<h2 id="h4">時間はフレームで</h2>
+<p>寿命・遅れ・間隔は<strong>フレーム（60 で1秒）</strong>で書く（攻撃の発生フレームと合わせやすい）。単位を「秒」に切り替えることもできる（キーが <code>lifeSeconds</code> などに変わる）。</p>
+<h2 id="h5">ゲームで出す</h2>
+<ul><li><strong>一発（当たった・着地した）</strong>: C# で <code>Effect.Play("hit_spark", hit.Point);</code>。終わるとエンティティごと消える。向きも渡せる（<code>Effect.Play(名前, 位置, 回転)</code>）。</li><li><strong>出し続ける（たき火・ブースター・尾）</strong>: エンティティに <code>EffectEmitter</code> 部品（<code>effect</code>・<code>loop</code>）。親に付いて動く。そのエンティティが消えても、出ている粒は寿命まで残る。</li><li>シーンの <code>"systems"</code> に <code>Effects</code> が要る（Render の後・UI の前。基本の形に入っている）。</li><li><strong>見た目だけ。</strong> 粒の場所を当たり判定などに使わない（当たる物はエンティティと Collider で作る）。</li><li>ヒットストップで一緒に止まる。止めたくない物はエフェクト全体の「時間」を <code>ignoreHitStop</code> に。</li></ul>
+<h2 id="h6">例（Sandbox の <code>resources/effects/</code>）</h2>
+<p><code>hit_spark</code>（線の火花と尾）・<code>campfire</code>（炎・火の粉・煙）・<code>land_ring</code>（輪とパラパラ漫画）・<code>shot_trail</code>（帯）・<code>barrier</code>（縁の光と溶ける）</p>
+<h2 id="h7">くわしく</h2>
+<p><code>docs/design/effects.md</code>・<code>docs/design/effect_editor.md</code></p><div class="pager"><span><a href="09_ui.html">← 9. 画面の 2D（UI）</a></span><span><a href="11_look.html">11. 見た目 →</a></span></div></main></div></body></html>
