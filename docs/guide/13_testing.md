@@ -18,16 +18,16 @@
   ]
 }
 ```
-- 置き場所は `resources/tests/*.json`。流すのはゲームのフォルダで:
+- 置き場所は `resources/tests/*.json`。流すのはゲームのフォルダ（`Games/<名前>/`）で、exe は `generated/outputs/EwanEditor/<構成>/EwanEditor.exe`:
 ```bash
-Sandbox.exe -test resources/tests
+EwanEditor.exe -game Sandbox -test resources/tests
 ```
 - 終了コード 0 なら全部通った。結果は `logs/test.json`。比べ方は `equals`・`near`（`tolerance`）・`greater`・`less`・`contains`・`error`。
 - GitHub の CI（Development）でも毎回流れる。
 
 ## 起動テスト
 ```bash
-Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png
+EwanEditor.exe -game Sandbox -smoke -frames 120 -screenshot logs/smoke.png
 ```
 起動して 120 フレーム回し、「問題」（`Debug.LogError` など）が 0 なら合格。最後の絵を PNG に書く。
 

@@ -11,6 +11,7 @@ namespace EwanEngine {
 	///                   結果は logs/smoke.json にも書く
 	/// - `-frames N`     起動テストで回す描画のフレーム数（既定 300）
 	/// - `-screenshot P` 最後のフレームの絵を PNG で P に書く（起動テストのとき）
+	/// - `-game NAME`    開くゲーム（Games/<NAME>/。GameCatalog）
 	/// - `-scene P`      最初に開くシーンの JSON を差し替える（DataDrivenGame）
 	/// - `-pipe NAME`    外からの操作の窓口のパイプ名（既定 ewanengine。同時に2つ動かすとき用）
 	/// - `-test P`       操作の流れの自動テスト。P は台本の JSON かフォルダ。全部流して終わる。
@@ -24,6 +25,8 @@ namespace EwanEngine {
 		int smokeFrames = 300;
 		std::wstring screenshot;
 		std::string scene;
+		/// <summary>-game NAME: 開くゲーム（Games/<NAME>/）。無ければ前回のゲーム、それも無ければ最初の1つ（GameCatalog）</summary>
+		std::string game;
 		std::wstring pipeName = L"ewanengine";
 	};
 

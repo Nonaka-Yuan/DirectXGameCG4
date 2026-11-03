@@ -35,7 +35,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `project/EwanEngine/Graphics/`, `Base/` | 描画・パイプライン・DX12 の土台（2フレーム同時） | `Graphics/CLAUDE.md` |
 | `project/EwanEngine/Scripting/` | C# の組み込み（C++ 側）と `Managed/`（C# 側の API） | `Scripting/CLAUDE.md` |
 | `project/EwanEngine/Debug/`, `Framework/` | 外からの操作の窓口・起動の引数・メインループ | `docs/design/remote_console.md` |
-| `project/Sandbox/` | ECS 版の試し場。中身は `resources/` の JSON と `scripts/` の C# だけ | |
+| `project/EwanEditor/` | exe（エディタ兼プレイヤー）。`Games/` のゲームを1つ開く。中身は `main.cpp` 1つ | `docs/design/games.md` |
+| `Games/<名前>/` | ゲーム。中身は `game.json`・`resources/` の JSON・`scripts/` の C# だけ。`Games/Sandbox` が試し場 | `docs/design/games.md` |
 | `docs/guide/` | ゲームの作り方の手引き（Markdown が正。`html/` は `project/tools/guide/build.mjs` で作る） | 上の「文書の置き方」 |
 | `project/tools/ewan/` | 窓口のクライアント（`ewanctl.mjs`）と MCP サーバー（`mcp.mjs`。直下の `.mcp.json` で登録） | |
 | `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない**。ThrustLimit は 2026-10-30 にソリューションから外した（ファイルは残してある。エンジンの API 変更でビルドが通らないため） | |
@@ -56,6 +57,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/sky_and_shadows.md` | 空（`Sky`。大気の散乱／グラデーション・流れる雲）とレイトレの影（DXR 1.1 の RayQuery・BLAS / TLAS）・空からの環境光 |
 | `docs/design/effects.md` | エフェクト（Effekseer 風のノードの木・`.effect.json`・値の4つの形・フレームで書く・`EffectEmitter` と `Effects`・C# の `Effect.Play`・見た目だけ・書き換えで読み直し） |
 | `docs/design/effect_editor.md` | エフェクトエディタ（メニューの Effect・自分のプレビュー・木・値の4つの形の欄とカーブ・時間軸・JSON を直接書き換える・元に戻す・保存したときだけシーンへ・`effecteditor.*`） |
+| `docs/design/games.md` | ゲームのフォルダ（1つの exe が `Games/<名前>/` を開く・`-game`・File の新しいゲーム／ゲームを開く・C# は開くときにビルド・`game.*`） |
 | `docs/design/scenes.md` | ゲームシーン（名前で開く・`Scene.Load` と暗転・シーンをまたぐ `GameState`・再生したまま移って停止で戻る・起動シーンの `game.json`・File / Scene メニューと保存の確認） |
 
 ## ハマりどころ（どこでも）
@@ -66,11 +68,11 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 
 ## ビルドと確認
 ```
-"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:Sandbox /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
+"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" project\DirectXGameCG.slnx /t:EwanEditor /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
 ```
-- 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・Sandbox で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
-- **挙動を変えたら自動テスト**: ゲームのフォルダで `Sandbox.exe -test resources/tests`（Debug / Development）。終了コード 0 ＝全部通った。結果は `logs/test.json`。新しく作った挙動には台本を1本足す（`docs/design/tests.md`）。
-- **作業の最後の確認は起動テスト**: ゲームのフォルダで `Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。PowerShell から待つときは `Start-Process -PassThru` の `WaitForExit()`（`-Wait` は C# の入れ替えが起こした `dotnet` の常駐まで待って戻らない）。
+- 構成は Debug / Development / Release。Debug だけ ImGui あり。**今は Sandbox が動けばよい**（ユーザーの方針）。ソリューションに入っているのはエンジン・DirectXTex・Convoy・EwanEditor で、3つの構成とも全部ビルドが通る状態を保つ（CI がソリューション全体をビルドするため）。
+- **挙動を変えたら自動テスト**: `Games/Sandbox` で `EwanEditor.exe -game Sandbox -test resources/tests`（Debug / Development。exe は `generated/outputs/EwanEditor/<構成>/`）。終了コード 0 ＝全部通った。結果は `logs/test.json`。新しく作った挙動には台本を1本足す（`docs/design/tests.md`）。
+- **作業の最後の確認は起動テスト**: `Games/Sandbox` で `EwanEditor.exe -game Sandbox -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。PowerShell から待つときは `Start-Process -PassThru` の `WaitForExit()`（`-Wait` は C# の入れ替えが起こした `dotnet` の常駐まで待って戻らない）。
 - **動いている最中の確認は窓口から**（`node project/tools/ewan/ewanctl.mjs <命令>`、MCP なら `ewan_call` / `ewan_screenshot`）。入力は `input.press`（OS を通さないのでユーザーの操作と混ざらない）、待つのは `frame.wait`、終わるのは `quit`。命令の一覧は `docs/design/remote_console.md`。
 - **エディタの見た目は `screenshot {"editor": true}`**（ImGui のパネルも入る）。パネルは `editor.focus`、選ぶのは `editor.select`。操作も窓口の命令で（`entity.parent` など）。ImGui はマウスで自動操作しない。
 - スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
@@ -101,9 +103,10 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: 時間を「固定の刻み＋DeltaTime」にした（前は 60fps 基準の整数フレームで dt を使わない決まりだった。ユーザーと決めた）。秒とフレームの両方で書ける・スロー・ヒットストップ（`docs/design/time.md`）。
 - 2026-11-01: エディタの再生・一時停止・コマ送り・停止・持ち帰り（`ECS/PlayMode`。TomoEngine を参考に）。Debug は止まって始まる（ユーザーと決めた）。再生中は保存しない。
 - 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
-- 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `resources/game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
+- 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
 - 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。次は GPU の粒。
 - 2026-11-03: ImGui を日本語にした。操作の言葉（メニューの中身・ボタン・説明・欄の名前）は日本語、データの名前（部品・JSON のキー）とパネルの名前・ログは英語、フォントは全部 Noto Sans JP（ユーザーと決めた。`docs/design/editor.md` の「画面の言葉」）。
 - 2026-11-03: ゲームの作り方の手引き（`docs/guide/`）。Markdown が正で、そこから HTML を作る（ユーザーと決めた）。エディタのメニューの Help から章を開ける。
+- 2026-11-03: ゲームのフォルダ（`docs/design/games.md`）。1つの exe（`EwanEditor`）が `Games/<名前>/` を開く・新しいゲームはエディタの File と窓口の `game.new` で作る（ユーザーと決めた。TomoEngine と見比べて）。`project/Sandbox` は `Games/Sandbox` へ移し、`Sandbox.vcxproj` は無くした。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ）、複数ゲームを1つの exe で切り替えるランチャー。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

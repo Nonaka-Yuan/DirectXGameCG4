@@ -26,6 +26,8 @@ namespace EwanEngine {
 				g_options.screenshot = argv[++i];
 			} else if (arg == L"-scene" && hasValue) {
 				g_options.scene = ConvertString(std::wstring(argv[++i]));
+			} else if (arg == L"-game" && hasValue) {
+				g_options.game = ConvertString(std::wstring(argv[++i]));
 			} else if (arg == L"-pipe" && hasValue) {
 				g_options.pipeName = argv[++i];
 			} else if (arg == L"-warp") {

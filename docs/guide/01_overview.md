@@ -23,9 +23,9 @@ C# の **Behaviour** は「振る舞いを持つ部品」で、Unity の MonoBeh
 
 ## 何をどこに書くか
 ```
-project/Sandbox/              ← ゲームのフォルダ（今はこの試し場でゲームを作る）
+Games/<名前>/                 ← ゲームのフォルダ（Games/Sandbox は試し場）
+  game.json                   ← ゲームの目印。名前と起動するシーン
   resources/
-    game.json                 ← 起動するシーンの名前
     scenes/*.json             ← シーン（エディタで作って保存）
     prefabs/*.json            ← プレハブ（ひな形）
     effects/*.effect.json     ← エフェクト（エフェクトエディタで作る）
@@ -34,7 +34,7 @@ project/Sandbox/              ← ゲームのフォルダ（今はこの試し�
   scripts/*.cs                ← C# のスクリプト
 ```
 - 物は**名前**で呼ぶ: シーンは `"stage1"`、プレハブは `"Coin"`、エフェクトは `"hit_spark"`、モデルは `"engine:cube"` や `"Player"`（`resources/Player/Player.glb`）。
-- 新しいゲーム用のフォルダを作る手順はまだ決めていない。**今は Sandbox の中で作る。**
+- exe はエンジンの **EwanEditor** 1つ。ゲームは `Games/` の下のフォルダで、エディタが開く（Unity Hub と同じ考え）。新しいゲームは **File → 新しいゲーム...** で作る。→ [2. エディタ](02_editor.md)
 
 ## 守るといい決まり（エンジンの約束）
 - **動く物は「毎秒の値 × DeltaTime」。** 更新は 1 秒に 60 回の決まった刻みで回る（同じ入力なら同じ結果）。→ [12. 時間](12_time.md)

@@ -45,9 +45,10 @@ namespace EwanEngine {
 		/// <summary>開く。編集中に保存していない変更があれば、先に聞く</summary>
 		void RequestOpen(const Context& context, const std::string& nameOrPath);
 
-	private:
 		/// <summary>編集中に保存していない変更があれば聞いてから、無ければすぐ `action`</summary>
 		void RunAfterSaveCheck(const Context& context, const std::string& what, std::function<void()> action);
+
+	private:
 		void DrawSceneMenu(const Context& context);
 		void DrawFolder(const Context& context, const std::string& group);
 		void DrawSceneItem(const Context& context, const SceneCatalog::Entry& entry, const char* hint);

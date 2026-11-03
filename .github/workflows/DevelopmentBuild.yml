@@ -24,7 +24,7 @@ jobs:
         uses: microsoft/setup-msbuild@v3
         with:
            msbuild-architecture: x64
-      # Sandbox は C# のスクリプトを dotnet build する（.NET 10）
+      # エンジンの C# を dotnet build する。ゲームの C# は起動テストでゲームを開くときに dotnet build する（.NET 10）
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -41,18 +41,18 @@ jobs:
       # 打ち切ったときは、どの台本まで進んだかをログの [Test] の行で出す
       - name: Smoke test and scripted tests (WARP)
         shell: pwsh
-        working-directory: project/Sandbox
+        working-directory: Games/Sandbox
         run: |
-          $exe = "${{ github.workspace }}/generated/outputs/Sandbox/Development/Sandbox.exe"
+          $exe = "${{ github.workspace }}/generated/outputs/EwanEditor/Development/EwanEditor.exe"
           function Show-TestProgress { Get-ChildItem logs/*.log | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content | Select-String '^\[Test\]' }
           $watch = [Diagnostics.Stopwatch]::StartNew()
-          $p = Start-Process $exe -ArgumentList "-warp","-smoke","-frames","120","-screenshot","logs/smoke.png" -PassThru
+          $p = Start-Process $exe -ArgumentList "-game","Sandbox","-warp","-smoke","-frames","120","-screenshot","logs/smoke.png" -PassThru
           if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "smoke test timed out" }
           $smoke = $p.ExitCode
           "smoke: $([int]$watch.Elapsed.TotalSeconds) s"
           Get-Content logs/smoke.json
           $watch.Restart()
-          $p = Start-Process $exe -ArgumentList "-warp","-test","resources/tests" -PassThru
+          $p = Start-Process $exe -ArgumentList "-game","Sandbox","-warp","-test","resources/tests" -PassThru
           if (-not $p.WaitForExit(1800000)) { $p.Kill(); Show-TestProgress; throw "scripted tests timed out" }
           $tests = $p.ExitCode
           "scripted tests: $([int]$watch.Elapsed.TotalSeconds) s"
@@ -63,5 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sandbox-logs
-          path: project/Sandbox/logs
+          path: Games/Sandbox/logs
           if-no-files-found: ignore

@@ -5,6 +5,11 @@
 #include "ECS/Effects/EffectEditor.h"
 #include "Base/DirectXCommon.h"
 #include "Scripting/ScriptHost.h"
+#include "Application.h"
+#include "GameCatalog.h"
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui.h"
+#endif
 
 namespace EwanEngine {
 
@@ -50,13 +55,75 @@ namespace EwanEngine {
 	void DataDrivenGame::DrawMainMenu() {
 		scenes_.DrawMainMenu();
 		if (effectEditor_) { effectEditor_->DrawMainMenu(); }
+#ifdef USE_IMGUI
+		// 同じ名前の BeginMenu は ImGui がまとめるので、シーンの File の下に続けて出る
+		if (ImGui::BeginMenu("File")) {
+			ImGui::Separator();
+			if (ImGui::MenuItem("新しいゲーム...")) {
+				newGameName_[0] = '\0';
+				newGameError_.clear();
+				openNewGame_ = true;
+			}
+			if (ImGui::BeginMenu("ゲームを開く")) {
+				const std::string current = GameCatalog::Selected();
+				for (const GameCatalog::Entry& entry : GameCatalog::List()) {
+					const std::string label = entry.title == entry.name ? entry.name : entry.title + " (" + entry.name + ")";
+					if (ImGui::MenuItem(label.c_str(), nullptr, entry.name == current) && entry.name != current) {
+						SwitchGame(entry.name);
+					}
+				}
+				ImGui::EndMenu();
+			}
+			ImGui::EndMenu();
+		}
+#endif
 	}
 
 	void DataDrivenGame::DrawImGui() {
 		scenes_.DrawImGui();
 		if (effectEditor_) { effectEditor_->DrawImGui(); }
 		ScriptHost::DrawImGui();
+#ifdef USE_IMGUI
+		DrawNewGamePopup();
+#endif
 	}
+
+	void DataDrivenGame::SwitchGame(const std::string& name) {
+		// エフェクトエディタ → シーンの順に保存の確認をしてから、選んで作り直す（作り直すのは Application が更新の頭で）
+		auto afterScene = [this, name] {
+			scenes_.RunAfterSaveCheck(name + " を開く", [name] {
+				if (GameCatalog::Select(name)) { RequestRestartGame(); }
+			});
+		};
+		if (effectEditor_) { effectEditor_->RunAfterSaveCheck(afterScene); } else { afterScene(); }
+	}
+
+#ifdef USE_IMGUI
+	void DataDrivenGame::DrawNewGamePopup() {
+		constexpr const char* kPopup = "新しいゲーム";
+		if (openNewGame_) { ImGui::OpenPopup(kPopup); openNewGame_ = false; }
+		if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { return; }
+		if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
+		ImGui::TextUnformatted("Games/<名前>/ に、光・空・地面・カメラのシーンと C# のひな形を作ります。");
+		ImGui::SetNextItemWidth(320.0f);
+		const bool enter = ImGui::InputTextWithHint("##GameName", "名前（英字で始まる A-Z a-z 0-9 _）", newGameName_, sizeof(newGameName_), ImGuiInputTextFlags_EnterReturnsTrue);
+		const std::string problem = GameCatalog::ValidateNewName(newGameName_);
+		if (!problem.empty() && newGameName_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
+		if (!newGameError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newGameError_.c_str()); }
+		ImGui::BeginDisabled(!problem.empty());
+		if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
+			const std::string name = newGameName_;
+			if (GameCatalog::Create(name, &newGameError_)) {
+				ImGui::CloseCurrentPopup();
+				SwitchGame(name);
+			}
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button("やめる", { 150.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
+		ImGui::EndPopup();
+	}
+#endif
 
 	void DataDrivenGame::Finalize() {
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる

@@ -1,0 +1,22 @@
+{
+  "actions": {
+    "Move": {
+      "type": "axis2",
+      "bindings": [
+        { "up": "Key.W", "down": "Key.S", "left": "Key.A", "right": "Key.D" },
+        "Pad.LeftStick",
+        { "up": "Pad.DPadUp", "down": "Pad.DPadDown", "left": "Pad.DPadLeft", "right": "Pad.DPadRight" }
+      ],
+      "doubleTapSeconds": 0.2
+    },
+    "Jump": {
+      "type": "button",
+      "bindings": [ "Key.Space", "Pad.A" ],
+      "doubleTapSeconds": 0.2
+    },
+    "Fire": {
+      "type": "button",
+      "bindings": [ "Key.J", "Pad.X" ]
+    }
+  }
+}

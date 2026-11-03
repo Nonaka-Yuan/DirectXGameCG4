@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  C# のスクリプトを使うゲームの vcxproj が読むもの。
+  C# を使う exe の vcxproj（EwanEditor）が読むもの。
 
-    <PropertyGroup><ScriptProject>$(ProjectDir)scripts\Sandbox.Scripts.csproj</ScriptProject></PropertyGroup>
+    <PropertyGroup><ScriptProject>$(ProjectDir)..\EwanEngine\Scripting\Managed\EwanEngine.Scripting.csproj</ScriptProject></PropertyGroup>
     <Import Project="..\EwanEngine\Scripting\Scripting.targets" />
 
-  C++ のビルドの後で、ゲームの C# を（参照しているエンジンの C# ごと）ビルドして exe の隣の scripts\ に置き、
-  nethost.dll を exe の隣に写します。
+  C++ のビルドの後で、エンジンの C#（ゲームのスクリプトが参照する API）をビルドして exe の隣の scripts\ に置き、
+  nethost.dll を exe の隣に写します。ゲームの C# は、ゲームを開くときにエンジン（ScriptHost）が dotnet build します。
   PostBuildEvent を使わないのは、Common.props の PostBuildEvent（dxcompiler の写し）を上書きして消してしまうため。
 -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">

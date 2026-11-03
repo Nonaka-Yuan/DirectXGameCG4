@@ -209,6 +209,10 @@ namespace EwanEngine {
 		return context;
 	}
 
+	void EcsScene::RunAfterSaveCheck(const std::string& what, std::function<void()> action) {
+		menu_.RunAfterSaveCheck(MenuContext(), what, std::move(action));
+	}
+
 	void EcsScene::DrawMainMenu() {
 		menu_.DrawMainMenu(MenuContext());
 	}

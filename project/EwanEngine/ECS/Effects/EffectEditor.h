@@ -49,6 +49,8 @@ namespace EwanEngine {
 
 		/// <summary>開く。保存していない変更があれば先に聞く（窓を出す）</summary>
 		void RequestOpen(const std::string& name);
+		/// <summary>保存していない変更があれば聞いてから、無ければすぐ（ゲームを切り替える前など）</summary>
+		void RunAfterSaveCheck(std::function<void()> action);
 
 	private:
 		struct NodeRef {
@@ -67,8 +69,6 @@ namespace EwanEngine {
 		bool SaveAsNow(const std::string& nameWithFolder, std::string* error);
 		void Revert();
 		bool IsDirty() const;
-		/// <summary>保存していない変更があれば聞いてから、無ければすぐ</summary>
-		void RunAfterSaveCheck(std::function<void()> action);
 		std::string ValidateNewName(const std::string& nameWithFolder) const;
 
 		// ---- 元に戻す ----

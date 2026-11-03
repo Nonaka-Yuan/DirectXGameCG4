@@ -46,11 +46,11 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
     { "screenshot": "logs/tests/shoot_coin.png" }
   ]
 }</code></pre>
-<ul><li>置き場所は <code>resources/tests/*.json</code>。流すのはゲームのフォルダで:</li></ul>
-<pre><code class="lang-bash">Sandbox.exe -test resources/tests</code></pre>
+<ul><li>置き場所は <code>resources/tests/*.json</code>。流すのはゲームのフォルダ（<code>Games/&lt;名前&gt;/</code>）で、exe は <code>generated/outputs/EwanEditor/&lt;構成&gt;/EwanEditor.exe</code>:</li></ul>
+<pre><code class="lang-bash">EwanEditor.exe -game Sandbox -test resources/tests</code></pre>
 <ul><li>終了コード 0 なら全部通った。結果は <code>logs/test.json</code>。比べ方は <code>equals</code>・<code>near</code>（<code>tolerance</code>）・<code>greater</code>・<code>less</code>・<code>contains</code>・<code>error</code>。</li><li>GitHub の CI（Development）でも毎回流れる。</li></ul>
 <h2 id="h2">起動テスト</h2>
-<pre><code class="lang-bash">Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png</code></pre>
+<pre><code class="lang-bash">EwanEditor.exe -game Sandbox -smoke -frames 120 -screenshot logs/smoke.png</code></pre>
 <p>起動して 120 フレーム回し、「問題」（<code>Debug.LogError</code> など）が 0 なら合格。最後の絵を PNG に書く。</p>
 <h2 id="h3">外からの操作の窓口</h2>
 <p>動いているエンジンに、別の窓から命令を送れる（Debug / Development）。</p>

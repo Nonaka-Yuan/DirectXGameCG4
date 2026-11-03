@@ -40,16 +40,16 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <div class="table"><table><thead><tr><th>言葉</th><th>中身</th><th>Unity でいうと</th></tr></thead><tbody><tr><td><strong>エンティティ</strong></td><td>ゲームの中の「もの」1つ。名前と部品の入れ物（自分では何もしない）</td><td>GameObject</td></tr><tr><td><strong>部品（コンポーネント）</strong></td><td>エンティティに付ける値のかたまり（<code>Transform</code> = 位置、<code>MeshRenderer</code> = 見た目…）</td><td>Component</td></tr><tr><td><strong>システム</strong></td><td>部品を持つエンティティを全部まとめて動かす係（<code>Render</code> = 描く、<code>Collision</code> = 当たり…）</td><td>（Unity では部品の中に隠れている）</td></tr></tbody></table></div>
 <p>C# の <strong>Behaviour</strong> は「振る舞いを持つ部品」で、Unity の MonoBehaviour とほぼ同じ書き方ができる。</p>
 <h2 id="h3">何をどこに書くか</h2>
-<pre><code class="lang-text">project/Sandbox/              ← ゲームのフォルダ（今はこの試し場でゲームを作る）
+<pre><code class="lang-text">Games/&lt;名前&gt;/                 ← ゲームのフォルダ（Games/Sandbox は試し場）
+  game.json                   ← ゲームの目印。名前と起動するシーン
   resources/
-    game.json                 ← 起動するシーンの名前
     scenes/*.json             ← シーン（エディタで作って保存）
     prefabs/*.json            ← プレハブ（ひな形）
     effects/*.effect.json     ← エフェクト（エフェクトエディタで作る）
     input/default.json        ← 操作の名前とキー・パッドの割り当て
     tests/*.json              ← 自動テストの台本
   scripts/*.cs                ← C# のスクリプト</code></pre>
-<ul><li>物は<strong>名前</strong>で呼ぶ: シーンは <code>"stage1"</code>、プレハブは <code>"Coin"</code>、エフェクトは <code>"hit_spark"</code>、モデルは <code>"engine:cube"</code> や <code>"Player"</code>（<code>resources/Player/Player.glb</code>）。</li><li>新しいゲーム用のフォルダを作る手順はまだ決めていない。<strong>今は Sandbox の中で作る。</strong></li></ul>
+<ul><li>物は<strong>名前</strong>で呼ぶ: シーンは <code>"stage1"</code>、プレハブは <code>"Coin"</code>、エフェクトは <code>"hit_spark"</code>、モデルは <code>"engine:cube"</code> や <code>"Player"</code>（<code>resources/Player/Player.glb</code>）。</li><li>exe はエンジンの <strong>EwanEditor</strong> 1つ。ゲームは <code>Games/</code> の下のフォルダで、エディタが開く（Unity Hub と同じ考え）。新しいゲームは <strong>File → 新しいゲーム...</strong> で作る。→ <a href="02_editor.html">2. エディタ</a></li></ul>
 <h2 id="h4">守るといい決まり（エンジンの約束）</h2>
 <ul><li><strong>動く物は「毎秒の値 × DeltaTime」。</strong> 更新は 1 秒に 60 回の決まった刻みで回る（同じ入力なら同じ結果）。→ <a href="12_time.html">12. 時間</a></li><li><strong>挙動の根拠は JSON の値。</strong> アニメーションの長さを、攻撃の長さなどの根拠にしない。</li><li><strong>キャラ名などでコードを分けない。</strong> 違いは JSON の値やプレハブで持つ（C# は「何を出すか」を名前で受け取るだけ）。</li><li><strong>見た目だけの物（エフェクト）を、ゲームの判定に使わない。</strong> 当たる物はエンティティと Collider で作る。</li><li>直してほしいことは <code>Debug.LogError</code> で出す（起動テストで数えられる）。</li></ul>
 <h2 id="h5">くわしく</h2>

@@ -34,7 +34,7 @@ C# の Scene.Load("room2") ─┐
 | `ECS/SceneMenu` | メニューバーの File / Scene と、その窓（保存の確認・新しいシーン・別名で保存・開く） |
 | `Scene/FadeTransition` | 暗転（Out 12 フレームで覆う → 読む → In 12 フレームで明ける） |
 | `EwanEngine/resources/templates/scene_basic.json` | 新しいシーンの中身（ライト・空・カメラ・地面と、いつものシステム） |
-| ゲームの `resources/game.json` | `startScene`（起動するシーンの名前） |
+| ゲームの `game.json`（`Games/<名前>/` の直下） | `startScene`（起動するシーンの名前）・`title`・`description` |
 
 ## 決まり
 

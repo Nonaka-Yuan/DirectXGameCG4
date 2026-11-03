@@ -63,7 +63,7 @@ EffectEditor（DataDrivenGame が持つ。シーンを切り替えても編集�
 | `effecteditor.camera` | `{yaw?, pitch?, distance?, target?, background?, grid?, inspectorScroll?}` | プレビューのカメラと背景。`inspectorScroll` はインスペクタの縦の位置（下の欄を撮るため） |
 | `effecteditor.hide` | `{node, hidden}` | プレビューだけで隠す |
 | `effecteditor.capture` | `{path}` | プレビューの絵（仕上げの後）を PNG に。フレームの絵ができた後で書く |
-- 台本は `resources/tests/editor/effect_editor.json`（Debug で `Sandbox.exe -test resources/tests/editor`。CI の Development には命令が無いので、`resources/tests` の直下に置かない）。
+- 台本は `resources/tests/editor/effect_editor.json`（Debug で `EwanEditor.exe -game Sandbox -test resources/tests/editor`。CI の Development には命令が無いので、`resources/tests` の直下に置かない）。
 
 ## 気をつけること
 - **描画パイプラインは a（不透明度）を書かない**（`GraphicsPipeline` の書き込みマスクが RGB）。自分の描画先を ImGui に出すときは、先に不透明で消しておく（消さないと a = 0 のままで透けて見えない。2026-11-03 にこれで何も映らなかった）。消す色は作ったときの ClearValue と同じに（違うと DX12 の警告で止まる）。

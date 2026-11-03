@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Sandbox の C# スクリプト。ビルドは Sandbox.vcxproj が（Scripting.targets 経由で）やります -->
+  <!-- Sandbox の C# スクリプト。ビルドはエンジンがゲームを開くときに dotnet build でやります（Debug では保存すると入れ替え） -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,6 +7,6 @@
     <RootNamespace>Sandbox</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\EwanEngine\Scripting\Managed\EwanEngine.Scripting.csproj" />
+    <ProjectReference Include="..\..\..\project\EwanEngine\Scripting\Managed\EwanEngine.Scripting.csproj" />
   </ItemGroup>
 </Project>

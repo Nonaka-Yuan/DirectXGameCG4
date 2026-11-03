@@ -1017,5 +1017,6 @@ namespace EwanEngine {
 	void EffectEditor::DrawImGui() {}
 	void EffectEditor::DrawMainMenu() {}
 	void EffectEditor::RequestOpen(const std::string&) {}
+	void EffectEditor::RunAfterSaveCheck(std::function<void()> action) { action(); }
 }
 #endif

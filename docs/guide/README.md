@@ -26,8 +26,8 @@ EwanEngine でゲームを作るための手引き。**エンジンの中身（C
 | [付録 部品の一覧](15_components.md) | エンジンの部品とキー（`ECS/EditorLabels.cpp` から自動で作る） |
 
 ## いちばん短い流れ
-1. Visual Studio で `project/DirectXGameCG.slnx` を開き、**Sandbox** を Debug でビルドして起動する。
-2. メニューの **Scene → 新しいシーン...** でシーンを作る（空・地面・カメラ・光が入っている）。
+1. Visual Studio で `project/DirectXGameCG.slnx` を開き、**EwanEditor** を Debug でビルドして起動する。
+2. メニューの **File → 新しいゲーム...** でゲームを作る（`Games/<名前>/`。空・地面・カメラ・光のシーンが入っている）。シーンを足すのは **File → 新しいシーン...**。
 3. Hierarchy の **+ エンティティ** で物を作り、Inspector の **+ 部品を足す** で部品を付ける。
-4. 動きは `project/Sandbox/scripts/` に C# を書く（保存すると動いているエンジンに入れ替わる）。
+4. 動きは `Games/<名前>/scripts/` に C# を書く（保存すると動いているエンジンに入れ替わる）。
 5. ▶（Ctrl+P）で遊ぶ。■ で止めると、遊ぶ前の状態に戻る。**保存（Ctrl+S）は止めているときに。**

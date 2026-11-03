@@ -24,7 +24,7 @@ jobs:
         uses: microsoft/setup-msbuild@v3
         with:
            msbuild-architecture: x64
-      # Sandbox は C# のスクリプトを dotnet build する（.NET 10）
+      # エンジンの C# を dotnet build する。ゲームの C# は起動テストでゲームを開くときに dotnet build する（.NET 10）
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:

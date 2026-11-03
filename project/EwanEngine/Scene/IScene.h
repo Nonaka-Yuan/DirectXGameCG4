@@ -1,4 +1,6 @@
 #pragma once
+#include <functional>
+#include <string>
 
 namespace EwanEngine {
 
@@ -35,6 +37,9 @@ namespace EwanEngine {
 
 		/// <summary>画面の上のメニューバーの中身（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
 		virtual void DrawMainMenu() {}
+
+		/// <summary>保存していない変更があれば聞いてから `action`（ゲームの切り替えなど、シーンを捨てる前に呼ぶ）。`what` は確認の窓に出す「何をするか」</summary>
+		virtual void RunAfterSaveCheck(const std::string& what, std::function<void()> action) { (void)what; action(); }
 
 		/// <summary>エディタの「Game」パネルの絵の上に重ねて描く（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
 		virtual void DrawGameViewOverlay(float left, float top, float width, float height) { (void)left; (void)top; (void)width; (void)height; }

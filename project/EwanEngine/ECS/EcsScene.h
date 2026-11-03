@@ -38,6 +38,7 @@ namespace EwanEngine {
 		void DrawUI() override;
 		void DrawImGui() override;
 		void DrawMainMenu() override;
+		void RunAfterSaveCheck(const std::string& what, std::function<void()> action) override;
 		void DrawGameViewOverlay(float left, float top, float width, float height) override;
 		void DrawGameViewToolbar() override;
 		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }

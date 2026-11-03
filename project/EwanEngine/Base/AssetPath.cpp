@@ -39,12 +39,12 @@ namespace EwanEngine {
 		}
 
 		/// <summary>
-		/// dir 直下、または dir/project の下に「name/sub」があれば、name を置いているフォルダを返します。無ければ空
+		/// dir 直下、dir/Games（ゲームのフォルダ）、dir/project の下に「name/sub」があれば、name を置いているフォルダを返します。無ければ空
 		/// </summary>
 		/// <remarks>ビルド生成物が project の外（generated）に出るので、exe から辿るとリポジトリ直下に着きます</remarks>
 		std::filesystem::path FindContainer(const std::filesystem::path& dir, const std::wstring& name, const wchar_t* sub) {
 			std::error_code ec;
-			for (const std::filesystem::path& base : { dir, dir / L"project" }) {
+			for (const std::filesystem::path& base : { dir, dir / L"Games", dir / L"project" }) {
 				if (std::filesystem::is_directory(base / name / sub, ec)) {
 					return base;
 				}
@@ -99,6 +99,23 @@ namespace EwanEngine {
 		std::error_code ec;
 		std::filesystem::current_path(g_gameRoot, ec);
 		return !ec;
+	}
+
+	std::filesystem::path FindGamesFolder() {
+		std::error_code ec;
+		// Windows ではフォルダの名前の大文字小文字を見分けないので、game.json を持つフォルダが中にある Games だけを数える
+		const std::filesystem::path root = FindUpward(ExecutableDirectory(), [&](const std::filesystem::path& dir) {
+			if (!std::filesystem::is_directory(dir / L"Games", ec)) { return false; }
+			for (const auto& game : std::filesystem::directory_iterator(dir / L"Games", ec)) {
+				if (std::filesystem::is_regular_file(game.path() / L"game.json", ec)) { return true; }
+			}
+			return false;
+		});
+		return root.empty() ? std::filesystem::path() : root / L"Games";
+	}
+
+	std::filesystem::path GetExecutableDirectory() {
+		return ExecutableDirectory();
 	}
 
 	const std::filesystem::path& GetEngineRoot() {

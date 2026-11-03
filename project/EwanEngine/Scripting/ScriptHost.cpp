@@ -518,13 +518,65 @@ namespace EwanEngine {
 		}
 
 		bool LoadFromPath(const std::filesystem::path& dll);
+
+		/// <summary>ゲームの C# のビルドの出力先（exe の隣の game_scripts/<ゲームのフォルダの名前>/）。ゲームごとに別で、エンジンの C# の dll とも別。
+		/// "games" にしない（Windows では Games と同じ名前になり、ゲームの置き場と取り違える）</summary>
+		std::filesystem::path GameOutputDir() {
+			return ExeDirectory() / L"game_scripts" / GetGameRoot().filename();
+		}
+
+		/// <summary>
+		/// ゲームの C# をビルドして待つ（ゲームを開くとき）。ソースとエンジンの C# の dll より新しい dll があればビルドしない
+		/// </summary>
+		bool BuildGameScripts(const std::filesystem::path& project, const std::filesystem::path& outputDir, const std::filesystem::path& dll) {
+			std::error_code ec;
+			if (std::filesystem::exists(dll, ec)) {
+				const auto built = std::filesystem::last_write_time(dll, ec);
+				const auto engineApi = std::filesystem::last_write_time(ExeDirectory() / L"scripts" / L"EwanEngine.Scripting.dll", ec);
+				if (built >= NewestSourceTime(project.parent_path()) && built >= engineApi) { return true; }
+			}
+			std::filesystem::create_directories(outputDir, ec);
+			const std::filesystem::path log = outputDir / L"build.log";
+#ifdef _DEBUG
+			const wchar_t* configuration = L"Debug";
+#else
+			const wchar_t* configuration = L"Development";
+#endif
+			std::wstring command = L"cmd.exe /c dotnet build \"" + project.wstring() + L"\" -c " + configuration
+				+ L" -o \"" + outputDir.wstring() + L"\" -nologo -v q > \"" + log.wstring() + L"\" 2>&1";
+			Log("[Script] building the game scripts (" + project.filename().string() + ")...\n");
+			STARTUPINFOW startup{ sizeof(STARTUPINFOW) };
+			PROCESS_INFORMATION info{};
+			if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info)) {
+				ReportProblem("[Script] cannot start dotnet build (is the .NET 10 SDK installed?)\n");
+				return false;
+			}
+			CloseHandle(info.hThread);
+			// 初めてのビルドは NuGet の復元もあるので長めに待つ
+			WaitForSingleObject(info.hProcess, 5 * 60 * 1000);
+			DWORD exitCode = 1;
+			GetExitCodeProcess(info.hProcess, &exitCode);
+			CloseHandle(info.hProcess);
+			if (exitCode != 0 || !std::filesystem::exists(dll, ec)) {
+				ReportProblem("[Script] the game scripts did not build: " + FirstErrorLine(log) + "\n");
+				return false;
+			}
+			return true;
+		}
 	}
 
 	bool ScriptHost::LoadGame(const std::wstring& assemblyName) {
 		if (!StartRuntime()) { return false; }
 		UnloadGame();
 
-		const std::filesystem::path dll = ExeDirectory() / L"scripts" / (assemblyName + L".dll");
+		// ゲームのフォルダの scripts/<名前>.csproj があれば、ここでビルドしてから読む（ゲームごとの C++ のプロジェクトは無い）。
+		// 無ければ exe の隣の scripts/<名前>.dll（配布したときなど、ビルド済みの物）
+		const std::filesystem::path project = GetGameRoot() / L"scripts" / (assemblyName + L".csproj");
+		std::filesystem::path dll = ExeDirectory() / L"scripts" / (assemblyName + L".dll");
+		if (std::filesystem::exists(project)) {
+			dll = GameOutputDir() / (assemblyName + L".dll");
+			if (!BuildGameScripts(project, GameOutputDir(), dll)) { return false; }
+		}
 		if (!std::filesystem::exists(dll)) {
 			ReportProblem("[Script] game scripts not found: " + dll.string() + "\n");
 			return false;
@@ -535,11 +587,11 @@ namespace EwanEngine {
 #ifndef NDEBUG
 		// 見張りの準備。ソースはゲームのフォルダの scripts/<名前>.csproj（無ければ入れ替えなしで動く）
 		g_hot = HotReload{};
-		g_hot.projectFile = GetGameRoot() / L"scripts" / (assemblyName + L".csproj");
+		g_hot.projectFile = project;
 		if (std::filesystem::exists(g_hot.projectFile)) {
 			g_hot.enabled = true;
 			g_hot.sourceDir = g_hot.projectFile.parent_path();
-			g_hot.outputDir = ExeDirectory() / L"scripts" / L"hot";
+			g_hot.outputDir = GameOutputDir() / L"hot";
 			g_hot.lastSeen = NewestSourceTime(g_hot.sourceDir);
 		}
 #endif

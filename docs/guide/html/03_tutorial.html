@@ -34,7 +34,7 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <p>（2026-11-03 時点）</p>
 <p>箱を WASD で動かし、J で弾を撃ってコインを取り、点数を出す。当たった所には火花が出る。 Sandbox にある部品・スクリプト・プレハブを組み合わせ、最後に C# を1本書く。</p>
 <h2 id="h1">1. シーンを作る</h2>
-<ol><li>Sandbox を Debug で起動する。</li><li><strong>File → 新しいシーン...</strong> で <code>tutorial</code> と打って作る。光・空・地面・カメラが入ったシーンが開く。</li></ol>
+<ol><li>EwanEditor を Debug で起動し、<strong>File → ゲームを開く → Sandbox</strong> にする（この章は Sandbox の部品とプレハブを使う）。</li><li><strong>File → 新しいシーン...</strong> で <code>tutorial</code> と打って作る。光・空・地面・カメラが入ったシーンが開く。</li></ol>
 <h2 id="h2">2. 動かせる箱（プレイヤー）</h2>
 <ol><li>Hierarchy の <strong>+ エンティティ</strong> で作り、Inspector で名前を <code>Player</code> にする。</li><li><strong>+ 部品を足す</strong> で次を付けて、値を入れる。</li></ol>
 <div class="table"><table><thead><tr><th>部品</th><th>値</th><th>役目</th></tr></thead><tbody><tr><td>Transform</td><td>位置 <code>0, 0.5, 0</code></td><td>置く場所</td></tr><tr><td>MeshRenderer</td><td>モデル <code>engine:cube</code>、色は好きに</td><td>見た目</td></tr><tr><td>InputCommand</td><td>割り当て <code>resources/input/default.json</code></td><td>操作の名前（Move・Jump・Fire）を読む</td></tr><tr><td>PlayerInput</td><td>（そのまま）</td><td>キーボード・パッドを読む</td></tr><tr><td>CommandMove</td><td>操作の名前 <code>Move</code>、速さ <code>6</code>、カメラ基準 ✓、進む向きを向く ✓</td><td>Move で動かす</td></tr></tbody></table></div>
@@ -51,7 +51,7 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <div class="table"><table><thead><tr><th>部品</th><th>値</th></tr></thead><tbody><tr><td>UIRect</td><td>寄せる所 <code>1, 0</code>（右上）、基準点 <code>1, 0</code>、位置 <code>-40, 40</code>、大きさ <code>300, 80</code></td></tr><tr><td>Label</td><td>文字 <code>SCORE 0</code>、字の大きさ <code>56</code>、太さ <code>700</code></td></tr><tr><td>ScoreBoard</td><td>（そのまま）</td></tr></tbody></table></div>
 <ol><li>再生してコインを取ると <code>SCORE 1</code> になる。<code>Shot</code> が <code>ScoreBoard</code> を持つ物の <code>score</code> を足し、<code>ScoreBoard</code> が Label の文字を書き換えている。</li></ol>
 <h2 id="h6">6. 自分で C# を書く: コインを回す</h2>
-<p><code>project/Sandbox/scripts/Spinner.cs</code> を作る。</p>
+<p><code>Games/Sandbox/scripts/Spinner.cs</code> を作る（<strong>File → 新しいゲーム</strong> で作ったゲームには、同じ物が最初から入っている）。</p>
 <pre><code class="lang-csharp">using System.Numerics;
 using EwanEngine;
 

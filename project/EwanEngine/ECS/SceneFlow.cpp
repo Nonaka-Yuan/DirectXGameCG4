@@ -179,7 +179,7 @@ namespace EwanEngine {
 		}
 		// キーの打ち間違いは黙って既定値になるので知らせる
 		for (const auto& [key, value] : config.items()) {
-			if (key != "startScene") { problem("unknown key \"" + key + "\""); }
+			if (key != "startScene" && key != "title" && key != "description") { problem("unknown key \"" + key + "\""); }
 		}
 		if (!config.contains("startScene")) { return {}; }
 		if (!config["startScene"].is_string()) {
@@ -269,7 +269,7 @@ namespace EwanEngine {
 				if (!Open(path, false, &error)) { throw std::runtime_error(error); }
 				return json{ { "created", path } };
 			});
-		RemoteConsole::Register("scene.startup", "read or set the startup scene (resources/game.json). args: {name?} (\"\" clears)", [this](const json& args, uint64_t) -> Result {
+		RemoteConsole::Register("scene.startup", "read or set the startup scene (game.json in the game folder). args: {name?} (\"\" clears)", [this](const json& args, uint64_t) -> Result {
 			if (args.contains("name")) {
 				std::string error;
 				if (!SetStartupScene(args["name"].get<std::string>(), &error)) { throw std::runtime_error(error); }

@@ -76,6 +76,10 @@ namespace EwanEngine {
 		/// <summary>いちばん上のシーンの DrawMainMenu</summary>
 		void DrawMainMenu() { if (!stack_.empty()) { stack_.back()->DrawMainMenu(); } }
 		bool GameViewOverlayWantsMouse() const { return !stack_.empty() && stack_.back()->GameViewOverlayWantsMouse(); }
+		/// <summary>いちばん上のシーンの RunAfterSaveCheck（シーンが無ければすぐ）</summary>
+		void RunAfterSaveCheck(const std::string& what, std::function<void()> action) {
+			if (stack_.empty()) { action(); } else { stack_.back()->RunAfterSaveCheck(what, std::move(action)); }
+		}
 
 		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>
 		bool IsTransitioning() const { return transition_ != nullptr; }

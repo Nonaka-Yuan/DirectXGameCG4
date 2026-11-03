@@ -301,6 +301,9 @@
     <ClCompile Include="Framework\DataDrivenGame.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
+    <ClCompile Include="Framework\GameCatalog.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
     <ClCompile Include="Framework\Application.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
@@ -644,6 +647,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="Framework\DataDrivenGame.h">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\GameCatalog.h">
       <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="Framework\IGame.h">

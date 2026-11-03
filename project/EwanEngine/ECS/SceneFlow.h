@@ -17,7 +17,7 @@ namespace EwanEngine {
 	///   暗転（`FadeTransition`）を挟むかは呼ぶ側が決める（C# の `Scene.Load` は挟む）。
 	/// - **再生したまま移ると、停止の戻り先（`PlayOrigin`）を次のシーンへ渡す。** 出るシーンが `HandOver`、入るシーンが `TakeContinuingPlay`。
 	///   移った先で停止すると `ReturnToOrigin` で再生を始めたシーンを開き直し、`TakeRestore` で再生する前へ戻す。
-	/// - 起動するシーン: `-scene` ＞ Debug を手で起動したときは前回最後に開いたシーン ＞ `resources/game.json` の `startScene` ＞ Desc の既定。
+	/// - 起動するシーン: `-scene` ＞ Debug を手で起動したときは前回最後に開いたシーン ＞ ゲームのフォルダの `game.json` の `startScene` ＞ Desc の既定。
 	/// - 最近開いたシーンと前回のシーンは `editor_scenes.json`（ゲームのフォルダ。人ごとの物なので git に入れない）。
 	/// - 窓口の `scene.list` / `scene.new` / `scene.startup` / `gamestate.*` はここが載せる（シーンを替えても消えない）。
 	/// - C# と窓口から呼べるよう、作っている間は `Active()` で取れる。
@@ -70,7 +70,8 @@ namespace EwanEngine {
 		/// <summary>基本の形（エンジンの resources/templates/scene_basic.json）で新しいシーンのファイルを作る。開くのは呼ぶ側</summary>
 		bool CreateScene(const std::string& nameWithFolder, std::string* createdPath, std::string* error);
 
-		static constexpr const char* kGameConfigPath = "resources/game.json";
+		/// <summary>ゲームのフォルダの直下（ゲームの目印。title と startScene。GameCatalog も読む）</summary>
+		static constexpr const char* kGameConfigPath = "game.json";
 		static constexpr size_t kMaxRecent = 5;
 
 	private:

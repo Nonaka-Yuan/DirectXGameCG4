@@ -50,7 +50,10 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `scene.open` | `{name}` か `{path}`、`unsaved?`・`fade?` | 別のシーンを開く（再生中は再生したまま移る） |
 | `scene.list` / `scene.state` | | シーンの一覧（今・起動・最近）／今のシーンの名前・`dirty`・再生の状態 |
 | `scene.new` / `scene.save_as` | `{name}` | 基本の形で作って開く／別名で保存 |
-| `scene.startup` | `{name?}` | 起動シーン（`resources/game.json`）を読む・書く |
+| `scene.startup` | `{name?}` | 起動シーン（`game.json`）を読む・書く |
+| `game.list` | | `Games/` のゲームと、開いているゲーム |
+| `game.open` | `{name}` | 別のゲームを開く（ゲームを作り直す。保存の確認はしない） |
+| `game.new` | `{name, open?}` | `Games/<name>/` をひな形で作る（`open` で開く。`docs/design/games.md`） |
 | `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（`screenshot {editor:true}` と組み合わせる） |
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
@@ -73,6 +76,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `-smoke` | 起動テスト。決めたフレーム数だけ回して終わる。**終了コードは問題が 0 なら 0、あれば 1**。結果は `logs/smoke.json` |
 | `-frames N` | 起動テストのフレーム数（既定 300） |
 | `-screenshot P` | 起動テストの最後のフレームを PNG で P に書く |
+| `-game N` | 開くゲーム（`Games/N/`）。無ければ前回のゲーム |
 | `-scene P` | 最初に開くシーンの JSON を差し替える |
 | `-pipe NAME` | 窓口のパイプ名（既定 `ewanengine`。2つ同時に動かすとき） |
 | `-warp` | ソフトウェアの GPU（WARP）で描く。GPU の無い CI 用（ハードウェアの GPU が無いときも自動で WARP）。速さのため画面は縦横半分（960x540） |
@@ -84,8 +88,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 
 ## 使い方の例
 ```bash
-# 起動テスト（Sandbox のフォルダで。終了コードで合否）
-generated/outputs/Sandbox/Debug/Sandbox.exe -smoke -frames 120 -screenshot logs/smoke.png
+# 起動テスト（Games/Sandbox で。終了コードで合否）
+../../generated/outputs/EwanEditor/Debug/EwanEditor.exe -game Sandbox -smoke -frames 120 -screenshot logs/smoke.png
 # 動いているエンジンに命令
 node project/tools/ewan/ewanctl.mjs input.press '{"action":"Jump","seconds":0.0167}'
 node project/tools/ewan/ewanctl.mjs frame.wait '{"frames":10}'

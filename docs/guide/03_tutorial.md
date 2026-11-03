@@ -6,7 +6,7 @@
 Sandbox にある部品・スクリプト・プレハブを組み合わせ、最後に C# を1本書く。
 
 ## 1. シーンを作る
-1. Sandbox を Debug で起動する。
+1. EwanEditor を Debug で起動し、**File → ゲームを開く → Sandbox** にする（この章は Sandbox の部品とプレハブを使う）。
 2. **File → 新しいシーン...** で `tutorial` と打って作る。光・空・地面・カメラが入ったシーンが開く。
 
 ## 2. 動かせる箱（プレイヤー）
@@ -49,7 +49,7 @@ Sandbox にある部品・スクリプト・プレハブを組み合わせ、最
 2. 再生してコインを取ると `SCORE 1` になる。`Shot` が `ScoreBoard` を持つ物の `score` を足し、`ScoreBoard` が Label の文字を書き換えている。
 
 ## 6. 自分で C# を書く: コインを回す
-`project/Sandbox/scripts/Spinner.cs` を作る。
+`Games/Sandbox/scripts/Spinner.cs` を作る（**File → 新しいゲーム** で作ったゲームには、同じ物が最初から入っている）。
 ```csharp
 using System.Numerics;
 using EwanEngine;

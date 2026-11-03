@@ -33,7 +33,7 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <main><h1 id="h0">5. C# スクリプト</h1><div class="toc"><a href="#h1">書く場所と入れ替え</a><a href="#h2">Behaviour（部品になるスクリプト）</a><a href="#h3">よく使う物</a><a href="#h4">当たりを受ける</a><a href="#h5">ほかの部品と話す</a><a href="#h6">ScriptSystem（数が多い物をまとめて動かす）</a><a href="#h7">決まり</a><a href="#h8">例（Sandbox の scripts/）</a><a href="#h9">くわしく</a></div>
 <p>（2026-11-03 時点）</p>
 <h2 id="h1">書く場所と入れ替え</h2>
-<ul><li><code>project/Sandbox/scripts/*.cs</code>。.NET 10・名前空間は <code>Sandbox</code>。</li><li><strong>Debug でエンジンが動いている間に保存すると、裏でビルドして入れ替わる</strong>（Scripts パネルに「入れ替えた」）。入れ替えでは public なフィールドの値は残り、それ以外は消える。</li><li>ビルドに失敗したら、前のコードのまま動く（Scripts パネルに理由）。</li></ul>
+<ul><li><code>Games/&lt;名前&gt;/scripts/*.cs</code>。.NET 10・名前空間はゲームの名前（Sandbox なら <code>Sandbox</code>）。</li><li>ゲームを開くときにエンジンがビルドする（Visual Studio で C# をビルドしなくてよい）。</li><li><strong>Debug でエンジンが動いている間に保存すると、裏でビルドして入れ替わる</strong>（Scripts パネルに「入れ替えた」）。入れ替えでは public なフィールドの値は残り、それ以外は消える。</li><li>ビルドに失敗したら、前のコードのまま動く（Scripts パネルに理由）。</li></ul>
 <h2 id="h2">Behaviour（部品になるスクリプト）</h2>
 <pre><code class="lang-csharp">using System.Numerics;
 using EwanEngine;

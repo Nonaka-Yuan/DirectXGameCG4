@@ -22,6 +22,14 @@ namespace EwanEngine {
 	/// </remarks>
 	bool SetGameRoot(const std::wstring& folderName);
 
+	/// <summary>
+	/// ゲームのフォルダを並べた `Games/`（exe の場所から上へ辿って最初に見つかった物）。無ければ空。
+	/// 中の `Games/<名前>/game.json` が1本のゲーム（GameCatalog）
+	/// </summary>
+	std::filesystem::path FindGamesFolder();
+	/// <summary>exe のあるフォルダ</summary>
+	std::filesystem::path GetExecutableDirectory();
+
 	const std::filesystem::path& GetEngineRoot();
 	const std::filesystem::path& GetGameRoot();
 

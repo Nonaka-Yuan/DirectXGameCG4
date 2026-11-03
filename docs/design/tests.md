@@ -6,8 +6,8 @@
 
 ## 流し方
 ```bash
-# ゲームのフォルダで。台本1つでも、フォルダ（中の *.json を名前順に全部）でもよい
-Sandbox.exe -test resources/tests
+# ゲームのフォルダ（Games/Sandbox）で。台本1つでも、フォルダ（中の *.json を名前順に全部）でもよい
+EwanEditor.exe -game Sandbox -test resources/tests
 ```
 - 終了コードは全部通れば 0、1つでも落ちれば 1。結果は `logs/test.json`（台本ごとの passed・frames・failures）とログの `[Test]` の行。
 - **Debug / Development だけ**（命令の登録表は窓口と同じ物で、Release には入っていない）。
@@ -69,7 +69,7 @@ Sandbox.exe -test resources/tests
 | `effect_shapes` | 輪とパラパラ漫画と土ぼこりの数・モデルの球と輪が出てエンティティに付いて動く・弾の尾の帯・弾が消えても尾は寿命まで残る（`effect.stats` の orphans）・寿命で消える。絵を3枚撮る |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
-- エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `Sandbox.exe -test resources/tests/editor`。
+- エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `EwanEditor.exe -game Sandbox -test resources/tests/editor`。
 
 ## CI で流す
 - `.github/workflows/DevelopmentBuild.yml` が、ビルドの後に `-warp -smoke` と `-warp -test resources/tests` を流す。落ちたらジョブが落ちる。`logs/`（smoke.json・test.json・絵・ログ）は成果物 `sandbox-logs` として残る。
