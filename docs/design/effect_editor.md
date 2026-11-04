@@ -69,6 +69,9 @@ EffectEditor（DataDrivenGame が持つ。シーンを切り替えても編集�
 - **描画パイプラインは a（不透明度）を書かない**（`GraphicsPipeline` の書き込みマスクが RGB）。自分の描画先を ImGui に出すときは、先に不透明で消しておく（消さないと a = 0 のままで透けて見えない。2026-11-03 にこれで何も映らなかった）。消す色は作ったときの ClearValue と同じに（違うと DX12 の警告で止まる）。
 - GPU を待って絵を読む物（`effecteditor.capture`）は描画の途中で呼ばない。待つとコマンドリストが開き直され、その後の描画の設定（ディスクリプタヒープなど）が消えて落ちる。`EngineCommands::RunAfterFinalImage` で、フレームの絵ができた後に。
 
+## GPU の粒
+ノードの「GPU で動かす」で計算を gpu にすると、`forces` の欄が出る。プレビューも同じ仕組みで動く（プレビュー用のプールを別に持つ）。時間軸で飛ぶと、消して頭から計算し直す（`effecteditor.state` の `gpuAlive` が今の数）。
+
 ## まだ無いもの
 - 子を持たない Sprite の GPU の粒（`docs/design/effects.md` の作る順）
 - プレビューに今のシーンの空や物を出す・プレビューの中でエフェクトを動かす道具（今は still / circle / line だけ）

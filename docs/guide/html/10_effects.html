@@ -30,8 +30,8 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
 <body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html" class="current">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a></nav>
-<main><h1 id="h0">10. エフェクト</h1><div class="toc"><a href="#h1">エフェクトエディタで作る</a><a href="#h2">値の4つの形</a><a href="#h3">描き方</a><a href="#h4">時間はフレームで</a><a href="#h5">ゲームで出す</a><a href="#h6">例（Sandbox の resources/effects/）</a><a href="#h7">くわしく</a></div>
-<p>（2026-11-03 時点）</p>
+<main><h1 id="h0">10. エフェクト</h1><div class="toc"><a href="#h1">エフェクトエディタで作る</a><a href="#h2">値の4つの形</a><a href="#h3">描き方</a><a href="#h4">たくさん出す（GPU の粒）</a><a href="#h5">時間はフレームで</a><a href="#h6">ゲームで出す</a><a href="#h7">例（Sandbox の resources/effects/）</a><a href="#h8">くわしく</a></div>
+<p>（2026-11-04 時点）</p>
 <p>火花・爆発・たき火・弾の尾・衝撃波のような<strong>見た目だけの演出</strong>。<code>resources/effects/&lt;名前&gt;.effect.json</code> に置き、名前で出す。 手本は Effekseer の「ノードの木」: 1つのノード＝粒を出す口1つ。子のノードは、親の粒1つごとに出る（火花の1粒ずつが尾を引く、など）。</p>
 <h2 id="h1">エフェクトエディタで作る</h2>
 <ol><li>メニューの <strong>Effect → 新しいエフェクト...</strong>（か、Assets のエフェクトをダブルクリック）。</li><li>窓の中:<ul><li><strong>左上 プレビュー</strong>: 繰り返し再生される。ドラッグで回る・ホイールで近づく。上の帯の「円を描く / 往復」で親を動かすと、尾や「親に付く」が分かる。</li><li><strong>左下 ノードの木</strong>: + ノード・+ 子・複製・消す・上下。左の <code>o</code> でプレビューだけ隠す。</li><li><strong>右 値</strong>: 出方・出る場所・寿命と動き・見た目・描き方・見た目の項目。灰色の名前は既定値（触ると書く・x で既定値へ）。</li><li><strong>下 時間軸</strong>: ノードごとに出している間を帯で。押すとその時刻へ飛ぶ。</li></ul></li><li><strong>保存（窓の中で Ctrl+S）すると、ゲームのシーンで動いている同じエフェクトもその場で変わる。</strong></li></ol>
@@ -41,11 +41,23 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <h2 id="h3">描き方</h2>
 <div class="table"><table><thead><tr><th>種類</th><th>形</th><th>使い道</th></tr></thead><tbody><tr><td><code>sprite</code></td><td>カメラを向く板（動く向きに伸ばせる）</td><td>火花・光・煙</td></tr><tr><td><code>ring</code></td><td>寝た輪（内と外の半径・扇）</td><td>衝撃波・魔法陣</td></tr><tr><td><code>model</code></td><td>モデル（縁だけ光る・溶けて消える）</td><td>バリア・破片</td></tr><tr><td><code>ribbon</code></td><td>粒を出た順につないだ帯</td><td>弾の尾・剣の軌跡</td></tr></tbody></table></div>
 <p>見た目の項目: 絵の流れ・パラパラ漫画・溶ける縁・縁の光。光らせるなら「明るさ」を 3〜10 に（1 を超えるとブルームでにじむ）。</p>
-<h2 id="h4">時間はフレームで</h2>
+<h2 id="h4">たくさん出す（GPU の粒）</h2>
+<p>数万粒を出したいときは、ノードに <code>"simulation": "gpu"</code> を足す（エディタならノードの「GPU で動かす」→ 計算を gpu に）。CPU で動かすノードと同じ木に混ぜられる。</p>
+<ul><li>使えるのは<strong>子を持たない sprite</strong> で、親に付く（follow）は <strong>spawn</strong> だけ。</li><li>値の書き方は同じ。スロー・ヒットストップにも同じように従う。</li><li><code>"forces"</code> で動きを足せる（GPU のノードだけ）:</li></ul>
+<pre><code class="lang-json">"forces": {
+  "drag": 0.8,
+  "wind": { "velocity": [2, 0, 0], "strength": 1 },
+  "vortex": { "strength": 3, "pull": 1 },
+  "curl": { "strength": 1.2, "scale": 2, "speed": 0.5 },
+  "floor": { "height": 0, "bounce": 0.5, "friction": 0.2 }
+}</code></pre>
+<div class="table"><table><thead><tr><th>キー</th><th>中身</th></tr></thead><tbody><tr><td><code>drag</code></td><td>空気の抵抗</td></tr><tr><td><code>wind</code></td><td>風。<code>velocity</code> の速さへ寄る</td></tr><tr><td><code>vortex</code></td><td>渦。出た場所のまわりを回す（<code>pull</code> で中心へ引く）</td></tr><tr><td><code>curl</code></td><td>渦を巻く流れ（煙や光の粒に）。<code>drag</code> と一緒に。<code>scale</code> が小さいと全体が一方へ流される</td></tr><tr><td><code>floor</code></td><td>決めた高さの床で跳ねる（<code>"kill": true</code> で消える）。見た目だけで、ゲームの当たり判定とは関係ない</td></tr></tbody></table></div>
+<ul><li>モデルの表面から出すには <code>"shape": { "type": "model", "model": "engine:sphere", "radial": true }</code>（GPU のノードだけ）。</li><li>粒の場所はゲームから読めない（見た目だけ）。数は窓口の <code>effect.stats</code> の <code>gpuAlive</code> で見られる。</li><li>見本は <code>gpu_fountain</code>・<code>gpu_vortex</code>・<code>gpu_model</code>。</li></ul>
+<h2 id="h5">時間はフレームで</h2>
 <p>寿命・遅れ・間隔は<strong>フレーム（60 で1秒）</strong>で書く（攻撃の発生フレームと合わせやすい）。単位を「秒」に切り替えることもできる（キーが <code>lifeSeconds</code> などに変わる）。</p>
-<h2 id="h5">ゲームで出す</h2>
+<h2 id="h6">ゲームで出す</h2>
 <ul><li><strong>一発（当たった・着地した）</strong>: C# で <code>Effect.Play("hit_spark", hit.Point);</code>。終わるとエンティティごと消える。向きも渡せる（<code>Effect.Play(名前, 位置, 回転)</code>）。</li><li><strong>出し続ける（たき火・ブースター・尾）</strong>: エンティティに <code>EffectEmitter</code> 部品（<code>effect</code>・<code>loop</code>）。親に付いて動く。そのエンティティが消えても、出ている粒は寿命まで残る。</li><li>シーンの <code>"systems"</code> に <code>Effects</code> が要る（Render の後・UI の前。基本の形に入っている）。</li><li><strong>見た目だけ。</strong> 粒の場所を当たり判定などに使わない（当たる物はエンティティと Collider で作る）。</li><li>ヒットストップで一緒に止まる。止めたくない物はエフェクト全体の「時間」を <code>ignoreHitStop</code> に。</li></ul>
-<h2 id="h6">例（Sandbox の <code>resources/effects/</code>）</h2>
+<h2 id="h7">例（Sandbox の <code>resources/effects/</code>）</h2>
 <p><code>hit_spark</code>（線の火花と尾）・<code>campfire</code>（炎・火の粉・煙）・<code>land_ring</code>（輪とパラパラ漫画）・<code>shot_trail</code>（帯）・<code>barrier</code>（縁の光と溶ける）</p>
-<h2 id="h7">くわしく</h2>
+<h2 id="h8">くわしく</h2>
 <p><code>docs/design/effects.md</code>・<code>docs/design/effect_editor.md</code></p><div class="pager"><span><a href="09_ui.html">← 9. 画面の 2D（UI）</a></span><span><a href="11_look.html">11. 見た目 →</a></span></div></main></div></body></html>

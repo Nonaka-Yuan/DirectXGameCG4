@@ -1,5 +1,6 @@
 #include "EffectDrawer.h"
 #include "EffectAsset.h"
+#include "EffectGpuParticles.h"
 #include "EffectInstance.h"
 #include "3D/Model.h"
 #include "ECS/GameClock.h"
@@ -179,6 +180,7 @@ namespace EwanEngine {
 		// 前のフレームはまだ GPU が描いているかもしれない。モデルは GPU が使い終わってから捨てる
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (auto& [name, model] : models_) { dx->DeferDelete(std::move(model)); }
+		dx->DeferDelete(std::move(gpu_));
 	}
 
 	void EffectDrawer::Prepare(const EffectAsset& asset) {
@@ -187,8 +189,39 @@ namespace EwanEngine {
 			if (node.renderer.type == EffectRenderer::Type::kNone) { continue; }
 			Texture(node.renderer.texture);
 			if (node.renderer.type == EffectRenderer::Type::kModel) { LoadModel(node.renderer.model); }
+			if (!node.gpu) { continue; }
+			if (!gpu_) { gpu_ = std::make_unique<EffectGpuParticles>(); }
+			if (node.shape.type == EffectShape::Type::kModel) {
+				Model* model = LoadModel(node.shape.model);
+				const ModelData* data = model ? model->GetModelData() : nullptr;
+				if (data) {
+					gpu_->AddModelPoints(node.shape.model, *data);
+				} else if (model && reported_.insert("shape:" + node.shape.model).second) {
+					ReportProblem("[Effect] shape model has no geometry to read: " + node.shape.model + "\n");
+				}
+			}
 		}
 	}
+
+	void EffectDrawer::CollectGpu(EffectInstance& instance) {
+		std::vector<EffectInstance::GpuEmit> emits = instance.TakeGpuEmits();
+		if (emits.empty() || !gpu_) { return; }
+		TextureManager* textures = TextureManager::GetInstance();
+		for (const EffectInstance::GpuEmit& emit : emits) {
+			const std::string& texture = instance.Asset().nodes[emit.node].renderer.texture;
+			gpu_->AddEmit(instance.AssetPtr(), emit, textures->GetSrvIndex(Texture(texture)));
+		}
+	}
+
+	void EffectDrawer::EndGpuStep(float gameFrames, float ignoreHitStopFrames, float unscaledFrames) {
+		if (gpu_) { gpu_->EndStep(gameFrames, ignoreHitStopFrames, unscaledFrames); }
+	}
+
+	void EffectDrawer::ClearGpu() {
+		if (gpu_) { gpu_->Clear(); }
+	}
+
+	uint32_t EffectDrawer::GetGpuAlive() const { return gpu_ ? gpu_->GetAlive() : 0u; }
 
 	uint32_t EffectDrawer::Texture(const std::string& name) {
 		TextureManager* textures = TextureManager::GetInstance();
@@ -217,6 +250,13 @@ namespace EwanEngine {
 
 	int EffectDrawer::Draw(const std::vector<const EffectInstance*>& instances, const EffectCamera& view, const std::vector<bool>* hiddenNodes) {
 		int drawn = 0;
+		// GPU の粒が先。エンティティが消えた後の粒は instances に無いので、CPU の物より前で描く（GPU と CPU の粒の間は並ばない）
+		if (gpu_) {
+			for (const EffectInstance* instance : instances) {
+				if (instance) { gpu_->SetHidden(instance->Asset(), hiddenNodes); }
+			}
+			gpu_->Draw(view);
+		}
 		if (whiteTexture_ == UINT32_MAX || instances.empty()) { return 0; } // まだ何も Prepare していない
 
 		CameraGpu camera{};

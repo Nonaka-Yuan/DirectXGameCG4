@@ -39,6 +39,8 @@ namespace EwanEngine {
 		int GetLastDrawn() const { return lastDrawn_; }
 		/// <summary>エンティティが消えた後、粒が寿命を終えるのを待っているエフェクトの数</summary>
 		int GetOrphanCount() const { return static_cast<int>(orphans_.size()); }
+		/// <summary>GPU で生きている粒の数（GPU から読むので少し遅れる）</summary>
+		uint32_t GetGpuAlive() const { return drawer_.GetGpuAlive(); }
 
 		/// <summary>名前のエフェクトを今すぐ出す（C# の Effect.Play・窓口の effect.play）。終わったら消えるエンティティを作り、その番号を返す</summary>
 		static EntityId Play(World& world, const std::string& effect, const MyMath::Vector3& position, const MyMath::Quaternion& rotation);

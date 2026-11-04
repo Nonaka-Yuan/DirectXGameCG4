@@ -1,0 +1,18 @@
+{
+  "description": "GPU の粒の見本: モデル（球）の表面から粒が出て、面の向きへ飛んで風に流される",
+  "nodes": [
+    {
+      "name": "surface",
+      "simulation": "gpu",
+      "spawn": { "count": -1, "intervalFrames": 1, "perSpawn": 200 },
+      "shape": { "type": "model", "model": "engine:sphere", "size": [ 1, 1, 1 ], "offset": [ 0, 1.2, 0 ], "radial": true },
+      "lifeFrames": { "random": [ 60, 120 ] },
+      "speed": { "from": 0.8, "to": 0.0 },
+      "size": { "from": 0.05, "to": 0.0 },
+      "color": { "from": [ 0.6, 1.0, 0.7, 1 ], "to": [ 0.1, 0.5, 1.0, 1 ] },
+      "intensity": 4,
+      "forces": { "wind": { "velocity": [ 2.5, 0.6, 0 ], "strength": 1.0 } },
+      "renderer": { "type": "sprite", "blend": "add" }
+    }
+  ]
+}

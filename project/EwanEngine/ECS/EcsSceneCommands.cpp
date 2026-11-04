@@ -494,7 +494,7 @@ namespace EwanEngine {
 		RemoteConsole::Register("effect.stats", "effects drawn in the last frame, and effects still finishing after their entity was destroyed", [this](const json&, uint64_t) -> Result {
 			for (const auto& system : scene_.systems) {
 				if (const auto* effects = dynamic_cast<const EffectSystem*>(system.get())) {
-					return json{ { "drawn", effects->GetLastDrawn() }, { "orphans", effects->GetOrphanCount() } };
+					return json{ { "drawn", effects->GetLastDrawn() }, { "orphans", effects->GetOrphanCount() }, { "gpuAlive", effects->GetGpuAlive() } };
 				}
 			}
 			throw std::runtime_error("no Effects system in this scene");

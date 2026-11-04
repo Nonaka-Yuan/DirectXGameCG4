@@ -194,6 +194,44 @@ namespace EwanEngine {
 				return node[key].get<bool>();
 			}
 
+			/// <summary>粒に掛かる力（drag・wind・vortex・curl・floor）</summary>
+			void ReadForces(const json& j, EffectForces& forces) const {
+				if (!j.is_object()) { Problem("forces must be an object"); return; }
+				CheckKeys(j, { "drag", "wind", "vortex", "curl", "floor" });
+				forces.drag = (std::max)(0.0f, ReadNumber(j, "drag", forces.drag));
+				if (j.contains("wind")) {
+					const json& s = j["wind"];
+					CheckKeys(s, { "velocity", "strength" });
+					forces.windVelocity = ReadVector(s, "velocity", forces.windVelocity);
+					forces.windStrength = (std::max)(0.0f, ReadNumber(s, "strength", 1.0f));
+				}
+				if (j.contains("vortex")) {
+					const json& s = j["vortex"];
+					CheckKeys(s, { "axis", "center", "strength", "pull" });
+					forces.vortexAxis = ReadVector(s, "axis", forces.vortexAxis);
+					if (MyMath::Length(forces.vortexAxis) < 1e-6f) { Problem("forces.vortex.axis must not be [0, 0, 0]"); forces.vortexAxis = { 0.0f, 1.0f, 0.0f }; }
+					forces.vortexAxis = MyMath::Normalize(forces.vortexAxis);
+					forces.vortexCenter = ReadVector(s, "center", forces.vortexCenter);
+					forces.vortexStrength = ReadNumber(s, "strength", forces.vortexStrength);
+					forces.vortexPull = ReadNumber(s, "pull", forces.vortexPull);
+				}
+				if (j.contains("curl")) {
+					const json& s = j["curl"];
+					CheckKeys(s, { "strength", "scale", "speed" });
+					forces.curlStrength = ReadNumber(s, "strength", forces.curlStrength);
+					forces.curlScale = (std::max)(0.001f, ReadNumber(s, "scale", forces.curlScale));
+					forces.curlSpeed = ReadNumber(s, "speed", forces.curlSpeed);
+				}
+				if (j.contains("floor")) {
+					const json& s = j["floor"];
+					CheckKeys(s, { "height", "bounce", "friction", "kill" });
+					forces.floor = ReadBool(s, "kill", false) ? EffectForces::Floor::kKill : EffectForces::Floor::kBounce;
+					forces.floorHeight = ReadNumber(s, "height", forces.floorHeight);
+					forces.floorBounce = (std::clamp)(ReadNumber(s, "bounce", forces.floorBounce), 0.0f, 1.0f);
+					forces.floorFriction = (std::clamp)(ReadNumber(s, "friction", forces.floorFriction), 0.0f, 1.0f);
+				}
+			}
+
 			std::string ReadString(const json& node, const char* key, const std::string& fallback, std::initializer_list<const char*> allowed = {}) const {
 				if (!node.contains(key)) { return fallback; }
 				if (!node[key].is_string()) { Problem(std::string(key) + ": must be a string"); return fallback; }
@@ -235,7 +273,7 @@ namespace EwanEngine {
 			const Reader r{ problems, asset.name + " / " + asset.nodes[index].name };
 			if (!j.is_object()) { r.Problem("a node must be an object"); return; }
 			r.CheckKeys(j, { "name", "spawn", "shape", "follow", "lifeFrames", "lifeSeconds", "speed", "velocity", "gravity",
-				"size", "rotation", "angles", "scale", "dissolve", "color", "intensity", "renderer", "children", "description" });
+				"size", "rotation", "angles", "scale", "dissolve", "color", "intensity", "renderer", "children", "description", "simulation", "forces" });
 
 			{
 				EffectNode& node = asset.nodes[index];
@@ -254,10 +292,12 @@ namespace EwanEngine {
 				}
 				if (j.contains("shape")) {
 					const json& s = j["shape"];
-					r.CheckKeys(s, { "type", "radius", "surface", "size", "offset", "direction", "spreadDegrees", "radial" });
-					const std::string type = r.ReadString(s, "type", "point", { "point", "sphere", "circle", "box" });
+					r.CheckKeys(s, { "type", "radius", "surface", "size", "offset", "direction", "spreadDegrees", "radial", "model" });
+					const std::string type = r.ReadString(s, "type", "point", { "point", "sphere", "circle", "box", "model" });
 					node.shape.type = type == "sphere" ? EffectShape::Type::kSphere : type == "circle" ? EffectShape::Type::kCircle
-						: type == "box" ? EffectShape::Type::kBox : EffectShape::Type::kPoint;
+						: type == "box" ? EffectShape::Type::kBox : type == "model" ? EffectShape::Type::kModel : EffectShape::Type::kPoint;
+					node.shape.model = r.ReadString(s, "model", "");
+					if (node.shape.type == EffectShape::Type::kModel && node.shape.model.empty()) { r.Problem("shape.model: write the model name (\"engine:sphere\" or a folder under resources/)"); node.shape.type = EffectShape::Type::kPoint; }
 					node.shape.radius = (std::max)(0.0f, r.ReadNumber(s, "radius", 0.0f));
 					node.shape.surface = r.ReadBool(s, "surface", false);
 					node.shape.boxSize = r.ReadVector(s, "size", node.shape.boxSize);
@@ -269,6 +309,8 @@ namespace EwanEngine {
 					node.shape.radial = r.ReadBool(s, "radial", false);
 				}
 				node.followAlways = r.ReadString(j, "follow", "spawn", { "spawn", "always" }) == "always";
+				node.gpu = r.ReadString(j, "simulation", "cpu", { "cpu", "gpu" }) == "gpu";
+				if (j.contains("forces")) { r.ReadForces(j["forces"], node.forces); }
 				r.ReadTime(j, "life", node.lifeFrames);
 				if (!node.lifeFrames.IsConstant()) { r.Problem("life must be a value or {\"random\": [a, b]}"); node.lifeFrames = EffectValue<float>{ 60.0f }; }
 				r.ReadValue(j, "speed", node.speed);
@@ -333,6 +375,18 @@ namespace EwanEngine {
 					ReadNode(child, asset, static_cast<int>(index), problems);
 					asset.nodes[index].children.push_back(childIndex); // ReadNode が nodes を伸ばすので、参照は持たずに番号で
 				}
+			}
+
+			// GPU で動かせる物の確認。できない形は CPU のままにして、直してもらう
+			EffectNode& node = asset.nodes[index];
+			if (node.gpu) {
+				if (node.renderer.type != EffectRenderer::Type::kSprite) { r.Problem("simulation \"gpu\" works only with the sprite renderer; using cpu"); node.gpu = false; }
+				else if (!node.children.empty()) { r.Problem("simulation \"gpu\" cannot have children; using cpu"); node.gpu = false; }
+				else if (node.followAlways) { r.Problem("simulation \"gpu\" works only with follow \"spawn\"; using cpu"); node.gpu = false; }
+			}
+			if (!node.gpu) {
+				if (j.contains("forces")) { r.Problem("forces work only with \"simulation\": \"gpu\""); }
+				if (node.shape.type == EffectShape::Type::kModel) { r.Problem("shape type \"model\" works only with \"simulation\": \"gpu\""); node.shape.type = EffectShape::Type::kPoint; }
 			}
 		}
 	}

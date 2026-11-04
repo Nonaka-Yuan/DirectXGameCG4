@@ -86,6 +86,9 @@ namespace EwanEngine {
 		/// <returns>D3D12_GPU_DESCRIPTOR_HANDLE</returns>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(uint32_t textureHandle);
 
+		/// <summary>SRV のヒープの中の番号（ヒープ全体を配列として読むシェーダ用。GPU で動かす粒）</summary>
+		uint32_t GetSrvIndex(uint32_t textureHandle) const { return textures_[textureHandle].srvIndex; }
+
 		/// <summary>
 		/// 読み込んだ絵の縦横比（幅 / 高さ）。読めていなければ0。
 		/// </summary>

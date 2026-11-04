@@ -172,6 +172,7 @@
     <ClCompile Include="ECS\Effects\EffectComponent.cpp" />
     <ClCompile Include="ECS\Effects\EffectSystem.cpp" />
     <ClCompile Include="ECS\Effects\EffectDrawer.cpp" />
+    <ClCompile Include="ECS\Effects\EffectGpuParticles.cpp" />
     <ClCompile Include="ECS\Effects\EffectEditorFields.cpp" />
     <ClCompile Include="ECS\Effects\EffectEditor.cpp" />
     <ClCompile Include="ECS\Effects\EffectPreview.cpp" />
@@ -316,6 +317,7 @@
     <ClInclude Include="ECS\Effects\EffectComponent.h" />
     <ClInclude Include="ECS\Effects\EffectSystem.h" />
     <ClInclude Include="ECS\Effects\EffectDrawer.h" />
+    <ClInclude Include="ECS\Effects\EffectGpuParticles.h" />
     <ClInclude Include="ECS\Effects\EffectEditor.h" />
     <ClInclude Include="ECS\Effects\EffectPreview.h" />
     <ClInclude Include="Scene\IScene.h" />
@@ -364,6 +366,15 @@
     <None Include="shaders\Sprite.VS.hlsl" />
     <None Include="shaders\EffectCommon.hlsli" />
     <None Include="shaders\EffectSprite.VS.hlsl" />
+    <None Include="shaders\EffectSurfaceShade.hlsli" />
+    <None Include="shaders\EffectGpuSprite.PS.hlsl" />
+    <None Include="shaders\EffectGpuSprite.VS.hlsl" />
+    <None Include="shaders\EffectParticleScatter.CS.hlsl" />
+    <None Include="shaders\EffectParticleCull.CS.hlsl" />
+    <None Include="shaders\EffectParticleSimulate.CS.hlsl" />
+    <None Include="shaders\EffectParticleEmit.CS.hlsl" />
+    <None Include="shaders\EffectParticleHousekeeping.CS.hlsl" />
+    <None Include="shaders\EffectParticle.hlsli" />
     <None Include="shaders\EffectSurface.PS.hlsl" />
     <None Include="shaders\EffectGrid.PS.hlsl" />
     <None Include="shaders\EffectRing.VS.hlsl" />

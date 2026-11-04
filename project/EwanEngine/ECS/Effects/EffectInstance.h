@@ -1,6 +1,7 @@
 #pragma once
 #include "EffectAsset.h"
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace EwanEngine {
@@ -66,6 +67,17 @@ namespace EwanEngine {
 			bool active = false;
 		};
 
+		/// <summary>GPU で動かすノードの「出して」の頼み。粒はこのクラスには無く、呼ぶ側（EffectDrawer）が受け取って GPU へ渡す</summary>
+		struct GpuEmit {
+			uint32_t node = 0;
+			/// <summary>出口の種と、出口の中で何番目から（粒の種を CPU と同じ作り方で作る）</summary>
+			uint32_t seed = 0;
+			uint32_t firstSpawn = 0;
+			uint32_t count = 0;
+			float overshootFrames = 0.0f;
+			MyMath::Matrix4x4 frame = MyMath::MakeIdentity4x4();
+		};
+
 		EffectInstance(std::shared_ptr<const EffectAsset> asset, uint32_t seed, const MyMath::Matrix4x4& rootFrame);
 
 		/// <summary>frames だけ進める。rootFrame はエンティティのワールド行列</summary>
@@ -86,6 +98,9 @@ namespace EwanEngine {
 		/// <summary>上限で出せなかった粒があったか</summary>
 		bool HitLimit() const { return hitLimit_; }
 
+		/// <summary>たまった GPU の頼みを受け取る（1回の Advance ごとに呼ぶ）</summary>
+		std::vector<GpuEmit> TakeGpuEmits() { return std::exchange(gpuEmits_, {}); }
+
 		/// <summary>粒（死んだ物も入っている。alive を見る）</summary>
 		const std::vector<Particle>& Particles() const { return particles_; }
 
@@ -104,5 +119,8 @@ namespace EwanEngine {
 		std::vector<uint32_t> freeParticles_;
 		std::vector<Emitter> emitters_;
 		std::vector<uint32_t> freeEmitters_;
+		std::vector<GpuEmit> gpuEmits_;
+		/// <summary>GPU の粒が全部消える時刻（フレーム）。GPU から読まずに、寿命の長さで見積もる</summary>
+		float gpuEndFrames_ = 0.0f;
 	};
 }

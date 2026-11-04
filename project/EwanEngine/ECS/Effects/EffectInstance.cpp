@@ -121,7 +121,7 @@ namespace EwanEngine {
 	void EffectInstance::Stop() { stopping_ = true; }
 
 	bool EffectInstance::IsFinished() const {
-		if (aliveCount_ > 0) { return false; }
+		if (aliveCount_ > 0 || time_ < gpuEndFrames_) { return false; }
 		for (const Emitter& e : emitters_) {
 			if (e.active && !e.done) { return false; }
 		}
@@ -144,9 +144,33 @@ namespace EwanEngine {
 	}
 
 	void EffectInstance::Spawn(uint32_t emitterIndex, float overshootFrames) {
-		if (aliveCount_ >= kMaxParticles) { hitLimit_ = true; return; }
 		Emitter& e = emitters_[emitterIndex];
 		const EffectNode& node = asset_->nodes[e.node];
+
+		// GPU で動かすノードは頼みを書くだけ。同じ出口の同じ時刻の粒は1つにまとめる
+		if (node.gpu) {
+			gpuEndFrames_ = (std::max)(gpuEndFrames_, time_ + node.lifeFrames.MaxConstant());
+			if (!gpuEmits_.empty()) {
+				GpuEmit& last = gpuEmits_.back();
+				if (last.seed == e.seed && last.node == e.node && last.overshootFrames == overshootFrames && last.firstSpawn + last.count == static_cast<uint32_t>(e.spawned)) {
+					++last.count;
+					++e.spawned;
+					return;
+				}
+			}
+			GpuEmit emit;
+			emit.node = e.node;
+			emit.seed = e.seed;
+			emit.firstSpawn = static_cast<uint32_t>(e.spawned);
+			emit.count = 1;
+			emit.overshootFrames = overshootFrames;
+			emit.frame = e.frame;
+			gpuEmits_.push_back(emit);
+			++e.spawned;
+			return;
+		}
+
+		if (aliveCount_ >= kMaxParticles) { hitLimit_ = true; return; }
 
 		uint32_t index;
 		if (!freeParticles_.empty()) {

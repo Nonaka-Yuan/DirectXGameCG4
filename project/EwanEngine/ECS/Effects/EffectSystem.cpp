@@ -88,6 +88,7 @@ namespace EwanEngine {
 
 			EffectInstance& instance = *rt.instance;
 			instance.Advance(FramesThisUpdate(world, instance.Asset()), transform.runtime.world);
+			drawer_.CollectGpu(instance);
 			tracked[entity.GetId()] = { rt.instance, transform.runtime.world };
 			if (instance.HitLimit() && reported_.insert("limit:" + instance.Asset().name).second) {
 				Log("[Effect] " + instance.Asset().name + ": more than " + std::to_string(EffectInstance::kMaxParticles) + " particles at once; extra ones are skipped\n");
@@ -105,6 +106,10 @@ namespace EwanEngine {
 		// （弾の尾が、弾の消えた瞬間に消えないように）。エディタで止めたら捨てる（停止で戻した世界に残らないように）
 		if (!simulating) {
 			orphans_.clear();
+			// 動いているエフェクトが1つも無い＝停止で世界を戻した（一時停止なら残っている）。GPU の粒も捨てる
+			bool anyPlaying = false;
+			world.ForEach<EffectEmitterComponent>([&](Entity&, EffectEmitterComponent& emitter) { anyPlaying |= emitter.runtime.instance != nullptr; });
+			if (!anyPlaying) { drawer_.ClearGpu(); }
 		} else {
 			for (auto& [id, t] : tracked_) {
 				if (!tracked.contains(id) && !world.Find(id) && t.instance && !t.instance->IsFinished()) {
@@ -112,8 +117,15 @@ namespace EwanEngine {
 					orphans_.push_back({ t.instance, t.frame });
 				}
 			}
-			for (Orphan& orphan : orphans_) { orphan.instance->Advance(FramesThisUpdate(world, orphan.instance->Asset()), orphan.frame); }
+			for (Orphan& orphan : orphans_) {
+				orphan.instance->Advance(FramesThisUpdate(world, orphan.instance->Asset()), orphan.frame);
+				drawer_.CollectGpu(*orphan.instance);
+			}
 			std::erase_if(orphans_, [](const Orphan& o) { return o.instance->IsFinished(); });
+			// GPU の粒を進めるのは次の Draw（ここは「これだけ進める」を覚えるだけ）
+			const GameClock& clock = world.Clock();
+			const float unscaled = clock.UnscaledDeltaTime() / GameClock::kFrameSeconds;
+			drawer_.EndGpuStep(clock.FrameDelta(), unscaled * clock.TimeScale(), unscaled);
 		}
 		tracked_ = std::move(tracked);
 	}

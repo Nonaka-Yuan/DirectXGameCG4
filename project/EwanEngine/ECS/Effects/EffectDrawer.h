@@ -9,6 +9,7 @@
 
 namespace EwanEngine {
 
+	class EffectGpuParticles;
 	struct EffectAsset;
 	class EffectInstance;
 	class Model;
@@ -42,6 +43,15 @@ namespace EwanEngine {
 		/// <summary>このエフェクトが使う絵とモデルを読んでおく（無ければ1回だけ問題として報告）</summary>
 		void Prepare(const EffectAsset& asset);
 
+		/// <summary>このエフェクトの GPU の粒の頼みを受け取る（Advance のたびに。GPU には触らない）</summary>
+		void CollectGpu(EffectInstance& instance);
+		/// <summary>更新1回ぶんの区切り。時間の流れごと（game・ignoreHitStop・unscaled）の進んだフレームを渡す。計算は次の Draw で</summary>
+		void EndGpuStep(float gameFrames, float ignoreHitStopFrames, float unscaledFrames);
+		/// <summary>GPU の粒を全部消す（停止・プレビューのやり直し）</summary>
+		void ClearGpu();
+		/// <summary>GPU で生きている粒の数（GPU から読むので少し遅れる）</summary>
+		uint32_t GetGpuAlive() const;
+
 		/// <summary>
 		/// 描く。描いた物の数（板・輪・モデルは1つずつ、帯は1本で1つ）を返す。
 		/// hiddenNodes があれば、その番号のノードは描かない（エディタの目のアイコン）
@@ -59,5 +69,7 @@ namespace EwanEngine {
 		std::unordered_map<std::string, std::unique_ptr<Model>> models_;
 		std::unordered_set<std::string> reported_;
 		uint32_t whiteTexture_ = UINT32_MAX;
+		/// <summary>GPU で動かす粒。"simulation": "gpu" のノードを初めて見たときに作る</summary>
+		std::unique_ptr<EffectGpuParticles> gpu_;
 	};
 }

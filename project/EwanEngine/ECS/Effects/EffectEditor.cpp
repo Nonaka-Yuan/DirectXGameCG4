@@ -284,11 +284,17 @@ namespace EwanEngine {
 		time_ = 0.0f;
 		if (!asset_) { return; }
 		instance_ = std::make_unique<EffectInstance>(asset_, seed_, RootFrame(0.0f));
+		// GPU の粒は巻き戻せないので、消して頭から計算し直す（次の Draw でまとめて）
+		drawer_.ClearGpu();
 		// 1 フレームずつ進める（遊んでいるときと同じ刻みにして、同じ絵にする）
 		instance_->Advance(0.0f, RootFrame(0.0f));
+		drawer_.CollectGpu(*instance_);
+		drawer_.EndGpuStep(0.0f, 0.0f, 0.0f);
 		while (time_ < frames) {
 			const float step = (std::min)(1.0f, frames - time_);
 			instance_->Advance(step, RootFrame(time_));
+			drawer_.CollectGpu(*instance_);
+			drawer_.EndGpuStep(step, step, step);
 			time_ += step;
 		}
 	}
@@ -323,6 +329,8 @@ namespace EwanEngine {
 			return;
 		}
 		instance_->Advance(speed_, RootFrame(time_));
+		drawer_.CollectGpu(*instance_);
+		drawer_.EndGpuStep(speed_, speed_, speed_);
 		time_ += speed_;
 		if (instance_->IsFinished()) {
 			if (loop_) { loopWait_ = kLoopWaitFrames; } else { playing_ = false; }
@@ -693,8 +701,8 @@ namespace EwanEngine {
 		ImGui::SetNextItemWidth(80.0f);
 		ImGui::SliderFloat("##bg", &background_, 0.0f, 1.0f, "背景 %.2f");
 
-		ImGui::Text("%.0f フレーム（%.2f 秒）   粒 %d   描いた数 %d", time_, time_ / 60.0f,
-			instance_ ? static_cast<int>(instance_->AliveCount()) : 0, lastDrawn_);
+		ImGui::Text("%.0f フレーム（%.2f 秒）   粒 %d   GPU の粒 %u   描いた数 %d", time_, time_ / 60.0f,
+			instance_ ? static_cast<int>(instance_->AliveCount()) : 0, drawer_.GetGpuAlive(), lastDrawn_);
 		if (!problems_.empty()) {
 			ImGui::SameLine();
 			ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "  問題 %d 件: %s", static_cast<int>(problems_.size()), problems_.front().c_str());
@@ -887,7 +895,7 @@ namespace EwanEngine {
 		return json{
 			{ "visible", visible_ }, { "name", name_ }, { "path", path_ }, { "dirty", IsDirty() }, { "selected", selected_ },
 			{ "nodes", nodes }, { "timeFrames", time_ }, { "playing", playing_ }, { "loop", loop_ }, { "seed", seed_ },
-			{ "particles", instance_ ? static_cast<int>(instance_->AliveCount()) : 0 }, { "drawn", lastDrawn_ },
+			{ "particles", instance_ ? static_cast<int>(instance_->AliveCount()) : 0 }, { "gpuAlive", drawer_.GetGpuAlive() }, { "drawn", lastDrawn_ },
 			{ "previewSize", previewSize_ }, { "problems", problems_ }, { "undo", undo_.size() }, { "redo", redo_.size() },
 			{ "camera", { { "yaw", view_.yawDegrees }, { "pitch", view_.pitchDegrees }, { "distance", view_.distance } } },
 		};

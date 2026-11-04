@@ -232,6 +232,20 @@
       "inputLayout": [],
       "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
     },
+    "EffectGpuSprite": {
+      "_comment": "GPU で動かす粒（EffectGpuParticles）。粒の並び・描く一覧・ノードの見た目を VS が読む。絵は SRV のヒープの番号で引く（count は kMaxSrvCount と同じ）",
+      "vs": "EffectGpuSprite.VS.hlsl", "ps": "EffectGpuSprite.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "Camera" },
+        { "type": "srvRoot", "register": 0, "visibility": "vertex", "_name": "Particles" },
+        { "type": "srvRoot", "register": 1, "visibility": "vertex", "_name": "DrawList" },
+        { "type": "srvRoot", "register": 2, "visibility": "vertex", "_name": "DrawParams" },
+        { "type": "srv", "register": 0, "count": 1024, "visibility": "pixel", "_name": "Textures (whole SRV heap)" }
+      ],
+      "samplers": [ { "filter": "linear", "address": "wrap", "register": 0 } ],
+      "inputLayout": [],
+      "cull": "none", "depth": "read", "blends": [ "normal", "add" ]
+    },
     "EffectGrid": {
       "_comment": "エフェクトエディタのプレビューの背景と床のグリッド（EffectPreview）。全画面の三角形1枚で、床に当たった所は深さも書く",
       "vs": "Fullscreen.VS.hlsl", "ps": "EffectGrid.PS.hlsl",

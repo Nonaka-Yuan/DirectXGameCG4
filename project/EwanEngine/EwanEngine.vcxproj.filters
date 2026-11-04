@@ -373,6 +373,9 @@
     <ClCompile Include="ECS\Effects\EffectDrawer.cpp">
       <Filter>ECS\Effects</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\Effects\EffectGpuParticles.cpp">
+      <Filter>ECS\Effects</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\Effects\EffectEditorFields.cpp">
       <Filter>ECS\Effects</Filter>
     </ClCompile>
@@ -721,6 +724,9 @@
     <ClInclude Include="ECS\Effects\EffectDrawer.h">
       <Filter>ECS\Effects</Filter>
     </ClInclude>
+    <ClInclude Include="ECS\Effects\EffectGpuParticles.h">
+      <Filter>ECS\Effects</Filter>
+    </ClInclude>
     <ClInclude Include="ECS\Effects\EffectEditor.h">
       <Filter>ECS\Effects</Filter>
     </ClInclude>
@@ -860,6 +866,33 @@
     </None>
     <None Include="shaders\EffectSprite.VS.hlsl">
       <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EffectSurfaceShade.hlsli">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectGpuSprite.PS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectGpuSprite.VS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticleScatter.CS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticleCull.CS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticleSimulate.CS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticleEmit.CS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticleHousekeeping.CS.hlsl">
+      <Filter>ECS\Effects</Filter>
+    </None>
+    <None Include="shaders\EffectParticle.hlsli">
+      <Filter>ECS\Effects</Filter>
     </None>
     <None Include="shaders\EffectSurface.PS.hlsl">
       <Filter>shaders</Filter>

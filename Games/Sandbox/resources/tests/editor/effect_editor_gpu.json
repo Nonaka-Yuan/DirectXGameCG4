@@ -1,0 +1,14 @@
+{
+  "description": "エフェクトエディタ: GPU の粒をプレビューで動かす。時間軸で飛ぶと頭から計算し直して、その時の数になる",
+  "steps": [
+    { "do": "effecteditor.show" },
+    { "do": "effecteditor.open", "args": { "name": "gpu_vortex" } },
+    { "do": "effecteditor.time", "args": { "frames": 20 } },
+    { "wait": 0.1 },
+    { "expect": "effecteditor.state", "at": "gpuAlive", "equals": 3800 },
+    { "expect": "effecteditor.state", "at": "problems", "equals": [] },
+    { "do": "effecteditor.time", "args": { "frames": 10 } },
+    { "wait": 0.1 },
+    { "expect": "effecteditor.state", "at": "gpuAlive", "equals": 1900 }
+  ]
+}

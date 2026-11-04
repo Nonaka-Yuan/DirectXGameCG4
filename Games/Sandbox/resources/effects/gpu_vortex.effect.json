@@ -1,0 +1,151 @@
+{
+  "description": "GPU の粒の見本: 渦とカールノイズで巻き上がる煙（半透明なので奥から並べて描く）と光の粒",
+  "nodes": [
+    {
+      "name": "smoke",
+      "simulation": "gpu",
+      "spawn": {
+        "count": -1,
+        "intervalFrames": 1,
+        "perSpawn": 40
+      },
+      "shape": {
+        "type": "circle",
+        "radius": 1.2,
+        "surface": true,
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "lifeFrames": {
+        "random": [
+          150,
+          240
+        ]
+      },
+      "speed": 0.7,
+      "size": {
+        "curve": [
+          [
+            0,
+            0.1
+          ],
+          [
+            0.3,
+            0.5
+          ],
+          [
+            1,
+            0.9
+          ]
+        ]
+      },
+      "color": {
+        "curve": [
+          [
+            0,
+            [
+              0.5,
+              0.5,
+              0.6,
+              0
+            ]
+          ],
+          [
+            0.2,
+            [
+              0.5,
+              0.5,
+              0.6,
+              0.12
+            ]
+          ],
+          [
+            1,
+            [
+              0.2,
+              0.2,
+              0.25,
+              0
+            ]
+          ]
+        ]
+      },
+      "forces": {
+        "drag": 0.8,
+        "vortex": {
+          "strength": 3,
+          "pull": 1
+        },
+        "curl": {
+          "strength": 0.8,
+          "scale": 1.8,
+          "speed": 0.3
+        }
+      },
+      "renderer": {
+        "type": "sprite",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "motes",
+      "simulation": "gpu",
+      "spawn": {
+        "count": -1,
+        "intervalFrames": 1,
+        "perSpawn": 150
+      },
+      "shape": {
+        "type": "circle",
+        "radius": 1,
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "lifeFrames": {
+        "random": [
+          120,
+          200
+        ]
+      },
+      "speed": 1.2,
+      "size": 0.04,
+      "color": {
+        "from": [
+          0.4,
+          0.8,
+          1,
+          1
+        ],
+        "to": [
+          0.2,
+          0.3,
+          1,
+          0
+        ]
+      },
+      "intensity": 5,
+      "forces": {
+        "drag": 0.8,
+        "vortex": {
+          "strength": 5,
+          "pull": 1.8
+        },
+        "curl": {
+          "strength": 1.2,
+          "scale": 2.5,
+          "speed": 0.5
+        }
+      },
+      "renderer": {
+        "type": "sprite",
+        "blend": "add"
+      }
+    }
+  ]
+}

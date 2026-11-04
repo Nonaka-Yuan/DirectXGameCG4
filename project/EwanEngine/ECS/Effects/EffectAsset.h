@@ -1,9 +1,11 @@
 #pragma once
 #include "Math/MyMath.h"
 #include "externals/nlohmann/json.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 /// エフェクトのファイル（`resources/effects/**/名前.effect.json`）の中身。**読むだけで GPU を知らない**（MVC の Model）。
@@ -58,6 +60,8 @@ namespace EwanEngine {
 		T Evaluate(float t, uint32_t seed) const;
 		/// <summary>寿命で変わらない形か（固定・範囲）</summary>
 		bool IsConstant() const { return kind == Kind::kFixed || kind == Kind::kRandom; }
+		/// <summary>固定か範囲のときの、いちばん大きい値（寿命の見積もり）</summary>
+		float MaxConstant() const requires std::is_same_v<T, float> { return kind == Kind::kRandom ? (std::max)(a, b) : a; }
 	};
 
 	/// <summary>出方（いつから・何個・どの間隔で）。時間はフレーム</summary>
@@ -73,12 +77,15 @@ namespace EwanEngine {
 
 	/// <summary>出る場所と向き。場所は親（エンティティか親の粒）のローカル</summary>
 	struct EffectShape {
-		enum class Type { kPoint, kSphere, kCircle, kBox };
+		enum class Type { kPoint, kSphere, kCircle, kBox, kModel };
 		Type type = Type::kPoint;
 		float radius = 0.0f;
 		/// <summary>球・円の面の上だけに出す（中を埋めない）</summary>
 		bool surface = false;
+		/// <summary>箱の大きさ。model のときはモデルの倍率</summary>
 		MyMath::Vector3 boxSize = { 1.0f, 1.0f, 1.0f };
+		/// <summary>model の形の名前（表面から出す。GPU のノードだけ）。radial なら面の向きへ飛ぶ</summary>
+		std::string model;
 		MyMath::Vector3 offset = { 0.0f, 0.0f, 0.0f };
 		/// <summary>速さの向き。spreadDegrees の円すいの中から選ぶ（180 で全方向）</summary>
 		MyMath::Vector3 direction = { 0.0f, 1.0f, 0.0f };
@@ -136,6 +143,30 @@ namespace EwanEngine {
 		bool IsFlipbook() const { return flipbookColumns > 1 || flipbookRows > 1; }
 	};
 
+	/// <summary>粒に掛かる力（GPU のノードだけ。CPU には無い）。全部 0 なら何も起きない</summary>
+	struct EffectForces {
+		/// <summary>空気の抵抗（1 秒に力で付いた速度の何割を失うか）</summary>
+		float drag = 0.0f;
+		/// <summary>風の速度と、その速度へ寄る強さ（1 秒あたり）</summary>
+		MyMath::Vector3 windVelocity = { 0.0f, 0.0f, 0.0f };
+		float windStrength = 0.0f;
+		/// <summary>渦。出た時の親の場所 + center のまわりを、軸に沿って回す力と、中心へ引く力（m/秒²）</summary>
+		MyMath::Vector3 vortexAxis = { 0.0f, 1.0f, 0.0f };
+		MyMath::Vector3 vortexCenter = { 0.0f, 0.0f, 0.0f };
+		float vortexStrength = 0.0f;
+		float vortexPull = 0.0f;
+		/// <summary>カールノイズ（渦を巻く流れ）の強さ（m/秒²）・細かさ（1 m に何回うねるか）・場の流れる速さ</summary>
+		float curlStrength = 0.0f;
+		float curlScale = 1.0f;
+		float curlSpeed = 0.5f;
+		/// <summary>床（ワールドの高さ）。kBounce は跳ね返る・kKill は当たったら消える。ゲームの当たり判定とは関係ない</summary>
+		enum class Floor { kNone, kBounce, kKill };
+		Floor floor = Floor::kNone;
+		float floorHeight = 0.0f;
+		float floorBounce = 0.5f;
+		float floorFriction = 0.2f;
+	};
+
 	/// <summary>ノード1つ（＝出口1つ）</summary>
 	struct EffectNode {
 		std::string name;
@@ -143,6 +174,9 @@ namespace EwanEngine {
 		EffectShape shape;
 		/// <summary>"spawn"（出た所から親と離れて動く。軌跡が残る）か "always"（親に付いて動く）</summary>
 		bool followAlways = false;
+		/// <summary>粒を GPU で動かす（"simulation": "gpu"。数万粒）。子を持たない sprite だけ、follow は spawn だけ。`docs/design/effects.md`</summary>
+		bool gpu = false;
+		EffectForces forces;
 
 		/// <summary>寿命（フレーム）。固定か範囲</summary>
 		EffectValue<float> lifeFrames{ 60.0f };

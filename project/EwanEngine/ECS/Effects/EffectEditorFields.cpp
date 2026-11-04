@@ -726,19 +726,73 @@ namespace EwanEngine {
 		if (ImGui::CollapsingHeader("出る場所", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "shape", [&](ordered_json& s) {
 				bool changed = false;
-				changed |= EnumField("形", s, "type", { "point", "sphere", "circle", "box" }, "粒が出る所の形（point: 点 / sphere: 球 / circle: 地面と平行な円 / box: 箱）");
+				changed |= EnumField("形", s, "type", { "point", "sphere", "circle", "box", "model" }, "粒が出る所の形（point: 点 / sphere: 球 / circle: 地面と平行な円 / box: 箱 / model: モデルの表面。GPU のノードだけ）");
 				const std::string type = s.value("type", std::string("point"));
 				if (type == "sphere" || type == "circle") {
 					changed |= NumberField("半径", s, "radius", 0.0f, 0.01f, "半径（m）", 0.0f, 1000.0f);
 					changed |= BoolField("面だけ", s, "surface", false, "中を埋めず、面（円なら縁）の上だけに出す");
 				}
 				if (type == "box") { changed |= VectorField("大きさ", s, "size", { 1.0f, 1.0f, 1.0f }, 0.01f, "箱の大きさ（m）"); }
+				if (type == "model") {
+					changed |= StringField("モデル", s, "model", "engine:sphere・engine:cube か、resources/ の下のフォルダの名前", "engine:sphere");
+					changed |= VectorField("倍率", s, "size", { 1.0f, 1.0f, 1.0f }, 0.01f, "モデルの倍率");
+				}
 				changed |= VectorField("ずらす", s, "offset", { 0.0f, 0.0f, 0.0f }, 0.01f, "出る所をずらす（m・親のローカル）");
 				changed |= VectorField("向き", s, "direction", { 0.0f, 1.0f, 0.0f }, 0.01f, "速さ（speed）の向き");
 				changed |= NumberField("広がり（度）", s, "spreadDegrees", 0.0f, 0.5f, "向きのまわりの円すいの開き（180 で全方向）", 0.0f, 180.0f);
 				changed |= BoolField("外へ", s, "radial", false, "向きの代わりに、形の中心から外へ向かう");
 				return changed;
 			});
+		}
+
+		if (rendererType == "sprite" && !node.contains("children")) {
+			if (ImGui::CollapsingHeader("GPU で動かす", ImGuiTreeNodeFlags_DefaultOpen)) {
+				EnumField("計算", node, "simulation", { "cpu", "gpu" }, "gpu: 数万粒を GPU で動かす（子を持たない sprite だけ。親に付くは spawn だけ）");
+				if (node.value("simulation", std::string("cpu")) == "gpu") {
+					SubObject(node, "forces", [&](ordered_json& f) {
+						bool changed = false;
+						changed |= NumberField("空気の抵抗", f, "drag", 0.0f, 0.01f, "力で付いた速度が 1 秒に失う割合", 0.0f, 100.0f);
+						SubObject(f, "wind", [&](ordered_json& s) {
+							bool c = VectorField("風の速度", s, "velocity", { 0.0f, 0.0f, 0.0f }, 0.05f, "風の速度（m/秒）");
+							c |= NumberField("風の強さ", s, "strength", 1.0f, 0.01f, "風の速度へ寄る強さ（1 秒あたり）", 0.0f, 100.0f);
+							changed |= c;
+							return c;
+						});
+						SubObject(f, "vortex", [&](ordered_json& s) {
+							bool c = NumberField("渦の強さ", s, "strength", 0.0f, 0.05f, "軸のまわりに回す力（m/秒²）");
+							c |= NumberField("中心へ引く", s, "pull", 0.0f, 0.05f, "中心へ引く力（m/秒²）");
+							c |= VectorField("渦の軸", s, "axis", { 0.0f, 1.0f, 0.0f }, 0.01f, "回る軸の向き");
+							c |= VectorField("渦の中心", s, "center", { 0.0f, 0.0f, 0.0f }, 0.01f, "出た時の親の場所からのずれ（m）");
+							changed |= c;
+							return c;
+						});
+						SubObject(f, "curl", [&](ordered_json& s) {
+							bool c = NumberField("うねりの強さ", s, "strength", 0.0f, 0.05f, "カールノイズ（渦を巻く流れ）の強さ（m/秒²）");
+							c |= NumberField("うねりの細かさ", s, "scale", 1.0f, 0.01f, "大きいほど細かくうねる", 0.001f, 100.0f);
+							c |= NumberField("うねりの流れ", s, "speed", 0.5f, 0.01f, "うねりの形が変わっていく速さ");
+							changed |= c;
+							return c;
+						});
+						bool hasFloor = f.contains("floor");
+						Label("床", true, "決めた高さの床で跳ね返る（見た目だけ。ゲームの当たり判定とは関係ない）", "floor");
+						if (ImGui::Checkbox("##floor", &hasFloor)) {
+							if (hasFloor) { f["floor"] = ordered_json{ { "height", 0.0 } }; } else { f.erase("floor"); }
+							changed = true;
+						}
+						if (hasFloor) {
+							SubObject(f, "floor", [&](ordered_json& s) {
+								bool c = NumberField("床の高さ", s, "height", 0.0f, 0.01f, "ワールドの高さ（m）");
+								c |= NumberField("跳ね返り", s, "bounce", 0.5f, 0.01f, "跳ね返る速さの割合", 0.0f, 1.0f);
+								c |= NumberField("すべり", s, "friction", 0.2f, 0.01f, "床に当たったときに失う横の速さの割合", 0.0f, 1.0f);
+								c |= BoolField("当たると消える", s, "kill", false, "跳ね返らずに消える");
+								changed |= c;
+								return c;
+							});
+						}
+						return changed;
+					});
+				}
+			}
 		}
 
 		if (ImGui::CollapsingHeader("寿命と動き", ImGuiTreeNodeFlags_DefaultOpen)) {

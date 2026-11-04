@@ -66,7 +66,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `effect.list` / `effect.play` | / `{effect, position?, rotation?}` | エフェクトの一覧・今すぐ出す（C# の `Effect.Play` と同じ。終わったら消えるエンティティ。`rotation` は度）（`docs/design/effects.md`） |
 | `effect.stop` / `effect.state` | `{name}` / `{name, particles?: N}` | 新しく出すのをやめる・動いている様子（経過フレーム・生きている粒の数。N を渡すと粒の場所も） |
 | `effecteditor.*` | | エフェクトエディタ（Debug だけ。開く・選ぶ・値を書く・足す・保存・元に戻す・時刻・プレビューの絵の書き出し）。一覧は `docs/design/effect_editor.md` |
-| `effect.stats` | | 前の描画で描いた数と、エンティティが消えた後に粒が寿命を終えるのを待っているエフェクトの数（`orphans`） |
+| `effect.stats` | | 前の描画で描いた数と、エンティティが消えた後に粒が寿命を終えるのを待っているエフェクトの数（`orphans`）・GPU で生きている粒の数（`gpuAlive`。少し遅れる） |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |
 | `debug.colliders` | `{on?}` | 当たり判定の形を線で見せる・隠す（シーンに `ColliderGizmo` が要る）。`on` を省くと今の状態を返す |
 

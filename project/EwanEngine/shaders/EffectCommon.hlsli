@@ -44,6 +44,7 @@ struct VertexShaderOutput
     nointerpolation float4 dissolve : TEXCOORD3; // x 割合・y 縁の幅・z 縁の光の鋭さ・w 縁の光の強さ
     nointerpolation float3 edgeColor : TEXCOORD4;
     nointerpolation uint flags : FLAGS0;
+    nointerpolation uint textureIndex : TEXINDEX0; // GPU で動かす粒の絵（SRV のヒープの番号）。ほかの描き方は使わない
 };
 
 /// 形の中の位置と Surface から、VS の答えの共通の所を埋める
@@ -55,4 +56,5 @@ void FillSurface(inout VertexShaderOutput o, Surface s, float2 shapeUV)
     o.dissolve = float4(s.dissolve, s.edgeWidth, s.rimPower, s.edge.w);
     o.edgeColor = s.edge.xyz;
     o.flags = s.flags;
+    o.textureIndex = 0u;
 }

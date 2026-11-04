@@ -1,0 +1,19 @@
+{
+  "description": "GPU の粒の見本: 数万粒の火の粉が吹き上がって、床で跳ねる",
+  "nodes": [
+    {
+      "name": "sparks",
+      "simulation": "gpu",
+      "spawn": { "count": -1, "intervalFrames": 1, "perSpawn": 400 },
+      "shape": { "type": "circle", "radius": 0.15, "direction": [ 0, 1, 0 ], "spreadDegrees": 22 },
+      "lifeFrames": { "random": [ 90, 150 ] },
+      "speed": { "random": [ 6, 11 ] },
+      "gravity": [ 0, -9.8, 0 ],
+      "size": { "from": 0.05, "to": 0.0 },
+      "color": { "from": [ 1.0, 0.75, 0.3, 1 ], "to": [ 1.0, 0.2, 0.05, 1 ] },
+      "intensity": 4,
+      "forces": { "floor": { "height": 0, "bounce": 0.45, "friction": 0.15 } },
+      "renderer": { "type": "sprite", "blend": "add", "align": "velocity", "stretchSeconds": 0.015 }
+    }
+  ]
+}

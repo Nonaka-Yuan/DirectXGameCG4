@@ -1,0 +1,73 @@
+{
+  "description": "GPU の粒: 出る・寿命で全部消える・ヒットストップで止まる・終わるとエンティティも消える",
+  "steps": [
+    {
+      "log": "test_gpu: 500 particles at once"
+    },
+    {
+      "do": "effect.play",
+      "args": {
+        "effect": "test_gpu",
+        "position": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "wait": 0.1
+    },
+    {
+      "expect": "effect.stats",
+      "at": "gpuAlive",
+      "equals": 500
+    },
+    {
+      "expect": "effect.state",
+      "args": {
+        "name": "test_gpu"
+      },
+      "at": "particles",
+      "equals": 0
+    },
+    {
+      "screenshot": "logs/tests/effect_gpu.png"
+    },
+    {
+      "log": "hit stop: nothing dies while game time is stopped"
+    },
+    {
+      "do": "time.hitstop",
+      "args": {
+        "frames": 30
+      }
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "expect": "effect.stats",
+      "at": "gpuAlive",
+      "equals": 500
+    },
+    {
+      "log": "after its life everything is gone and the entity is destroyed"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "expect": "effect.stats",
+      "at": "gpuAlive",
+      "equals": 0
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "test_gpu"
+      },
+      "error": "not found"
+    }
+  ]
+}

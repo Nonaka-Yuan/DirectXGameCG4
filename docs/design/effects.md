@@ -9,7 +9,7 @@
 - 将来 VFX Graph のようにするときは、ノードの「動き」を Niagara のようなモジュールにし、その中身をノードで書けるようにして伸ばす。
 - **見た目だけ。** 粒の場所はゲームのロジックから読まない（MVC の View 側）。当たる物はエンティティと `Collider` で作り、エフェクトはそれに付ける。
   - エフェクトを派手にしても、技の当たる範囲は変わらない
-  - GPU の粒は CPU からすぐには読めない（2フレーム遅れ）
+  - GPU の粒は CPU からすぐには読めない（2フレーム遅れ。下の「GPU の粒」）
   - エフェクトを切っても・軽くしても、ゲームの結果は同じ（テストも左右されない）
 
 ## 形
@@ -123,9 +123,60 @@ C#: Effect.Play("hit_spark", 位置, 向き) → 終わったら消えるエン�
   - `shot_trail`（Shot のプレハブの EffectEmitter。ribbon）・`barrier`（model の球に縁の光とディゾルブ、回る ring）
   - `tests/test_rise`（台本 `effects.json` 用）。描き方の台本は `effect_shapes.json`
 
+## GPU の粒（`"simulation": "gpu"`）
+数万〜数十万粒を出すときに使う（CPU の粒はエフェクト1つに 4096 粒まで）。**JSON に1行足すだけで、CPU のノードと同じ木に混ぜられる。**
+```json
+{ "name": "sparks", "simulation": "gpu",
+  "spawn": { "count": -1, "intervalFrames": 1, "perSpawn": 400 },
+  "lifeFrames": { "random": [90, 150] }, "speed": { "random": [6, 11] }, "gravity": [0, -9.8, 0],
+  "forces": { "floor": { "height": 0, "bounce": 0.45 } },
+  "renderer": { "type": "sprite", "blend": "add", "align": "velocity" } }
+```
+
+### 使える形
+- 子を持たない `sprite` だけ。`follow` は `spawn` だけ（守っていないと問題を報告して CPU で動かす）。親は CPU のノードでよい（親の粒ごとに GPU の粒を出せる）。
+- 値の4つの形・乱数の決まりは CPU と同じ（同じ種なら同じ値。曲線だけ 33 点の表に直すので、とがった所は少し丸くなる）。
+- `"forces"`（GPU だけ。CPU のノードに書くと問題になる）:
+
+| キー | 中身 |
+|---|---|
+| `drag` | 空気の抵抗。力で付いた速度が 1 秒に失う割合（`speed` と `velocity` の分には効かない） |
+| `wind` `{velocity, strength}` | 風の速度へ、1 秒に `strength` の割合で寄る |
+| `vortex` `{axis, center, strength, pull}` | 出た時の親の場所 + `center` のまわりを回す力と、中心へ引く力（m/秒²） |
+| `curl` `{strength, scale, speed}` | カールノイズ（湧き出しの無い渦の流れ）。`scale` は細かさ、`speed` は形の変わる速さ。`drag` と一緒に使うと速くなりすぎない。`scale` が小さいと粒が全体に一方へ流される |
+| `floor` `{height, bounce, friction, kill}` | ワールドの高さの床で跳ね返る（`kill` で消える）。**見た目だけで、ゲームの当たり判定とは関係ない** |
+
+- `shape` の `"type": "model"`（GPU だけ）: `"model"` の表面から出す。`"size"` が倍率、`"radial": true` で面の向きへ飛ぶ。表面に 4096 個の点を撒いた表から選ぶ（面積に比例）。
+
+### 流れ（なぜこの形か）
+```
+EffectInstance::Spawn   GPU のノードは粒を作らず「出して」の頼み（GpuEmit）を書くだけ（種・番号・親の枠）
+   ↓ EffectDrawer::CollectGpu  EndGpuStep（更新1回の区切り。時間の流れごとの進んだ秒を覚える）
+EffectGpuParticles::Draw（描画の頭）
+   更新1回ごとに  Emit.CS（空きを取って出す）→ Simulate.CS（生きている粒だけ動かす）
+   描画1回ごとに  Cull.CS（画面に入る粒を集める）→ Scatter.CS（半透明を奥から並べる）→ ExecuteIndirect で描く
+```
+- **更新は GPU に触らない**（MVC）。更新が 1 回の描画に 0 回でも 2 回でも、同じ刻みで計算が流れる。ヒットストップなら進む秒が 0 で、粒は止まる（`time` の決まりも CPU と同じ）。
+- **プールは1つ**（`kMaxParticles` = 262144。エフェクトごとに作らない）。出すたびに GPU のバッファを作ると重いから。粒はノードの表の番号（`slot`）を持ち、値は毎回の描画でリングへ写す。超えた分は出ない（ログに1回）。バッファは初めて GPU のノードを見たときに作る（ゲームの絵とプレビューで別。合わせて約 36 MB ずつ）。
+- **描く数は GPU が決める**（生きている一覧・描く一覧を GPU で作って `ExecuteIndirect`）。CPU は粒の数を知らない。
+- **半透明の並べ替えは距離の箱**（16384 個。距離の対数で割る。100 m 先で 5 cm くらいの細かさ）。箱の中の順番は気にしない。比較の並べ替えより軽く、並列に書ける。加算は並べない。
+- **絵は SRV のヒープの番号で引く**（`EffectGpuSprite.PS` がヒープ全体を配列として読む）。絵ごとに描く回を分けると、奥からの順番が守れないから。
+- 終わりの判定は CPU で見積もる（出した時刻 + 寿命の最大）。GPU から読まないので、C# や台本から見て CPU の粒と同じように終わる。
+- 生きている数（`effect.stats` の `gpuAlive`）だけ GPU から読む（2フレームくらい遅れる）。
+- 旧 API の `2D/GPUParticle` は別物（Convoy などが使う。触っていない）。
+
+### 気をつけること
+- **GPU の粒と CPU の粒の間は並ばない**（GPU が先に描かれる）。半透明どうしが重なると順番が前後する。
+- 粒の場所は CPU から読めない。テストで確かめられるのは数と絵だけ。
+- エディタの時間軸で飛ぶと、消して頭から計算し直す（更新の回数を 240 までに間引くので、遠くへ飛ぶと少しずれる）。
+- Debug はシェーダの最適化が切れているので遅い（約 10 万粒で 37 FPS。Development は 60 FPS のまま）。
+- CI の WARP は遅いので、台本では粒を少なくする（`effect_gpu` は 500 粒）。
+- 並びは `shaders/EffectParticle.hlsli`・`EffectGpuSprite.VS.hlsl`・`EffectParticleEmit.CS.hlsl` と `EffectGpuParticles.cpp` で1対1（`static_assert` で大きさを縛ってある）。
+- 見本: `gpu_fountain`（火の粉・床）・`gpu_vortex`（煙の並べ替え・渦・カール）・`gpu_model`（モデルの表面・風）。台本 `effect_gpu`（数・ヒットストップ・終わり）、`editor/effect_editor_gpu`（プレビューで飛ぶ）。
+
 ## まだ無いもの（作る順）
-1. 子を持たない Sprite のノードを GPU で動かす（数万粒）。今の `2D/GPUParticle` を作り直して使う
-2. 動きのモジュールの中身をノードで書く（Niagara 風）、シェーダのノード
+1. 動きのモジュールの中身をノードで書く（Niagara 風）、シェーダのノード
+2. 深さの絵を使った当たり（床だけでなく、画面に見えている物で跳ねる）。GPU の粒に光を当てる
 （エフェクトエディタの窓は 2026-11-03 に入った。`docs/design/effect_editor.md`）
 - 地面との境をなじませる（ソフトパーティクル。今は板が地面に刺さるとまっすぐ切れる）
 - 子の粒が親の粒の向きを受け継ぐ（今は場所だけ）
