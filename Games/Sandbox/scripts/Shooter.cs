@@ -14,6 +14,8 @@ public sealed class Shooter : Behaviour
     public float muzzle = 0.8f;
     /// <summary>次を撃てるまでのフレーム数（1フレーム ＝ 1/60 秒のゲームの時間。格闘の硬直と同じ数え方）</summary>
     public float cooldownFrames = 8.0f;
+    /// <summary>撃ったときに鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
+    public string fireSound = "shot";
 
     float cooldown;
 
@@ -23,6 +25,7 @@ public sealed class Shooter : Behaviour
         if (!Input(fireAction).Pressed || cooldown > 0.0f) { return; }
 
         Transform t = Transform;
+        if (fireSound.Length > 0) { Audio.Play(fireSound, t.Position); }
         if (World.Instantiate(prefab, t.Position + t.Forward * muzzle, t.Rotation) is null)
         {
             Debug.LogError($"[Sandbox] Shooter: prefab \"{prefab}\" was not found");

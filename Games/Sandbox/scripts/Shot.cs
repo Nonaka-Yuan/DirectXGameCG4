@@ -20,15 +20,21 @@ public sealed class Shot : Behaviour
 
     /// <summary>当たった所に出すエフェクト（resources/effects/）。空なら出さない</summary>
     public string hitEffect = "hit_spark";
+    /// <summary>当たった所で鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
+    public string hitSound = "hit";
+    /// <summary>取ったときに鳴らす音（画面の音なので場所なし）</summary>
+    public string collectSound = "coin";
 
     public override void OnHitEnter(Hit hit)
     {
         if (hitEffect.Length > 0) { Effect.Play(hitEffect, hit.Point); }
+        if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");
             Debug.Log($"[Sandbox] {Entity.Name} collected {hit.Other.Name} (+{points})");
             AddScore(points);
+            if (collectSound.Length > 0) { Audio.Play(collectSound); }
             hit.Other.Destroy();
         }
         Entity.Destroy();

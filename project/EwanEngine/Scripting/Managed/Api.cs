@@ -183,6 +183,55 @@ public static class GameState
 /// - ずっと出し続ける物（たき火・ブースター）は、シーンかプレハブのエンティティに EffectEmitter 部品を付けます。
 /// - **見た目だけです。** 粒の場所はゲームのロジックから読めません。当たる物はエンティティと Collider で作ります。
 /// </remarks>
+public static class Audio
+{
+    /// <summary>名前の音を鳴らします（resources/sounds/ のファイルの名前）。場所が無いので、どこでも同じ音量です（UI など）。見つからなければ 0（問題として報告されます）</summary>
+    public static uint Play(string name, float volume = 1.0f, float pitch = 1.0f) => PlayCore(name, null, volume, pitch);
+
+    /// <summary>場所を決めて鳴らします。カメラからの距離で小さくなり、左右に振れます</summary>
+    public static uint Play(string name, Vector3 position, float volume = 1.0f, float pitch = 1.0f) => PlayCore(name, position, volume, pitch);
+
+    static unsafe uint PlayCore(string name, Vector3? position, float volume, float pitch)
+    {
+        fixed (byte* n = Utf8.Z(name))
+        {
+            if (position is Vector3 p)
+            {
+                float* at = stackalloc float[3] { p.X, p.Y, p.Z };
+                return Host.Api->PlayAudio(n, at, volume, pitch);
+            }
+            return Host.Api->PlayAudio(n, null, volume, pitch);
+        }
+    }
+
+    /// <summary>Play が返した番号の音を止めます。もう鳴り終わっていても何も起きません</summary>
+    public static unsafe void Stop(uint handle) => Host.Api->StopAudio(handle);
+
+    /// <summary>グループ（"bgm"・"se"・"ui" など。"master" は全体）の音量を変えます。設定画面の音量スライダーに</summary>
+    public static unsafe void SetGroupVolume(string group, float volume)
+    {
+        fixed (byte* n = Utf8.Z(group)) { Host.Api->SetAudioGroupVolume(n, volume); }
+    }
+
+    public static unsafe float GetGroupVolume(string group)
+    {
+        fixed (byte* n = Utf8.Z(group)) { return Host.Api->GetAudioGroupVolume(n); }
+    }
+}
+
+/// <summary>BGM（1曲だけ。シーンが替わっても鳴り続ける）</summary>
+public static class Music
+{
+    /// <summary>曲を切り替えます。前の曲から fadeSeconds 秒でつなぎます。同じ曲が鳴っていれば何もしません。見つからなければ false</summary>
+    public static unsafe bool Play(string name, float fadeSeconds = 1.0f)
+    {
+        fixed (byte* n = Utf8.Z(name)) { return Host.Api->PlayMusic(n, fadeSeconds) != 0; }
+    }
+
+    /// <summary>曲を止めます（fadeSeconds 秒で小さくしてから）</summary>
+    public static unsafe void Stop(float fadeSeconds = 1.0f) => Host.Api->StopMusic(fadeSeconds);
+}
+
 public static class Effect
 {
     /// <summary>名前のエフェクトを位置に出します。見つからなければ null（問題として報告されます）</summary>

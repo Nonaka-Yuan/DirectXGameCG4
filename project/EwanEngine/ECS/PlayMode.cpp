@@ -1,6 +1,7 @@
 ﻿#include "PlayMode.h"
 #include "Base/Logger.h"
 #include "GameState.h"
+#include "Audio/GameAudio.h"
 #include "Registry.h"
 #include <algorithm>
 
@@ -27,6 +28,7 @@ namespace EwanEngine {
 			}
 		} else if (request == Request::kStop && state_ != State::kEditing && !foreign_) {
 			// 消す予約も含めて全部すぐ消し、写しから同じ番号で作り直す
+			GameAudio::StopAll();
 			world.Clear();
 			for (const EditorHistory::Snapshot& s : snapshot_) { EditorHistory::Restore(world, s); }
 			world.Clock() = clock_;

@@ -172,6 +172,8 @@
     <ClCompile Include="ECS\Effects\EffectComponent.cpp" />
     <ClCompile Include="ECS\Effects\EffectSystem.cpp" />
     <ClCompile Include="ECS\Effects\EffectDrawer.cpp" />
+    <ClCompile Include="ECS\Audio\AudioSystem.cpp" />
+    <ClCompile Include="ECS\Audio\GameAudio.cpp" />
     <ClCompile Include="ECS\Effects\EffectGpuParticles.cpp" />
     <ClCompile Include="ECS\Effects\EffectEditorFields.cpp" />
     <ClCompile Include="ECS\Effects\EffectEditor.cpp" />
@@ -317,6 +319,8 @@
     <ClInclude Include="ECS\Effects\EffectComponent.h" />
     <ClInclude Include="ECS\Effects\EffectSystem.h" />
     <ClInclude Include="ECS\Effects\EffectDrawer.h" />
+    <ClInclude Include="ECS\Audio\AudioSystem.h" />
+    <ClInclude Include="ECS\Audio\GameAudio.h" />
     <ClInclude Include="ECS\Effects\EffectGpuParticles.h" />
     <ClInclude Include="ECS\Effects\EffectEditor.h" />
     <ClInclude Include="ECS\Effects\EffectPreview.h" />

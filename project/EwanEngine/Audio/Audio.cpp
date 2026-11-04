@@ -1,6 +1,8 @@
 #include "Base/GpuCheck.h"
 #include "Audio.h"
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 #include <memory>
@@ -67,6 +69,10 @@ namespace EwanEngine {
     void Audio::Finalize() {
         // 再生中に終了を迎えた場合に備え、残っているソースボイスを強制的に破棄
         StopAllVoices();
+
+        // グループはソースボイスが全部消えた後に壊す（ソースボイスの出力先なので）
+        for (auto& [name, group] : groups_) { group->DestroyVoice(); }
+        groups_.clear();
 
         // マスターボイスを明示的に破棄
         if (masterVoice_) {
@@ -212,6 +218,33 @@ namespace EwanEngine {
     }
 
     Audio::VoiceHandle Audio::SoundPlayWave(const SoundData& soundData, float volume, bool loop) {
+        PlayDesc desc;
+        desc.volume = volume;
+        desc.loop = loop;
+        return Play(soundData, desc);
+    }
+
+    IXAudio2SubmixVoice* Audio::FindOrCreateGroup(const std::string& group) {
+        if (!HasDevice()) {
+            return nullptr;
+        }
+        if (auto it = groups_.find(group); it != groups_.end()) {
+            return it->second;
+        }
+        // マスターと同じ速さ・2チャンネルで作る（左右の振り方を、出力の形によらず同じにするため）
+        XAUDIO2_VOICE_DETAILS details{};
+        masterVoice_->GetVoiceDetails(&details);
+        IXAudio2SubmixVoice* voice = nullptr;
+        if (FAILED(xAudio2_->CreateSubmixVoice(&voice, 2, details.InputSampleRate))) {
+            return nullptr;
+        }
+        groups_[group] = voice;
+        return voice;
+    }
+
+    Audio::VoiceHandle Audio::Play(const SoundData& soundData, const PlayDesc& desc) {
+        const float volume = desc.volume;
+        const bool loop = desc.loop;
         if (soundData.pBuffer == nullptr || soundData.bufferSize == 0 || xAudio2_ == nullptr) {
             return 0; // 読めていない音、または音を出せない環境。鳴らさずに黙って返す
         }
@@ -224,12 +257,18 @@ namespace EwanEngine {
         auto callback = std::make_unique<VoiceCallback>();
 
         // 音声の波形フォーマットに基づき、専用のソースボイス（再生用インスタンス）を生成
+        // グループがあるならそこへ送る。高さを変えられるように、倍率の上限は大きくしておく
+        IXAudio2SubmixVoice* group = desc.group.empty() ? nullptr : FindOrCreateGroup(desc.group);
+        XAUDIO2_SEND_DESCRIPTOR send{ 0, group };
+        XAUDIO2_VOICE_SENDS sends{ 1, &send };
         hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex.Format, 0,
-            XAUDIO2_DEFAULT_FREQ_RATIO, callback.get());
+            8.0f, callback.get(), group ? &sends : nullptr);
         if (FAILED(hr) || pSourceVoice == nullptr) {
             return 0; // 対応していない形式など
         }
         callback->voice = pSourceVoice;
+        callback->group = group;
+        callback->sourceChannels = soundData.wfex.Format.nChannels;
 
         // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
@@ -315,6 +354,48 @@ namespace EwanEngine {
         VoiceCallback* callback = FindVoice(handle);
         if (callback != nullptr) {
             callback->voice->SetVolume(volume);
+        }
+    }
+
+    void Audio::SetVoicePitch(VoiceHandle handle, float ratio) {
+        if (VoiceCallback* callback = FindVoice(handle)) {
+            callback->voice->SetFrequencyRatio((std::clamp)(ratio, 0.125f, 8.0f));
+        }
+    }
+
+    void Audio::SetVoicePan(VoiceHandle handle, float pan) {
+        VoiceCallback* callback = FindVoice(handle);
+        if (callback == nullptr || callback->group == nullptr) {
+            return;
+        }
+        // 真ん中で 1 になるように、左右の振り分けを √2 倍して 1 で切る
+        const float angle = ((std::clamp)(pan, -1.0f, 1.0f) + 1.0f) * 0.785398163f;
+        const float left = (std::min)(std::cos(angle) * 1.41421356f, 1.0f);
+        const float right = (std::min)(std::sin(angle) * 1.41421356f, 1.0f);
+        if (callback->sourceChannels == 1) {
+            const float matrix[2] = { left, right };
+            callback->voice->SetOutputMatrix(callback->group, 1, 2, matrix);
+        } else if (callback->sourceChannels == 2) {
+            const float matrix[4] = { left, 0.0f, 0.0f, right };
+            callback->voice->SetOutputMatrix(callback->group, 2, 2, matrix);
+        }
+    }
+
+    void Audio::SetVoicePaused(VoiceHandle handle, bool paused) {
+        if (VoiceCallback* callback = FindVoice(handle)) {
+            if (paused) { callback->voice->Stop(0); } else { callback->voice->Start(0); }
+        }
+    }
+
+    void Audio::SetGroupVolume(const std::string& group, float volume) {
+        if (IXAudio2SubmixVoice* voice = FindOrCreateGroup(group)) {
+            voice->SetVolume(volume);
+        }
+    }
+
+    void Audio::SetMasterVolume(float volume) {
+        if (masterVoice_) {
+            masterVoice_->SetVolume(volume);
         }
     }
 

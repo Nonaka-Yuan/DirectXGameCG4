@@ -16,5 +16,6 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - エンティティを出す・消すのは `World.Instantiate("プレハブ名", 位置, 回転)` と `entity.Destroy()`（境目は `NativeApi.Instantiate` / `Destroy`）。何を出すかは名前で選び、中身はプレハブの JSON に置く。
 - シーンの切り替えは `Scene.Load("名前")`（暗転あり。予約）・`Scene.Name`・`Scene.Reload()`。シーンをまたぐ値は `GameState`（static は入れ替えで消えるので使わない）。境目は `NativeApi.LoadScene` / `GetSceneName` / `GetGameState` / `SetGameState` / `ClearGameState`（`docs/design/scenes.md`）。
 - エフェクトは `Effect.Play("名前", 位置, 回転)`（終わったら消えるエンティティを作る）・`Effect.Stop(entity)`。境目は `NativeApi.PlayEffect` / `StopEffect`（`docs/design/effects.md`）。
+- 音は `Audio.Play("名前", 位置)`・`Audio.Stop(番号)`・`Audio.SetGroupVolume`、BGM は `Music.Play("名前", 秒)`・`Music.Stop`。境目は `NativeApi.PlayAudio` など（`docs/design/audio.md`）。
 - 画面の文字は `entity.SetText("...")`（Label を JSON で書き換える。変わったときだけ呼ぶ）。
 - `Host.cs` で `[UnmanagedCallersOnly]` の付いた関数の前に何かを足すときは、属性の下に入れない（属性がフィールドに付いてビルドが止まる）。

@@ -9,6 +9,7 @@
 #include "Collision/ColliderGizmo.h"
 #include "UI/UIComponents.h"
 #include "UI/UISystem.h"
+#include "Audio/AudioSystem.h"
 #include "Effects/EffectComponent.h"
 #include "Effects/EffectSystem.h"
 
@@ -35,6 +36,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<ImageComponent>("Image");
 		ComponentRegistry::Register<LabelComponent>("Label");
 		ComponentRegistry::Register<EffectEmitterComponent>("EffectEmitter");
+		ComponentRegistry::Register<AudioSourceComponent>("AudioSource");
 
 		SystemRegistry::Register<PlayerInputSystem>("PlayerInput");
 		SystemRegistry::Register<InputCommandSystem>("InputCommand");
@@ -46,5 +48,6 @@ namespace EwanEngine {
 		SystemRegistry::Register<CameraSystem>("Camera");
 		SystemRegistry::Register<RenderSystem>("Render");
 		SystemRegistry::Register<EffectSystem>("Effects");
+		SystemRegistry::Register<AudioSystem>("Audio");
 	}
 }

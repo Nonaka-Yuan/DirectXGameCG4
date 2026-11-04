@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音 - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html" class="current">音</a></nav>
+<main><h1 id="h0">音</h1><div class="toc"><a href="#h1">音を足す</a><a href="#h2">C# から鳴らす</a><a href="#h3">シーンに置く</a><a href="#h4">BGM</a><a href="#h5">音の設定</a><a href="#h6">音量のグループ</a><a href="#h7">エディタで</a><a href="#h8">気をつけること</a><a href="#h9">くわしく</a></div>
+<p>（2026-11-04 時点）</p>
+<h2 id="h1">音を足す</h2>
+<ol><li><code>resources/sounds/</code> に <code>.wav</code>・<code>.mp3</code>・<code>.m4a</code> を置く（中のフォルダもよい）。<strong>ファイルの名前（拡張子なし）がそのまま音の名前</strong>。</li><li>エディタの Assets の <strong>Sound</strong> で選ぶと試しに鳴る。</li><li>C# かシーンから、名前で鳴らす。</li></ol>
+<h2 id="h2">C# から鳴らす</h2>
+<pre><code class="lang-csharp">Audio.Play("coin");                 // どこでも同じ音量（UI など）
+Audio.Play("hit", hit.Point);       // 場所あり。遠いと小さく、左右に振れる</code></pre>
+<p>止めたいときは番号を取っておく。</p>
+<pre><code class="lang-csharp">uint id = Audio.Play("alarm");
+Audio.Stop(id);</code></pre>
+<h2 id="h3">シーンに置く</h2>
+<p>エンティティに <strong>AudioSource</strong> 部品を足す（Assets から <code>sound</code> の欄へ落とせる）。たき火のように <code>loop</code> を付けると、エンティティが消えるまで鳴り続け、動くと音も付いて動く。</p>
+<p>シーンの <code>"systems"</code> に <code>"Audio"</code> が要る（新しく作ったシーンには入っている）。古いシーンでは、Render の後に足す。</p>
+<h2 id="h4">BGM</h2>
+<pre><code class="lang-csharp">Music.Play("bgm_battle", 2.0f);     // 前の曲から 2 秒でつなぐ
+Music.Stop(1.0f);</code></pre>
+<p><strong>シーンが替わっても鳴り続ける。</strong> 同じ曲を <code>Music.Play</code> しても何も起きないので、次のシーンでも同じ曲を指定しておけば途切れない。</p>
+<p>コードを書かないなら、シーンに AudioSource を置いて <strong>BGM として</strong>（<code>music</code>）に印を付ける。</p>
+<h2 id="h5">音の設定</h2>
+<p>音量や高さを決めたい音だけ、Audio パネルで直して「設定を保存」する（または隣に <code>名前.sound.json</code> を書く）。</p>
+<pre><code class="lang-json">{ "volume": { "random": [0.5, 0.7] }, "pitch": { "random": [0.95, 1.05] }, "maxVoices": 4 }</code></pre>
+<div class="table"><table><thead><tr><th>キー</th><th>中身</th><th>既定</th></tr></thead><tbody><tr><td><code>volume</code> / <code>pitch</code></td><td>数か <code>{"random": [a, b]}</code>。毎回少し変えると、同じ音の繰り返しが耳につかない。<code>pitch</code> は 2 で 1 オクターブ上で倍速</td><td>1</td></tr><tr><td><code>group</code></td><td>音量のグループ</td><td><code>"se"</code>（BGM は <code>"bgm"</code>）</td></tr><tr><td><code>maxVoices</code></td><td>同時に鳴らす数。超えたら古い方を止める</td><td>8</td></tr><tr><td><code>loop</code></td><td>繰り返す</td><td>false</td></tr><tr><td><code>spatial</code></td><td>false なら場所を渡されても、どこでも同じ音量</td><td>true</td></tr><tr><td><code>minDistance</code> / <code>maxDistance</code></td><td>ここまで同じ音量（m）／ここで聞こえなくなる（m）</td><td>2 / 40</td></tr><tr><td><code>time</code></td><td><code>"game"</code> にするとスローで低く遅く、ヒットストップで止まる。既定（<code>"realtime"</code>）はいつも普通に鳴る</td><td><code>"realtime"</code></td></tr></tbody></table></div>
+<h2 id="h6">音量のグループ</h2>
+<p>音を <code>"bgm"</code>・<code>"se"</code>・<code>"ui"</code> のようなまとまりに分けて、まとめて音量を変える（<code>"master"</code> は全体）。設定画面のスライダーに。</p>
+<pre><code class="lang-csharp">Audio.SetGroupVolume("bgm", 0.5f);</code></pre>
+<p>始めの値は Audio パネルで動かして「音量を保存」する（<code>game.json</code> に書かれる）。</p>
+<h2 id="h7">エディタで</h2>
+<ul><li>再生を止めると音も全部止まる。一時停止では止まり、再開で続きから。</li><li><strong>Audio パネル</strong>: グループの音量・鳴っている音・音ごとの設定。</li></ul>
+<h2 id="h8">気をつけること</h2>
+<ul><li><strong>音はゲームのロジックに使わない。</strong> 「鳴り終わったら次へ」のような進行は、JSON の秒で数える。</li><li>音は初めて鳴らすときに読み込む。長い BGM は読むときに少し止まる。</li><li>音が出ないとき: 名前が合っているか（<code>[Problem]</code> の行）、<code>"systems"</code> に <code>"Audio"</code> があるか（AudioSource）、グループの音量。</li></ul>
+<h2 id="h9">くわしく</h2>
+<p><code>docs/design/audio.md</code></p><div class="pager"><span><a href="15_components.html">← 付録 部品の一覧</a></span><span></span></div></main></div></body></html>

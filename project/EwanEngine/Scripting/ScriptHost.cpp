@@ -12,6 +12,7 @@
 #include "ECS/Registry.h"
 #include "ECS/SceneFlow.h"
 #include "ECS/World.h"
+#include "ECS/Audio/GameAudio.h"
 #include "ECS/Effects/EffectAsset.h"
 #include "ECS/Effects/EffectComponent.h"
 #include "ECS/Effects/EffectSystem.h"
@@ -225,6 +226,22 @@ namespace EwanEngine {
 				emitter->runtime.requestStop = true;
 				return 1;
 			},
+			.PlayAudio = [](const char* name, const float* position, float volume, float pitch) -> uint32_t {
+				if (!name) { return 0; }
+				GameAudio::PlayOptions options;
+				if (position) {
+					options.hasPosition = true;
+					options.position = { position[0], position[1], position[2] };
+				}
+				options.volume = volume;
+				options.pitch = pitch;
+				return GameAudio::Play(name, options);
+			},
+			.StopAudio = [](uint32_t handle) { GameAudio::Stop(handle); },
+			.PlayMusic = [](const char* name, float fadeSeconds) -> int32_t { return name && GameAudio::PlayMusic(name, fadeSeconds) ? 1 : 0; },
+			.StopMusic = [](float fadeSeconds) { GameAudio::StopMusic(fadeSeconds); },
+			.SetAudioGroupVolume = [](const char* group, float volume) { if (group) { GameAudio::SetGroupVolume(group, volume); } },
+			.GetAudioGroupVolume = [](const char* group) -> float { return group ? GameAudio::GetGroupVolume(group) : 1.0f; },
 		};
 
 		// ---------------- .NET の起動 ----------------

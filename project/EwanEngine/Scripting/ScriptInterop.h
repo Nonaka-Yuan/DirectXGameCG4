@@ -83,6 +83,17 @@ namespace EwanEngine::ScriptInterop {
 		uint64_t (*PlayEffect)(void* world, const char* name, const TransformData* at);
 		/// <summary>エフェクトを新しく出すのをやめる（出ている粒は寿命まで）。EffectEmitter が無ければ 0</summary>
 		int32_t (*StopEffect)(void* world, uint64_t id);
+
+		// ---- 音（GameAudio） ----
+
+		/// <summary>名前の音を鳴らす。position（3つの float）が null なら場所なし。見つからなければ 0（理由は問題として報告）</summary>
+		uint32_t (*PlayAudio)(const char* name, const float* position, float volume, float pitch);
+		void (*StopAudio)(uint32_t handle);
+		/// <summary>BGM を切り替える（前の曲からつなぐ）。見つからなければ 0</summary>
+		int32_t (*PlayMusic)(const char* name, float fadeSeconds);
+		void (*StopMusic)(float fadeSeconds);
+		void (*SetAudioGroupVolume)(const char* group, float volume);
+		float (*GetAudioGroupVolume)(const char* group);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

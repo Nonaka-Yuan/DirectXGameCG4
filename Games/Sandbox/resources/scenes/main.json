@@ -1,5 +1,5 @@
 {
-  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "Effects", "UI", "ColliderGizmo" ],
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "Transform", "Collision", "Camera", "Render", "Effects", "Audio", "UI", "ColliderGizmo" ],
   "entities": [
     {
       "name": "Light",
@@ -310,8 +310,38 @@
       }
     },
     {
+      "name": "Music",
+      "components": {
+        "AudioSource": {
+          "destroyWhenDone": false,
+          "fadeSeconds": 1.0,
+          "loop": false,
+          "music": true,
+          "pitch": 1.0,
+          "playOnStart": true,
+          "sound": "bgm_sandbox",
+          "volume": 1.0
+        },
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    {
       "name": "Campfire",
       "components": {
+        "AudioSource": {
+          "destroyWhenDone": false,
+          "fadeSeconds": 1.0,
+          "loop": true,
+          "music": false,
+          "pitch": 1.0,
+          "playOnStart": true,
+          "sound": "fire_loop",
+          "volume": 1.0
+        },
         "Transform": {
           "position": [ -5.0, 0.0, -1.0 ],
           "rotation": [ 0.0, 0.0, 0.0 ],

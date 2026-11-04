@@ -1,4 +1,5 @@
 #include "EcsScene.h"
+#include "Audio/GameAudio.h"
 #include "GameState.h"
 #include "Prefab.h"
 #include "Registry.h"
@@ -122,6 +123,7 @@ namespace EwanEngine {
 
 	bool EcsScene::StopToOtherSceneIfRequested() {
 		if (!flow_ || !playMode_.WantsStopToOtherScene()) { return false; }
+		GameAudio::StopAll();
 		flow_->ReturnToOrigin(playMode_.TakeOtherSceneOrigin());
 		return true;
 	}

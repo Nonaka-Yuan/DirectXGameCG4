@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <map>
 #include <memory>
 
 #pragma comment(lib, "Mf.lib")
@@ -117,6 +118,36 @@ namespace EwanEngine {
         /// </remarks>
         void SetVoiceVolume(VoiceHandle handle, float volume);
 
+        /// <summary>再生の頼み（グループと後から変える物があるとき）。</summary>
+        struct PlayDesc {
+            float volume = 1.0f;
+            bool loop = false;
+            /// <summary>音量のグループの名前。空ならマスターへ直接。初めての名前なら作る</summary>
+            std::string group;
+        };
+
+        /// <summary>グループを通して再生します。高さと左右は後から `SetVoicePitch` / `SetVoicePan` で変えられます</summary>
+        /// <returns>再生中の音を指す番号。音を出せない環境や失敗なら0</returns>
+        VoiceHandle Play(const SoundData& soundData, const PlayDesc& desc);
+
+        /// <summary>音の高さと速さの倍率（1 で原音。0.125〜8）。鳴り終わった番号や0は無視</summary>
+        void SetVoicePitch(VoiceHandle handle, float ratio);
+
+        /// <summary>左右（-1 左 〜 +1 右）。真ん中で音量が変わらないように掛ける。グループを通した音だけ（1〜2チャンネル）</summary>
+        void SetVoicePan(VoiceHandle handle, float pan);
+
+        /// <summary>一時停止と再開（鳴っていた所から）</summary>
+        void SetVoicePaused(VoiceHandle handle, bool paused);
+
+        /// <summary>グループの音量。初めての名前なら作る</summary>
+        void SetGroupVolume(const std::string& group, float volume);
+
+        /// <summary>全体の音量</summary>
+        void SetMasterVolume(float volume);
+
+        /// <summary>音を出せる環境か（出力デバイスがあるか）</summary>
+        bool HasDevice() const { return xAudio2_ != nullptr && masterVoice_ != nullptr; }
+
         /// <summary>指定した音がまだ鳴っているか。</summary>
         /// <param name="handle">`SoundPlayWave` が返した番号</param>
         bool IsVoicePlaying(VoiceHandle handle) const;
@@ -166,6 +197,10 @@ namespace EwanEngine {
             /// </remarks>
             VoiceHandle handle = 0;
 
+            /// <summary>出力先のグループ（無ければ nullptr）と、音のチャンネル数。左右を付けるのに使う</summary>
+            IXAudio2SubmixVoice* group = nullptr;
+            uint32_t sourceChannels = 0;
+
             void OnStreamEnd() noexcept override { isFinished = true; }
             void OnVoiceProcessingPassEnd() noexcept override {}
             void OnVoiceProcessingPassStart(UINT32) noexcept override {}
@@ -192,6 +227,12 @@ namespace EwanEngine {
 
         Microsoft::WRL::ComPtr<IXAudio2> xAudio2_; /// <summary>XAudio2 APIのコアインターフェースポインタ</summary>
         IXAudio2MasteringVoice* masterVoice_ = nullptr; /// <summary>最終的なオーディオ出力先となるマスターボイス。Finalize時に明示的解放</summary>
+
+        /// <summary>名前のグループ。無ければ作る（2チャンネル）。音を出せない環境なら nullptr</summary>
+        IXAudio2SubmixVoice* FindOrCreateGroup(const std::string& group);
+
+        /// <summary>音量のグループ（名前 → XAudio2 のサブミックス）。**ソースボイスが全部消えてから壊す**</summary>
+        std::map<std::string, IXAudio2SubmixVoice*> groups_;
 
         /// <summary>番号から再生中のボイスを引きます。見つからなければ nullptr</summary>
         VoiceCallback* FindVoice(VoiceHandle handle) const;

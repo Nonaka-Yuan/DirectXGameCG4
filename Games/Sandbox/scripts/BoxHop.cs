@@ -22,6 +22,9 @@ public sealed class BoxHop : Behaviour
     public string jumpAction = "Jump";
     /// <summary>着地したときに足元に出すエフェクト（resources/effects/）。空なら出さない</summary>
     public string landEffect = "land_ring";
+    /// <summary>跳んだとき・着地したときに鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
+    public string jumpSound = "jump";
+    public string landSound = "land";
     /// <summary>足元が中心からどれだけ下か（箱の半分）。エフェクトを地面の少し上に出す</summary>
     public float footOffset = 0.48f;
 
@@ -48,6 +51,7 @@ public sealed class BoxHop : Behaviour
         {
             velocityY = jumpSpeed;
             inAir = true;
+            if (jumpSound.Length > 0) { Audio.Play(jumpSound, t.Position); }
         }
         if (jump.DoubleTap && spinFrame < 0.0f)
         {
@@ -64,6 +68,7 @@ public sealed class BoxHop : Behaviour
             {
                 t.Position.Y = groundY;
                 inAir = false;
+                if (landSound.Length > 0) { Audio.Play(landSound, t.Position); }
                 if (landEffect.Length > 0)
                 {
                     Effect.Play(landEffect, new Vector3(t.Position.X, groundY - footOffset, t.Position.Z));

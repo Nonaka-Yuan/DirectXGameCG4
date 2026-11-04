@@ -37,6 +37,14 @@ internal unsafe struct NativeApi
     // ---- エフェクト ----
     public delegate* unmanaged<nint, byte*, TransformData*, ulong> PlayEffect;
     public delegate* unmanaged<nint, ulong, int> StopEffect;
+
+    // ---- 音 ----
+    public delegate* unmanaged<byte*, float*, float, float, uint> PlayAudio;
+    public delegate* unmanaged<uint, void> StopAudio;
+    public delegate* unmanaged<byte*, float, int> PlayMusic;
+    public delegate* unmanaged<float, void> StopMusic;
+    public delegate* unmanaged<byte*, float, void> SetAudioGroupVolume;
+    public delegate* unmanaged<byte*, float> GetAudioGroupVolume;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

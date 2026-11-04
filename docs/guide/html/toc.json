@@ -63,6 +63,10 @@
     {
       "title": "付録 部品の一覧",
       "file": "15_components.html"
+    },
+    {
+      "title": "音",
+      "file": "16_audio.html"
     }
   ]
 }

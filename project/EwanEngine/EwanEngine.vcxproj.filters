@@ -40,6 +40,9 @@
     <Filter Include="ECS\UI">
       <UniqueIdentifier>{4d8a2f61-b7c3-4e95-8a1d-6f0b3c9e2d47}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ECS\Audio">
+      <UniqueIdentifier>{C7A1E2D4-5B36-4F80-9E11-2D7B8A4C6F03}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ECS\Effects">
       <UniqueIdentifier>{9e4c7b12-3a6d-4f58-b2e1-7c0d5a8f3e69}</UniqueIdentifier>
     </Filter>
@@ -372,6 +375,12 @@
     </ClCompile>
     <ClCompile Include="ECS\Effects\EffectDrawer.cpp">
       <Filter>ECS\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Audio\AudioSystem.cpp">
+      <Filter>ECS\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Audio\GameAudio.cpp">
+      <Filter>ECS\Audio</Filter>
     </ClCompile>
     <ClCompile Include="ECS\Effects\EffectGpuParticles.cpp">
       <Filter>ECS\Effects</Filter>
@@ -723,6 +732,12 @@
     </ClInclude>
     <ClInclude Include="ECS\Effects\EffectDrawer.h">
       <Filter>ECS\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Audio\AudioSystem.h">
+      <Filter>ECS\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Audio\GameAudio.h">
+      <Filter>ECS\Audio</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Effects\EffectGpuParticles.h">
       <Filter>ECS\Effects</Filter>

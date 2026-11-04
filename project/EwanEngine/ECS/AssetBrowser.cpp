@@ -1,5 +1,6 @@
 #include "AssetBrowser.h"
 #include "Base/AssetPath.h"
+#include "Audio/GameAudio.h"
 #include "Effects/EffectAsset.h"
 #include "Effects/EffectEditor.h"
 #include <algorithm>
@@ -24,6 +25,7 @@ namespace EwanEngine {
 			case AssetKind::Font: return "Font";
 			case AssetKind::Scene: return "Scene";
 			case AssetKind::Effect: return "Effect";
+			case AssetKind::Sound: return "Sound";
 			}
 			return "?";
 		}
@@ -91,6 +93,8 @@ namespace EwanEngine {
 				}
 				// エフェクト（resources/effects/ の中の 名前.effect.json。名前で呼ぶ）
 				for (const EffectLibrary::Entry& e : EffectLibrary::List()) { out.push_back({ Kind::Effect, e.name, e.name }); }
+				// 音（resources/sounds/ の中。ファイルの名前で呼ぶ）
+				for (const std::string& name : GameAudio::ListSounds()) { out.push_back({ Kind::Sound, name, name }); }
 			}
 			// 絵とフォント（中のフォルダも全部）
 			for (const auto& file : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
@@ -135,7 +139,7 @@ namespace EwanEngine {
 		ImGui::TextDisabled("Hierarchy のエンティティをここへ落とすと、プレハブとして書き出します");
 
 		const std::string filter = Lower(filter_);
-		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Effect, Kind::Texture, Kind::Font, Kind::Scene }) {
+		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Effect, Kind::Sound, Kind::Texture, Kind::Font, Kind::Scene }) {
 			const bool open = ImGui::CollapsingHeader(EditorDragDrop::ToString(kind),
 				kind == Kind::Prefab || kind == Kind::Model ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 			if (!open) { continue; }
@@ -145,6 +149,8 @@ namespace EwanEngine {
 				if (!filter.empty() && Lower(asset.label).find(filter) == std::string::npos) { continue; }
 				ImGui::PushID(asset.reference.c_str());
 				ImGui::Selectable(asset.label.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
+				// 音は選ぶと試しに鳴らす（Audio パネルで直せる）
+				if (kind == Kind::Sound && ImGui::IsItemClicked()) { GameAudio::Preview(asset.reference); }
 				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
 					if ((kind == Kind::Prefab || kind == Kind::Model) && actions.place) { actions.place(asset); }
 					if (kind == Kind::Scene && actions.openScene) { actions.openScene(asset.reference); }

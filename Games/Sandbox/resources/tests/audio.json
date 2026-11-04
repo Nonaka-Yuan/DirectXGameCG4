@@ -1,0 +1,417 @@
+{
+  "description": "音: シーンの BGM とたき火が鳴る・消すと繰り返しの音が止まる・左右と距離・長さで終わる・同時に鳴らす数・グループ・ゲームの時間に従う音・BGM のつなぎ",
+  "allowProblems": true,
+  "steps": [
+    {
+      "log": "the scene's music and the campfire's loop are playing"
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "audio.state",
+      "at": "music",
+      "equals": "bgm_sandbox"
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 2
+    },
+    {
+      "log": "C#: BoxHop plays its jump sound, then its land sound"
+    },
+    {
+      "do": "input.press",
+      "args": {
+        "action": "Jump",
+        "seconds": 0.05
+      }
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.2.sound",
+      "equals": "jump"
+    },
+    {
+      "wait": 0.85
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 2
+    },
+    {
+      "do": "entity.destroy",
+      "args": {
+        "name": "Campfire"
+      }
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 1
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 0
+    },
+    {
+      "log": "position: right of the camera is on the right, far away is silent"
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "jump",
+        "position": [
+          12,
+          2,
+          -6
+        ]
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.pan",
+      "greater": 0.1
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "jump",
+        "position": [
+          -12,
+          2,
+          -6
+        ]
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.pan",
+      "less": -0.1
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "jump",
+        "position": [
+          0,
+          0,
+          5000
+        ]
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.gain",
+      "equals": 0
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "coin",
+        "position": [
+          0,
+          0,
+          5000
+        ]
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.gain",
+      "near": 0.6
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.spatial",
+      "equals": false
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.group",
+      "equals": "ui"
+    },
+    {
+      "log": "a short sound ends by itself"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 0
+    },
+    {
+      "log": "shot.sound.json allows 4 at once; the oldest stops"
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "shot"
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 4
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "log": "groups"
+    },
+    {
+      "do": "audio.group",
+      "args": {
+        "name": "se",
+        "volume": 0.5
+      }
+    },
+    {
+      "expect": "audio.group",
+      "args": {
+        "name": "se"
+      },
+      "at": "volume",
+      "near": 0.5
+    },
+    {
+      "do": "audio.group",
+      "args": {
+        "name": "se",
+        "volume": 1
+      }
+    },
+    {
+      "log": "hit follows game time: stops in hit stop; jump (realtime) does not"
+    },
+    {
+      "do": "time.hitstop",
+      "args": {
+        "frames": 30
+      }
+    },
+    {
+      "wait": 0.02
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "hit"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "jump"
+      }
+    },
+    {
+      "wait": 0.02
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.paused",
+      "equals": true
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.1.paused",
+      "equals": false
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 1
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 0
+    },
+    {
+      "log": "hit gets lower in slow motion; jump stays"
+    },
+    {
+      "do": "time.scale",
+      "args": {
+        "value": 0.5
+      }
+    },
+    {
+      "wait": 0.02
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "hit"
+      }
+    },
+    {
+      "do": "audio.play",
+      "args": {
+        "sound": "jump"
+      }
+    },
+    {
+      "wait": 0.02
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.pitch",
+      "near": 0.5,
+      "tolerance": 0.06
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.1.pitch",
+      "near": 1
+    },
+    {
+      "do": "time.scale",
+      "args": {
+        "value": 1
+      }
+    },
+    {
+      "do": "audio.stop"
+    },
+    {
+      "log": "music: the old song fades out while the new one comes in"
+    },
+    {
+      "do": "audio.music",
+      "args": {
+        "sound": "bgm_sandbox",
+        "fadeSeconds": 0
+      }
+    },
+    {
+      "do": "audio.music",
+      "args": {
+        "sound": "fire_loop",
+        "fadeSeconds": 0.2
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "music",
+      "equals": "fire_loop"
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 2
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 1
+    },
+    {
+      "expect": "audio.state",
+      "at": "voices.0.gain",
+      "near": 0.5
+    },
+    {
+      "do": "audio.music",
+      "args": {
+        "sound": "fire_loop",
+        "fadeSeconds": 0.2
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 1
+    },
+    {
+      "do": "audio.music",
+      "args": {
+        "fadeSeconds": 0
+      }
+    },
+    {
+      "expect": "audio.state",
+      "at": "music",
+      "equals": ""
+    },
+    {
+      "expect": "audio.state",
+      "at": "count",
+      "equals": 0
+    },
+    {
+      "log": "an unknown name is an error"
+    },
+    {
+      "expect": "audio.play",
+      "args": {
+        "sound": "no_such_sound"
+      },
+      "error": "not found"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 1. 考え方
 
-（2026-11-03 時点）
+（2026-11-04 時点）
 
 ## ゲームは「データ」と「スクリプト」で作る
 EwanEngine は **ECS**（エンティティ・コンポーネント・システム）のエンジン。ゲームの中身は次の2つで作る。
@@ -29,6 +29,7 @@ Games/<名前>/                 ← ゲームのフォルダ（Games/Sandbox は
     scenes/*.json             ← シーン（エディタで作って保存）
     prefabs/*.json            ← プレハブ（ひな形）
     effects/*.effect.json     ← エフェクト（エフェクトエディタで作る）
+    sounds/*.wav              ← 音（ファイルの名前で呼ぶ。設定は隣の .sound.json）
     input/default.json        ← 操作の名前とキー・パッドの割り当て
     tests/*.json              ← 自動テストの台本
   scripts/*.cs                ← C# のスクリプト

@@ -1,4 +1,5 @@
 #include "DataDrivenGame.h"
+#include "ECS/Audio/GameAudio.h"
 #include "ECS/GameState.h"
 #include "ECS/Registry.h"
 #include "ECS/SceneFlow.h"
@@ -26,6 +27,10 @@ namespace EwanEngine {
 			ScriptHost::LoadGame(desc_.scriptAssembly);
 		}
 
+		// 音はシーンをまたぐ（BGM）ので、シーンではなくゲームが持つ
+		GameAudio::Initialize();
+		GameAudio::RegisterRemoteCommands();
+
 		// シーンをまたいで残る値は、ゲームを作り直したら空から
 		GameState::Clear();
 		// 起動するシーンは SceneFlow が決める（-scene ＞ エディタは前回のシーン ＞ game.json の startScene ＞ desc_.startScene）
@@ -40,6 +45,7 @@ namespace EwanEngine {
 		// 更新の頭で。スクリプトの入れ替えは物を捨てるので、シーンが回る前のここでやる
 		ScriptHost::Update();
 		scenes_.Update();
+		GameAudio::Update();
 		if (effectEditor_) { effectEditor_->Update(); }
 	}
 
@@ -83,6 +89,7 @@ namespace EwanEngine {
 		scenes_.DrawImGui();
 		if (effectEditor_) { effectEditor_->DrawImGui(); }
 		ScriptHost::DrawImGui();
+		GameAudio::DrawImGui();
 #ifdef USE_IMGUI
 		DrawNewGamePopup();
 #endif
@@ -130,6 +137,7 @@ namespace EwanEngine {
 		effectEditor_.reset();
 		scenes_.Clear();
 		flow_.reset();
+		GameAudio::Shutdown();
 		ScriptHost::UnloadGame();
 	}
 }
