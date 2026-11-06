@@ -1,0 +1,183 @@
+{
+  "description": "3段攻撃: 発生前は当たらない・当たると減る・同じ相手に1回だけ・窓の中で押すと次へ・押さなければ動けるようになる",
+  "scene": "action",
+  "steps": [
+    {
+      "log": "slash1 starts on Fire; the hitbox is off until frame 9"
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "do": "input.press",
+      "args": {
+        "action": "Fire",
+        "seconds": 0.02
+      }
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.MoveRunner.currentMove",
+      "equals": "slash1"
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Hitbox"
+      },
+      "at": "components.Collider.enabled",
+      "equals": false
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Dummy"
+      },
+      "at": "components.Health.hp",
+      "near": 300
+    },
+    {
+      "log": "the hit lands once, with hit stop and stun"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Dummy"
+      },
+      "at": "components.Health.hp",
+      "near": 270
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Hitbox"
+      },
+      "at": "components.Collider.enabled",
+      "equals": false
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "DummyHp"
+      },
+      "at": "components.Label.text",
+      "equals": "HP 270"
+    },
+    {
+      "log": "pressing in the cancel window goes to slash2"
+    },
+    {
+      "do": "input.press",
+      "args": {
+        "action": "Fire",
+        "seconds": 0.02
+      }
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.MoveRunner.currentMove",
+      "equals": "slash2"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Dummy"
+      },
+      "at": "components.Health.hp",
+      "near": 230
+    },
+    {
+      "do": "input.press",
+      "args": {
+        "action": "Fire",
+        "seconds": 0.02
+      }
+    },
+    {
+      "wait": 0.05
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.MoveRunner.currentMove",
+      "equals": "slash3"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Dummy"
+      },
+      "at": "components.Health.hp",
+      "near": 150
+    },
+    {
+      "screenshot": "logs/tests/action_combo.png"
+    },
+    {
+      "log": "slash3 has no cancel: after totalFrames the player can move again"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.MoveRunner.currentMove",
+      "equals": ""
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.CommandMove.speed",
+      "near": 5
+    },
+    {
+      "log": "without a second press, slash1 ends by itself"
+    },
+    {
+      "do": "input.press",
+      "args": {
+        "action": "Fire",
+        "seconds": 0.02
+      }
+    },
+    {
+      "wait": 0.7
+    },
+    {
+      "expect": "entity.get",
+      "args": {
+        "name": "Player"
+      },
+      "at": "components.MoveRunner.currentMove",
+      "equals": ""
+    }
+  ]
+}

@@ -71,6 +71,10 @@
     {
       "title": "アニメーション",
       "file": "17_animation.html"
+    },
+    {
+      "title": "攻撃を作る（アクションゲームの作り方の例）",
+      "file": "18_action.html"
     }
   ]
 }

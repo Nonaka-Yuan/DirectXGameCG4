@@ -1,0 +1,430 @@
+{
+  "systems": [
+    "PlayerInput",
+    "InputCommand",
+    "CommandMove",
+    "Behaviours",
+    "Transform",
+    "Collision",
+    "Camera",
+    "Render",
+    "Effects",
+    "Audio",
+    "UI",
+    "ColliderGizmo"
+  ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "direction": [
+            0.3,
+            -1,
+            0.5
+          ],
+          "intensity": 1,
+          "shadowSoftness": 0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1,
+          "cloudColor": [
+            1,
+            1,
+            1
+          ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800,
+          "cloudScale": 1,
+          "cloudWind": [
+            0.024,
+            0.009
+          ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [
+            0.25,
+            0.24,
+            0.22
+          ],
+          "horizonColor": [
+            0.62,
+            0.76,
+            0.9
+          ],
+          "mode": "atmosphere",
+          "sunColor": [
+            1,
+            0.95,
+            0.85
+          ],
+          "sunIntensity": 20,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [
+            0.18,
+            0.38,
+            0.72
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [
+            0.35,
+            0.4,
+            0.45,
+            1
+          ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [
+            0,
+            -0.05,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            20,
+            0.1,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000,
+          "fov": 45,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [
+            3.5,
+            3,
+            -4.5
+          ],
+          "rotation": [
+            20,
+            -30,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "Player",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "model": "Robot"
+        },
+        "Animation": {
+          "clip": "Idle",
+          "fadeSeconds": 0.2,
+          "loop": true,
+          "speed": 1,
+          "upperClip": "",
+          "upperFadeSeconds": 0.1,
+          "upperLoop": false,
+          "upperRoot": ""
+        },
+        "InputCommand": {
+          "map": "resources/input/default.json"
+        },
+        "PlayerInput": {
+          "enabled": true,
+          "pad": 0
+        },
+        "CommandMove": {
+          "action": "Move",
+          "cameraRelative": true,
+          "faceMove": true,
+          "speed": 5
+        },
+        "MoveRunner": {
+          "moveSet": "robot",
+          "hitboxEntity": "Hitbox"
+        }
+      }
+    },
+    {
+      "name": "Sword",
+      "components": {
+        "Transform": {
+          "parent": "Player",
+          "position": [
+            0,
+            -0.42,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.06,
+            0.7,
+            0.06
+          ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [
+            0.75,
+            0.85,
+            1,
+            1
+          ]
+        },
+        "BoneAttachment": {
+          "joint": "hand_r"
+        }
+      }
+    },
+    {
+      "name": "Hitbox",
+      "components": {
+        "Transform": {
+          "parent": "Player",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Collider": {
+          "center": [
+            0,
+            1,
+            1
+          ],
+          "enabled": false,
+          "hits": [
+            "Enemy"
+          ],
+          "layer": "PlayerAttack",
+          "movable": false,
+          "shape": "obb",
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "solid": false
+        }
+      }
+    },
+    {
+      "name": "Dummy",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            1.8
+          ],
+          "rotation": [
+            0,
+            180,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "model": "Robot",
+          "color": [
+            0.55,
+            0.75,
+            1,
+            1
+          ]
+        },
+        "Animation": {
+          "clip": "Idle",
+          "fadeSeconds": 0.2,
+          "loop": true,
+          "speed": 1,
+          "upperClip": "",
+          "upperFadeSeconds": 0.1,
+          "upperLoop": false,
+          "upperRoot": ""
+        },
+        "Collider": {
+          "center": [
+            0,
+            1,
+            0
+          ],
+          "enabled": true,
+          "hits": [],
+          "layer": "Enemy",
+          "movable": false,
+          "shape": "obb",
+          "size": [
+            0.9,
+            2,
+            0.7
+          ],
+          "solid": false
+        },
+        "Health": {
+          "hp": 300,
+          "label": "DummyHp"
+        }
+      }
+    },
+    {
+      "name": "DummyHp",
+      "components": {
+        "UIRect": {
+          "anchor": [
+            1,
+            0
+          ],
+          "order": 1,
+          "pivot": [
+            1,
+            0
+          ],
+          "position": [
+            -70,
+            58
+          ],
+          "size": [
+            100,
+            100
+          ],
+          "visible": true
+        },
+        "Label": {
+          "align": "left",
+          "color": [
+            1,
+            0.9,
+            0.35,
+            1
+          ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 56,
+          "shadow": [
+            2,
+            2
+          ],
+          "shadowColor": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "text": "HP 300",
+          "weight": 700
+        }
+      }
+    },
+    {
+      "name": "Help",
+      "components": {
+        "UIRect": {
+          "anchor": [
+            0.5,
+            1
+          ],
+          "order": 1,
+          "pivot": [
+            0.5,
+            1
+          ],
+          "position": [
+            0,
+            -40
+          ],
+          "size": [
+            1200,
+            60
+          ],
+          "visible": true
+        },
+        "Label": {
+          "align": "center",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 32,
+          "shadow": [
+            2,
+            2
+          ],
+          "shadowColor": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "text": "WASD 移動 / J 攻撃（続けて押すと 3 段まで）",
+          "weight": 400
+        }
+      }
+    }
+  ]
+}

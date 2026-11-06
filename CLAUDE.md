@@ -38,6 +38,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `project/EwanEditor/` | exe（エディタ兼プレイヤー）。`Games/` のゲームを1つ開く。中身は `main.cpp` 1つ | `docs/design/games.md` |
 | `Games/<名前>/` | ゲーム。中身は `game.json`・`resources/` の JSON・`scripts/` の C# だけ。`Games/Sandbox` が試し場 | `docs/design/games.md` |
 | `docs/guide/` | ゲームの作り方の手引き（Markdown が正。`html/` は `project/tools/guide/build.mjs` で作る） | 上の「文書の置き方」 |
+| `project/tools/gen/` | Sandbox の仮の素材を計算で作る（人形 `gen_robot.mjs`・音 `gen_sounds.mjs`） | |
 | `project/tools/ewan/` | 窓口のクライアント（`ewanctl.mjs`）と MCP サーバー（`mcp.mjs`。直下の `.mcp.json` で登録） | |
 | `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない**。ThrustLimit は 2026-10-30 にソリューションから外した（ファイルは残してある。エンジンの API 変更でビルドが通らないため） | |
 | `project/Common.props` | エンジンとゲームで揃える設定（/MT と USE_IMGUI など。食い違うと原因の見えないクラッシュ） | |
@@ -107,6 +108,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
 - 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
 - 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。
+- 2026-11-06: 攻撃のデータの見本（`docs/guide/18_action.md`）。攻撃ごとの違いは `resources/moves/*.moves.json`、流す仕組みは C#（`MoveRunner`・`Health`）。**まだゲーム側の C# に置いている**（エンジンへ移すかは、何本か作ってから決める。ユーザーと決めた）。
 - 2026-11-06: アニメーション（`docs/design/animation.md`）。C# が名前で言う（状態の表は作らない）・なめらかな切り替え・上半身・骨に物を付ける・イベントは見た目と音だけで C# へ知らせない・Inspector で止めたまま姿勢を見る（ユーザーと決めた）。
 - 2026-11-04: 音（`docs/design/audio.md`）。ファイルの名前で呼び、必要な音だけ設定を書く・距離と左右まで（ドップラーと反響は無し）・既定はゲームの時間に従わない・BGM はシーンをまたぐ・グループ・エディタの試聴（ユーザーと決めた）。
 - 2026-11-04: GPU の粒（`docs/design/effects.md` の「GPU の粒」）。ノードに `"simulation": "gpu"`。全部の粒を1つのプールでコンピュートシェーダが動かす・生きている粒だけ描く（ExecuteIndirect）・半透明は距離の箱で並べる・`forces`（空気の抵抗・風・渦・カールノイズ・床）・モデルの表面から出す。約 10 万粒で Development は 60 FPS のまま。

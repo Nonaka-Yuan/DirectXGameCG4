@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>攻撃を作る（アクションゲームの作り方の例） - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html" class="current">攻撃を作る（アクションゲームの作り方の例）</a></nav>
+<main><h1 id="h0">攻撃を作る（アクションゲームの作り方の例）</h1><div class="toc"><a href="#h1">攻撃のデータ</a><a href="#h2">新しい攻撃を足す</a><a href="#h3">シーンの作り方</a><a href="#h4">当たりを線で見る</a><a href="#h5">気をつけること</a><a href="#h6">くわしく</a></div>
+<p>（2026-11-06 時点）</p>
+<p>攻撃を<strong>スクリプトに1つずつ書かない。</strong> C# には「攻撃を流す仕組み」を1回だけ書き、攻撃ごとの違いは JSON に書く。</p>
+<p>見本は Sandbox の <code>action</code> シーン（File → シーンを開く）。WASD で動き、J で 3 段攻撃。</p>
+<div class="table"><table><thead><tr><th>どこに</th><th>何が</th></tr></thead><tbody><tr><td><code>resources/moves/robot.moves.json</code></td><td>攻撃ごとの数値（発生・長さ・ダメージ・キャンセル・音・エフェクト）</td></tr><tr><td><code>scripts/MoveRunner.cs</code></td><td>攻撃を流す仕組み（どの攻撃でも同じ）</td></tr><tr><td><code>scripts/Health.cs</code></td><td>受ける側（体力・のけぞり）</td></tr></tbody></table></div>
+<p><code>MoveRunner</code> と <code>Health</code> はエンジンの機能ではなく、Sandbox の C# で、ほかのゲームへ写して使える。</p>
+<h2 id="h1">攻撃のデータ</h2>
+<pre><code class="lang-json">{
+  "bufferFrames": 8,
+  "startMoves": { "Fire": "slash1" },
+  "moves": {
+    "slash1": {
+      "clip": "Slash1",
+      "fadeFrames": 3,
+      "totalFrames": 30,
+      "sound": "shot",
+      "step": { "startFrame": 6, "endFrame": 12, "speed": 3 },
+      "hitbox": {
+        "startFrame": 9, "endFrame": 14,
+        "center": [0, 1.1, 1.0], "size": [1.6, 1.2, 1.4],
+        "damage": 30, "hitStopFrames": 5, "stunFrames": 18, "knockbackSpeed": 2,
+        "effect": "hit_spark", "hitSound": "hit"
+      },
+      "cancels": [ { "startFrame": 14, "endFrame": 28, "input": "Fire", "to": "slash2" } ]
+    }
+  }
+}</code></pre>
+<p>時間は全部フレーム（60 で 1 秒）。</p>
+<div class="table"><table><thead><tr><th>キー</th><th>中身</th></tr></thead><tbody><tr><td><code>bufferFrames</code></td><td>押してからこのフレームまでは入力を覚えておく（少し早く押しても次の攻撃に入る）</td></tr><tr><td><code>startMoves</code></td><td>何もしていないときに、どの入力でどの攻撃を始めるか</td></tr><tr><td><code>clip</code> / <code>fadeFrames</code></td><td>流すクリップと、前の姿勢から混ぜるフレーム</td></tr><tr><td><code>totalFrames</code></td><td>攻撃全体の長さ。過ぎると動けるようになる。<strong>クリップの長さは関係ない</strong></td></tr><tr><td><code>sound</code></td><td>始めに鳴らす音</td></tr><tr><td><code>step</code></td><td>この間、前へ <code>speed</code>（m/秒）で進む（踏み込み）</td></tr><tr><td><code>hitbox</code></td><td>この間だけ当たりを出す。箱はキャラから見た位置と大きさ。同じ相手には1回だけ当たる</td></tr><tr><td><code>damage</code> / <code>hitStopFrames</code> / <code>stunFrames</code> / <code>knockbackSpeed</code></td><td>ダメージ・ヒットストップ・相手ののけぞり・相手を押す速さ</td></tr><tr><td><code>effect</code> / <code>hitSound</code></td><td>当たった所に出すエフェクトと音</td></tr><tr><td><code>cancels</code></td><td>この間に <code>input</code> を押すと <code>to</code> の攻撃へ。押してあれば窓が開いたときに入る</td></tr></tbody></table></div>
+<p><strong>保存すると、次の攻撃から効く</strong>（再生を止めなくてよい）。知らないキーは <code>[Problem]</code> に出る。</p>
+<h2 id="h2">新しい攻撃を足す</h2>
+<ol><li>モデルにクリップを足す（クリップが無くても、判定は動く）。</li><li><code>moves</code> に名前を足して、数値を書く。</li><li>つなげたいなら、前の攻撃の <code>cancels</code> に足す。</li></ol>
+<p>C# は触らない。データで書けない動きの技（敵へ追いかける誘導など）が出てきたら、そのときに <code>MoveRunner</code> へ項目を足す。</p>
+<h2 id="h3">シーンの作り方</h2>
+<div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>動かすキャラ</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code>・<code>MoveRunner</code></td></tr><tr><td>当たりの箱（キャラの子）</td><td><code>Collider</code>（<code>enabled</code> は false、<code>layer</code> は <code>PlayerAttack</code>、<code>hits</code> は <code>Enemy</code>、<code>solid</code> は false）</td></tr><tr><td>受ける物</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>Collider</code>（<code>layer</code> は <code>Enemy</code>）・<code>Health</code></td></tr></tbody></table></div>
+<h2 id="h4">当たりを線で見る</h2>
+<p>Hierarchy の <strong>当たり判定</strong> にチェックを入れて再生すると、当たりの箱が線で見える。発生や大きさの調整に使う。</p>
+<h2 id="h5">気をつけること</h2>
+<ul><li><strong>判定は数値だけで決まる。</strong> アニメーションを差し替えても攻撃の性能は変わらない。絵を数値に合わせる。</li><li>同じ入力なら同じ結果になる（フレームはゲームの時間で数える）ので、台本で確かめられる（<code>resources/tests/action_combo.json</code>）。</li><li>自分のクラスへ <code>JsonSerializer</code> で読まない。C# の入れ替えで古いコードを捨てられなくなる（<code>[Problem] old scripts are still referenced</code>）。<code>JsonNode</code> で読む。</li></ul>
+<h2 id="h6">くわしく</h2>
+<p><a href="05_scripts.html">5. C# スクリプト</a>・<a href="17_animation.html">アニメーション</a>・<a href="07_collision.html">7. 当たり判定</a>・<a href="12_time.html">12. 時間</a></p><div class="pager"><span><a href="17_animation.html">← アニメーション</a></span><span></span></div></main></div></body></html>

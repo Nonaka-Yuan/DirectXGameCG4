@@ -1,0 +1,47 @@
+{
+  "bufferFrames": 8,
+  "startMoves": { "Fire": "slash1" },
+  "moves": {
+    "slash1": {
+      "clip": "Slash1",
+      "fadeFrames": 3,
+      "totalFrames": 30,
+      "sound": "shot",
+      "step": { "startFrame": 6, "endFrame": 12, "speed": 3 },
+      "hitbox": {
+        "startFrame": 9, "endFrame": 14,
+        "center": [ 0, 1.1, 1.0 ], "size": [ 1.6, 1.2, 1.4 ],
+        "damage": 30, "hitStopFrames": 5, "stunFrames": 18, "knockbackSpeed": 2,
+        "effect": "hit_spark", "hitSound": "hit"
+      },
+      "cancels": [ { "startFrame": 14, "endFrame": 28, "input": "Fire", "to": "slash2" } ]
+    },
+    "slash2": {
+      "clip": "Slash2",
+      "fadeFrames": 3,
+      "totalFrames": 30,
+      "sound": "shot",
+      "step": { "startFrame": 5, "endFrame": 11, "speed": 3 },
+      "hitbox": {
+        "startFrame": 9, "endFrame": 14,
+        "center": [ 0, 1.1, 1.0 ], "size": [ 2.0, 1.2, 1.4 ],
+        "damage": 40, "hitStopFrames": 6, "stunFrames": 20, "knockbackSpeed": 2.5,
+        "effect": "hit_spark", "hitSound": "hit"
+      },
+      "cancels": [ { "startFrame": 14, "endFrame": 28, "input": "Fire", "to": "slash3" } ]
+    },
+    "slash3": {
+      "clip": "Slash3",
+      "fadeFrames": 3,
+      "totalFrames": 44,
+      "sound": "shot",
+      "step": { "startFrame": 14, "endFrame": 22, "speed": 5 },
+      "hitbox": {
+        "startFrame": 20, "endFrame": 27,
+        "center": [ 0, 0.9, 1.2 ], "size": [ 1.6, 1.8, 1.8 ],
+        "damage": 80, "hitStopFrames": 12, "stunFrames": 34, "knockbackSpeed": 9,
+        "effect": "hit_spark", "hitSound": "hit"
+      }
+    }
+  }
+}

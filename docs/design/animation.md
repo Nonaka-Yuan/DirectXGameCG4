@@ -60,7 +60,7 @@ Entity.StopUpperAnimation();
 - ヒットストップで姿勢は止まり、混ぜている途中の時間も止まる。
 - モデルの向き: glTF は +Z が前で、人形の右手は -X。エンジンで左手系に直すと +X になる。
 - **サブメッシュが1つのモデルのファイルの色**を、前は無視していた（白で描いていた）のを、この作業で直した。
-- 見本: `resources/Robot/Robot.glb`（箱を骨に付けただけ。計算で作った）・`scenes/robot`・`scripts/RobotDemo.cs`。台本 `animation`。
+- 見本: `resources/Robot/Robot.glb`（箱を骨に付けただけ。`project/tools/gen/gen_robot.mjs` で計算で作った）・`scenes/robot`・`scripts/RobotDemo.cs`。台本 `animation`。
 
 ## まだ無いもの
 - 状態の表（Animator Controller）、ブレンドツリー、C# から骨を回す（照準）、ルートモーション、アニメーションの専用の窓。

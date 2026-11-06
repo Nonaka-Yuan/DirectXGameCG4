@@ -2,7 +2,7 @@
   "description": "シーンの切り替え: 扉に触れると C# の Scene.Load で room2 へ（暗転・再生のまま・GameState が残る）／再生中に scene.open で main へ戻っても再生は続く／停止で再生を始めたシーン・再生する前の GameState へ戻る／保存していない変更の印",
   "steps": [
     { "expect": "scene.state", "args": {}, "at": "name", "equals": "main" },
-    { "expect": "scene.list", "args": {}, "at": "scenes.2.name", "equals": "room2" },
+    { "expect": "scene.list", "args": {}, "at": "scenes.3.name", "equals": "room2" },
     { "do": "play.stop", "args": {} },
     { "do": "gamestate.clear", "args": {} },
     { "do": "play.start", "args": {} },
