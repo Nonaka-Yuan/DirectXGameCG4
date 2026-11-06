@@ -1,0 +1,216 @@
+{
+  "systems": [
+    "PlayerInput",
+    "InputCommand",
+    "CommandMove",
+    "Behaviours",
+    "Transform",
+    "Collision",
+    "Camera",
+    "Render",
+    "Effects",
+    "Audio",
+    "UI",
+    "ColliderGizmo"
+  ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "direction": [
+            0.3,
+            -1,
+            0.5
+          ],
+          "intensity": 1,
+          "shadowSoftness": 0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1,
+          "cloudColor": [
+            1,
+            1,
+            1
+          ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800,
+          "cloudScale": 1,
+          "cloudWind": [
+            0.024,
+            0.009
+          ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [
+            0.25,
+            0.24,
+            0.22
+          ],
+          "horizonColor": [
+            0.62,
+            0.76,
+            0.9
+          ],
+          "mode": "atmosphere",
+          "sunColor": [
+            1,
+            0.95,
+            0.85
+          ],
+          "sunIntensity": 20,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [
+            0.18,
+            0.38,
+            0.72
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [
+            0.35,
+            0.4,
+            0.45,
+            1
+          ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [
+            0,
+            -0.05,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            20,
+            0.1,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000,
+          "fov": 45,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [
+            0,
+            2.2,
+            -5.5
+          ],
+          "rotation": [
+            8,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "Robot",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "model": "Robot"
+        },
+        "Animation": {
+          "clip": "Idle",
+          "fadeSeconds": 0.2,
+          "loop": true,
+          "speed": 1,
+          "upperClip": "",
+          "upperFadeSeconds": 0.1,
+          "upperLoop": false,
+          "upperRoot": ""
+        },
+        "RobotDemo": {
+          "idleSeconds": 2,
+          "runSeconds": 2,
+          "waveSeconds": 2
+        }
+      }
+    },
+    {
+      "name": "Sword",
+      "components": {
+        "Transform": {
+          "parent": "Robot",
+          "position": [
+            0,
+            -0.42,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.06,
+            0.7,
+            0.06
+          ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [
+            0.75,
+            0.85,
+            1,
+            1
+          ]
+        },
+        "BoneAttachment": {
+          "joint": "hand_r"
+        }
+      }
+    }
+  ]
+}

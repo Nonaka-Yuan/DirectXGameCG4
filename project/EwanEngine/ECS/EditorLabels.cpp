@@ -32,6 +32,12 @@ namespace EwanEngine::EditorLabels {
 
 			{ "Animation", "clip", { "クリップ", "モデルの中のアニメーションの名前。空なら最初の1つ" } },
 			{ "Animation", "speed", { "速さ", "再生の速さの倍率" } },
+			{ "Animation", "fadeSeconds", { "混ぜる秒", "クリップを替えたときに、前の姿勢から混ぜる時間" } },
+			{ "Animation", "upperClip", { "上半身のクリップ", "上半身だけ別に流すクリップ（走りながら撃つ）" } },
+			{ "Animation", "upperRoot", { "上半身の起点", "この骨から先を上半身のクリップで動かす（chest など）" } },
+			{ "Animation", "upperLoop", { "上半身を繰り返す", "上半身のクリップを繰り返す" } },
+			{ "Animation", "upperFadeSeconds", { "上半身を混ぜる秒", "上半身のクリップを始める・やめるときに混ぜる時間" } },
+			{ "BoneAttachment", "joint", { "骨", "親のモデルの骨の名前。Transform の値はこの骨からのずれ（見た目だけ）" } },
 			{ "Animation", "loop", { "繰り返す", "終わったら頭から" } },
 
 			{ "Camera", "fov", { "視野角（度）", "縦の見える角度" } },

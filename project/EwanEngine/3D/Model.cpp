@@ -292,12 +292,32 @@ namespace EwanEngine {
 			if (hasSkeleton_) {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
 
+				// 切り替えの途中なら、切り替えた瞬間の姿勢と混ぜる
+				if (fadeDuration_ > 0.0f) {
+					fadeElapsed_ += seconds;
+					const float t = (std::min)(fadeElapsed_ / fadeDuration_, 1.0f);
+					const float w = t * t * (3.0f - 2.0f * t);
+					for (Joint& joint : skeleton_.joints) {
+						const QuaternionTransform& from = fadeFrom_[joint.index];
+						joint.transform.translate = Lerp(from.translate, joint.transform.translate, w);
+						joint.transform.scale = Lerp(from.scale, joint.transform.scale, w);
+						joint.transform.rotate = Slerp(from.rotate, joint.transform.rotate, w);
+					}
+					if (t >= 1.0f) {
+						fadeDuration_ = 0.0f;
+						fadeFrom_.clear();
+					}
+				}
+
 				// 上半身レイヤー: 指定した部分木だけを別クリップで上書きする
 				UpdateAnimationLayer(seconds);
 
 				// 最後に上半身の追従などの追加回転を掛ける。
 				// 毎フレーム上書きされる前提なので、ここで掛ける限り回転は累積しない
 				ApplyJointAdditiveRotations();
+
+				// 骨に付けた物が同じ更新で付いてくるよう、骨の行列もここで作る
+				EwanEngine::Update(skeleton_);
 			}
 		}
 	}
@@ -379,6 +399,15 @@ namespace EwanEngine {
 			whole.indexed = indexCount_ > 0;
 			whole.count = indexCount_ > 0 ? indexCount_ : vertexCount;
 			whole.baseColorTexture = textureHandle_;
+			// サブメッシュが1つのモデルも、ファイルの PBR の値で描く
+			if (resource_ && !resource_->subMeshes.empty()) {
+				const ModelResource::SubMeshInfo& info = resource_->subMeshes.front();
+				whole.pbr = &info.pbr;
+				whole.metallicRoughnessTexture = info.metallicRoughnessTexture;
+				whole.normalTexture = info.normalTexture;
+				whole.emissiveTexture = info.emissiveTexture;
+				whole.occlusionTexture = info.occlusionTexture;
+			}
 			function(whole);
 			return;
 		}

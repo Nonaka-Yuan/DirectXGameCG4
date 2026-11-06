@@ -157,10 +157,74 @@ namespace EwanEngine {
 		clip = j.value("clip", clip);
 		speed = j.value("speed", speed);
 		loop = j.value("loop", loop);
+		fadeSeconds = j.value("fadeSeconds", fadeSeconds);
+		upperClip = j.value("upperClip", upperClip);
+		upperRoot = j.value("upperRoot", upperRoot);
+		upperLoop = j.value("upperLoop", upperLoop);
+		upperFadeSeconds = j.value("upperFadeSeconds", upperFadeSeconds);
+		// 頼みなので保存しない（C# の PlayAnimation(restart: true)）
+		runtime.requestRestart |= j.value("restart", false);
+		runtime.requestUpperRestart |= j.value("upperRestart", false);
 	}
 
 	json AnimationComponent::Save() const {
-		return { { "clip", clip }, { "speed", speed }, { "loop", loop } };
+		return { { "clip", clip }, { "speed", speed }, { "loop", loop }, { "fadeSeconds", fadeSeconds },
+			{ "upperClip", upperClip }, { "upperRoot", upperRoot }, { "upperLoop", upperLoop }, { "upperFadeSeconds", upperFadeSeconds } };
+	}
+
+	void AnimationComponent::Inspect() {
+#ifdef USE_IMGUI
+		auto clipCombo = [&](const char* key, std::string& value, const char* emptyLabel) {
+			if (ImGui::BeginCombo(EditorLabels::Label(key), value.empty() ? emptyLabel : value.c_str())) {
+				if (ImGui::Selectable(emptyLabel, value.empty())) { value.clear(); }
+				for (const std::string& name : runtime.clips) {
+					if (ImGui::Selectable(name.c_str(), value == name)) { value = name; }
+				}
+				ImGui::EndCombo();
+			}
+			EditorLabels::Help(key);
+		};
+		clipCombo("clip", clip, "（最初のクリップ）");
+		ImGui::DragFloat(EditorLabels::Label("speed"), &speed, 0.01f, 0.0f, 10.0f, "%.2f");
+		EditorLabels::Help("speed");
+		ImGui::Checkbox(EditorLabels::Label("loop"), &loop);
+		EditorLabels::Help("loop");
+		ImGui::DragFloat(EditorLabels::Label("fadeSeconds"), &fadeSeconds, 0.01f, 0.0f, 5.0f, "%.2f");
+		EditorLabels::Help("fadeSeconds");
+
+		clipCombo("upperClip", upperClip, "（流さない）");
+		if (ImGui::BeginCombo(EditorLabels::Label("upperRoot"), upperRoot.c_str())) {
+			for (const std::string& name : runtime.joints) {
+				if (ImGui::Selectable(name.c_str(), upperRoot == name)) { upperRoot = name; }
+			}
+			ImGui::EndCombo();
+		}
+		EditorLabels::Help("upperRoot");
+		ImGui::Checkbox(EditorLabels::Label("upperLoop"), &upperLoop);
+		EditorLabels::Help("upperLoop");
+		ImGui::DragFloat(EditorLabels::Label("upperFadeSeconds"), &upperFadeSeconds, 0.01f, 0.0f, 5.0f, "%.2f");
+		EditorLabels::Help("upperFadeSeconds");
+
+		// 止めたまま姿勢を見る（保存しない。再生中は流れている時間が優先）
+		ImGui::SeparatorText("姿勢を見る");
+		if (runtime.played) {
+			ImGui::TextDisabled("再生を止めると動かせます");
+		} else if (runtime.durationSeconds > 0.0f) {
+			ImGui::SliderFloat("時間（秒）", &runtime.previewSeconds, 0.0f, runtime.durationSeconds, "%.3f");
+			ImGui::SetItemTooltip("このクリップのこの時間の姿勢を、シーンの中で見る");
+			ImGui::Text("%.0f / %.0f フレーム（60 で 1 秒）", runtime.previewSeconds * 60.0f, runtime.durationSeconds * 60.0f);
+		} else {
+			ImGui::TextDisabled("クリップがありません");
+		}
+#endif
+	}
+
+	void BoneAttachmentComponent::Load(const json& j) {
+		joint = j.value("joint", joint);
+	}
+
+	json BoneAttachmentComponent::Save() const {
+		return { { "joint", joint } };
 	}
 	// ---------------- Camera ----------------
 

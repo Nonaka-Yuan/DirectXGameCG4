@@ -199,6 +199,9 @@
     <ClCompile Include="ECS\Systems.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\AnimationEvents.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\BuiltinEcs.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -563,6 +566,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Systems.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\AnimationEvents.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\SceneSerializer.h">

@@ -2,6 +2,8 @@
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
 #include "ECS/GameClock.h"
+#include "ECS/SceneFlow.h"
+#include "LaunchOptions.h"
 #include "externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <cmath>
@@ -148,8 +150,16 @@ namespace EwanEngine::TestRunner {
 			if (script.contains("scene")) {
 				RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "path", script["scene"] } }));
 			} else {
-				const auto result = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.reload", json::object()));
-				if (result && !result->ok) { Fail("scene.reload: " + result->error); }
+				// シーンを書いていない台本は起動シーンから始める（前の台本や、エディタで前回開いていたシーンに左右されない）。
+				// -scene で渡されたときはそのシーンで流す
+				std::string start;
+				if (GetLaunchOptions().scene.empty() && SceneFlow::Active()) { start = SceneFlow::Active()->StartupScene(); }
+				const auto state = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.state", json::object()));
+				const bool elsewhere = !start.empty() && state && state->ok && state->value.value("name", std::string()) != start;
+				const auto result = elsewhere
+					? RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "name", start } }))
+					: RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.reload", json::object()));
+				if (result && !result->ok) { Fail("open the start scene: " + result->error); }
 			}
 			// 前の台本が途中で落ちても持ち越さないよう、エディタは Game ビューに戻す（命令が無いゲームなら何もしない）
 			RemoteConsole::TakeLocal(RemoteConsole::Invoke("editor.view", { { "mode", "game" } }));

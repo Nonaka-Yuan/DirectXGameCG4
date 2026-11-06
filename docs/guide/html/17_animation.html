@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アニメーション - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html" class="current">アニメーション</a></nav>
+<main><h1 id="h0">アニメーション</h1><div class="toc"><a href="#h1">モデルを動かす</a><a href="#h2">C# から流す</a><a href="#h3">上半身だけ別に流す</a><a href="#h4">骨に物を付ける</a><a href="#h5">足音やエフェクトを出す（イベント）</a><a href="#h6">時間</a><a href="#h7">困ったとき</a><a href="#h8">くわしく</a></div>
+<p>（2026-11-06 時点）</p>
+<h2 id="h1">モデルを動かす</h2>
+<ol><li>クリップ（Blender のアクションなど）が入った <code>.glb</code> を <code>resources/名前/名前.glb</code> に置く。</li><li>エンティティに <strong>MeshRenderer</strong>（モデル <code>名前</code>）と <strong>Animation</strong> を付ける。</li><li>Inspector の <strong>クリップ</strong> で選ぶ。再生しなくても、<strong>姿勢を見る</strong> の時間のスライダーで、シーンの中で姿勢を確かめられる。</li></ol>
+<p>見本は Sandbox の <code>robot</code> シーン（File → シーンを開く）。</p>
+<h2 id="h2">C# から流す</h2>
+<pre><code class="lang-csharp">Entity.PlayAnimation("Run");            // 前の姿勢から 0.2 秒で混ぜる
+Entity.PlayAnimation("Idle", 0.5f);     // 0.5 秒で混ぜる
+Entity.PlayAnimation("Attack", 0.05f, loop: false, restart: true); // 1回だけ。同じクリップでも頭から</code></pre>
+<p>同じクリップを続けて呼んでも頭には戻らない（中で JSON を作るので、変わったときだけ呼ぶと軽い）。</p>
+<p><strong>長さや「終わったか」は読めない。</strong> 技の長さは JSON の値（フレーム）で決めて、絵をそれに合わせる。クリップの長さを変えてもゲームが変わらないようにするため。</p>
+<pre><code class="lang-csharp">public float attackFrames = 24.0f;      // 技の長さは自分の値で
+float elapsed;
+
+public override void Update()
+{
+    elapsed += Time.FrameDelta;
+    if (elapsed &gt;= attackFrames) { Entity.PlayAnimation("Idle"); }
+}</code></pre>
+<h2 id="h3">上半身だけ別に流す</h2>
+<p>走りながら撃つときに。<code>chest</code> は骨の名前で、そこから先だけが替わる（骨の名前は Inspector の「上半身の起点」の一覧で見られる）。</p>
+<pre><code class="lang-csharp">Entity.PlayUpperAnimation("Shoot", "chest");
+Entity.StopUpperAnimation();</code></pre>
+<h2 id="h4">骨に物を付ける</h2>
+<p>武器や銃口に。付ける物のエンティティに次を設定する。</p>
+<ol><li>Transform の <strong>親</strong> をモデルのエンティティにする。位置などは骨からのずれ。</li><li><strong>BoneAttachment</strong> を足して、<strong>骨</strong> に名前（<code>hand_r</code> など）を書く。</li></ol>
+<p>見た目だけ。当たり判定はここから取らず、別のエンティティで作る。</p>
+<h2 id="h5">足音やエフェクトを出す（イベント）</h2>
+<p>モデルの隣に <code>名前.anim.json</code> を置く。</p>
+<pre><code class="lang-json">{
+  "clips": {
+    "Run": {
+      "events": [
+        { "frame": 9, "sound": "footstep", "joint": "foot_l", "volume": 0.5 },
+        { "frame": 27, "effect": "dust", "joint": "foot_r" }
+      ]
+    }
+  }
+}</code></pre>
+<p><code>frame</code> はクリップの中の時刻（60 で 1 秒）。<strong>音とエフェクトだけで、C# へは知らせない。</strong> ダメージなどはアニメーションに頼らず、C# と JSON で決める。</p>
+<h2 id="h6">時間</h2>
+<p>ゲームの時間で進む（スローで遅く、ヒットストップで止まる）。<code>Animation</code> の <strong>速さ</strong> で倍率を変えられる。</p>
+<h2 id="h7">困ったとき</h2>
+<ul><li>動かない: クリップの名前が合っているか（<code>[Problem]</code> の行）、<code>.glb</code> に骨とクリップが入っているか。</li><li>付けた物が動かない: 親がモデルのエンティティか、骨の名前が合っているか（<code>[Problem]</code> の行）。</li></ul>
+<h2 id="h8">くわしく</h2>
+<p><code>docs/design/animation.md</code></p><div class="pager"><span><a href="16_audio.html">← 音</a></span><span></span></div></main></div></body></html>

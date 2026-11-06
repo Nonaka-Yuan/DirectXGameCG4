@@ -40,7 +40,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 - 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）。
   比べ方を書かなければ、命令が通ったことだけを確かめる。
 - `"error": true` か `"error": "文字"`: 命令が**失敗する**ことを確かめる（消えたものを `entity.get` すると "not found"）。
-- 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ今のシーンを読み直す）・`"maxSeconds"`（既定 60。超えたら打ち切って落とす。古い `"maxFrames"` は落とす）・`"allowProblems"`。
+- 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ起動シーン（`game.json` の `startScene`）から始める。`-scene` で渡したならそのシーン）・`"maxSeconds"`（既定 60。超えたら打ち切って落とす。古い `"maxFrames"` は落とす）・`"allowProblems"`。
 
 ## 決まり
 - **テストの間は、1回の描画に更新をちょうど1回**にする（`Application` が FrameTimer の答えを使わない）。`wait` が機械の速さによらず決まった回数の更新になり、同じ台本はいつも同じ結果になる。
@@ -66,6 +66,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `editor_pick` | Debug ビューの自由なカメラで、画面の真ん中を選ぶと Crate・もう一度で奥の Ground・空で外す・ゲームのカメラは動かない |
 | `scene_switch` | 扉に触れると C# の `Scene.Load` で room2 へ（暗転・再生のまま・GameState が残る）・再生中に main を開いても再生が続く・停止で再生を始めたシーンと再生前の GameState へ・変更の印（dirty）・無い名前は失敗 |
 | `effects` | 粒が毎秒の速さで動く・ヒットストップで止まる・寿命で消えると `Effect.Play` のエンティティも消える・火花が出て消える・シーンのたき火が出続ける・知らない名前は失敗 |
+| `animation` | 人形のシーンで: C# から名前で流す・混ぜて切り替える・イベントでエフェクトが出る・上半身だけ別に流す・骨に付けた剣が付いて動く |
 | `audio` | シーンの BGM とたき火・C# の音（跳ぶ・着地）・消すと繰り返しが止まる・左右と距離・長さで終わる・同時に鳴らす数・グループ・ゲームの時間に従う音・BGM のつなぎ |
 | `effect_gpu` | GPU の粒: 数が合う・ヒットストップの間は消えない・寿命で全部消えてエンティティも消える。絵を1枚撮る |
 | `effect_shapes` | 輪とパラパラ漫画と土ぼこりの数・モデルの球と輪が出てエンティティに付いて動く・弾の尾の帯・弾が消えても尾は寿命まで残る（`effect.stats` の orphans）・寿命で消える。絵を3枚撮る |

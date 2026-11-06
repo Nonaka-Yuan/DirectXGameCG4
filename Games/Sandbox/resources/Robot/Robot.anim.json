@@ -1,0 +1,12 @@
+{
+  "description": "人形のクリップのイベント（見た目と音だけ）。frame はクリップの中のフレーム（60 で 1 秒）",
+  "clips": {
+    "Run": {
+      "events": [
+        { "frame": 9, "sound": "land", "joint": "foot_l", "volume": 0.5 },
+        { "frame": 27, "sound": "land", "joint": "foot_r", "volume": 0.5 },
+        { "frame": 27, "effect": "land_ring", "joint": "foot_r" }
+      ]
+    }
+  }
+}

@@ -1,4 +1,6 @@
 #pragma once
+#include "AnimationEvents.h"
+#include <unordered_set>
 #include "ISystem.h"
 #include "World.h"
 #include "Math/MyMath.h"
@@ -81,6 +83,17 @@ namespace EwanEngine {
 		/// </remarks>
 		std::vector<PickHit> Pick(World& world, const MyMath::Vector3& origin, const MyMath::Vector3& direction);
 
+		/// <summary>アニメーションの今の状態（窓口の animation.state）。モデルが無ければ false。読むだけで、ゲームの挙動の根拠にしない</summary>
+		struct AnimationState {
+			bool hasSkeleton = false;
+			float time = 0.0f;
+			float duration = 0.0f;
+			bool fading = false;
+			bool layerActive = false;
+			float layerTime = 0.0f;
+		};
+		bool GetAnimationState(EntityId entity, AnimationState& out) const;
+
 		/// <summary>描いているモデルを囲む箱（モデルのローカル）。モデルが無ければ false（エディタが選んだ物の枠を描く）</summary>
 		bool GetLocalBounds(EntityId entity, MyMath::AABB& out);
 
@@ -89,6 +102,13 @@ namespace EwanEngine {
 		struct GpuState;
 
 		std::unordered_map<EntityId, std::unique_ptr<Proxy>> proxies_;
+		/// <summary>Animation を進める（進めた後のイベントを鳴らす）</summary>
+		void UpdateAnimations(World& world);
+		/// <summary>骨に付けた物の行列を、進めた骨に合わせる</summary>
+		void UpdateBoneAttachments(World& world);
+		/// <summary>クリップごとのイベント（モデルの隣の 名前.anim.json）</summary>
+		AnimationEventTable animationEvents_;
+		std::unordered_set<std::string> animationReported_;
 		std::unique_ptr<GpuState> gpu_;
 		/// <summary>共有メッシュ → ソートキーに入れる番号（同じ形が続くように）</summary>
 		std::unordered_map<const void*, uint32_t> meshIds_;

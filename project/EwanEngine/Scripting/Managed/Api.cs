@@ -484,6 +484,31 @@ public readonly unsafe struct Entity
     public bool SetText(string text) =>
         SetComponentJson("Label", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = text }));
 
+    /// <summary>
+    /// モデルのクリップを流します（Animation 部品が要る）。前の姿勢から fadeSeconds 秒で混ぜます。
+    /// 同じクリップなら何もしないので、状態を見て毎回呼んでも頭に戻りません（中で JSON を作るので、変わったときだけ呼ぶと軽い）。
+    /// </summary>
+    /// <remarks>見た目だけです。技の長さなどはクリップの長さではなく JSON の値で決めます（だから長さや「終わったか」は読めません）。restart で同じクリップを頭から。</remarks>
+    public bool PlayAnimation(string clip, float fadeSeconds = 0.2f, bool loop = true, float speed = 1.0f, bool restart = false) =>
+        SetComponentJson("Animation", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["clip"] = clip, ["fadeSeconds"] = fadeSeconds, ["loop"] = loop, ["speed"] = speed, ["restart"] = restart,
+        }));
+
+    /// <summary>rootJoint の骨から先（上半身）だけ別のクリップを流します（走りながら撃つ）</summary>
+    public bool PlayUpperAnimation(string clip, string rootJoint, float fadeSeconds = 0.1f, bool loop = false, bool restart = false) =>
+        SetComponentJson("Animation", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["upperClip"] = clip, ["upperRoot"] = rootJoint, ["upperFadeSeconds"] = fadeSeconds, ["upperLoop"] = loop, ["upperRestart"] = restart,
+        }));
+
+    /// <summary>上半身のクリップをやめて、全身のクリップへ fadeSeconds 秒で戻します</summary>
+    public bool StopUpperAnimation(float fadeSeconds = 0.2f) =>
+        SetComponentJson("Animation", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["upperClip"] = "", ["upperFadeSeconds"] = fadeSeconds,
+        }));
+
     /// <summary>JSON で書きます（書いたキーだけ変わる）。部品が無ければ false</summary>
     public bool SetComponentJson(string component, string json)
     {

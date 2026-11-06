@@ -1,5 +1,7 @@
 ﻿#include "Systems.h"
 #include "Components.h"
+#include "Audio/GameAudio.h"
+#include "Effects/EffectSystem.h"
 #include "SkyComponent.h"
 #include "World.h"
 #include "3D/Camera.h"
@@ -22,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <numbers>
 #include <unordered_set>
 
@@ -96,6 +99,11 @@ namespace EwanEngine {
 		/// <summary>読んだファイルの場所（アニメーションも同じファイルから引く）</summary>
 		std::string directory;
 		std::string file;
+		/// <summary>イベントを見た所まで（クリップの名前と再生位置。替わったら頭から）</summary>
+		std::string eventClip;
+		float eventTime = -1.0f;
+		std::string eventUpperClip;
+		float eventUpperTime = -1.0f;
 		WorldTransform transform;
 		ObjectColor color;
 		MyMath::Vector4 sentColor = { -1.0f, -1.0f, -1.0f, -1.0f };
@@ -206,6 +214,164 @@ namespace EwanEngine {
 		dx->DeferDelete(std::move(gpu_));
 	}
 
+	bool RenderSystem::GetAnimationState(EntityId entity, AnimationState& out) const {
+		auto it = proxies_.find(entity);
+		if (it == proxies_.end() || !it->second->model) { return false; }
+		const Model& model = *it->second->model;
+		out.hasSkeleton = model.HasSkeleton();
+		out.time = model.GetAnimationTime();
+		out.duration = model.GetAnimationDuration();
+		out.fading = model.IsAnimationFading();
+		out.layerActive = model.IsLayerActive();
+		out.layerTime = model.GetLayerTime();
+		return true;
+	}
+
+	void RenderSystem::UpdateAnimations(World& world) {
+		animationEvents_.Poll();
+		const bool simulating = world.IsSimulating();
+		const float seconds = world.Clock().DeltaTime();
+
+		// イベントは集めてから出す（エフェクトはエンティティを作るので、ForEach の中で作らない）
+		struct Fired {
+			AnimationEvent event;
+			MyMath::Vector3 position;
+		};
+		std::vector<Fired> fired;
+
+		world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
+			auto it = proxies_.find(entity.GetId());
+			if (it == proxies_.end() || !it->second->model) { return; }
+			Proxy& proxy = *it->second;
+			Model& model = *proxy.model;
+			auto& rt = animation.runtime;
+
+			// エディタの一覧（モデルが替わったら取り直す）
+			if (rt.listedModel != proxy.loadedName) {
+				rt.listedModel = proxy.loadedName;
+				rt.clips.clear();
+				for (const auto& [name, clip] : Animatior::AcquireSet(proxy.directory, proxy.file)) { rt.clips.push_back(name); }
+				rt.joints = model.GetJointNames();
+			}
+			if (rt.clips.empty()) { return; }
+
+			// 打ち間違いは黙って前のクリップのままになるので知らせる
+			auto known = [&](const std::string& clip) {
+				if (clip.empty() || std::find(rt.clips.begin(), rt.clips.end(), clip) != rt.clips.end()) { return true; }
+				if (animationReported_.insert(proxy.loadedName + "#" + clip).second) {
+					ReportProblem("[ECS] animation clip not found: " + clip + " in model " + proxy.loadedName + " (entity " + entity.GetName() + ")\n");
+				}
+				return false;
+			};
+			const bool clipKnown = known(animation.clip);
+			const std::string& clipName = animation.clip.empty() ? rt.clips.front() : animation.clip;
+
+			// エディタで止めている間（まだ再生していない）は、決めた時間の姿勢を見せる。一時停止なら今の姿勢のまま
+			if (!simulating) {
+				if (!rt.played && clipKnown) {
+					model.PreviewAnimation(proxy.directory, proxy.file, animation.clip, rt.previewSeconds);
+					rt.durationSeconds = model.GetAnimationDuration();
+				}
+				return;
+			}
+			rt.played = true;
+
+			const auto playback = animation.loop ? Model::AnimationPlayback::Loop : Model::AnimationPlayback::Once;
+			// 同じクリップ・同じ再生方法なら何もしない（毎フレーム呼んでよい作りになっている）
+			if (clipKnown) { model.PlayAnimation(proxy.directory, proxy.file, animation.clip, playback, animation.fadeSeconds); }
+			if (rt.requestRestart) {
+				rt.requestRestart = false;
+				model.RestartAnimation(animation.fadeSeconds);
+				proxy.eventTime = -1.0f;
+			}
+			model.SetAnimationSpeed(animation.speed);
+			model.SetAnimationLayerSpeed(animation.speed);
+
+			const bool upperWanted = !animation.upperClip.empty() && !animation.upperRoot.empty() && known(animation.upperClip);
+			if (upperWanted) {
+				const auto upperPlayback = animation.upperLoop ? Model::AnimationPlayback::Loop : Model::AnimationPlayback::Once;
+				model.PlayAnimationOnLayer(proxy.directory, proxy.file, animation.upperClip, animation.upperRoot, upperPlayback, animation.upperFadeSeconds);
+				if (rt.requestUpperRestart) {
+					model.RestartAnimationLayer(animation.upperFadeSeconds);
+					proxy.eventUpperTime = -1.0f;
+				}
+			} else if (animation.upperClip.empty()) {
+				model.StopAnimationLayer(animation.upperFadeSeconds);
+			}
+			rt.requestUpperRestart = false;
+
+			// アニメーションはゲームの時間（DeltaTime）で進める（描画の回数に左右されない。スロー・ヒットストップが効く）
+			model.AdvanceAnimation(seconds);
+
+			// 通り過ぎたイベントを集める（見た目と音だけ。C# へは知らせない）
+			auto collect = [&](const std::string& clip, std::string& lastClip, float& lastTime, float now, bool active) {
+				if (!active) { lastClip.clear(); return; }
+				if (lastClip != clip) { lastClip = clip; lastTime = -1.0f; }
+				const std::vector<AnimationEvent>* events = animationEvents_.Find(proxy.directory, proxy.file, clip);
+				if (events) {
+					for (const AnimationEvent& event : *events) {
+						const float at = event.frame / 60.0f;
+						// 頭へ戻ったときは、終わりまでと頭からの両方を見る
+						const bool crossed = now >= lastTime ? (at > lastTime && at <= now) : (at > lastTime || at <= now);
+						if (!crossed) { continue; }
+						const TransformComponent* transform = entity.Get<TransformComponent>();
+						MyMath::Matrix4x4 world = transform ? transform->runtime.world : MyMath::MakeIdentity4x4();
+						MyMath::Matrix4x4 jointMatrix;
+						if (!event.joint.empty() && model.TryGetJointMatrix(event.joint, jointMatrix)) { world = MyMath::Multiply(jointMatrix, world); }
+						fired.push_back({ event, { world.m[3][0], world.m[3][1], world.m[3][2] } });
+					}
+				}
+				lastTime = now;
+			};
+			collect(clipName, proxy.eventClip, proxy.eventTime, model.GetAnimationTime(), clipKnown);
+			collect(animation.upperClip, proxy.eventUpperClip, proxy.eventUpperTime, model.GetLayerTime(), upperWanted);
+		});
+
+		for (const Fired& f : fired) {
+			if (!f.event.sound.empty()) {
+				GameAudio::PlayOptions options;
+				options.hasPosition = true;
+				options.position = f.position;
+				options.volume = f.event.volume;
+				GameAudio::Play(f.event.sound, options);
+			}
+			if (!f.event.effect.empty()) {
+				EffectSystem::Play(world, f.event.effect, f.position, MyMath::Quaternion{ 0.0f, 0.0f, 0.0f, 1.0f });
+			}
+		}
+	}
+
+	void RenderSystem::UpdateBoneAttachments(World& world) {
+		// 付いている物の子も一緒に動かす（子のワールド = 自分のローカル × 親のワールド）
+		std::function<void(EntityId, const MyMath::Matrix4x4&)> updateChildren = [&](EntityId parentId, const MyMath::Matrix4x4& parentWorld) {
+			world.ForEach<TransformComponent>([&](Entity& child, TransformComponent& t) {
+				if (t.runtime.parentId != parentId || t.parent.empty() || child.GetId() == parentId) { return; }
+				t.runtime.world = MyMath::Multiply(MyMath::MakeAffineMatrix(t.scale, t.rotation, t.position), parentWorld);
+				updateChildren(child.GetId(), t.runtime.world);
+			});
+		};
+		world.ForEach<TransformComponent, BoneAttachmentComponent>([&](Entity& entity, TransformComponent& transform, BoneAttachmentComponent& attachment) {
+			auto report = [&](const std::string& why) {
+				if (animationReported_.insert("attach:" + entity.GetName() + "#" + attachment.joint).second) {
+					ReportProblem("[ECS] BoneAttachment on " + entity.GetName() + ": " + why + "\n");
+				}
+			};
+			Entity* parent = world.Find(transform.runtime.parentId);
+			if (!parent || !transform.runtime.computed) { report("the Transform needs a parent with a skinned model"); return; }
+			const TransformComponent* parentTransform = parent->Get<TransformComponent>();
+			auto it = proxies_.find(parent->GetId());
+			if (!parentTransform || it == proxies_.end() || !it->second->model) { return; } // モデルをまだ読んでいない
+			MyMath::Matrix4x4 jointMatrix;
+			if (!it->second->model->TryGetJointMatrix(attachment.joint, jointMatrix)) {
+				report("no joint named \"" + attachment.joint + "\" in model " + it->second->loadedName);
+				return;
+			}
+			const MyMath::Matrix4x4 local = MyMath::MakeAffineMatrix(transform.scale, transform.rotation, transform.position);
+			transform.runtime.world = MyMath::Multiply(MyMath::Multiply(local, jointMatrix), parentTransform->runtime.world);
+			updateChildren(entity.GetId(), transform.runtime.world);
+		});
+	}
+
 	void RenderSystem::Update(World& world) {
 		// 前のフレームはまだ GPU が描いているかもしれないので、分身やモデルはすぐ捨てずに DeferDelete に渡す
 		std::unordered_set<EntityId> alive;
@@ -233,18 +399,8 @@ namespace EwanEngine {
 			it = proxies_.erase(it);
 		}
 
-		// アニメーションはゲームの時間（DeltaTime）で進める（描画の回数に左右されない。スロー・ヒットストップが効く）。
-		// エディタで止めている間は進めない（ゲームを進める処理なので）
-		if (world.IsSimulating()) world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
-			auto it = proxies_.find(entity.GetId());
-			if (it == proxies_.end() || !it->second->model) { return; }
-			Proxy& proxy = *it->second;
-			// 同じクリップ・同じ再生方法なら何もしない（毎フレーム呼んでよい作りになっている）
-			proxy.model->PlayAnimation(proxy.directory, proxy.file, animation.clip,
-				animation.loop ? Model::AnimationPlayback::Loop : Model::AnimationPlayback::Once);
-			proxy.model->SetAnimationSpeed(animation.speed);
-			proxy.model->AdvanceAnimation(world.Clock().DeltaTime());
-		});
+		UpdateAnimations(world);
+		UpdateBoneAttachments(world);
 
 		world.ForEach<PostProcessComponent>([&](Entity& entity, PostProcessComponent& post) {
 			if (!post.runtime.reported && post.tonemap != "aces" && post.tonemap != "reinhard" && post.tonemap != "none") {

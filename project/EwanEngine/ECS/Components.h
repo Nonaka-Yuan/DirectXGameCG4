@@ -104,6 +104,45 @@ namespace EwanEngine {
 		std::string clip;
 		float speed = 1.0f;
 		bool loop = true;
+		/// <summary>clip を替えたときに、前の姿勢から混ぜる秒</summary>
+		float fadeSeconds = 0.2f;
+		/// <summary>上半身だけ別に流すクリップ。空なら流さない（upperFadeSeconds で戻る）</summary>
+		std::string upperClip;
+		/// <summary>別に流す部分木の起点の骨（"chest" など）</summary>
+		std::string upperRoot;
+		bool upperLoop = false;
+		float upperFadeSeconds = 0.1f;
+
+		/// <summary>描画の側（RenderSystem）が書く・エディタが読む。保存しない</summary>
+		struct Runtime {
+			/// <summary>一度でも再生したか（false の間は、エディタで止めたまま previewSeconds の姿勢を見せる）</summary>
+			bool played = false;
+			float previewSeconds = 0.0f;
+			float durationSeconds = 0.0f;
+			/// <summary>読んだモデルの名前（変わったら clips と joints を取り直す）</summary>
+			std::string listedModel;
+			std::vector<std::string> clips;
+			std::vector<std::string> joints;
+			/// <summary>C# の "restart": true（同じクリップを頭からやり直す）</summary>
+			bool requestRestart = false;
+			bool requestUpperRestart = false;
+		} runtime;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+		void Inspect() override;
+	};
+
+	/// <summary>
+	/// 親の骨に付いて動く（武器・銃口）。親（Transform の parent）は骨を持つモデルのエンティティ。Transform の値は骨からのずれ。
+	/// </summary>
+	/// <remarks>
+	/// **見た目だけ。** 行列を骨に合わせるのは Render の Update（アニメーションを進めた後）なので、
+	/// Collision や Behaviours からは前の更新の場所が見える。当たり判定の根拠にしない。
+	/// </remarks>
+	class BoneAttachmentComponent : public IComponent {
+	public:
+		std::string joint;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

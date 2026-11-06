@@ -30,7 +30,7 @@ namespace EwanEngine {
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
-			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats",
+			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -498,6 +498,30 @@ namespace EwanEngine {
 				}
 			}
 			throw std::runtime_error("no Effects system in this scene");
+		});
+
+		RemoteConsole::Register("animation.preview", "show the pose at a time while stopped (same as the Inspector's slider). args: {name} or {id}, {seconds}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			AnimationComponent* animation = entity.Get<AnimationComponent>();
+			if (!animation) { throw std::runtime_error("no Animation on " + entity.GetName()); }
+			animation->runtime.previewSeconds = args.at("seconds").get<float>();
+			return json{ { "seconds", animation->runtime.previewSeconds } };
+		});
+
+		RemoteConsole::Register("animation.state", "the animation of an entity now (read only; not for game logic). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			const AnimationComponent* animation = entity.Get<AnimationComponent>();
+			if (!animation) { throw std::runtime_error("no Animation on " + entity.GetName()); }
+			for (const auto& system : scene_.systems) {
+				if (const auto* render = dynamic_cast<const RenderSystem*>(system.get())) {
+					RenderSystem::AnimationState state;
+					if (!render->GetAnimationState(entity.GetId(), state)) { throw std::runtime_error("no model on " + entity.GetName()); }
+					return json{ { "clip", animation->clip }, { "clips", animation->runtime.clips }, { "joints", animation->runtime.joints }, { "hasSkeleton", state.hasSkeleton },
+						{ "time", state.time }, { "duration", state.duration }, { "fading", state.fading }, { "upperClip", animation->upperClip },
+						{ "upperActive", state.layerActive }, { "upperTime", state.layerTime } };
+				}
+			}
+			throw std::runtime_error("no Render system in this scene");
 		});
 
 		RemoteConsole::Register("render.stats", "meshes drawn and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {

@@ -21,6 +21,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<MeshRendererComponent>("MeshRenderer");
 		ComponentRegistry::Register<MaterialComponent>("Material");
 		ComponentRegistry::Register<AnimationComponent>("Animation");
+		ComponentRegistry::Register<BoneAttachmentComponent>("BoneAttachment");
 		ComponentRegistry::Register<CameraComponent>("Camera");
 		ComponentRegistry::Register<DirectionalLightComponent>("DirectionalLight");
 		ComponentRegistry::Register<PointLightComponent>("PointLight");

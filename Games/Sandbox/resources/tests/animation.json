@@ -1,0 +1,43 @@
+{
+  "description": "アニメーション: C# から名前で流す・混ぜて切り替える・ヒットストップで止まる・上半身だけ別に流す・骨に付けた物が付いて動く・イベントでエフェクトが出る",
+  "scene": "robot",
+  "steps": [
+    { "log": "C#: RobotDemo switches Idle to Run after idleSeconds" },
+    { "do": "entity.set", "args": { "name": "Robot", "component": "RobotDemo", "value": { "idleSeconds": 0.1 } } },
+    { "wait": 0.05 },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "hasSkeleton", "equals": true },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "clips", "contains": "Wave" },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "joints", "contains": "hand_r" },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Robot" }, "at": "components.Animation.clip", "equals": "Run" },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "fading", "equals": true },
+    { "do": "entity.remove", "args": { "name": "Robot", "component": "RobotDemo" } },
+
+    { "log": "the fade ends after fadeSeconds" },
+    { "wait": 0.3 },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "fading", "equals": false },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "duration", "near": 0.6 },
+
+    { "log": "an event in the clip plays an effect at the foot" },
+    { "wait": 0.45 },
+    { "expect": "effect.state", "args": { "name": "land_ring" }, "at": "playing", "equals": true },
+
+    { "log": "the upper body plays Wave from chest: the sword in the right hand goes up" },
+    { "do": "entity.set", "args": { "name": "Robot", "component": "Animation", "value": { "upperClip": "Wave", "upperRoot": "chest", "upperLoop": true, "upperFadeSeconds": 0.1 } } },
+    { "wait": 0.25 },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "upperActive", "equals": true },
+    { "expect": "entity.get", "args": { "name": "Sword" }, "at": "worldPosition.1", "greater": 2.3 },
+
+    { "log": "hit stop: the animation does not move" },
+    { "do": "time.hitstop", "args": { "frames": 20 } },
+    { "wait": 0.1 },
+    { "screenshot": "logs/tests/animation.png" },
+    { "wait": 0.5 },
+
+    { "log": "stopping the upper body goes back to the whole-body clip: the sword comes down" },
+    { "do": "entity.set", "args": { "name": "Robot", "component": "Animation", "value": { "clip": "Idle", "upperClip": "", "upperFadeSeconds": 0.1 } } },
+    { "wait": 0.35 },
+    { "expect": "animation.state", "args": { "name": "Robot" }, "at": "upperActive", "equals": false },
+    { "expect": "entity.get", "args": { "name": "Sword" }, "at": "worldPosition.1", "less": 1.2 }
+  ]
+}

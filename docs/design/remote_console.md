@@ -66,6 +66,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `effect.list` / `effect.play` | / `{effect, position?, rotation?}` | エフェクトの一覧・今すぐ出す（C# の `Effect.Play` と同じ。終わったら消えるエンティティ。`rotation` は度）（`docs/design/effects.md`） |
 | `effect.stop` / `effect.state` | `{name}` / `{name, particles?: N}` | 新しく出すのをやめる・動いている様子（経過フレーム・生きている粒の数。N を渡すと粒の場所も） |
 | `effecteditor.*` | | エフェクトエディタ（Debug だけ。開く・選ぶ・値を書く・足す・保存・元に戻す・時刻・プレビューの絵の書き出し）。一覧は `docs/design/effect_editor.md` |
+| `animation.state` / `animation.preview` | `{name}` / `{name, seconds}` | アニメーションの今の状態（クリップ・時間・骨の名前。読むだけ）・止めている間の姿勢の時間（`docs/design/animation.md`） |
 | `audio.list` / `audio.play` / `audio.stop` | / `{sound, position?, volume?, pitch?}` / `{id?}` | 音の一覧・鳴らす・止める（`id` が無ければ全部）（`docs/design/audio.md`） |
 | `audio.music` / `audio.group` / `audio.preview` | `{sound?, fadeSeconds?}` / `{name, volume?}` / `{sound}` | BGM の切り替え（`sound` が無ければ止める）・グループの音量・試聴 |
 | `audio.state` | | 鳴っている音（音量 `gain`・左右 `pan`・高さ `pitch`）・BGM・グループ・音を出せるか（`device`） |

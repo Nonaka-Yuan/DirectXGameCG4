@@ -57,6 +57,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/sky_and_shadows.md` | 空（`Sky`。大気の散乱／グラデーション・流れる雲）とレイトレの影（DXR 1.1 の RayQuery・BLAS / TLAS）・空からの環境光 |
 | `docs/design/effects.md` | エフェクト（Effekseer 風のノードの木・`.effect.json`・値の4つの形・フレームで書く・`EffectEmitter` と `Effects`・C# の `Effect.Play`・見た目だけ・書き換えで読み直し） |
 | `docs/design/effect_editor.md` | エフェクトエディタ（メニューの Effect・自分のプレビュー・木・値の4つの形の欄とカーブ・時間軸・JSON を直接書き換える・元に戻す・保存したときだけシーンへ・`effecteditor.*`） |
+| `docs/design/animation.md` | アニメーション（C# から名前で流す・姿勢を写して混ぜる・上半身・`BoneAttachment`・`.anim.json` のイベントは見た目と音だけ・Inspector で止めたまま姿勢を見る） |
 | `docs/design/audio.md` | 音（ファイルの名前で呼ぶ・`.sound.json`・距離と左右・時間は音ごとに選ぶ・`AudioSource` と C# の `Audio.Play`・`Music` は曲をつなぐ・音量のグループ・Audio パネル） |
 | `docs/design/games.md` | ゲームのフォルダ（1つの exe が `Games/<名前>/` を開く・`-game`・File の新しいゲーム／ゲームを開く・C# は開くときにビルド・`game.*`） |
 | `docs/design/scenes.md` | ゲームシーン（名前で開く・`Scene.Load` と暗転・シーンをまたぐ `GameState`・再生したまま移って停止で戻る・起動シーンの `game.json`・File / Scene メニューと保存の確認） |
@@ -76,7 +77,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - **作業の最後の確認は起動テスト**: `Games/Sandbox` で `EwanEditor.exe -game Sandbox -smoke -frames 120 -screenshot logs/smoke.png`。終了コード 0 ＝「問題」が 0。絵は PNG を読んで見る（ゲームの最終の絵。ImGui は写らない）。PowerShell から待つときは `Start-Process -PassThru` の `WaitForExit()`（`-Wait` は C# の入れ替えが起こした `dotnet` の常駐まで待って戻らない）。
 - **動いている最中の確認は窓口から**（`node project/tools/ewan/ewanctl.mjs <命令>`、MCP なら `ewan_call` / `ewan_screenshot`）。入力は `input.press`（OS を通さないのでユーザーの操作と混ざらない）、待つのは `frame.wait`、終わるのは `quit`。命令の一覧は `docs/design/remote_console.md`。
 - **エディタの見た目は `screenshot {"editor": true}`**（ImGui のパネルも入る）。パネルは `editor.focus`、選ぶのは `editor.select`。操作も窓口の命令で（`entity.parent` など）。ImGui はマウスで自動操作しない。
-- スキニングなどを試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
+- スキニングを試すのは `Games/Sandbox` の `robot` シーン（計算で作った人形）。本物のモデルで試すときは、ThrustLimit の glb を Sandbox に**一時的に**写してシーンに足し、終わったら戻す（リポジトリに入れない）。
 - ログはゲームのフォルダの `logs/`（`[ECS]` `[Input]` `[Script]` `[Remote]` で始まる行がエンジンの報告、`[Problem]` が直してほしい物）。
 - **見た目と操作の確認はビルドで終わらせない。** 起動して落ちないこと・ログに警告が無いこと・窓口で動かして撮った絵までは自分で見る。手触り（操作の気持ちよさ）はユーザーに頼む。OS へのキー送信はしない（ユーザーの操作と混ざる）。ImGui をマウスで自動操作しない（ドックが崩れて imgui.ini に残る）。
 - CI（`.github/workflows`）はソリューション全体を3つの構成でビルドし（.NET 10 を入れてから）、Development では `-warp` で起動テストと `-test resources/tests` を流す。動くのは master への push・master への PR・手動（Actions のタブ）。作業用のブランチは PR を開くと動く。
@@ -106,6 +107,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: 描画を HDR＋PBR にした（`docs/design/rendering.md`）。ECS の物は `Pbr` で描き、旧 API のゲームは Phong のまま（ユーザーと決めた）。映り込みは空を焼いて使う（レイトレの映り込みはしない、と決めた）。
 - 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
 - 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。
+- 2026-11-06: アニメーション（`docs/design/animation.md`）。C# が名前で言う（状態の表は作らない）・なめらかな切り替え・上半身・骨に物を付ける・イベントは見た目と音だけで C# へ知らせない・Inspector で止めたまま姿勢を見る（ユーザーと決めた）。
 - 2026-11-04: 音（`docs/design/audio.md`）。ファイルの名前で呼び、必要な音だけ設定を書く・距離と左右まで（ドップラーと反響は無し）・既定はゲームの時間に従わない・BGM はシーンをまたぐ・グループ・エディタの試聴（ユーザーと決めた）。
 - 2026-11-04: GPU の粒（`docs/design/effects.md` の「GPU の粒」）。ノードに `"simulation": "gpu"`。全部の粒を1つのプールでコンピュートシェーダが動かす・生きている粒だけ描く（ExecuteIndirect）・半透明は距離の箱で並べる・`forces`（空気の抵抗・風・渦・カールノイズ・床）・モデルの表面から出す。約 10 万粒で Development は 60 FPS のまま。
 - 2026-11-03: ImGui を日本語にした。操作の言葉（メニューの中身・ボタン・説明・欄の名前）は日本語、データの名前（部品・JSON のキー）とパネルの名前・ログは英語、フォントは全部 Noto Sans JP（ユーザーと決めた。`docs/design/editor.md` の「画面の言葉」）。

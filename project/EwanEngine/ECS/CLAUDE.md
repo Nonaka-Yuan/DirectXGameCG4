@@ -71,6 +71,10 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 4つの描き方は PS が1つ（`EffectSurface.PS.hlsl`）で、GPU へ送る並び（`SurfaceGpu` など）は `EffectCommon.hlsli` と各 VS と1対1（`static_assert` で大きさを縛ってある）。
 - ファイルは名前で引く（`EffectLibrary`）。書き換えを見て読み直す。**知らないキーは問題として報告する**ので、キーを足したら `EffectAsset.cpp` の `CheckKeys` にも足す。詳しくは `docs/design/effects.md`。
 
+## アニメーション（`Animation`・`BoneAttachment`・`AnimationEvents`）
+- 進めるのは `RenderSystem::Update`（Model を持っているのが描画の分身で、見た目だけなので）。**C# に長さ・終わったか・骨の場所を読ませない。** イベントも見た目と音だけ。
+- 骨に付けた物の行列を合わせるのは Render の Update なので、Behaviours と Collision には前の更新の場所が見える。詳しくは `docs/design/animation.md`。
+
 ## 音（`Audio/`）
 - `AudioSource` 部品と `Audio` システム。**`"systems"` では Effects の後。** 音そのものは `GameAudio`（シーンではなくゲームが持つ。BGM がシーンをまたぐため）。
 - **音は聞こえるだけ。** ゲームのロジックは音の状態を読まない。再生を止めたら `GameAudio::StopAll`。詳しくは `docs/design/audio.md`。

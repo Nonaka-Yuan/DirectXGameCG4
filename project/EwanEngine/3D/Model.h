@@ -746,10 +746,17 @@ namespace EwanEngine {
 		/// 既に同じクリップを同じ再生方法で流している場合は何もしません。
 		/// そのため「状態を見て毎フレーム呼ぶ」使い方をしても、先頭で止まり続けたりしません。
 		/// 状態→クリップの対応表はこの前提で書いてください。
+		/// fadeSeconds が 0 より大きければ、切り替えた瞬間の姿勢からその秒で新しいクリップへ混ぜます。
 		/// </remarks>
 		void PlayAnimation(const std::string& directoryPath, const std::string& filename,
 			const std::string& clipName = "",
-			AnimationPlayback playback = AnimationPlayback::Loop);
+			AnimationPlayback playback = AnimationPlayback::Loop,
+			float fadeSeconds = 0.0f);
+
+		/// <summary>
+		/// クリップの決まった時間の姿勢にします（時間は進めない。エディタで止めたまま姿勢を見る）。上半身レイヤーと混ぜ途中は消えます。
+		/// </summary>
+		void PreviewAnimation(const std::string& directoryPath, const std::string& filename, const std::string& clipName, float seconds);
 
 		/// <summary>
 		/// 同じクリップを頭から再生し直します。
@@ -757,7 +764,19 @@ namespace EwanEngine {
 		/// <remarks>
 		/// 同じ技を続けて出したときなど、明示的に巻き戻したい場合に使います。
 		/// </remarks>
-		void RestartAnimation();
+		void RestartAnimation(float fadeSeconds = 0.0f);
+
+		/// <summary>今のクリップの再生位置（秒）。見た目のためだけに使う（ゲームの挙動の根拠にしない）</summary>
+		float GetAnimationTime() const { return animationTime_; }
+		/// <summary>今のクリップの長さ（秒）。流していなければ 0</summary>
+		float GetAnimationDuration() const { return animation_ ? animation_->duration : 0.0f; }
+		/// <summary>新しいクリップへ混ぜている途中か</summary>
+		bool IsAnimationFading() const { return fadeDuration_ > 0.0f; }
+		/// <summary>上半身レイヤーの再生位置（秒）と長さ。流していなければ 0</summary>
+		float GetLayerTime() const { return upperLayer_.time; }
+		bool IsLayerActive() const { return upperLayer_.animation != nullptr && !upperLayer_.stopping; }
+		/// <summary>骨の名前の一覧（親が先）</summary>
+		std::vector<std::string> GetJointNames() const;
 
 		/// <summary>
 		/// 全身のクリップの再生速度。1 で等速、2 で倍速、0 で止まる。既定は 1。
@@ -828,10 +847,14 @@ namespace EwanEngine {
 		/// </remarks>
 		void PlayAnimationOnLayer(const std::string& directoryPath, const std::string& filename,
 			const std::string& clipName, const std::string& rootJointName,
-			AnimationPlayback playback = AnimationPlayback::Once);
+			AnimationPlayback playback = AnimationPlayback::Once,
+			float fadeSeconds = 0.0f);
+
+		/// <summary>上半身レイヤーのクリップを頭からやり直します</summary>
+		void RestartAnimationLayer(float fadeSeconds = 0.0f);
 
 		/// <summary>重ねているレイヤーを止めます。全身が下のクリップだけになります。</summary>
-		void StopAnimationLayer();
+		void StopAnimationLayer(float fadeSeconds = 0.0f);
 
 		/// <summary>レイヤーの Once 再生が末尾に到達したか。流していなければ false。</summary>
 		bool IsLayerAnimationFinished() const { return upperLayer_.finished; }
@@ -998,8 +1021,21 @@ namespace EwanEngine {
 			float time = 0.0f;
 			AnimationPlayback playback = AnimationPlayback::Once;
 			bool finished = false;
+			/// <summary>混ぜる元の姿勢（全部の骨）と経過。duration が 0 なら混ぜていない</summary>
+			std::vector<MyMath::QuaternionTransform> fadeFrom;
+			float fadeElapsed = 0.0f;
+			float fadeDuration = 0.0f;
+			/// <summary>止めている途中（下のクリップの姿勢へ戻している）</summary>
+			bool stopping = false;
 		};
 		AnimationLayer upperLayer_;
+
+		/// <summary>今の骨の姿勢を写す（混ぜる元）</summary>
+		std::vector<MyMath::QuaternionTransform> CapturePose() const;
+		/// <summary>切り替えた瞬間の姿勢。fadeDuration_ が 0 なら混ぜていない</summary>
+		std::vector<MyMath::QuaternionTransform> fadeFrom_;
+		float fadeElapsed_ = 0.0f;
+		float fadeDuration_ = 0.0f;
 		bool hasSkeleton_ = false;
 
 		/// <summary>
