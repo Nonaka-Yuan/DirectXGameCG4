@@ -473,8 +473,10 @@ namespace EwanEngine {
 
 		/// <summary>.cs と .csproj のうち一番新しい書き換え時刻（bin / obj は見ない）</summary>
 		std::filesystem::file_time_type NewestSourceTime(const std::filesystem::path& dir) {
-			std::filesystem::file_time_type newest{};
+			// フォルダの時刻も見る（ファイルを消したときは、残ったファイルの時刻が変わらないので）
 			std::error_code ec;
+			std::filesystem::file_time_type newest = std::filesystem::last_write_time(dir, ec);
+			if (ec) { newest = {}; ec.clear(); }
 			for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
 				!ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
 				const std::filesystem::path& p = it->path();
@@ -671,6 +673,8 @@ namespace EwanEngine {
 			Log("[Script] reloaded scripts\n");
 		}
 	}
+
+	const std::vector<std::string>& ScriptHost::GetComponentNames() { return g_componentNames; }
 
 	void ScriptHost::DrawImGui() {
 #ifdef USE_IMGUI

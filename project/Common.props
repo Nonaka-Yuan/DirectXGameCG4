@@ -87,7 +87,7 @@
     置き場所を変えるなら LivePPRoot を上書きしてください。
   -->
   <PropertyGroup>
-    <UseLivePP Condition="'$(UseLivePP)'==''">true</UseLivePP>
+    <UseLivePP Condition="'$(UseLivePP)'==''">false</UseLivePP>
     <LivePPRoot Condition="'$(LivePPRoot)'==''">$(RepoRoot)externals\LivePP\</LivePPRoot>
     <LivePPActive>false</LivePPActive>
     <LivePPActive Condition="'$(UseLivePP)'=='true' And ('$(Configuration)'=='Debug' Or '$(Configuration)'=='Development') And Exists('$(LivePPRoot)API\x64\LPP_API_x64_CPP.h')">true</LivePPActive>

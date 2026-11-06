@@ -1,4 +1,7 @@
 #include "SceneEditor.h"
+#include "Base/Logger.h"
+#include "Scripting/ScriptFiles.h"
+#include "Scripting/ScriptHost.h"
 #include "Components.h"
 #include "Hierarchy.h"
 #include "Prefab.h"
@@ -55,6 +58,32 @@ namespace EwanEngine {
 			action(world);
 		}
 		pending_.clear();
+
+		// 新しいスクリプトが部品になったら付ける（ビルドと入れ替えは更新の頭で済んでいる）
+		if (waitingScript_.empty()) { return; }
+		const ComponentRegistry::Info* info = ComponentRegistry::FindByName(waitingScript_);
+		if (!info) { return; }
+		if (Entity* entity = world.FindByName(waitingEntity_)) {
+			if (!entity->GetRaw(info->id)) {
+				auto before = std::vector{ EditorHistory::Capture(*entity) };
+				entity->AddRaw(info->id, info->create());
+				history_.RecordModify("Add " + waitingScript_ + " to " + entity->GetName(), std::move(before), world);
+			}
+			// 入れ替えで番号が変わって選択が外れているので、選び直す
+			selected_ = entity->GetId();
+		} else {
+			Log("[Script] " + waitingScript_ + " is ready, but entity " + waitingEntity_ + " is gone\n");
+		}
+		waitingScript_.clear();
+		waitingEntity_.clear();
+	}
+
+	bool SceneEditor::RequestNewScript(const std::string& entityName, const std::string& script, bool open, std::string* error) {
+		if (!ScriptFiles::Create(script, error)) { return false; }
+		waitingScript_ = script;
+		waitingEntity_ = entityName;
+		if (open) { ScriptFiles::Open(script); }
+		return true;
 	}
 
 	namespace {
@@ -360,6 +389,13 @@ namespace EwanEngine {
 			const char* label = info ? info->name.c_str() : "(unregistered)";
 			ImGui::PushID(label);
 			const bool open = ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
+			// C# の部品は、スクリプトのファイルを開ける
+			const std::vector<std::string>& scriptComponents = ScriptHost::GetComponentNames();
+			if (std::find(scriptComponents.begin(), scriptComponents.end(), label) != scriptComponents.end()) {
+				ImGui::SameLine(ImGui::GetContentRegionAvail().x - 95.0f);
+				if (ImGui::SmallButton("開く")) { ScriptFiles::Open(label); }
+				ImGui::SetItemTooltip("このスクリプトのファイルを開く（.cs に関連付けられたアプリで）");
+			}
 			ImGui::SameLine(ImGui::GetContentRegionAvail().x - 50.0f);
 			if (ImGui::SmallButton("外す")) {
 				structuralClick = true;
@@ -411,7 +447,66 @@ namespace EwanEngine {
 					entity->AddRaw(info.id, info.create());
 				}
 			}
+			ImGui::Separator();
+			if (ImGui::Selectable("新しいスクリプト...")) {
+				newScriptInput_[0] = '\0';
+				newScriptError_.clear();
+				openNewScriptPopup_ = true;
+			}
+			ImGui::SetItemTooltip("C# のスクリプトを作って開き、ビルドが終わったらこのエンティティに付ける");
 			ImGui::EndCombo();
+		}
+
+		// ビルドを待っている間（失敗したら直して保存すると、また待つ）
+		if (!waitingScript_.empty()) {
+			ImGui::TextWrapped("%s をビルド中。終わったら %s に付きます", waitingScript_.c_str(), waitingEntity_.c_str());
+			if (ImGui::SmallButton("付けない")) {
+				waitingScript_.clear();
+				waitingEntity_.clear();
+			}
+		}
+
+		constexpr const char* kNewScriptPopup = "新しいスクリプト##Inspector";
+		if (openNewScriptPopup_) {
+			ImGui::OpenPopup(kNewScriptPopup);
+			openNewScriptPopup_ = false;
+		}
+		if (ImGui::BeginPopupModal(kNewScriptPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			structuralClick = true;
+			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
+			ImGui::Text("scripts/<名前>.cs を作って開きます。ビルドが終わったら %s に付きます。", entity->GetName().c_str());
+			ImGui::SetNextItemWidth(320.0f);
+			const bool enter = ImGui::InputTextWithHint("##InspectorScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptInput_, sizeof(newScriptInput_), ImGuiInputTextFlags_EnterReturnsTrue);
+			const std::string problem = ScriptFiles::ValidateNewName(newScriptInput_);
+			if (!problem.empty() && newScriptInput_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
+			if (!newScriptError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newScriptError_.c_str()); }
+			ImGui::BeginDisabled(!problem.empty());
+			if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
+				if (RequestNewScript(entity->GetName(), newScriptInput_, true, &newScriptError_)) { ImGui::CloseCurrentPopup(); }
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (ImGui::Button("やめる", { 150.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
+			ImGui::EndPopup();
+		}
+
+		// Assets のスクリプトを Inspector のどこかへ落とすと、部品として足す（履歴は下の「描く前と後を比べる」が拾う）
+		ImGuiWindow* inspectorWindow = ImGui::GetCurrentWindow();
+		if (ImGui::BeginDragDropTargetCustom(inspectorWindow->InnerRect, inspectorWindow->ID)) {
+			const ImGuiPayload* peek = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset, ImGuiDragDropFlags_AcceptPeekOnly);
+			if (peek && static_cast<const EditorDragDrop::AssetPayload*>(peek->Data)->kind == EditorDragDrop::AssetKind::Script) {
+				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
+					const std::string scriptName = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data)->reference;
+					const ComponentRegistry::Info* scriptInfo = ComponentRegistry::FindByName(scriptName);
+					if (!scriptInfo) {
+						// ビルドがまだ、失敗している、ファイルの名前とクラスの名前が違う
+						Log("[Script] " + scriptName + " is not a component yet (still building? see the Scripts panel)\n");
+					} else if (!entity->GetRaw(scriptInfo->id)) {
+						entity->AddRaw(scriptInfo->id, scriptInfo->create());
+					}
+				}
+			}
+			ImGui::EndDragDropTarget();
 		}
 
 		// ---- 元に戻すための履歴 ----

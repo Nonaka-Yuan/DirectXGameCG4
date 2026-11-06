@@ -60,5 +60,7 @@ namespace EwanEngine {
 
 		/// <summary>今登録している C# のシステムの名前</summary>
 		static const std::vector<std::string>& GetSystemNames();
+		/// <summary>読んでいる C# の部品の名前（エディタの「開く」ボタンは、これに入っている部品だけに出す）</summary>
+		static const std::vector<std::string>& GetComponentNames();
 	};
 }

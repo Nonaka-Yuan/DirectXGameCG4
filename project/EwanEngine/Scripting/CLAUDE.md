@@ -9,6 +9,7 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - **保存されるのは public と `[SerializeField]` のフィールドだけ**（Unity と同じ）。それ以外はシーンの読み直し・入れ替えで消える。
 - ゲームの C# は**捨てられる読み込み口**にバイト列から読む（dll を掴まない）。エンジンの API の dll は全体で1つを共有する（別に読むと型が別物になる）。
 - **実行中の入れ替え**（Release 以外）: ゲームの `scripts/` の .cs を見張り、裏で `dotnet build` → `game_scripts/<ゲーム>/hot/` に出す → 更新の頭でシーンを JSON に写して差し替える。**エンジン側の C#（EwanEngine.Scripting）を変えたら起動し直す。**
+- エディタからスクリプトを開く・作るのは `ScriptFiles`（`docs/design/editor.md`）。
 - エンジンの C#（API）は exe の vcxproj（`EwanEditor.vcxproj`）が `Scripting.targets` でビルドして exe の隣の `scripts/` に置く。**ゲームの C#（`Games/<名前>/scripts/*.csproj`）は、ゲームを開くときに ScriptHost が `dotnet build` して exe の隣の `game_scripts/<ゲーム>/` に出す**（`docs/design/games.md`）。
 - 時間は `Time`（`DeltaTime`・`FrameDelta`・`UnscaledDeltaTime`・`TimeScale`・`HitStop(frames)`）。Host が Update / Draw の頭で今の World を入れる（`Time.CurrentWorld`）。境目は `NativeApi.GetTime` / `SetTimeScale` / `HitStop`。
 - 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。

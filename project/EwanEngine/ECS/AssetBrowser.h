@@ -48,6 +48,8 @@ namespace EwanEngine {
 	private:
 		std::vector<Asset> assets_;
 		bool scanned_ = false;
+		/// <summary>読んだときの ScriptFiles::Generation（新しいスクリプトを作ったら読み直す）</summary>
+		uint32_t scriptGeneration_ = 0;
 		char filter_[64] = {};
 	};
 }

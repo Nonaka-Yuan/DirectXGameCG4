@@ -5,6 +5,7 @@
 #include "ECS/SceneFlow.h"
 #include "ECS/Effects/EffectEditor.h"
 #include "Base/DirectXCommon.h"
+#include "Scripting/ScriptFiles.h"
 #include "Scripting/ScriptHost.h"
 #include "Application.h"
 #include "GameCatalog.h"
@@ -30,6 +31,7 @@ namespace EwanEngine {
 		// 音はシーンをまたぐ（BGM）ので、シーンではなくゲームが持つ
 		GameAudio::Initialize();
 		GameAudio::RegisterRemoteCommands();
+		ScriptFiles::RegisterRemoteCommands();
 
 		// シーンをまたいで残る値は、ゲームを作り直したら空から
 		GameState::Clear();
@@ -65,6 +67,12 @@ namespace EwanEngine {
 		// 同じ名前の BeginMenu は ImGui がまとめるので、シーンの File の下に続けて出る
 		if (ImGui::BeginMenu("File")) {
 			ImGui::Separator();
+			if (ImGui::MenuItem("新しいスクリプト...")) {
+				newScriptName_[0] = '\0';
+				newScriptError_.clear();
+				openNewScript_ = true;
+			}
+			ImGui::Separator();
 			if (ImGui::MenuItem("新しいゲーム...")) {
 				newGameName_[0] = '\0';
 				newGameError_.clear();
@@ -92,6 +100,7 @@ namespace EwanEngine {
 		GameAudio::DrawImGui();
 #ifdef USE_IMGUI
 		DrawNewGamePopup();
+		DrawNewScriptPopup();
 #endif
 	}
 
@@ -106,6 +115,31 @@ namespace EwanEngine {
 	}
 
 #ifdef USE_IMGUI
+	void DataDrivenGame::DrawNewScriptPopup() {
+		constexpr const char* kPopup = "新しいスクリプト";
+		if (openNewScript_) { ImGui::OpenPopup(kPopup); openNewScript_ = false; }
+		if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { return; }
+		if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
+		ImGui::TextUnformatted("scripts/<名前>.cs を作って開きます。保存するとビルドされ、部品として足せるようになります。");
+		ImGui::SetNextItemWidth(320.0f);
+		const bool enter = ImGui::InputTextWithHint("##ScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptName_, sizeof(newScriptName_), ImGuiInputTextFlags_EnterReturnsTrue);
+		const std::string problem = ScriptFiles::ValidateNewName(newScriptName_);
+		if (!problem.empty() && newScriptName_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
+		if (!newScriptError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newScriptError_.c_str()); }
+		ImGui::BeginDisabled(!problem.empty());
+		if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
+			const std::string name = newScriptName_;
+			if (ScriptFiles::Create(name, &newScriptError_)) {
+				ScriptFiles::Open(name);
+				ImGui::CloseCurrentPopup();
+			}
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button("やめる", { 150.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { ImGui::CloseCurrentPopup(); }
+		ImGui::EndPopup();
+	}
+
 	void DataDrivenGame::DrawNewGamePopup() {
 		constexpr const char* kPopup = "新しいゲーム";
 		if (openNewGame_) { ImGui::OpenPopup(kPopup); openNewGame_ = false; }

@@ -57,11 +57,15 @@ namespace EwanEngine {
 		/// <summary>保存の確認（エフェクトエディタ → シーン）をしてから、Games/<name> を開き直す</summary>
 		void SwitchGame(const std::string& name);
 		void DrawNewGamePopup();
+		void DrawNewScriptPopup();
 
 		Desc desc_;
 		bool openNewGame_ = false;
 		char newGameName_[64] = {};
 		std::string newGameError_;
+		bool openNewScript_ = false;
+		char newScriptName_[64] = {};
+		std::string newScriptError_;
 		SceneManager scenes_;
 		/// <summary>シーンの切り替え役（名前で開く・再生したまま移る・起動シーン）。scenes_ を指すので、scenes_ より後ろに置く（先に壊れる）</summary>
 		std::unique_ptr<SceneFlow> flow_;

@@ -39,6 +39,12 @@ namespace EwanEngine {
 		/// <summary>予約した変更を World に当てます。更新の頭で呼んでください</summary>
 		void ApplyPending(World& world);
 
+		/// <summary>
+		/// 新しいスクリプトを作り、ビルドが終わって部品になったら、そのエンティティへ自動で付ける（「+ 部品を足す」の「新しいスクリプト...」）。
+		/// 作れなければ false（理由は error）。エンティティは名前で覚える（入れ替えでシーンを作り直すと番号が変わるので）
+		/// </summary>
+		bool RequestNewScript(const std::string& entityName, const std::string& script, bool open, std::string* error);
+
 		/// <summary>選ぶ（窓口の editor.select から。見た目を確かめるため）</summary>
 		void Select(EntityId id) { selected_ = id; }
 		EntityId GetSelected() const { return selected_; }
@@ -114,6 +120,13 @@ namespace EwanEngine {
 		/// <summary>Inspector で値をいじり始めたときの写し（選んだ物と直接の子。名前を変えると子の parent も変わるため）。いじり終わったら履歴へ</summary>
 		std::vector<EditorHistory::Snapshot> inspectorBefore_;
 		bool inspectorEditing_ = false;
+		/// <summary>ビルドを待って付けるスクリプトと、付ける先のエンティティの名前。空なら待っていない</summary>
+		std::string waitingScript_;
+		std::string waitingEntity_;
+		// 「+ 部品を足す」の「新しいスクリプト...」の小窓
+		bool openNewScriptPopup_ = false;
+		char newScriptInput_[64] = {};
+		std::string newScriptError_;
 		/// <summary>ギズモで動かし始めたときの写し</summary>
 		std::vector<EditorHistory::Snapshot> gizmoBefore_;
 		bool gizmoEditing_ = false;

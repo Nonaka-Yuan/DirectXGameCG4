@@ -1,6 +1,7 @@
 #include "AssetBrowser.h"
 #include "Base/AssetPath.h"
 #include "Audio/GameAudio.h"
+#include "Scripting/ScriptFiles.h"
 #include "Effects/EffectAsset.h"
 #include "Effects/EffectEditor.h"
 #include <algorithm>
@@ -26,6 +27,7 @@ namespace EwanEngine {
 			case AssetKind::Scene: return "Scene";
 			case AssetKind::Effect: return "Effect";
 			case AssetKind::Sound: return "Sound";
+			case AssetKind::Script: return "Script";
 			}
 			return "?";
 		}
@@ -95,6 +97,8 @@ namespace EwanEngine {
 				for (const EffectLibrary::Entry& e : EffectLibrary::List()) { out.push_back({ Kind::Effect, e.name, e.name }); }
 				// 音（resources/sounds/ の中。ファイルの名前で呼ぶ）
 				for (const std::string& name : GameAudio::ListSounds()) { out.push_back({ Kind::Sound, name, name }); }
+				// C# のスクリプト（scripts/ の .cs。ファイルの名前で）
+				for (const std::string& name : ScriptFiles::List()) { out.push_back({ Kind::Script, name, name }); }
 			}
 			// 絵とフォント（中のフォルダも全部）
 			for (const auto& file : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
@@ -130,7 +134,10 @@ namespace EwanEngine {
 
 	void AssetBrowser::Draw(const Actions& actions) {
 #ifdef USE_IMGUI
-		if (!scanned_) { Scan(); }
+		if (!scanned_ || scriptGeneration_ != ScriptFiles::Generation()) {
+			Scan();
+			scriptGeneration_ = ScriptFiles::Generation();
+		}
 		if (ImGui::Button("読み直す")) { Scan(); }
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-1.0f);
@@ -139,7 +146,7 @@ namespace EwanEngine {
 		ImGui::TextDisabled("Hierarchy のエンティティをここへ落とすと、プレハブとして書き出します");
 
 		const std::string filter = Lower(filter_);
-		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Effect, Kind::Sound, Kind::Texture, Kind::Font, Kind::Scene }) {
+		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Script, Kind::Effect, Kind::Sound, Kind::Texture, Kind::Font, Kind::Scene }) {
 			const bool open = ImGui::CollapsingHeader(EditorDragDrop::ToString(kind),
 				kind == Kind::Prefab || kind == Kind::Model ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 			if (!open) { continue; }
@@ -156,6 +163,8 @@ namespace EwanEngine {
 					if (kind == Kind::Scene && actions.openScene) { actions.openScene(asset.reference); }
 					// エフェクトはエフェクトエディタで開く（EffectEmitter の effect の欄へはドラッグで入れる）
 					if (kind == Kind::Effect && EffectEditor::Active()) { EffectEditor::Active()->RequestOpen(asset.reference); }
+					// スクリプトは .cs に関連付けられたアプリで開く（Inspector へドラッグすると部品として足す）
+					if (kind == Kind::Script) { ScriptFiles::Open(asset.reference); }
 				}
 				ImGui::SetItemTooltip("%s", asset.reference.c_str());
 				if (ImGui::BeginDragDropSource()) {

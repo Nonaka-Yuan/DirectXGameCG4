@@ -12,7 +12,7 @@ namespace EwanEngine::EditorDragDrop {
 	inline constexpr const char* kEntity = "EW_ENTITY";
 	inline constexpr const char* kAsset = "EW_ASSET";
 
-	enum class AssetKind : int32_t { Prefab, Model, Texture, Font, Scene, Effect, Sound };
+	enum class AssetKind : int32_t { Prefab, Model, Texture, Font, Scene, Effect, Sound, Script };
 
 	/// <summary>アセット1つ。`reference` は JSON の欄にそのまま書ける値（"Coin"・"engine:cube"・"resources/ui/x.png" など）</summary>
 	struct AssetPayload {

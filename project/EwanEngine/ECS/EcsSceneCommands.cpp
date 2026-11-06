@@ -30,7 +30,7 @@ namespace EwanEngine {
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
-			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview",
+			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -498,6 +498,13 @@ namespace EwanEngine {
 				}
 			}
 			throw std::runtime_error("no Effects system in this scene");
+		});
+
+		RemoteConsole::Register("editor.new_script", "create a script and add it to an entity when it has been built (same as Inspector > add component > new script; does not open the file). args: {name} or {id}, {script}", [this](const json& args, uint64_t) -> Result {
+			Entity& entity = FindEntity(world_, args);
+			std::string error;
+			if (!editor_.RequestNewScript(entity.GetName(), args.at("script").get<std::string>(), false, &error)) { throw std::runtime_error(error); }
+			return json::object();
 		});
 
 		RemoteConsole::Register("animation.preview", "show the pose at a time while stopped (same as the Inspector's slider). args: {name} or {id}, {seconds}", [this](const json& args, uint64_t) -> Result {

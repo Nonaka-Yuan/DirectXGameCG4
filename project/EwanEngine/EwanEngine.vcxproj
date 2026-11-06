@@ -146,6 +146,7 @@
     <ClCompile Include="ECS\IComponent.cpp" />
     <ClCompile Include="ECS\JsonInspector.cpp" />
     <ClCompile Include="Scripting\ScriptHost.cpp" />
+    <ClCompile Include="Scripting\ScriptFiles.cpp" />
     <ClCompile Include="ECS\Input\InputMap.cpp" />
     <ClCompile Include="ECS\Input\InputComponents.cpp" />
     <ClCompile Include="ECS\Input\InputSystems.cpp" />
@@ -293,6 +294,7 @@
     <ClInclude Include="Base\GpuCheck.h" />
     <ClInclude Include="ECS\JsonInspector.h" />
     <ClInclude Include="Scripting\ScriptHost.h" />
+    <ClInclude Include="Scripting\ScriptFiles.h" />
     <ClInclude Include="Scripting\ScriptInterop.h" />
     <ClInclude Include="ECS\Input\InputMap.h" />
     <ClInclude Include="ECS\Input\InputComponents.h" />
