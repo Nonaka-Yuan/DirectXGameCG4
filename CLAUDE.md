@@ -49,6 +49,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 |---|---|
 | `docs/design/remote_console.md` | 外からの操作の窓口（名前付きパイプ・MCP）・画面の取り込み・起動テスト（`-smoke`） |
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
+| `docs/design/character.md` | キャラの体（`CharacterBody`。重力・床・壁・坂・段差・`Move` と `SetVelocity`・Collision との受け持ち） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
 | `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
 | `docs/design/editor.md` | エディタ（画面の言葉は日本語・データの名前は英語と `EditorLabels`・Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
@@ -109,6 +110,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-01: ゲームシーン（`docs/design/scenes.md`）。シーンは名前（ファイル名）で呼ぶ・C# の `Scene.Load`・シーンをまたぐ値は `GameState`（値だけ）・ルールは C# を付けた空のエンティティ・再生したまま移って停止で再生前のシーンへ・起動シーンは `game.json`（エディタは前回のシーン）・メニューバーの File / Scene と保存の確認（ユーザーと決めた）。足して読む（Additive）はまだ作らない。
 - 2026-11-03: エフェクトの土台（`docs/design/effects.md`）。手本は Effekseer のノードの木・時間はフレーム基本・値は固定／範囲／始め→終わり／カーブ・大量の粒だけ GPU・ヒットストップで止まる（例外も書ける）・C# から名前で一発／置きっぱなし・編集は専用の窓＋自分のプレビュー（ユーザーと決めた）。今あるのは CPU の Sprite・Ring・Model・Ribbon と見た目の項目（UV の流れ・パラパラ漫画・ディゾルブ・縁の光）。同日、エフェクトエディタの窓も入った（`docs/design/effect_editor.md`。開き方はメニューの Effect・保存したときだけシーンへ映す・カーブはグラフで点をドラッグ・プレビューは暗い背景＋床のグリッド、をユーザーと決めた）。
 - 2026-11-06: 攻撃のデータの見本（`docs/guide/18_action.md`）。攻撃ごとの違いは `resources/moves/*.moves.json`、流す仕組みは C#（`MoveRunner`・`Health`）。**まだゲーム側の C# に置いている**（エンジンへ移すかは、何本か作ってから決める。ユーザーと決めた）。
+- 2026-11-07: アクションの土台を4つ足した。C# の部品どうしを `GetComponent<T>` で直接呼ぶ・光線と範囲（`Physics`）と子を探す（`FindChild`）・AI の入力元（`SetInput`）・歩く物の体（`CharacterBody`。`docs/design/character.md`）。次は殴ってくる敵を1体作り、足りない物を見る。
 - 2026-11-06: アニメーション（`docs/design/animation.md`）。C# が名前で言う（状態の表は作らない）・なめらかな切り替え・上半身・骨に物を付ける・イベントは見た目と音だけで C# へ知らせない・Inspector で止めたまま姿勢を見る（ユーザーと決めた）。
 - 2026-11-04: 音（`docs/design/audio.md`）。ファイルの名前で呼び、必要な音だけ設定を書く・距離と左右まで（ドップラーと反響は無し）・既定はゲームの時間に従わない・BGM はシーンをまたぐ・グループ・エディタの試聴（ユーザーと決めた）。
 - 2026-11-04: GPU の粒（`docs/design/effects.md` の「GPU の粒」）。ノードに `"simulation": "gpu"`。全部の粒を1つのプールでコンピュートシェーダが動かす・生きている粒だけ描く（ExecuteIndirect）・半透明は距離の箱で並べる・`forces`（空気の抵抗・風・渦・カールノイズ・床）・モデルの表面から出す。約 10 万粒で Development は 60 FPS のまま。

@@ -1,5 +1,6 @@
 #include "InputSystems.h"
 #include "InputComponents.h"
+#include "ECS/Collision/CharacterBody.h"
 #include "ECS/Components.h"
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
@@ -184,7 +185,8 @@ namespace EwanEngine {
 		GetCameraBasis(world, camRight, camForward);
 
 		world.ForEach<TransformComponent, InputCommandComponent, CommandMoveComponent>(
-			[&](Entity&, TransformComponent& transform, InputCommandComponent& command, CommandMoveComponent& move) {
+			[&](Entity& entity, TransformComponent& transform, InputCommandComponent& command, CommandMoveComponent& move) {
+				if (!move.enabled) { return; }
 				const Vector2 input = command.Axis(move.action);
 				if (input.x == 0.0f && input.y == 0.0f) { return; }
 
@@ -195,10 +197,15 @@ namespace EwanEngine {
 					0.0f,
 					right.y * input.x + forward.y * input.y,
 				};
-				// 速さは毎秒。スロー・ヒットストップが効く
-				const float step = move.speed * world.Clock().DeltaTime();
-				transform.position.x += dir.x * step;
-				transform.position.z += dir.z * step;
+				if (CharacterBodyComponent* body = entity.Get<CharacterBodyComponent>()) {
+					// 体がある物は、速さを頼むだけ（壁や坂は CharacterBody が解く）
+					body->RequestMove(dir * move.speed);
+				} else {
+					// 速さは毎秒。スロー・ヒットストップが効く
+					const float step = move.speed * world.Clock().DeltaTime();
+					transform.position.x += dir.x * step;
+					transform.position.z += dir.z * step;
+				}
 				if (move.faceMove) {
 					// Y 軸回りに yaw だけ回すと、前（+Z）が (sin, cos) を向く
 					transform.rotation = MyMath::MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, std::atan2(dir.x, dir.z));

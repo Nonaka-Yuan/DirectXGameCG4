@@ -28,7 +28,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 部品は GPU の物を持たない（`Components.h` は DX12 にも assimp にも依存しない）。GPU の物は `RenderSystem` の「描画用の分身」が持ち、行列や色を GPU へ送るのも `Draw`。`RenderSystem` は描く物を `RenderQueue` に集め、ソートキー（不透明/半透明 → パイプライン → 共有メッシュ → 深度）で並べてから描く。
 
 ## 入力（`Input/`）
-入力元（`PlayerInput`・将来の AI）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予（`doubleTapSeconds`）は `resources/input/*.json`。猶予は人の手の速さなので `UnscaledDeltaTime` で数える（スローで伸びない）。
+入力元（`PlayerInput`・C# の `Entity.SetInput`）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予（`doubleTapSeconds`）は `resources/input/*.json`。猶予は人の手の速さなので `UnscaledDeltaTime` で数える（スローで伸びない）。
 窓口の `input.press` も入力元の1つ（`source` に重ねるだけ）なので、同じ判定を通る。
 
 ## プレハブ（`Prefab.h`）
@@ -62,6 +62,11 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。
 - 形の計算は `Physics/ShapeContact`（ECS に依存しない）。中ではカプセルと箱の2種類だけ。詳しくは `docs/design/collision.md`。
 - 形を線で見るのは `ColliderGizmo` システム（View。`runtime.shape` を読むだけ）。切り替えは static の `visible`（シーンの読み直しでシステムが作り直されても消えないように）。
+- 光線と範囲の問い合わせは `PhysicsQuery`（前の Collision の形を読むだけ）。
+
+## キャラの体（`Collision/CharacterBody`）
+- `CharacterBody` 部品とシステム。**`"systems"` では動かすものの後・Transform の前。** 動かす側は `RequestMove` か `runtime.velocity` で頼み、Transform を書かない。
+- 動かない壁と床はここで、動く物どうしは `Collision` で解く。詳しくは `docs/design/character.md`。
 
 ## エフェクト（`Effects/`）
 - `EffectEmitter` 部品と `Effects` システム。**`"systems"` では Render の後・UI の前**（Render が使ったカメラで、Render の描いた絵に重ねる）。

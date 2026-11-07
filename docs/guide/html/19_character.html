@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キャラを歩かせる（CharacterBody） - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html" class="current">キャラを歩かせる（CharacterBody）</a></nav>
+<main><h1 id="h0">キャラを歩かせる（CharacterBody）</h1><div class="toc"><a href="#h1">シーンの作り方</a><a href="#h2">C# から動かす</a><a href="#h3">値（付録の CharacterBody にも）</a><a href="#h4">AI で動かす</a><a href="#h5">気をつけること</a><a href="#h6">見本</a><a href="#h7">くわしく</a></div>
+<p>（2026-11-07 時点）</p>
+<p>プレイヤーや敵は <code>CharacterBody</code> 部品で動かす。重力・床・壁・坂・段差は部品が解くので、スクリプトは「この速さで動きたい」と頼むだけでよい。<strong>Transform を直接書かない</strong>（壁を抜ける）。</p>
+<h2 id="h1">シーンの作り方</h2>
+<pre><code class="lang-json">"systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render" ]</code></pre>
+<p><code>CharacterBody</code> は動かすものの後、<code>Transform</code> の前に置く。</p>
+<div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>キャラ</td><td><code>Collider</code>（カプセル）・<code>CharacterBody</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code></td></tr><tr><td>床・壁</td><td><code>Collider</code>（<code>solid</code> は true、<code>movable</code> は false）</td></tr></tbody></table></div>
+<pre><code class="lang-json">"Collider": { "shape": "capsule", "center": [0, 1, 0], "radius": 0.4, "height": 2, "layer": "Player", "hits": [ "Ground" ], "solid": true },
+"CharacterBody": { "gravity": 30 }</code></pre>
+<ul><li><code>hits</code> に床や壁の層を書く（床の側に自分の層を書いてもよい）。</li><li><code>center</code> の Y は高さの半分にする（足元が Transform の位置になる）。</li><li><code>CommandMove</code> は体があれば、それに速さを頼む。これだけで歩ける。</li></ul>
+<h2 id="h2">C# から動かす</h2>
+<pre><code class="lang-csharp">if (Entity.Character is not CharacterBody body) { return; }
+
+// ジャンプ・ノックバックは「残り続ける勢い」
+if (Input("Jump").Pressed &amp;&amp; body.IsGrounded)
+{
+    Vector3 v = body.Velocity;
+    v.Y = 9.0f;
+    body.SetVelocity(v);
+}
+
+// 踏み込みは「この更新だけの移動」。動かしたい間、Update で毎回呼ぶ
+body.Move(Transform.Forward * 3.0f);</code></pre>
+<div class="table"><table><thead><tr><th>書き方</th><th>使いどころ</th></tr></thead><tbody><tr><td><code>body.Move(速さ)</code></td><td>歩き・踏み込み。呼ばなければ止まる</td></tr><tr><td><code>body.SetVelocity(速さ)</code></td><td>ジャンプ・ノックバック。重力と <code>drag</code> で勝手に変わる</td></tr><tr><td><code>body.IsGrounded</code></td><td>前の更新の終わりに床に立っていたか</td></tr><tr><td><code>body.GroundNormal</code></td><td>立っている床の向き</td></tr></tbody></table></div>
+<p>速さは全部 m/秒。<code>DeltaTime</code> を掛けない（部品が掛ける）。スローとヒットストップはそのまま効く。</p>
+<h2 id="h3">値（付録の <code>CharacterBody</code> にも）</h2>
+<div class="table"><table><thead><tr><th>キー</th><th>中身</th></tr></thead><tbody><tr><td><code>gravity</code></td><td>重力（m/秒²）。0 で落ちない</td></tr><tr><td><code>maxFallSpeed</code></td><td>落ちる速さの上限</td></tr><tr><td><code>drag</code></td><td>横の勢いが1秒に失う割合。大きいほどノックバックがすぐ止まる</td></tr><tr><td><code>maxSlopeDegrees</code></td><td>立てる坂の角度。これより急なら壁</td></tr><tr><td><code>stepHeight</code></td><td>歩いて越えられる段差の高さ。カプセルのとき</td></tr><tr><td><code>snapDistance</code></td><td>下り坂・下り段差で、この距離までなら床から離れない</td></tr></tbody></table></div>
+<h2 id="h4">AI で動かす</h2>
+<p>人の入力元（<code>PlayerInput</code>）を付けずに、スクリプトから同じ操作を入れる（<a href="06_input.html">6. 入力</a>）。動かす側は人か AI かを知らない。</p>
+<pre><code class="lang-csharp">Entity.SetInput("Move", new Vector2(0.0f, 1.0f));</code></pre>
+<p>見本は Sandbox の <code>scripts/InputWalker.cs</code>。</p>
+<h2 id="h5">気をつけること</h2>
+<ul><li>立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。</li><li>動く床に乗っても付いていかない。</li><li>親の付いたエンティティには使えない。</li><li><code>"systems"</code> に <code>CharacterBody</code> が無いと動かない（しばらくすると問題として報告される）。</li></ul>
+<h2 id="h6">見本</h2>
+<p>Sandbox の <code>character</code> シーン（坂・段差・壁）と <code>action</code> シーン。台本は <code>resources/tests/character_body.json</code>。</p>
+<h2 id="h7">くわしく</h2>
+<p><code>docs/design/character.md</code></p><div class="pager"><span><a href="18_action.html">← 攻撃を作る（アクションゲームの作り方の例）</a></span><span></span></div></main></div></body></html>

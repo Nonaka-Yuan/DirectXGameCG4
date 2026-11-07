@@ -16,7 +16,7 @@ public sealed class MoveRunner : Behaviour
 {
     /// <summary>攻撃のデータの名前（resources/moves/名前.moves.json）</summary>
     public string moveSet = "robot";
-    /// <summary>攻撃の間だけ有効にする、当たりのエンティティの名前（Collider を持つ子）</summary>
+    /// <summary>攻撃の間だけ有効にする、当たりの子の名前（Collider を持つ）</summary>
     public string hitboxEntity = "Hitbox";
     public string moveAction = "Move";
     public string idleClip = "Idle";
@@ -30,7 +30,6 @@ public sealed class MoveRunner : Behaviour
     string loadedPath = "";
     DateTime loadedTime;
     Entity? hitbox;
-    float moveSpeed;
     string locomotion = "";
     /// <summary>押してから今までのフレーム。bufferFrames 以内なら、窓が開いたときに受け付ける</summary>
     readonly Dictionary<string, float> sincePressed = new();
@@ -41,12 +40,8 @@ public sealed class MoveRunner : Behaviour
     public override void Start()
     {
         LoadIfChanged();
-        moveSpeed = ReadFloat(Entity, "CommandMove", "speed");
-        foreach (Entity e in World.Query("Collider"))
-        {
-            if (e.Name == hitboxEntity) { hitbox = e; }
-        }
-        if (hitbox is null) { Debug.LogError($"[Sandbox] MoveRunner: no entity named \"{hitboxEntity}\" with a Collider"); }
+        hitbox = Entity.FindChild(hitboxEntity);
+        if (hitbox is null) { Debug.LogError($"[Sandbox] MoveRunner: {Entity.Name} has no child named \"{hitboxEntity}\""); }
         SetHitbox(null);
         currentMove = "";
     }
@@ -115,7 +110,7 @@ public sealed class MoveRunner : Behaviour
         sincePressed.Clear();
         alreadyHit.Clear();
         SetHitbox(null);
-        Entity.SetComponentJson("CommandMove", "{\"speed\":0}");
+        Entity.SetComponentJson("CommandMove", "{\"enabled\":false}");
         Entity.PlayAnimation(move.clip, move.fadeFrames * Time.FrameSeconds, loop: false, restart: true);
         if (move.sound.Length > 0) { Audio.Play(move.sound, Transform.Position); }
     }
@@ -125,16 +120,14 @@ public sealed class MoveRunner : Behaviour
         currentMove = "";
         moveFrame = 0.0f;
         SetHitbox(null);
-        Entity.SetComponentJson("CommandMove", JsonSerializer.Serialize(new Dictionary<string, float> { ["speed"] = moveSpeed }));
+        Entity.SetComponentJson("CommandMove", "{\"enabled\":true}");
     }
 
     /// <summary>攻撃の間に前へ踏み込む</summary>
     void UpdateStep(MoveData move)
     {
         if (move.step is not StepData step || moveFrame < step.startFrame || moveFrame >= step.endFrame) { return; }
-        Transform t = Transform;
-        t.Position += t.Forward * (step.speed * Time.DeltaTime);
-        Transform = t;
+        Entity.Character?.Move(Transform.Forward * step.speed);
     }
 
     void UpdateHitbox(MoveData move)
@@ -146,23 +139,14 @@ public sealed class MoveRunner : Behaviour
 
         foreach (Hit hit in boxEntity.Hits)
         {
-            if (!alreadyHit.Add(hit.Other.Id) || !hit.Other.Has("Health")) { continue; }
-            ApplyHit(move, box!, hit);
+            if (!alreadyHit.Add(hit.Other.Id) || hit.Other.GetComponent<Health>() is not Health target) { continue; }
+            ApplyHit(box!, hit, target);
         }
     }
 
-    void ApplyHit(MoveData move, HitboxData box, Hit hit)
+    void ApplyHit(HitboxData box, Hit hit, Health target)
     {
-        // 部品どうしは JSON の値でやり取りする（Health が読む）
-        float hp = ReadFloat(hit.Other, "Health", "hp");
-        Vector3 knock = Transform.Forward * box.knockbackSpeed;
-        hit.Other.SetComponentJson("Health", JsonSerializer.Serialize(new Dictionary<string, float>
-        {
-            ["hp"] = hp - box.damage,
-            ["stunFrames"] = box.stunFrames,
-            ["knockX"] = knock.X,
-            ["knockZ"] = knock.Z,
-        }));
+        target.TakeHit(box.damage, box.stunFrames, Transform.Forward * box.knockbackSpeed);
         if (box.hitStopFrames > 0.0f) { Time.HitStop(box.hitStopFrames); }
         if (box.effect.Length > 0) { Effect.Play(box.effect, hit.Point); }
         if (box.hitSound.Length > 0) { Audio.Play(box.hitSound, hit.Point); }
@@ -221,13 +205,6 @@ public sealed class MoveRunner : Behaviour
         {
             Debug.LogError($"[Sandbox] {path}: {ex.Message}");
         }
-    }
-
-    static float ReadFloat(Entity entity, string component, string key)
-    {
-        string? json = entity.GetComponentJson(component);
-        if (json is null) { return 0.0f; }
-        return JsonNode.Parse(json)?[key]?.GetValue<float>() ?? 0.0f;
     }
 }
 

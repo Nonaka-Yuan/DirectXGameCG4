@@ -1,6 +1,6 @@
 # 攻撃を作る（アクションゲームの作り方の例）
 
-（2026-11-06 時点）
+（2026-11-07 時点）
 
 攻撃を**スクリプトに1つずつ書かない。** C# には「攻撃を流す仕組み」を1回だけ書き、攻撃ごとの違いは JSON に書く。
 
@@ -64,9 +64,22 @@ C# は触らない。データで書けない動きの技（敵へ追いかけ�
 ## シーンの作り方
 | エンティティ | 部品 |
 |---|---|
-| 動かすキャラ | `MeshRenderer`・`Animation`・`InputCommand`・`PlayerInput`・`CommandMove`・`MoveRunner` |
+| 動かすキャラ | `MeshRenderer`・`Animation`・`InputCommand`・`PlayerInput`・`CommandMove`・`Collider`（カプセル）・`CharacterBody`・`MoveRunner` |
 | 当たりの箱（キャラの子） | `Collider`（`enabled` は false、`layer` は `PlayerAttack`、`hits` は `Enemy`、`solid` は false） |
-| 受ける物 | `MeshRenderer`・`Animation`・`Collider`（`layer` は `Enemy`）・`Health` |
+| 受ける物 | `MeshRenderer`・`Animation`・`Collider`（`layer` は `Enemy`、`hits` は床の層）・`CharacterBody`・`Health` |
+| 床 | `Collider`（`solid` は true、`movable` は false） |
+
+踏み込みとノックバックは `CharacterBody` に頼むので、壁を抜けない（[キャラを歩かせる](19_character.md)）。`"systems"` の `Behaviours` の後に `CharacterBody` を置く。
+
+## 当てた側と受ける側
+当てた側は、相手の部品を取ってメソッドを呼ぶ（[5. C# スクリプト](05_scripts.md)）。別の受け方（壊れる箱など）を足すときは、`MoveRunner` が取る部品を増やす。
+```csharp
+if (hit.Other.GetComponent<Health>() is Health target)
+{
+    target.TakeHit(box.damage, box.stunFrames, Transform.Forward * box.knockbackSpeed);
+}
+```
+当たりの箱は `Entity.FindChild("Hitbox")` で自分の子から探すので、同じプレハブを何体出しても取り違えない。
 
 ## 当たりを線で見る
 Hierarchy の **当たり判定** にチェックを入れて再生すると、当たりの箱が線で見える。発生や大きさの調整に使う。
@@ -77,4 +90,4 @@ Hierarchy の **当たり判定** にチェックを入れて再生すると、�
 - 自分のクラスへ `JsonSerializer` で読まない。C# の入れ替えで古いコードを捨てられなくなる（`[Problem] old scripts are still referenced`）。`JsonNode` で読む。
 
 ## くわしく
-[5. C# スクリプト](05_scripts.md)・[アニメーション](17_animation.md)・[7. 当たり判定](07_collision.md)・[12. 時間](12_time.md)
+[5. C# スクリプト](05_scripts.md)・[アニメーション](17_animation.md)・[7. 当たり判定](07_collision.md)・[キャラを歩かせる](19_character.md)・[12. 時間](12_time.md)

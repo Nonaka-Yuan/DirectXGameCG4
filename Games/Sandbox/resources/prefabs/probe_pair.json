@@ -1,0 +1,21 @@
+{
+  "entities": [
+    {
+      "name": "ProbePair",
+      "components": {
+        "Transform": {
+          "position": [0, 0, 0]
+        }
+      }
+    },
+    {
+      "name": "Part",
+      "components": {
+        "Transform": {
+          "parent": "ProbePair",
+          "position": [0, 0.5, 0]
+        }
+      }
+    }
+  ]
+}

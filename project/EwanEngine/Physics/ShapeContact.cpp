@@ -1,6 +1,8 @@
 #include "ShapeContact.h"
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
+#include <utility>
 
 using MyMath::Vector3;
 
@@ -263,5 +265,119 @@ namespace EwanEngine::Physics {
 		return a.min.x <= b.max.x + slop && b.min.x <= a.max.x + slop
 			&& a.min.y <= b.max.y + slop && b.min.y <= a.max.y + slop
 			&& a.min.z <= b.max.z + slop && b.min.z <= a.max.z + slop;
+	}
+
+	namespace {
+		/// <summary>球の外から当たる距離（始点が中のときは呼ばない）</summary>
+		bool RaySphere(const Vector3& origin, const Vector3& direction, const Vector3& center, float radius, float& t) {
+			const Vector3 m = origin - center;
+			const float b = MyMath::Dot(m, direction);
+			const float c = MyMath::Dot(m, m) - radius * radius;
+			const float discriminant = b * b - c;
+			if (discriminant < 0.0f) { return false; }
+			t = -b - std::sqrt(discriminant);
+			return t >= 0.0f;
+		}
+
+		bool RayCapsule(const Shape& capsule, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
+			const Vector3 axis = capsule.b - capsule.a;
+			const float axisSq = LengthSq(axis);
+			const Vector3 fromA = origin - capsule.a;
+
+			// 始点が中か（線分までの距離が半径以下）
+			const float along = axisSq > kEpsilon ? Clamp01(MyMath::Dot(fromA, axis) / axisSq) : 0.0f;
+			const Vector3 closest = capsule.a + axis * along;
+			if (LengthSq(origin - closest) <= capsule.radius * capsule.radius) {
+				out.distance = 0.0f;
+				out.normal = -direction;
+				return true;
+			}
+
+			bool found = false;
+			float nearest = maxDistance;
+			Vector3 normal = { 0.0f, 1.0f, 0.0f };
+
+			// 筒の横腹（両端の丸は下の球で調べる）
+			if (axisSq > kEpsilon) {
+				const float axisDir = MyMath::Dot(axis, direction);
+				const float axisFrom = MyMath::Dot(axis, fromA);
+				const float a = axisSq - axisDir * axisDir;
+				const float b = axisSq * MyMath::Dot(direction, fromA) - axisFrom * axisDir;
+				const float c = axisSq * LengthSq(fromA) - axisFrom * axisFrom - capsule.radius * capsule.radius * axisSq;
+				const float discriminant = b * b - a * c;
+				if (a > kEpsilon && discriminant >= 0.0f) {
+					const float t = (-b - std::sqrt(discriminant)) / a;
+					const float height = axisFrom + t * axisDir;
+					if (t >= 0.0f && t <= nearest && height >= 0.0f && height <= axisSq) {
+						found = true;
+						nearest = t;
+						normal = (fromA + direction * t - axis * (height / axisSq)) / capsule.radius;
+					}
+				}
+			}
+
+			for (const Vector3* center : { &capsule.a, &capsule.b }) {
+				float t = 0.0f;
+				if (RaySphere(origin, direction, *center, capsule.radius, t) && t <= nearest) {
+					found = true;
+					nearest = t;
+					normal = (origin + direction * t - *center) / capsule.radius;
+				}
+			}
+			if (found) {
+				out.distance = nearest;
+				out.normal = normal;
+			}
+			return found;
+		}
+
+		/// <summary>箱のローカルで、軸ごとの「入る距離・出る距離」を重ねていく（スラブ法）</summary>
+		bool RayBox(const Shape& box, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
+			const Vector3 from = ToBoxLocal(box, origin);
+			const Vector3 dir = { MyMath::Dot(direction, box.axes[0]), MyMath::Dot(direction, box.axes[1]), MyMath::Dot(direction, box.axes[2]) };
+			float enter = -FLT_MAX;
+			float leave = FLT_MAX;
+			int enterAxis = -1;
+			float enterSign = 1.0f;
+			for (int i = 0; i < 3; ++i) {
+				const float o = Get(from, i);
+				const float d = Get(dir, i);
+				const float h = Get(box.half, i);
+				if (std::abs(d) < kEpsilon) {
+					if (o < -h || o > h) { return false; } // 平行で、面の間にいない
+					continue;
+				}
+				float near_ = (-h - o) / d;
+				float far_ = (h - o) / d;
+				float sign = -1.0f; // -h の面から入る
+				if (near_ > far_) {
+					std::swap(near_, far_);
+					sign = 1.0f;
+				}
+				if (near_ > enter) {
+					enter = near_;
+					enterAxis = i;
+					enterSign = sign;
+				}
+				leave = (std::min)(leave, far_);
+				if (enter > leave) { return false; }
+			}
+			if (leave < 0.0f) { return false; } // 後ろにある
+			if (enter <= 0.0f || enterAxis < 0) {
+				out.distance = 0.0f; // 始点が中
+				out.normal = -direction;
+				return true;
+			}
+			if (enter > maxDistance) { return false; }
+			out.distance = enter;
+			out.normal = box.axes[enterAxis] * enterSign;
+			return true;
+		}
+	}
+
+	bool Raycast(const Shape& shape, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
+		return shape.kind == Shape::Kind::Capsule
+			? RayCapsule(shape, origin, direction, maxDistance, out)
+			: RayBox(shape, origin, direction, maxDistance, out);
 	}
 }

@@ -10,13 +10,16 @@
 #include "Systems.h"
 #include "Debug/RemoteConsole.h"
 #include "Input/InputComponents.h"
+#include "Collision/CharacterBody.h"
 #include "Collision/ColliderComponent.h"
 #include "Collision/ColliderGizmo.h"
+#include "Collision/PhysicsQuery.h"
 #include "Effects/EffectAsset.h"
 #include "Effects/EffectComponent.h"
 #include "Effects/EffectInstance.h"
 #include "Effects/EffectSystem.h"
 #include <algorithm>
+#include <array>
 
 using nlohmann::json;
 
@@ -31,6 +34,7 @@ namespace EwanEngine {
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
+			"physics.raycast", "physics.overlap", "character.state",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -569,6 +573,53 @@ namespace EwanEngine {
 				bool listed = false;
 				for (const std::string& name : scene_.systemNames) { listed |= name == "ColliderGizmo"; }
 				return json{ { "on", ColliderGizmoSystem::visible }, { "gizmoInSystems", listed } };
+			});
+
+		RemoteConsole::Register("physics.raycast",
+			"nearest Collider on a ray, using the shapes from the last Collision. args: {origin: [x,y,z], direction: [x,y,z], maxDistance?: 1000, layers?: \"Wall,Enemy\", ignore?: name}",
+			[this](const json& args, uint64_t) -> Result {
+				const auto origin = args.at("origin").get<std::array<float, 3>>();
+				const auto direction = args.at("direction").get<std::array<float, 3>>();
+				EntityId ignore = kInvalidEntity;
+				if (args.contains("ignore")) { ignore = FindEntity(world_, json{ { "name", args["ignore"] } }).GetId(); }
+				PhysicsQuery::RayHit hit;
+				const bool found = PhysicsQuery::Raycast(world_, { origin[0], origin[1], origin[2] }, { direction[0], direction[1], direction[2] },
+					args.value("maxDistance", 1000.0f), ColliderComponent::SplitLayers(args.value("layers", std::string())), ignore, hit);
+				if (!found) { return json{ { "hit", false } }; }
+				const Entity* entity = world_.Find(hit.entity);
+				return json{
+					{ "hit", true }, { "entity", entity ? entity->GetName() : std::string() }, { "distance", hit.distance },
+					{ "point", { hit.point.x, hit.point.y, hit.point.z } }, { "normal", { hit.normal.x, hit.normal.y, hit.normal.z } },
+				};
+			});
+
+		RemoteConsole::Register("physics.overlap",
+			"Colliders touching a sphere, using the shapes from the last Collision. args: {center: [x,y,z], radius, layers?: \"Wall,Enemy\", ignore?: name}",
+			[this](const json& args, uint64_t) -> Result {
+				const auto center = args.at("center").get<std::array<float, 3>>();
+				EntityId ignore = kInvalidEntity;
+				if (args.contains("ignore")) { ignore = FindEntity(world_, json{ { "name", args["ignore"] } }).GetId(); }
+				json names = json::array();
+				for (EntityId id : PhysicsQuery::OverlapSphere(world_, { center[0], center[1], center[2] }, args.at("radius").get<float>(),
+					ColliderComponent::SplitLayers(args.value("layers", std::string())), ignore)) {
+					const Entity* entity = world_.Find(id);
+					names.push_back(entity ? entity->GetName() : std::string());
+				}
+				return json{ { "entities", names }, { "count", names.size() } };
+			});
+
+		RemoteConsole::Register("character.state",
+			"runtime state of a CharacterBody (not saved). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const CharacterBodyComponent* body = entity.Get<CharacterBodyComponent>();
+				if (!body) { throw std::runtime_error(entity.GetName() + " has no CharacterBody"); }
+				const auto& rt = body->runtime;
+				return json{
+					{ "name", entity.GetName() }, { "grounded", rt.grounded },
+					{ "velocity", { rt.velocity.x, rt.velocity.y, rt.velocity.z } },
+					{ "groundNormal", { rt.groundNormal.x, rt.groundNormal.y, rt.groundNormal.z } },
+				};
 			});
 	}
 

@@ -4,6 +4,7 @@
     "InputCommand",
     "CommandMove",
     "Behaviours",
+    "CharacterBody",
     "Transform",
     "Collision",
     "Camera",
@@ -106,6 +107,24 @@
             0.1,
             20
           ]
+        },
+        "Collider": {
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "enabled": true,
+          "hits": [],
+          "layer": "Ground",
+          "movable": false,
+          "shape": "obb",
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "solid": true
         }
       }
     },
@@ -186,7 +205,25 @@
         "MoveRunner": {
           "moveSet": "robot",
           "hitboxEntity": "Hitbox"
-        }
+        },
+        "Collider": {
+          "center": [
+            0,
+            1,
+            0
+          ],
+          "enabled": true,
+          "height": 2,
+          "hits": [
+            "Ground"
+          ],
+          "layer": "Player",
+          "movable": true,
+          "radius": 0.4,
+          "shape": "capsule",
+          "solid": true
+        },
+        "CharacterBody": {}
       }
     },
     {
@@ -313,7 +350,9 @@
             0
           ],
           "enabled": true,
-          "hits": [],
+          "hits": [
+            "Ground"
+          ],
           "layer": "Enemy",
           "movable": false,
           "shape": "obb",
@@ -327,7 +366,8 @@
         "Health": {
           "hp": 300,
           "label": "DummyHp"
-        }
+        },
+        "CharacterBody": {}
       }
     },
     {

@@ -317,6 +317,16 @@ public readonly struct World
 
     public Entity? Instantiate(string prefab, Vector3 position) => Instantiate(prefab, position, Quaternion.Identity);
 
+    /// <summary>名前で最初に見つかったエンティティ。無ければ null（プレハブから出した物は Shot#2 のように名前が付け直されます）</summary>
+    public unsafe Entity? Find(string name)
+    {
+        fixed (byte* n = Utf8.Z(name))
+        {
+            ulong id = Host.Api->FindEntityByName(Ptr, n);
+            return id == 0 ? null : new Entity(this, id);
+        }
+    }
+
     /// <summary>指定したコンポーネントを全部持つエンティティ（C++ の World::ForEach と同じ）</summary>
     public IEnumerable<Entity> Query(params string[] components)
     {
@@ -403,6 +413,57 @@ public readonly unsafe struct Entity
             Host.Api->SetTransform(World.Ptr, Id, &d);
         }
     }
+
+    /// <summary>
+    /// このエンティティに付いた C# の部品（T か、T を継いだ・T を実装した物）。無ければ null。
+    /// </summary>
+    /// <remarks>
+    /// 取った部品の public なメソッドをそのまま呼べます: <c>hit.Other.GetComponent&lt;Health&gt;()?.TakeHit(...)</c>。
+    /// 相手の Start がまだのことがあります（出した直後の更新）。フィールドに持ち続けるなら、相手が消えていないかを Entity.IsAlive で確かめてください。
+    /// </remarks>
+    public T? GetComponent<T>() where T : class => Host.FindBehaviour<T>(this);
+
+    /// <summary>親。無ければ null</summary>
+    public Entity? Parent
+    {
+        get
+        {
+            ulong id = Host.Api->GetParent(World.Ptr, Id);
+            return id == 0 ? null : new Entity(World, id);
+        }
+    }
+
+    /// <summary>
+    /// 子・孫を名前で探します（近い順）。無ければ null。
+    /// </summary>
+    /// <remarks>プレハブを何体出しても、そのプレハブの中で書いた名前で見つかります（"Hitbox#2" は "Hitbox" で）。全体を名前で探す World.Find と違い、別の個体の子を取り違えません</remarks>
+    public Entity? FindChild(string name)
+    {
+        fixed (byte* n = Utf8.Z(name))
+        {
+            ulong id = Host.Api->FindChild(World.Ptr, Id, n);
+            return id == 0 ? null : new Entity(World, id);
+        }
+    }
+
+    /// <summary>
+    /// 入力元としてボタンの操作を書きます（AI 用）。押している間、更新ごとに true で呼びます。呼ばなかった更新は「押していない」です。
+    /// </summary>
+    /// <returns>InputCommand かその操作が無ければ false（問題として1回だけ報告します）</returns>
+    /// <remarks>人の入力元と同じ所に書くので、Pressed などの判定は同じです。効くのは次の更新の InputCommand からです。</remarks>
+    public bool SetInput(string action, bool down)
+    {
+        fixed (byte* a = Utf8.Z(action)) { return Host.Api->SetActionSource(World.Ptr, Id, a, down ? 1 : 0, 0.0f, 0.0f) != 0; }
+    }
+
+    /// <summary>入力元として2軸の操作を書きます（AI 用。長さは1まで）。倒している間、更新ごとに呼びます</summary>
+    public bool SetInput(string action, Vector2 axis)
+    {
+        fixed (byte* a = Utf8.Z(action)) { return Host.Api->SetActionSource(World.Ptr, Id, a, 0, axis.X, axis.Y) != 0; }
+    }
+
+    /// <summary>CharacterBody の窓口。部品が無ければ null</summary>
+    public CharacterBody? Character => Host.Api->GetCharacter(World.Ptr, Id, null) != 0 ? new CharacterBody(this) : null;
 
     /// <summary>InputCommand の操作1つ。名前が無ければ全部「押していない」</summary>
     public InputAction Input(string action)
@@ -516,6 +577,112 @@ public readonly unsafe struct Entity
         fixed (byte* j = Utf8.Z(json))
         {
             return Host.Api->SetComponentJson(World.Ptr, Id, n, j) != 0;
+        }
+    }
+}
+
+/// <summary>
+/// 歩く物の体（CharacterBody 部品）。重力・床・壁・坂・段差は体が解くので、Transform を直接書かずにここへ頼みます。
+/// </summary>
+public readonly unsafe struct CharacterBody
+{
+    readonly Entity entity_;
+    internal CharacterBody(Entity entity) { entity_ = entity; }
+
+    CharacterData Read()
+    {
+        CharacterData d = default;
+        Host.Api->GetCharacter(entity_.World.Ptr, entity_.Id, &d);
+        return d;
+    }
+
+    /// <summary>この更新だけ、この速さ（m/秒）で動きます（歩き・踏み込み）。動かしたい間、更新ごとに呼びます</summary>
+    public void Move(Vector3 velocity) => Host.Api->MoveCharacter(entity_.World.Ptr, entity_.Id, velocity.X, velocity.Y, velocity.Z);
+
+    /// <summary>残り続ける勢い（m/秒）。上向きがジャンプ、横がノックバック。重力と drag が効きます。保存されません</summary>
+    public Vector3 Velocity
+    {
+        get
+        {
+            CharacterData d = Read();
+            return new Vector3(d.VX, d.VY, d.VZ);
+        }
+    }
+
+    public void SetVelocity(Vector3 velocity) => Host.Api->SetCharacterVelocity(entity_.World.Ptr, entity_.Id, velocity.X, velocity.Y, velocity.Z);
+
+    /// <summary>前の更新の終わりに床に立っていたか</summary>
+    public bool IsGrounded => Read().Grounded != 0;
+
+    /// <summary>立っている床の向き（長さ1）。立っていなければ真上</summary>
+    public Vector3 GroundNormal
+    {
+        get
+        {
+            CharacterData d = Read();
+            return new Vector3(d.NX, d.NY, d.NZ);
+        }
+    }
+}
+
+/// <summary>光線の当たり</summary>
+public readonly struct RayHit
+{
+    public Entity Entity { get; init; }
+    public Vector3 Point { get; init; }
+    /// <summary>当たった面の外向き（長さ1）。始点が形の中なら光線の逆</summary>
+    public Vector3 Normal { get; init; }
+    /// <summary>始点からの距離。始点が形の中なら 0</summary>
+    public float Distance { get; init; }
+}
+
+/// <summary>
+/// Collider に問い合わせます（接地・視線・ロックオン・範囲攻撃）。Update の間だけ有効です。
+/// </summary>
+/// <remarks>
+/// - 見るのは**前の Collision の形**です（OnHit* と同じ時点）。出した直後の物と、enabled が false の物は当たりません。
+/// - 当たるのは Collider だけで、モデルの三角形は見ません。
+/// - layers は調べる層の名前を "," で区切ったもの（"Wall,Enemy"）。空なら全部。
+/// </remarks>
+public static class Physics
+{
+    /// <summary>いちばん近い当たり。無ければ null</summary>
+    /// <param name="ignore">除く物（自分の Collider に当たらないように）</param>
+    public static unsafe RayHit? Raycast(Vector3 origin, Vector3 direction, float maxDistance, string layers = "", Entity? ignore = null)
+    {
+        if (Time.CurrentWorld == 0) { return null; }
+        float* o = stackalloc float[3] { origin.X, origin.Y, origin.Z };
+        float* d = stackalloc float[3] { direction.X, direction.Y, direction.Z };
+        RayHitData hit;
+        fixed (byte* l = Utf8.Z(layers))
+        {
+            if (Host.Api->Raycast(Time.CurrentWorld, o, d, maxDistance, l, ignore?.Id ?? 0, &hit) == 0) { return null; }
+        }
+        return new RayHit
+        {
+            Entity = new Entity(new World(Time.CurrentWorld), hit.Entity),
+            Point = new Vector3(hit.PX, hit.PY, hit.PZ),
+            Normal = new Vector3(hit.NX, hit.NY, hit.NZ),
+            Distance = hit.Distance,
+        };
+    }
+
+    /// <summary>球に重なっている物（作った順）</summary>
+    public static unsafe Entity[] OverlapSphere(Vector3 center, float radius, string layers = "", Entity? ignore = null)
+    {
+        if (Time.CurrentWorld == 0) { return []; }
+        float* c = stackalloc float[3] { center.X, center.Y, center.Z };
+        fixed (byte* l = Utf8.Z(layers))
+        {
+            ulong skip = ignore?.Id ?? 0;
+            int count = Host.Api->OverlapSphere(Time.CurrentWorld, c, radius, l, skip, null, 0);
+            if (count <= 0) { return []; }
+            var ids = new ulong[count];
+            fixed (ulong* p = ids) { count = Math.Min(count, Host.Api->OverlapSphere(Time.CurrentWorld, c, radius, l, skip, p, count)); }
+            var world = new World(Time.CurrentWorld);
+            var entities = new Entity[count];
+            for (int i = 0; i < count; ++i) { entities[i] = new Entity(world, ids[i]); }
+            return entities;
         }
     }
 }

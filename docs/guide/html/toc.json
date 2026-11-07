@@ -75,6 +75,10 @@
     {
       "title": "攻撃を作る（アクションゲームの作り方の例）",
       "file": "18_action.html"
+    },
+    {
+      "title": "キャラを歩かせる（CharacterBody）",
+      "file": "19_character.html"
     }
   ]
 }

@@ -18,8 +18,6 @@ namespace EwanEngine {
 		/// <summary>押し離しの繰り返し。3体以上の団子は1回で解けない（数フレームかけて解ける）ので、2〜3で足りる</summary>
 		constexpr int kPushIterations = 2;
 
-		float LengthOf(float x, float y, float z) { return std::sqrt(x * x + y * y + z * z); }
-
 		struct Body {
 			Entity* entity = nullptr;
 			TransformComponent* transform = nullptr;
@@ -61,51 +59,6 @@ namespace EwanEngine {
 			return usable;
 		}
 
-		/// <summary>Transform のワールド行列（行ベクトルの流儀: 1〜3行目が X/Y/Z 軸×大きさ、4行目が位置）から形を作る</summary>
-		Physics::Shape BuildShape(const ColliderComponent& c, const MyMath::Matrix4x4& world) {
-			const auto& m = world.m;
-			const Vector3 axisX = { m[0][0], m[0][1], m[0][2] };
-			const Vector3 axisY = { m[1][0], m[1][1], m[1][2] };
-			const Vector3 axisZ = { m[2][0], m[2][1], m[2][2] };
-			const Vector3 scale = { LengthOf(axisX.x, axisX.y, axisX.z), LengthOf(axisY.x, axisY.y, axisY.z), LengthOf(axisZ.x, axisZ.y, axisZ.z) };
-			const Vector3 origin = { m[3][0], m[3][1], m[3][2] };
-			const Vector3 center = origin + axisX * c.center.x + axisY * c.center.y + axisZ * c.center.z;
-			auto unit = [](const Vector3& v, float length, const Vector3& fallback) { return length > 1e-6f ? v / length : fallback; };
-
-			Physics::Shape shape;
-			switch (c.shape) {
-			case ColliderComponent::ShapeType::Sphere:
-				shape.kind = Physics::Shape::Kind::Capsule;
-				shape.radius = c.radius * (std::max)({ scale.x, scale.y, scale.z });
-				shape.a = shape.b = center;
-				break;
-			case ColliderComponent::ShapeType::Capsule: {
-				// ローカルの Y に立つ。太さは X と Z の大きさの大きいほう、長さは Y の大きさに付いていく
-				shape.kind = Physics::Shape::Kind::Capsule;
-				shape.radius = c.radius * (std::max)(scale.x, scale.z);
-				const float halfSegment = (std::max)(0.0f, c.height * scale.y * 0.5f - shape.radius);
-				const Vector3 up = unit(axisY, scale.y, { 0.0f, 1.0f, 0.0f });
-				shape.a = center - up * halfSegment;
-				shape.b = center + up * halfSegment;
-				break;
-			}
-			case ColliderComponent::ShapeType::Aabb:
-				// 回らない箱: 向きはワールドの軸のまま。大きさだけ Transform に付いていく
-				shape.kind = Physics::Shape::Kind::Box;
-				shape.center = center;
-				shape.half = { c.size.x * scale.x * 0.5f, c.size.y * scale.y * 0.5f, c.size.z * scale.z * 0.5f };
-				break;
-			case ColliderComponent::ShapeType::Obb:
-				shape.kind = Physics::Shape::Kind::Box;
-				shape.center = center;
-				shape.axes[0] = unit(axisX, scale.x, { 1.0f, 0.0f, 0.0f });
-				shape.axes[1] = unit(axisY, scale.y, { 0.0f, 1.0f, 0.0f });
-				shape.axes[2] = unit(axisZ, scale.z, { 0.0f, 0.0f, 1.0f });
-				shape.half = { c.size.x * scale.x * 0.5f, c.size.y * scale.y * 0.5f, c.size.z * scale.z * 0.5f };
-				break;
-			}
-			return shape;
-		}
 	}
 
 	void CollisionSystem::Update(World& world) {
@@ -130,7 +83,7 @@ namespace EwanEngine {
 			body.entity = &entity;
 			body.transform = &transform;
 			body.collider = &collider;
-			body.shape = BuildShape(collider, transform.runtime.world);
+			body.shape = collider.BuildWorldShape(transform.runtime.world);
 			body.probe = body.shape;
 			if (collider.sweep && collider.shape == ColliderComponent::ShapeType::Sphere && collider.runtime.hasPrevious) {
 				body.probe.a = collider.runtime.previousCenter; // 前の位置 → 今の位置のカプセル

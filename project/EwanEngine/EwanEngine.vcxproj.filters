@@ -361,6 +361,12 @@
     <ClCompile Include="ECS\Collision\ColliderGizmo.cpp">
       <Filter>ECS\Collision</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\Collision\PhysicsQuery.cpp">
+      <Filter>ECS\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\Collision\CharacterBody.cpp">
+      <Filter>ECS\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\UI\UIComponents.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
@@ -722,6 +728,12 @@
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Collision\ColliderGizmo.h">
+      <Filter>ECS\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Collision\PhysicsQuery.h">
+      <Filter>ECS\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Collision\CharacterBody.h">
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIComponents.h">

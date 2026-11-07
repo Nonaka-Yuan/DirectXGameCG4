@@ -50,4 +50,16 @@ namespace EwanEngine::Physics {
 	MyMath::AABB Bounds(const Shape& shape);
 
 	bool Overlaps(const MyMath::AABB& a, const MyMath::AABB& b, float slop = 0.0f);
+
+	/// <summary>光線の当たり。`normal` は当たった面の外向き（長さ1）</summary>
+	struct RayContact {
+		float distance = 0.0f;
+		MyMath::Vector3 normal = { 0.0f, 1.0f, 0.0f };
+	};
+
+	/// <summary>
+	/// 光線（`direction` は長さ1）が `maxDistance` までに形に当たるなら true。
+	/// </summary>
+	/// <remarks>始点が形の中なら距離 0・向きは光線の逆（面がどちらか決まらないため）</remarks>
+	bool Raycast(const Shape& shape, const MyMath::Vector3& origin, const MyMath::Vector3& direction, float maxDistance, RayContact& out);
 }

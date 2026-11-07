@@ -29,9 +29,9 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 .pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
-<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html" class="current">攻撃を作る（アクションゲームの作り方の例）</a></nav>
-<main><h1 id="h0">攻撃を作る（アクションゲームの作り方の例）</h1><div class="toc"><a href="#h1">攻撃のデータ</a><a href="#h2">新しい攻撃を足す</a><a href="#h3">シーンの作り方</a><a href="#h4">当たりを線で見る</a><a href="#h5">気をつけること</a><a href="#h6">くわしく</a></div>
-<p>（2026-11-06 時点）</p>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html" class="current">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a></nav>
+<main><h1 id="h0">攻撃を作る（アクションゲームの作り方の例）</h1><div class="toc"><a href="#h1">攻撃のデータ</a><a href="#h2">新しい攻撃を足す</a><a href="#h3">シーンの作り方</a><a href="#h4">当てた側と受ける側</a><a href="#h5">当たりを線で見る</a><a href="#h6">気をつけること</a><a href="#h7">くわしく</a></div>
+<p>（2026-11-07 時点）</p>
 <p>攻撃を<strong>スクリプトに1つずつ書かない。</strong> C# には「攻撃を流す仕組み」を1回だけ書き、攻撃ごとの違いは JSON に書く。</p>
 <p>見本は Sandbox の <code>action</code> シーン（File → シーンを開く）。WASD で動き、J で 3 段攻撃。</p>
 <div class="table"><table><thead><tr><th>どこに</th><th>何が</th></tr></thead><tbody><tr><td><code>resources/moves/robot.moves.json</code></td><td>攻撃ごとの数値（発生・長さ・ダメージ・キャンセル・音・エフェクト）</td></tr><tr><td><code>scripts/MoveRunner.cs</code></td><td>攻撃を流す仕組み（どの攻撃でも同じ）</td></tr><tr><td><code>scripts/Health.cs</code></td><td>受ける側（体力・のけぞり）</td></tr></tbody></table></div>
@@ -64,10 +64,18 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <ol><li>モデルにクリップを足す（クリップが無くても、判定は動く）。</li><li><code>moves</code> に名前を足して、数値を書く。</li><li>つなげたいなら、前の攻撃の <code>cancels</code> に足す。</li></ol>
 <p>C# は触らない。データで書けない動きの技（敵へ追いかける誘導など）が出てきたら、そのときに <code>MoveRunner</code> へ項目を足す。</p>
 <h2 id="h3">シーンの作り方</h2>
-<div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>動かすキャラ</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code>・<code>MoveRunner</code></td></tr><tr><td>当たりの箱（キャラの子）</td><td><code>Collider</code>（<code>enabled</code> は false、<code>layer</code> は <code>PlayerAttack</code>、<code>hits</code> は <code>Enemy</code>、<code>solid</code> は false）</td></tr><tr><td>受ける物</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>Collider</code>（<code>layer</code> は <code>Enemy</code>）・<code>Health</code></td></tr></tbody></table></div>
-<h2 id="h4">当たりを線で見る</h2>
+<div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>動かすキャラ</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code>・<code>Collider</code>（カプセル）・<code>CharacterBody</code>・<code>MoveRunner</code></td></tr><tr><td>当たりの箱（キャラの子）</td><td><code>Collider</code>（<code>enabled</code> は false、<code>layer</code> は <code>PlayerAttack</code>、<code>hits</code> は <code>Enemy</code>、<code>solid</code> は false）</td></tr><tr><td>受ける物</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>Collider</code>（<code>layer</code> は <code>Enemy</code>、<code>hits</code> は床の層）・<code>CharacterBody</code>・<code>Health</code></td></tr><tr><td>床</td><td><code>Collider</code>（<code>solid</code> は true、<code>movable</code> は false）</td></tr></tbody></table></div>
+<p>踏み込みとノックバックは <code>CharacterBody</code> に頼むので、壁を抜けない（<a href="19_character.html">キャラを歩かせる</a>）。<code>"systems"</code> の <code>Behaviours</code> の後に <code>CharacterBody</code> を置く。</p>
+<h2 id="h4">当てた側と受ける側</h2>
+<p>当てた側は、相手の部品を取ってメソッドを呼ぶ（<a href="05_scripts.html">5. C# スクリプト</a>）。別の受け方（壊れる箱など）を足すときは、<code>MoveRunner</code> が取る部品を増やす。</p>
+<pre><code class="lang-csharp">if (hit.Other.GetComponent&lt;Health&gt;() is Health target)
+{
+    target.TakeHit(box.damage, box.stunFrames, Transform.Forward * box.knockbackSpeed);
+}</code></pre>
+<p>当たりの箱は <code>Entity.FindChild("Hitbox")</code> で自分の子から探すので、同じプレハブを何体出しても取り違えない。</p>
+<h2 id="h5">当たりを線で見る</h2>
 <p>Hierarchy の <strong>当たり判定</strong> にチェックを入れて再生すると、当たりの箱が線で見える。発生や大きさの調整に使う。</p>
-<h2 id="h5">気をつけること</h2>
+<h2 id="h6">気をつけること</h2>
 <ul><li><strong>判定は数値だけで決まる。</strong> アニメーションを差し替えても攻撃の性能は変わらない。絵を数値に合わせる。</li><li>同じ入力なら同じ結果になる（フレームはゲームの時間で数える）ので、台本で確かめられる（<code>resources/tests/action_combo.json</code>）。</li><li>自分のクラスへ <code>JsonSerializer</code> で読まない。C# の入れ替えで古いコードを捨てられなくなる（<code>[Problem] old scripts are still referenced</code>）。<code>JsonNode</code> で読む。</li></ul>
-<h2 id="h6">くわしく</h2>
-<p><a href="05_scripts.html">5. C# スクリプト</a>・<a href="17_animation.html">アニメーション</a>・<a href="07_collision.html">7. 当たり判定</a>・<a href="12_time.html">12. 時間</a></p><div class="pager"><span><a href="17_animation.html">← アニメーション</a></span><span></span></div></main></div></body></html>
+<h2 id="h7">くわしく</h2>
+<p><a href="05_scripts.html">5. C# スクリプト</a>・<a href="17_animation.html">アニメーション</a>・<a href="07_collision.html">7. 当たり判定</a>・<a href="19_character.html">キャラを歩かせる</a>・<a href="12_time.html">12. 時間</a></p><div class="pager"><span><a href="17_animation.html">← アニメーション</a></span><span><a href="19_character.html">キャラを歩かせる（CharacterBody） →</a></span></div></main></div></body></html>

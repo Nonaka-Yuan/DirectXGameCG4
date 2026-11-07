@@ -255,6 +255,24 @@ public static unsafe class Host
         catch (Exception e) { Debug.LogError($"[Script] {c.Behaviour.GetType().Name}: cannot save {e.Message}"); return -1; }
     }
 
+    /// <summary>エンティティに付いた、T にあたる最初の C# の部品。相手の Update がまだでも使えるよう、エンティティを入れてから返す</summary>
+    internal static T? FindBehaviour<T>(Entity entity) where T : class
+    {
+        int count = Api->GetBehaviours(entity.World.Ptr, entity.Id, null, 0);
+        if (count <= 0) { return null; }
+        var handles = new int[count];
+        fixed (int* p = handles) { count = Math.Min(count, Api->GetBehaviours(entity.World.Ptr, entity.Id, p, count)); }
+        for (int i = 0; i < count; ++i)
+        {
+            if (components_.TryGetValue(handles[i], out var c) && c.Behaviour is T match)
+            {
+                c.Behaviour.entity_ = entity;
+                return match;
+            }
+        }
+        return null;
+    }
+
     /// <summary>OnHit* を1つでも書いた型か（書いていない型は、毎フレーム C++ に当たりを聞きに行かない）</summary>
     static readonly Dictionary<Type, bool> receivesHits_ = new();
 

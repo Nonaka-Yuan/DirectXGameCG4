@@ -1,6 +1,8 @@
 #include "ColliderComponent.h"
 #include "ECS/EditorLabels.h"
 #include "Math/JsonConverter.h"
+#include <algorithm>
+#include <cmath>
 #include <sstream>
 
 #ifdef USE_IMGUI
@@ -14,18 +16,7 @@ namespace EwanEngine {
 	namespace {
 		constexpr const char* kShapeNames[] = { "sphere", "capsule", "aabb", "obb" };
 
-		/// <summary>"Enemy, Wall" → {"Enemy", "Wall"}（インスペクタで1行に書けるように）</summary>
-		std::vector<std::string> SplitList(const std::string& text) {
-			std::vector<std::string> result;
-			std::stringstream stream(text);
-			std::string item;
-			while (std::getline(stream, item, ',')) {
-				const size_t begin = item.find_first_not_of(" \t");
-				const size_t end = item.find_last_not_of(" \t");
-				if (begin != std::string::npos) { result.push_back(item.substr(begin, end - begin + 1)); }
-			}
-			return result;
-		}
+		float LengthOf(const MyMath::Vector3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 		std::string JoinList(const std::vector<std::string>& items) {
 			std::string text;
@@ -35,6 +26,64 @@ namespace EwanEngine {
 			}
 			return text;
 		}
+	}
+
+	std::vector<std::string> ColliderComponent::SplitLayers(const std::string& text) {
+		std::vector<std::string> result;
+		std::stringstream stream(text);
+		std::string item;
+		while (std::getline(stream, item, ',')) {
+			const size_t begin = item.find_first_not_of(" \t");
+			const size_t end = item.find_last_not_of(" \t");
+			if (begin != std::string::npos) { result.push_back(item.substr(begin, end - begin + 1)); }
+		}
+		return result;
+	}
+
+	Physics::Shape ColliderComponent::BuildWorldShape(const MyMath::Matrix4x4& world) const {
+		using MyMath::Vector3;
+		const auto& m = world.m;
+		const Vector3 axisX = { m[0][0], m[0][1], m[0][2] };
+		const Vector3 axisY = { m[1][0], m[1][1], m[1][2] };
+		const Vector3 axisZ = { m[2][0], m[2][1], m[2][2] };
+		const Vector3 scale = { LengthOf(axisX), LengthOf(axisY), LengthOf(axisZ) };
+		const Vector3 origin = { m[3][0], m[3][1], m[3][2] };
+		const Vector3 middle = origin + axisX * center.x + axisY * center.y + axisZ * center.z;
+		auto unit = [](const Vector3& v, float length, const Vector3& fallback) { return length > 1e-6f ? v / length : fallback; };
+
+		Physics::Shape result;
+		switch (shape) {
+		case ShapeType::Sphere:
+			result.kind = Physics::Shape::Kind::Capsule;
+			result.radius = radius * (std::max)({ scale.x, scale.y, scale.z });
+			result.a = result.b = middle;
+			break;
+		case ShapeType::Capsule: {
+			// ローカルの Y に立つ。太さは X と Z の大きさの大きいほう、長さは Y の大きさに付いていく
+			result.kind = Physics::Shape::Kind::Capsule;
+			result.radius = radius * (std::max)(scale.x, scale.z);
+			const float halfSegment = (std::max)(0.0f, height * scale.y * 0.5f - result.radius);
+			const Vector3 up = unit(axisY, scale.y, { 0.0f, 1.0f, 0.0f });
+			result.a = middle - up * halfSegment;
+			result.b = middle + up * halfSegment;
+			break;
+		}
+		case ShapeType::Aabb:
+			// 回らない箱: 向きはワールドの軸のまま。大きさだけ Transform に付いていく
+			result.kind = Physics::Shape::Kind::Box;
+			result.center = middle;
+			result.half = { size.x * scale.x * 0.5f, size.y * scale.y * 0.5f, size.z * scale.z * 0.5f };
+			break;
+		case ShapeType::Obb:
+			result.kind = Physics::Shape::Kind::Box;
+			result.center = middle;
+			result.axes[0] = unit(axisX, scale.x, { 1.0f, 0.0f, 0.0f });
+			result.axes[1] = unit(axisY, scale.y, { 0.0f, 1.0f, 0.0f });
+			result.axes[2] = unit(axisZ, scale.z, { 0.0f, 0.0f, 1.0f });
+			result.half = { size.x * scale.x * 0.5f, size.y * scale.y * 0.5f, size.z * scale.z * 0.5f };
+			break;
+		}
+		return result;
 	}
 
 	const char* ColliderComponent::ToString(ShapeType type) { return kShapeNames[static_cast<int>(type)]; }
@@ -77,7 +126,7 @@ namespace EwanEngine {
 					if (item.is_string()) { hits.push_back(item.get<std::string>()); }
 				}
 			} else if (list.is_string()) {
-				hits = SplitList(list.get<std::string>()); // "Enemy, Wall" と1つの文字列で書いてもよい
+				hits = SplitLayers(list.get<std::string>()); // "Enemy, Wall" と1つの文字列で書いてもよい
 			}
 		}
 		solid = j.value("solid", solid);
@@ -135,7 +184,7 @@ namespace EwanEngine {
 
 		char list[256] = {};
 		JoinList(hits).copy(list, sizeof(list) - 1);
-		if (ImGui::InputText(EditorLabels::Label("hits"), list, sizeof(list))) { hits = SplitList(list); }
+		if (ImGui::InputText(EditorLabels::Label("hits"), list, sizeof(list))) { hits = SplitLayers(list); }
 		EditorLabels::Help("hits");
 
 		ImGui::Checkbox(EditorLabels::Label("solid"), &solid);

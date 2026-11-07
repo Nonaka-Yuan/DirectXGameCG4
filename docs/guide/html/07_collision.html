@@ -29,9 +29,9 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 .pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
-<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html" class="current">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a></nav>
-<main><h1 id="h0">7. 当たり判定</h1><div class="toc"><a href="#h1">Collider を付ける</a><a href="#h2">何に当たるか（レイヤー）</a><a href="#h3">押し離す（めり込まない）</a><a href="#h4">C# で受ける</a><a href="#h5">形を見る</a><a href="#h6">例（Sandbox）</a><a href="#h7">くわしく</a></div>
-<p>（2026-11-03 時点）</p>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html" class="current">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a></nav>
+<main><h1 id="h0">7. 当たり判定</h1><div class="toc"><a href="#h1">Collider を付ける</a><a href="#h2">何に当たるか（レイヤー）</a><a href="#h3">押し離す（めり込まない）</a><a href="#h4">C# で受ける</a><a href="#h5">こちらから調べる（光線・範囲）</a><a href="#h6">形を見る</a><a href="#h7">例（Sandbox）</a><a href="#h8">くわしく</a></div>
+<p>（2026-11-07 時点）</p>
 <h2 id="h1">Collider を付ける</h2>
 <pre><code class="lang-json">"Collider": { "shape": "sphere", "radius": 0.3, "layer": "PlayerBullet", "hits": [ "Enemy", "Wall" ], "sweep": true }</code></pre>
 <div class="table"><table><thead><tr><th>形（<code>shape</code>）</th><th>値</th><th>中身</th></tr></thead><tbody><tr><td><code>sphere</code></td><td><code>radius</code></td><td>球。<code>sweep</code> で速い物がすり抜けない</td></tr><tr><td><code>capsule</code></td><td><code>radius</code>・<code>height</code></td><td>縦に立つカプセル（人の体）</td></tr><tr><td><code>aabb</code></td><td><code>size</code></td><td>回らない箱（床・壁）</td></tr><tr><td><code>obb</code></td><td><code>size</code></td><td>回る箱</td></tr></tbody></table></div>
@@ -45,9 +45,18 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 public override void OnHitStay(Hit hit) { ... }   // 触れている間
 public override void OnHitExit(Hit hit) { ... }   // 離れた</code></pre>
 <ul><li>呼ばれるのは次の更新の Update の直前（1フレーム遅れるが、毎回同じ順なので同じ入力なら同じ結果）。</li><li>今触れている相手の一覧は <code>Entity.Hits</code>。</li></ul>
-<h2 id="h5">形を見る</h2>
+<h2 id="h5">こちらから調べる（光線・範囲）</h2>
+<p>接地・視線・ロックオン・範囲攻撃に。Collider に触れていなくても調べられる。</p>
+<pre><code class="lang-csharp">// 目の前 10m に壁か敵があるか。いちばん近い物が返る（無ければ null）。自分は ignore で除く
+RayHit? hit = Physics.Raycast(eye, Transform.Forward, 10.0f, "Wall,Enemy", ignore: Entity);
+if (hit is RayHit h) { Debug.Log($"{h.Entity.Name} {h.Distance} {h.Point} {h.Normal}"); }
+
+// 5m 以内の敵を全部
+foreach (Entity enemy in Physics.OverlapSphere(Transform.Position, 5.0f, "Enemy")) { ... }</code></pre>
+<ul><li>3つ目の文字はレイヤーを <code>,</code> で区切ったもの（空なら全部）。</li><li>調べるのは<strong>前の判定の形</strong>（<code>OnHit*</code> と同じ時点）。<code>enabled</code> が false の物と、出した直後でまだ判定していない物は当たらない。</li><li>始点が形の中なら距離 0（自分のカプセルの中から撃つときは、自分を <code>ignore</code> で除くかレイヤーで分ける）。</li><li>当たるのは Collider だけ。モデルの三角形は見ない。</li></ul>
+<h2 id="h6">形を見る</h2>
 <p>Hierarchy の <strong>当たり判定</strong> にチェックで、形が線で出る（シーンの <code>"systems"</code> に <code>ColliderGizmo</code> が要る）。赤 = 触れている、緑 = 押し離す、水色 = 当たりだけ。</p>
-<h2 id="h6">例（Sandbox）</h2>
+<h2 id="h7">例（Sandbox）</h2>
 <ul><li>壁 <code>Wall</code>（aabb・solid・動かない）、プレイヤー <code>Box</code>（obb・solid・当たる相手 Wall, Crate, Coin）、弾 <code>Shot</code>（sphere・sweep・当たる相手 Coin, Wall, Crate）。</li></ul>
-<h2 id="h7">くわしく</h2>
+<h2 id="h8">くわしく</h2>
 <p><code>docs/design/collision.md</code></p><div class="pager"><span><a href="06_input.html">← 6. 入力</a></span><span><a href="08_prefabs.html">8. プレハブ →</a></span></div></main></div></body></html>

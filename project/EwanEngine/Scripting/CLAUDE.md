@@ -21,4 +21,7 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - 音は `Audio.Play("名前", 位置)`・`Audio.Stop(番号)`・`Audio.SetGroupVolume`、BGM は `Music.Play("名前", 秒)`・`Music.Stop`。境目は `NativeApi.PlayAudio` など（`docs/design/audio.md`）。
 - 画面の文字は `entity.SetText("...")`（Label を JSON で書き換える。変わったときだけ呼ぶ）。
 - **ゲームの C# で、自分のクラスへ `JsonSerializer.Deserialize` しない。** 型の情報が残って読み込み口を捨てられなくなり、入れ替えで `[Problem] old scripts are still referenced` が出る（2026-11-06）。`JsonNode` で読む。辞書（`Dictionary<string, float>` など BCL の型）を書き出すのはよい。
+- 部品どうしは `entity.GetComponent<T>()` で直接呼ぶ（境目は `NativeApi.GetBehaviours`。番号を貰って C# 側の表から型で探すので、基底クラスやインターフェースでも取れる）。取った部品にはエンティティを入れてから返す（相手の Update がまだでも使えるように）。
+- 探すのは `World.Find`・`entity.FindChild`（プレハブの付け直しの名前 `Hitbox#2` も `Hitbox` で）・`entity.Parent`。光線と範囲は `Physics`（`docs/design/collision.md`）。
+- AI の入力元は `entity.SetInput`（境目は `NativeApi.SetActionSource`）。歩く物は `entity.Character`（`docs/design/character.md`）。
 - `Host.cs` で `[UnmanagedCallersOnly]` の付いた関数の前に何かを足すときは、属性の下に入れない（属性がフィールドに付いてビルドが止まる）。

@@ -52,6 +52,17 @@ public sealed class Coin : Behaviour
 - OnHit* を1つも書いていない型には、当たりを聞きに行かない（境目を渡る回数を増やさないため）。
 - 境目は `NativeApi.GetHits` の1つだけ（`ScriptInterop.h` と `Interop.cs` の末尾）。
 
+## こちらから問い合わせる（`ECS/Collision/PhysicsQuery`）
+C# の `Physics.Raycast` / `Physics.OverlapSphere`、窓口の `physics.raycast` / `physics.overlap`。接地・視線・ロックオン・範囲攻撃のため。
+- **見るのは前の Collision の形（`runtime.shape`）。** Behaviours に見える世界を `OnHit*` と揃えるため。今の Transform から作り直さない（行列も前の更新のものなので、どのみち同じ時点になる）。
+- 無効な物と、まだ判定していない物は当たらない。
+- 層は `,` で区切った文字（境目を渡るのは文字のポインタだけ。呼ぶたびに分けるが、呼ぶ回数は多くない前提）。
+- 光線の計算は `Physics::Raycast`。形の2種類（カプセル・箱）で閉じた式で解くので、同じ入力なら同じ結果。始点が中なら距離 0・向きは光線の逆（面が決まらないため）。
+- 組を絞る仕組みは無く、全部の Collider を見る（判定と同じ）。
+
+## 歩く物
+重力・床・壁・坂・段差は `CharacterBody`（`docs/design/character.md`）。Collision は動く物どうしの押し合いを受け持つ。
+
 ## 形を線で見る（`ColliderGizmo`）
 - シーンの `"systems"` に `"ColliderGizmo"` を足すと使える（並び順はどこでもよい）。見せるかは、エディタの ECS パネルの **Show colliders**、または窓口の `debug.colliders {"on": true}`。既定は消えている（起動テストの絵に線を入れないため）。
 - 色: **赤** = 触れている（自分の `hits` で何かと当たっている）／**緑** = `solid`／**水色** = すり抜ける。`hits` が空の物（壁など）は、相手が触れていても赤にならない。

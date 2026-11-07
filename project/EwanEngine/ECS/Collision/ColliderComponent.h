@@ -72,6 +72,12 @@ namespace EwanEngine {
 		/// <summary>`layer` の相手に当たるか（`hits` に書いてあるか、"*" があるか）</summary>
 		bool Hits(const std::string& otherLayer) const;
 
+		/// <summary>このワールド行列の Transform に付いているときの形を作る（行ベクトルの流儀）</summary>
+		Physics::Shape BuildWorldShape(const MyMath::Matrix4x4& world) const;
+
+		/// <summary>"Enemy, Wall" → {"Enemy", "Wall"}</summary>
+		static std::vector<std::string> SplitLayers(const std::string& text);
+
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;

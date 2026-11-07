@@ -74,6 +74,9 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `effect.stats` | | 前の描画で描いた数と、エンティティが消えた後に粒が寿命を終えるのを待っているエフェクトの数（`orphans`）・GPU で生きている粒の数（`gpuAlive`。少し遅れる） |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |
 | `debug.colliders` | `{on?}` | 当たり判定の形を線で見せる・隠す（シーンに `ColliderGizmo` が要る）。`on` を省くと今の状態を返す |
+| `physics.raycast` | `{origin, direction, maxDistance?, layers?, ignore?}` | 光線のいちばん近い当たり（`hit`・`entity`・`distance`・`point`・`normal`）。`layers` は `"Wall,Enemy"` |
+| `physics.overlap` | `{center, radius, layers?, ignore?}` | 球に重なる物（`entities`・`count`） |
+| `character.state` | `{name}` か `{id}` | CharacterBody の保存しない値（`grounded`・`velocity`・`groundNormal`） |
 
 ## 起動の引数（`Framework/LaunchOptions.h`）
 | 引数 | 中身 |

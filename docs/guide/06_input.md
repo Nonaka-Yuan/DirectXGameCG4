@@ -1,6 +1,6 @@
 # 6. 入力
 
-（2026-11-03 時点）
+（2026-11-07 時点）
 
 ## 操作の名前で読む
 ゲームは「Space キー」ではなく **操作の名前**（`Jump`）で読む。キーやパッドの割り当ては JSON に書く。
@@ -33,7 +33,7 @@ AI も同じ `InputCommand` に値を入れるので、動かす側は人か AI 
 |---|---|
 | `InputCommand` | 割り当ての JSON（`map`）。操作の今の状態を持つ |
 | `PlayerInput` | キーボードとパッド（`pad` 番目）を読んで InputCommand に入れる |
-| `CommandMove` | 2軸の操作で動かす（速さ・カメラ基準・進む向きを向く） |
+| `CommandMove` | 2軸の操作で動かす（速さ・カメラ基準・進む向きを向く）。`CharacterBody` があれば壁で止まる（[キャラを歩かせる](19_character.md)） |
 
 ## C# で読む
 ```csharp
@@ -45,6 +45,16 @@ if (jump.DoubleTap) { ... }    // 2回目を押した瞬間
 if (jump.SingleTap) { ... }    // 1回押しが確定した（2回目が来なかった）
 Vector2 move = Input("Move").Axis;
 ```
+
+## AI から入れる
+`PlayerInput` を付けないエンティティに、スクリプトから操作を入れる。読む側は人のときと同じで、`Pressed` なども同じように立つ。
+```csharp
+Entity.SetInput("Move", new Vector2(0.0f, 1.0f)); // 2軸
+Entity.SetInput("Fire", true);                    // ボタン
+```
+- **押している間、更新ごとに呼ぶ。** 呼ばなかった更新は「押していない」。
+- 効くのは次の更新の `InputCommand` から（1フレーム遅れるが、毎回同じ順なので同じ入力なら同じ結果）。
+- 割り当て（`map`）に無い名前は `false` が返り、問題として1回報告される。
 
 ## くわしく
 `project/EwanEngine/ECS/CLAUDE.md` の「入力」

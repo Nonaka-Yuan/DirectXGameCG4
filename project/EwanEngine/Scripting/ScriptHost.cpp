@@ -2,9 +2,12 @@
 #include "ScriptInterop.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
+#include "ECS/Collision/CharacterBody.h"
 #include "ECS/Collision/ColliderComponent.h"
+#include "ECS/Collision/PhysicsQuery.h"
 #include "ECS/Components.h"
 #include "ECS/GameState.h"
+#include "ECS/Hierarchy.h"
 #include "ECS/ISystem.h"
 #include "ECS/JsonInspector.h"
 #include "ECS/Prefab.h"
@@ -17,11 +20,13 @@
 #include "ECS/Effects/EffectComponent.h"
 #include "ECS/Effects/EffectSystem.h"
 #include <Windows.h>
+#include <cmath>
 #include <cstring>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <unordered_set>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -72,6 +77,9 @@ namespace EwanEngine {
 			}
 			return static_cast<int32_t>(s.size());
 		}
+
+		/// <summary>C# の部品の番号を書く（中身は ManagedComponent の下に）</summary>
+		int32_t CollectBehaviours(Entity& entity, int32_t* out, int32_t max);
 
 		const NativeApi kNativeApi = {
 			.Log = [](const char* utf8) {
@@ -242,6 +250,102 @@ namespace EwanEngine {
 			.StopMusic = [](float fadeSeconds) { GameAudio::StopMusic(fadeSeconds); },
 			.SetAudioGroupVolume = [](const char* group, float volume) { if (group) { GameAudio::SetGroupVolume(group, volume); } },
 			.GetAudioGroupVolume = [](const char* group) -> float { return group ? GameAudio::GetGroupVolume(group) : 1.0f; },
+			.GetBehaviours = [](void* world, uint64_t id, int32_t* out, int32_t max) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				return entity ? CollectBehaviours(*entity, out, max) : -1;
+			},
+			.FindEntityByName = [](void* world, const char* name) -> uint64_t {
+				Entity* entity = (world && name) ? AsWorld(world).FindByName(name) : nullptr;
+				return entity ? entity->GetId() : 0;
+			},
+			.FindChild = [](void* world, uint64_t id, const char* name) -> uint64_t {
+				Entity* root = FindEntity(world, id);
+				if (!root || !name) { return 0; }
+				const std::string exact = name;
+				const std::string renamed = exact + "#"; // プレハブから出すと "Hitbox#2" になる
+				// 近い順（幅優先）。親が輪になっていても止まるよう、見た物を覚える
+				std::vector<Entity*> queue = { root };
+				std::unordered_set<const Entity*> seen = { root };
+				for (size_t i = 0; i < queue.size(); ++i) {
+					for (Entity* child : Hierarchy::ChildrenOf(AsWorld(world), *queue[i])) {
+						if (!seen.insert(child).second) { continue; }
+						const std::string& childName = child->GetName();
+						if (childName == exact || childName.starts_with(renamed)) { return child->GetId(); }
+						queue.push_back(child);
+					}
+				}
+				return 0;
+			},
+			.GetParent = [](void* world, uint64_t id) -> uint64_t {
+				Entity* entity = FindEntity(world, id);
+				const TransformComponent* transform = entity ? entity->Get<TransformComponent>() : nullptr;
+				if (!transform || transform->parent.empty()) { return 0; }
+				Entity* parent = AsWorld(world).FindByName(transform->parent);
+				return parent ? parent->GetId() : 0;
+			},
+			.Raycast = [](void* world, const float* origin, const float* direction, float maxDistance, const char* layers, uint64_t ignore, RayHitData* out) -> int32_t {
+				if (!world || !origin || !direction) { return 0; }
+				PhysicsQuery::RayHit hit;
+				if (!PhysicsQuery::Raycast(AsWorld(world), { origin[0], origin[1], origin[2] }, { direction[0], direction[1], direction[2] }, maxDistance,
+					ColliderComponent::SplitLayers(layers ? layers : ""), ignore, hit)) {
+					return 0;
+				}
+				if (out) {
+					*out = { hit.entity, hit.point.x, hit.point.y, hit.point.z, hit.normal.x, hit.normal.y, hit.normal.z, hit.distance };
+				}
+				return 1;
+			},
+			.OverlapSphere = [](void* world, const float* center, float radius, const char* layers, uint64_t ignore, uint64_t* out, int32_t max) -> int32_t {
+				if (!world || !center) { return 0; }
+				const std::vector<EntityId> found = PhysicsQuery::OverlapSphere(AsWorld(world), { center[0], center[1], center[2] }, radius,
+					ColliderComponent::SplitLayers(layers ? layers : ""), ignore);
+				const int32_t count = static_cast<int32_t>(found.size());
+				for (int32_t i = 0; out && i < count && i < max; ++i) { out[i] = found[i]; }
+				return count;
+			},
+			.SetActionSource = [](void* world, uint64_t id, const char* action, int32_t down, float axisX, float axisY) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				InputCommandComponent* command = entity ? entity->Get<InputCommandComponent>() : nullptr;
+				if (!command || !action) { return 0; }
+				if (!command->Find(action)) {
+					auto& reported = command->runtime.reportedUnknown;
+					if (std::find(reported.begin(), reported.end(), action) == reported.end()) {
+						reported.emplace_back(action);
+						ReportProblem("[Script] SetInput: " + entity->GetName() + " has no input action \"" + action + "\" in " + command->map + "\n");
+					}
+					return 0;
+				}
+				command->WriteDown(action, down != 0);
+				// スティックと同じく長さ1まで
+				const float length = std::sqrt(axisX * axisX + axisY * axisY);
+				const float scale = length > 1.0f ? 1.0f / length : 1.0f;
+				if (length > 0.0f) { command->WriteAxis(action, { axisX * scale, axisY * scale }); }
+				return 1;
+			},
+			.GetCharacter = [](void* world, uint64_t id, CharacterData* out) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				const CharacterBodyComponent* body = entity ? entity->Get<CharacterBodyComponent>() : nullptr;
+				if (!body) { return 0; }
+				if (out) {
+					const auto& rt = body->runtime;
+					*out = { rt.velocity.x, rt.velocity.y, rt.velocity.z, rt.groundNormal.x, rt.groundNormal.y, rt.groundNormal.z, rt.grounded ? 1 : 0 };
+				}
+				return 1;
+			},
+			.SetCharacterVelocity = [](void* world, uint64_t id, float x, float y, float z) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				CharacterBodyComponent* body = entity ? entity->Get<CharacterBodyComponent>() : nullptr;
+				if (!body) { return 0; }
+				body->runtime.velocity = { x, y, z };
+				return 1;
+			},
+			.MoveCharacter = [](void* world, uint64_t id, float x, float y, float z) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				CharacterBodyComponent* body = entity ? entity->Get<CharacterBodyComponent>() : nullptr;
+				if (!body) { return 0; }
+				body->RequestMove({ x, y, z });
+				return 1;
+			},
 		};
 
 		// ---------------- .NET の起動 ----------------
@@ -397,11 +501,24 @@ namespace EwanEngine {
 				if (handle_ != 0) { g_managed.UpdateBehaviour(handle_, &world, entity); }
 			}
 
+			int32_t Handle() const { return handle_; }
+
 		private:
 			int32_t handle_;
 			std::shared_ptr<const json> schema_;
 			json fallback_;
 		};
+
+		int32_t CollectBehaviours(Entity& entity, int32_t* out, int32_t max) {
+			int32_t count = 0;
+			for (ComponentTypeId type : entity.GetComponentTypes()) {
+				const auto* component = dynamic_cast<ManagedComponent*>(entity.GetRaw(type));
+				if (!component || component->Handle() == 0) { continue; }
+				if (out && count < max) { out[count] = component->Handle(); }
+				++count;
+			}
+			return count;
+		}
 
 		/// <summary>
 		/// 付いている Behaviour の Update を、エンティティの順・付けた順に呼びます。

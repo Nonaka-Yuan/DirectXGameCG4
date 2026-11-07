@@ -126,10 +126,11 @@ namespace EwanEngine {
 		speed = j.value("speed", speed);
 		cameraRelative = j.value("cameraRelative", cameraRelative);
 		faceMove = j.value("faceMove", faceMove);
+		enabled = j.value("enabled", enabled);
 	}
 
 	json CommandMoveComponent::Save() const {
-		return { { "action", action }, { "speed", speed }, { "cameraRelative", cameraRelative }, { "faceMove", faceMove } };
+		return { { "action", action }, { "speed", speed }, { "cameraRelative", cameraRelative }, { "faceMove", faceMove }, { "enabled", enabled } };
 	}
 
 	void CommandMoveComponent::Inspect() {
@@ -146,6 +147,8 @@ namespace EwanEngine {
 		EditorLabels::Help("cameraRelative");
 		ImGui::Checkbox(EditorLabels::Label("faceMove"), &faceMove);
 		EditorLabels::Help("faceMove");
+		ImGui::Checkbox(EditorLabels::Label("enabled"), &enabled);
+		EditorLabels::Help("enabled");
 #endif
 	}
 }

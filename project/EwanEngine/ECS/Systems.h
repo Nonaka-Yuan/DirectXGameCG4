@@ -11,7 +11,7 @@
 
 /// エンジンが最初から持っているシステム。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
-/// **順番の目安:** 入力（PlayerInput → InputCommand）→ 動かす（CommandMove、Behaviours）→ 行列を作る（Transform）
+/// **順番の目安:** 入力（PlayerInput → InputCommand）→ 動かす（CommandMove、Behaviours、CharacterBody）→ 行列を作る（Transform）
 /// → カメラ（Camera）→ 描く（Render）。入力の3つは Input/InputSystems.h。
 /// Transform より前に動かさないと、動いた結果が1フレーム遅れて画面に出ます。
 ///

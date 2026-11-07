@@ -45,6 +45,24 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<float, void> StopMusic;
     public delegate* unmanaged<byte*, float, void> SetAudioGroupVolume;
     public delegate* unmanaged<byte*, float> GetAudioGroupVolume;
+
+    // ---- 部品どうし・探す ----
+    public delegate* unmanaged<nint, ulong, int*, int, int> GetBehaviours;
+    public delegate* unmanaged<nint, byte*, ulong> FindEntityByName;
+    public delegate* unmanaged<nint, ulong, byte*, ulong> FindChild;
+    public delegate* unmanaged<nint, ulong, ulong> GetParent;
+
+    // ---- 問い合わせ ----
+    public delegate* unmanaged<nint, float*, float*, float, byte*, ulong, RayHitData*, int> Raycast;
+    public delegate* unmanaged<nint, float*, float, byte*, ulong, ulong*, int, int> OverlapSphere;
+
+    // ---- AI の入力元 ----
+    public delegate* unmanaged<nint, ulong, byte*, int, float, float, int> SetActionSource;
+
+    // ---- CharacterBody ----
+    public delegate* unmanaged<nint, ulong, CharacterData*, int> GetCharacter;
+    public delegate* unmanaged<nint, ulong, float, float, float, int> SetCharacterVelocity;
+    public delegate* unmanaged<nint, ulong, float, float, float, int> MoveCharacter;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>
@@ -93,6 +111,23 @@ internal struct ActionData
 {
     public int Down, Pressed, Released, DoubleTap, SingleTap;
     public float AxisX, AxisY, TapX, TapY;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RayHitData
+{
+    public ulong Entity;
+    public float PX, PY, PZ;
+    public float NX, NY, NZ;
+    public float Distance;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct CharacterData
+{
+    public float VX, VY, VZ;
+    public float NX, NY, NZ;
+    public int Grounded;
 }
 
 [StructLayout(LayoutKind.Sequential)]

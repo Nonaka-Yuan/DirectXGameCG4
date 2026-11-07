@@ -104,6 +104,13 @@ namespace EwanEngine::EditorLabels {
 			{ "Collider", "sweep", { "すり抜け防止", "速い物が1回の更新で通り過ぎても当てる" } },
 			{ "Collider", "enabled", { "有効", "" } },
 
+			{ "CharacterBody", "gravity", { "重力", "落ちる加速（m/秒²）。0 なら落ちない" } },
+			{ "CharacterBody", "maxFallSpeed", { "落ちる速さの上限", "（m/秒）" } },
+			{ "CharacterBody", "drag", { "勢いの減り", "横の勢い（ノックバック）が1秒に失う割合" } },
+			{ "CharacterBody", "maxSlopeDegrees", { "立てる坂（度）", "これより急なら壁として扱う" } },
+			{ "CharacterBody", "stepHeight", { "越えられる段差", "歩いて越えられる高さ（m）" } },
+			{ "CharacterBody", "snapDistance", { "床に付いていく距離", "下り坂・下り段差で、この距離（m）までなら離れない" } },
+
 			{ "InputCommand", "map", { "割り当て", "操作の割り当ての JSON（resources/input/）" } },
 			{ "PlayerInput", "pad", { "パッドの番号", "どのゲームパッドを読むか" } },
 			{ "PlayerInput", "enabled", { "有効", "" } },
@@ -111,6 +118,7 @@ namespace EwanEngine::EditorLabels {
 			{ "CommandMove", "speed", { "速さ（/秒）", "1秒に進む距離（m）" } },
 			{ "CommandMove", "cameraRelative", { "カメラ基準", "カメラから見た前後左右で動く" } },
 			{ "CommandMove", "faceMove", { "進む向きを向く", "" } },
+			{ "CommandMove", "enabled", { "有効", "false の間は動かない（攻撃の間など）" } },
 
 			{ "UIRect", "anchor", { "寄せる所", "画面のどこを起点にするか（(0,0) 左上・(1,0) 右上・(0.5,0.5) 真ん中・(0.5,1) 下の真ん中）" } },
 			{ "UIRect", "position", { "位置", "寄せた所からのずれ（1920x1080 基準の画素）" } },

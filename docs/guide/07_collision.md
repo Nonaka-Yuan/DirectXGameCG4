@@ -1,6 +1,6 @@
 # 7. 当たり判定
 
-（2026-11-03 時点）
+（2026-11-07 時点）
 
 ## Collider を付ける
 ```json
@@ -31,6 +31,21 @@ public override void OnHitExit(Hit hit) { ... }   // 離れた
 ```
 - 呼ばれるのは次の更新の Update の直前（1フレーム遅れるが、毎回同じ順なので同じ入力なら同じ結果）。
 - 今触れている相手の一覧は `Entity.Hits`。
+
+## こちらから調べる（光線・範囲）
+接地・視線・ロックオン・範囲攻撃に。Collider に触れていなくても調べられる。
+```csharp
+// 目の前 10m に壁か敵があるか。いちばん近い物が返る（無ければ null）。自分は ignore で除く
+RayHit? hit = Physics.Raycast(eye, Transform.Forward, 10.0f, "Wall,Enemy", ignore: Entity);
+if (hit is RayHit h) { Debug.Log($"{h.Entity.Name} {h.Distance} {h.Point} {h.Normal}"); }
+
+// 5m 以内の敵を全部
+foreach (Entity enemy in Physics.OverlapSphere(Transform.Position, 5.0f, "Enemy")) { ... }
+```
+- 3つ目の文字はレイヤーを `,` で区切ったもの（空なら全部）。
+- 調べるのは**前の判定の形**（`OnHit*` と同じ時点）。`enabled` が false の物と、出した直後でまだ判定していない物は当たらない。
+- 始点が形の中なら距離 0（自分のカプセルの中から撃つときは、自分を `ignore` で除くかレイヤーで分ける）。
+- 当たるのは Collider だけ。モデルの三角形は見ない。
 
 ## 形を見る
 Hierarchy の **当たり判定** にチェックで、形が線で出る（シーンの `"systems"` に `ColliderGizmo` が要る）。赤 = 触れている、緑 = 押し離す、水色 = 当たりだけ。

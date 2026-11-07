@@ -35,6 +35,21 @@ namespace EwanEngine::ScriptInterop {
 		int32_t hitStopped;
 	};
 
+	/// <summary>光線の当たり1つ（PhysicsQuery::RayHit）</summary>
+	struct RayHitData {
+		uint64_t entity;
+		float px, py, pz;
+		float nx, ny, nz;
+		float distance;
+	};
+
+	/// <summary>CharacterBody の今の状態</summary>
+	struct CharacterData {
+		float vx, vy, vz;
+		float nx, ny, nz;
+		int32_t grounded;
+	};
+
 	/// <summary>C# から呼ばれる C++ の関数の表。`world` は World* を void* にしたもの</summary>
 	struct NativeApi {
 		void (*Log)(const char* utf8);
@@ -94,6 +109,38 @@ namespace EwanEngine::ScriptInterop {
 		void (*StopMusic)(float fadeSeconds);
 		void (*SetAudioGroupVolume)(const char* group, float volume);
 		float (*GetAudioGroupVolume)(const char* group);
+
+		// ---- 部品どうし・探す ----
+
+		/// <summary>エンティティに付いた C# の部品の番号を最大 `max` 個書き、全部の数を返す。無いエンティティは -1。out が null なら数だけ</summary>
+		int32_t (*GetBehaviours)(void* world, uint64_t id, int32_t* out, int32_t max);
+		/// <summary>名前で最初に見つかったエンティティ（無ければ 0）</summary>
+		uint64_t (*FindEntityByName)(void* world, const char* name);
+		/// <summary>子・孫を近い順に探す（無ければ 0）。プレハブで付け直された名前（"Hitbox#2"）は "Hitbox" でも見つかる</summary>
+		uint64_t (*FindChild)(void* world, uint64_t id, const char* name);
+		/// <summary>親の番号（無ければ 0）</summary>
+		uint64_t (*GetParent)(void* world, uint64_t id);
+
+		// ---- 問い合わせ（PhysicsQuery）。layers は "," で区切った層の名前。null か空で全部 ----
+
+		/// <summary>origin と direction は3つの float。ignore は除く物（0 で除かない）。当たれば 1</summary>
+		int32_t (*Raycast)(void* world, const float* origin, const float* direction, float maxDistance, const char* layers, uint64_t ignore, RayHitData* out);
+		/// <summary>球に重なる物を最大 `max` 個書き、全部の数を返す。out が null なら数だけ</summary>
+		int32_t (*OverlapSphere)(void* world, const float* center, float radius, const char* layers, uint64_t ignore, uint64_t* out, int32_t max);
+
+		// ---- AI の入力元 ----
+
+		/// <summary>InputCommand の操作に生の値を書く（人の入力元と同じ所）。次の InputCommand の判定に効く。無い名前なら 0（1回だけ問題として報告）</summary>
+		int32_t (*SetActionSource)(void* world, uint64_t id, const char* action, int32_t down, float axisX, float axisY);
+
+		// ---- CharacterBody ----
+
+		/// <summary>CharacterBody が無ければ 0</summary>
+		int32_t (*GetCharacter)(void* world, uint64_t id, CharacterData* out);
+		/// <summary>残り続ける勢いを決める（m/秒）</summary>
+		int32_t (*SetCharacterVelocity)(void* world, uint64_t id, float x, float y, float z);
+		/// <summary>この更新だけの移動を足す（m/秒）</summary>
+		int32_t (*MoveCharacter)(void* world, uint64_t id, float x, float y, float z);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

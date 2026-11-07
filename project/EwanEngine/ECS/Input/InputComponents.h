@@ -80,6 +80,8 @@ namespace EwanEngine {
 				int updatesLeft = 0;
 			};
 			std::vector<Injection> injections;
+			/// <summary>C# の SetInput で打ち間違えた名前（問題として1回だけ報告するため）</summary>
+			std::vector<std::string> reportedUnknown;
 		} runtime;
 
 		void Load(const nlohmann::json& json) override;
@@ -113,7 +115,7 @@ namespace EwanEngine {
 	};
 
 	/// <summary>
-	/// InputCommand の2軸で地面の上を動く。
+	/// InputCommand の2軸で地面の上を動く。CharacterBody があれば、それに速さを頼む（壁で止まる・坂を上る）。
 	/// </summary>
 	class CommandMoveComponent : public IComponent {
 	public:
@@ -125,6 +127,8 @@ namespace EwanEngine {
 		bool cameraRelative = true;
 		/// <summary>進む向きへ体を向ける（Y 軸回り）</summary>
 		bool faceMove = true;
+		/// <summary>false の間は動かない（攻撃の間など）</summary>
+		bool enabled = true;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

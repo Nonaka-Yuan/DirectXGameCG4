@@ -1,6 +1,6 @@
 # 5. C# スクリプト
 
-（2026-11-06 時点）
+（2026-11-07 時点）
 
 ## 開く・作る
 - **作って付ける**: Inspector の **+ 部品を足す → 新しいスクリプト...** で名前を打つと、ひな形の `名前.cs` ができて開く。ビルドが終わると、選んでいるエンティティに自動で付く。
@@ -53,6 +53,10 @@ public sealed class Mover : Behaviour
 | `World.Instantiate("Shot", 位置, 回転)` | プレハブを出す（出せなければ null）→ [8. プレハブ](08_prefabs.md) |
 | `Entity.Destroy()`・`other.Destroy()` | 消す（子もまとめて。更新の最後に消える） |
 | `World.Query("ScoreBoard")` | その部品を持つエンティティを全部 |
+| `Entity.GetComponent<Health>()`・`Entity.FindChild("Hitbox")` | ほかの部品・子を探す → 下の「ほかの部品と話す」 |
+| `Physics.Raycast(...)`・`Physics.OverlapSphere(...)` | 光線と範囲で Collider を調べる → [7. 当たり判定](07_collision.md) |
+| `Entity.Character` | 歩く物の体（`Move`・`SetVelocity`・`IsGrounded`）→ [キャラを歩かせる](19_character.md) |
+| `Entity.SetInput("Move", 値)` | AI の入力 → [6. 入力](06_input.md) |
 | `Entity.SetText("SCORE 1")` | 同じエンティティの Label の文字 |
 | `Effect.Play("hit_spark", 位置)` | エフェクトを一発出す → [10. エフェクト](10_effects.md) |
 | `Scene.Load("stage2")`・`GameState` | シーンの切り替え・シーンをまたぐ値 → [4. シーン](04_scenes.md) |
@@ -70,12 +74,31 @@ public override void OnHitEnter(Hit hit)   // 触れた瞬間（OnHitStay: 触�
 - `hit.Other`（相手）・`hit.Normal`（自分を相手から離す向き）・`hit.Point`（だいたいの場所。見た目用）・`hit.Depth`。
 
 ## ほかの部品と話す
-Behaviour どうしは、相手の部品の値を **JSON で読み書き**する（相手の C# の型を直接は触らない）。
+**C# の部品は、取ってそのまま呼ぶ。**
 ```csharp
-string? json = board.GetComponentJson("ScoreBoard");   // {"score":3,"format":"SCORE {0}"}
-board.SetComponentJson("ScoreBoard", "{\"score\":4}"); // 書いたキーだけ変わる
+if (hit.Other.GetComponent<Health>() is Health target)
+{
+    target.TakeHit(30.0f, 18.0f, Transform.Forward * 2.0f);
+}
 ```
-例: `scripts/Shot.cs` の `AddScore`。
+- 無ければ null。基底クラスやインターフェースでも取れる（`GetComponent<IDamageable>()`）。
+- 別のエンティティを探すのは次の3つ。
+
+| 書き方 | 中身 |
+|---|---|
+| `Entity.FindChild("Hitbox")` | 子・孫を名前で（無ければ null）。プレハブで `Hitbox#2` に付け直されていても `"Hitbox"` で見つかり、別の個体の子を取り違えない |
+| `Entity.Parent` | 親（無ければ null） |
+| `World.Find("Player")` | 全体から名前で最初の1つ（無ければ null） |
+
+- 取った部品をフィールドに持ち続けるなら、使う前に `target.Entity.IsAlive` で相手が消えていないかを確かめる。
+- 出した直後の相手は `Start` がまだのことがある。
+
+**エンジンの部品（Collider など）は JSON で読み書きする**（専用の窓口がある物はそちらで: `Entity.Character`・`Entity.PlayAnimation`・`Entity.SetText`）。
+```csharp
+string? json = entity.GetComponentJson("Collider");
+entity.SetComponentJson("Collider", "{\"enabled\":false}"); // 書いたキーだけ変わる
+```
+C# の部品にも使えるが、型を知っているなら `GetComponent` のほうが速く、打ち間違いがビルドで分かる。
 
 ## ScriptSystem（数が多い物をまとめて動かす）
 ```csharp
