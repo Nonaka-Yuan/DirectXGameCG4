@@ -68,6 +68,8 @@ namespace EwanEngine {
 		/// <summary>停止で戻ってきた: ファイルを読んだ上に、再生する前の World・時間・GameState・履歴を戻す</summary>
 		void RestoreOrigin(std::unique_ptr<PlayOrigin> origin);
 		SceneMenu::Context MenuContext();
+		/// <summary>エディタで部品が変わったら、足りないシステムを足し、自動で足した物で要らなくなった物を外す（システムを回し終えて、消す予約を実行した後で）</summary>
+		void SyncSystemsWithComponents();
 
 		/// <summary>シーンの "systems" の中の Render（エディタのクリックで選ぶのに使う）。無ければ nullptr</summary>
 		class RenderSystem* FindRenderSystem();
@@ -93,6 +95,10 @@ namespace EwanEngine {
 		bool playOnOpen_ = true;
 		/// <summary>読み直しも GPU の物を捨てるので、更新の頭まで待つ</summary>
 		bool reloadRequested_ = false;
+		/// <summary>システムを合わせたときの履歴の手順。変わったら合わせ直す</summary>
+		uint64_t syncedHistorySerial_ = 0;
+		/// <summary>SyncSystemsWithComponents が足したシステム（戻して要らなくなったら外す。手で書いた物は外さない）</summary>
+		std::vector<std::string> autoAddedSystems_;
 		/// <summary>スクリプトの入れ替えの間だけ持つ、今の状態の写し</summary>
 		nlohmann::ordered_json reloadSnapshot_;
 	};

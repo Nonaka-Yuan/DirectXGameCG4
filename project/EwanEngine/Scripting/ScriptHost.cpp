@@ -881,7 +881,7 @@ namespace EwanEngine {
 				ComponentRegistry::RegisterFactory(componentName, [componentName, sharedSchema]() -> std::unique_ptr<IComponent> {
 					// 作れなくても（0）部品は作る。値を持っておき、保存で消さないため
 					return std::make_unique<ManagedComponent>(g_managed.CreateComponent(componentName.c_str()), sharedSchema);
-				});
+				}, { kBehaviourSystemName });
 				g_componentNames.push_back(componentName);
 			}
 			// Behaviour を回すシステム。C# を読んでいる間だけ登録する（読んでいなければ JSON 上は「未登録」で残る）

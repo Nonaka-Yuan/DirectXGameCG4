@@ -38,16 +38,19 @@ namespace EwanEngine {
 			/// <summary>C++ の型。C# の部品には無い</summary>
 			std::optional<std::type_index> type;
 			std::function<std::unique_ptr<IComponent>()> create;
+			/// <summary>この部品を動かすのに要るシステムの名前（`SceneSystems` が見る）</summary>
+			std::vector<std::string> requiredSystems;
 		};
 
+		/// <param name="requiredSystems">この部品を動かすのに要るシステム。エディタで付けるとシーンの "systems" に自動で足される</param>
 		template <class T>
-		static void Register(const std::string& name) {
-			Add(name, typeid(T), [] { return std::make_unique<T>(); });
+		static void Register(const std::string& name, std::vector<std::string> requiredSystems = {}) {
+			Add(name, typeid(T), [] { return std::make_unique<T>(); }, std::move(requiredSystems));
 		}
 
 		/// <summary>作り方を直接渡す版。C# の部品（C++ に型が無い）はこちらで登録します</summary>
-		static void RegisterFactory(const std::string& name, std::function<std::unique_ptr<IComponent>()> create) {
-			Add(name, std::nullopt, std::move(create));
+		static void RegisterFactory(const std::string& name, std::function<std::unique_ptr<IComponent>()> create, std::vector<std::string> requiredSystems = {}) {
+			Add(name, std::nullopt, std::move(create), std::move(requiredSystems));
 		}
 
 		/// <summary>外します（番号は覚えたまま。同じ名前をまた登録すると同じ番号に戻る）</summary>
@@ -70,7 +73,7 @@ namespace EwanEngine {
 		static const std::vector<Info>& GetAll();
 
 	private:
-		static void Add(const std::string& name, std::optional<std::type_index> type, std::function<std::unique_ptr<IComponent>()> create);
+		static void Add(const std::string& name, std::optional<std::type_index> type, std::function<std::unique_ptr<IComponent>()> create, std::vector<std::string> requiredSystems);
 		static ComponentTypeId FindIdByType(std::type_index type);
 	};
 

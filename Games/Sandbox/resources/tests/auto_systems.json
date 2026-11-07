@@ -1,0 +1,40 @@
+{
+  "description": "部品を足すとシステムも標準の順番の位置に足される・戻すと外れる・手で書いたシステムは外れない",
+  "scene": "character",
+  "steps": [
+    { "log": "this scene has no Effects and no Audio; Render is at 8 and UI at 9" },
+    { "expect": "scene.get", "args": {}, "at": "systems.8", "equals": "Render" },
+    { "expect": "scene.get", "args": {}, "at": "systems.9", "equals": "UI" },
+
+    { "log": "adding EffectEmitter inserts Effects between Render and UI" },
+    { "do": "entity.add", "args": { "name": "Bot", "component": "EffectEmitter" } },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.9", "equals": "Effects" },
+    { "expect": "scene.get", "args": {}, "at": "systems.10", "equals": "UI" },
+
+    { "log": "a new entity's AudioSource inserts Audio after Effects" },
+    { "do": "entity.create", "args": { "name": "Speaker", "components": { "AudioSource": {} } } },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.10", "equals": "Audio" },
+    { "expect": "scene.get", "args": {}, "at": "systems.11", "equals": "UI" },
+
+    { "log": "undo takes each system back out with its component" },
+    { "do": "editor.undo", "args": {} },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.10", "equals": "UI" },
+    { "do": "editor.undo", "args": {} },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.9", "equals": "UI" },
+
+    { "log": "redo puts it back, and it runs" },
+    { "do": "editor.redo", "args": {} },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.9", "equals": "Effects" },
+    { "expect": "effect.state", "args": { "name": "Bot" } },
+
+    { "log": "a system the file already had stays when its last component goes away" },
+    { "do": "entity.remove", "args": { "name": "Bot", "component": "CharacterBody" } },
+    { "wait": 0.02 },
+    { "expect": "scene.get", "args": {}, "at": "systems.4", "equals": "CharacterBody" }
+  ]
+}

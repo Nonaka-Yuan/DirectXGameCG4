@@ -34,8 +34,8 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <p>（2026-11-07 時点）</p>
 <p>プレイヤーや敵は <code>CharacterBody</code> 部品で動かす。重力・床・壁・坂・段差は部品が解くので、スクリプトは「この速さで動きたい」と頼むだけでよい。<strong>Transform を直接書かない</strong>（壁を抜ける）。</p>
 <h2 id="h1">シーンの作り方</h2>
+<p>Inspector の <strong>+ 部品を足す</strong> で付けると、要るシステムは <code>"systems"</code> に自動で入る。JSON を手で書くなら、<code>CharacterBody</code> は動かすものの後、<code>Transform</code> の前に置く。</p>
 <pre><code class="lang-json">"systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render" ]</code></pre>
-<p><code>CharacterBody</code> は動かすものの後、<code>Transform</code> の前に置く。</p>
 <div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>キャラ</td><td><code>Collider</code>（カプセル）・<code>CharacterBody</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code></td></tr><tr><td>床・壁</td><td><code>Collider</code>（<code>solid</code> は true、<code>movable</code> は false）</td></tr></tbody></table></div>
 <pre><code class="lang-json">"Collider": { "shape": "capsule", "center": [0, 1, 0], "radius": 0.4, "height": 2, "layer": "Player", "hits": [ "Ground" ], "solid": true },
 "CharacterBody": { "gravity": 30 }</code></pre>
@@ -62,7 +62,7 @@ body.Move(Transform.Forward * 3.0f);</code></pre>
 <pre><code class="lang-csharp">Entity.SetInput("Move", new Vector2(0.0f, 1.0f));</code></pre>
 <p>見本は Sandbox の <code>scripts/InputWalker.cs</code>。</p>
 <h2 id="h5">気をつけること</h2>
-<ul><li>立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。</li><li>動く床に乗っても付いていかない。</li><li>親の付いたエンティティには使えない。</li><li><code>"systems"</code> に <code>CharacterBody</code> が無いと動かない（しばらくすると問題として報告される）。</li></ul>
+<ul><li>立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。</li><li>動く床に乗っても付いていかない。</li><li>親の付いたエンティティには使えない。</li></ul>
 <h2 id="h6">見本</h2>
 <p>Sandbox の <code>character</code> シーン（坂・段差・壁）と <code>action</code> シーン。台本は <code>resources/tests/character_body.json</code>。</p>
 <h2 id="h7">くわしく</h2>

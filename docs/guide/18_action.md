@@ -69,7 +69,7 @@ C# は触らない。データで書けない動きの技（敵へ追いかけ�
 | 受ける物 | `MeshRenderer`・`Animation`・`Collider`（`layer` は `Enemy`、`hits` は床の層）・`CharacterBody`・`Health` |
 | 床 | `Collider`（`solid` は true、`movable` は false） |
 
-踏み込みとノックバックは `CharacterBody` に頼むので、壁を抜けない（[キャラを歩かせる](19_character.md)）。`"systems"` の `Behaviours` の後に `CharacterBody` を置く。
+踏み込みとノックバックは `CharacterBody` に頼むので、壁を抜けない（[キャラを歩かせる](19_character.md)）。
 
 ## 当てた側と受ける側
 当てた側は、相手の部品を取ってメソッドを呼ぶ（[5. C# スクリプト](05_scripts.md)）。別の受け方（壊れる箱など）を足すときは、`MoveRunner` が取る部品を増やす。

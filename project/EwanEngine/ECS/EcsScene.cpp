@@ -4,9 +4,11 @@
 #include "Prefab.h"
 #include "Registry.h"
 #include "SceneCatalog.h"
+#include "SceneSystems.h"
 #include "Systems.h"
 #include "Base/Logger.h"
 #include "Framework/LaunchOptions.h"
+#include <algorithm>
 
 namespace EwanEngine {
 
@@ -49,12 +51,20 @@ namespace EwanEngine {
 	void EcsScene::Reload() {
 		// プレハブのファイルを直していたら、置いたもの全部に効かせる（覚えた中身を捨てて読み直す）
 		Prefab::ClearCache();
-		SceneSerializer::Load(scenePath_, world_, scene_);
+		if (SceneSerializer::Load(scenePath_, world_, scene_)) {
+			// 手で書いたファイルは黙って直さない（"systems" に書いてある物だけが動く）。足りなければ知らせる
+			for (const SceneSystems::Need& need : SceneSystems::FindNeeded(world_)) {
+				if (SceneSystems::Has(scene_, need.system)) { continue; }
+				ReportProblem("[ECS] " + scenePath_ + ": " + need.entity + " has " + need.component + ", but \"systems\" has no \"" + need.system + "\"\n");
+			}
+		}
 		// 時間（スローの倍率など）も最初から
 		world_.Clock() = GameClock{};
 		// 番号が全部変わるので、元に戻すの履歴は使えない。ファイルのままなので「変えていない」
 		editor_.GetHistory().Clear();
 		editor_.GetHistory().MarkSaved();
+		syncedHistorySerial_ = editor_.GetHistory().CurrentSerial();
+		autoAddedSystems_.clear();
 		// 再生の戻り先は前の中身なので捨てる。読み直したら編集中から（再生から始める構成なら、また再生）
 		playMode_.Discard(editor_.GetHistory());
 		if (playOnOpen_) { playMode_.RequestPlay(); }
@@ -161,6 +171,31 @@ namespace EwanEngine {
 			if (simulating || system->RunsWhileStopped()) { system->Update(world_); }
 		}
 		world_.FlushDestroyed();
+		// 消す予約を実行した後に見る（作った物を元に戻すと、更新の終わりまで残っているため）
+		SyncSystemsWithComponents();
+	}
+
+	void EcsScene::SyncSystemsWithComponents() {
+		// エディタの変更は全部履歴に載る（Inspector・ドラッグ・プレハブ・窓口）ので、履歴が動いたときだけ見る
+		const uint64_t serial = editor_.GetHistory().CurrentSerial();
+		if (serial == syncedHistorySerial_) { return; }
+		syncedHistorySerial_ = serial;
+
+		const std::vector<SceneSystems::Need> needs = SceneSystems::FindNeeded(world_);
+		for (const SceneSystems::Need& need : needs) {
+			if (SceneSystems::Has(scene_, need.system)) { continue; }
+			SceneSystems::Insert(scene_, need.system);
+			autoAddedSystems_.push_back(need.system);
+			Log("[ECS] added system " + need.system + " (" + need.entity + " has " + need.component + ")\n");
+		}
+		// 元に戻すなどで使う部品が無くなったら、自動で足した物だけ外す
+		std::erase_if(autoAddedSystems_, [&](const std::string& system) {
+			const bool used = std::any_of(needs.begin(), needs.end(), [&](const SceneSystems::Need& need) { return need.system == system; });
+			if (used) { return false; }
+			SceneSystems::Remove(scene_, system);
+			Log("[ECS] removed system " + system + " (nothing uses it now)\n");
+			return true;
+		});
 	}
 
 	void EcsScene::Draw() {

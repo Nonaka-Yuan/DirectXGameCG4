@@ -65,7 +65,7 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 <p>C# は触らない。データで書けない動きの技（敵へ追いかける誘導など）が出てきたら、そのときに <code>MoveRunner</code> へ項目を足す。</p>
 <h2 id="h3">シーンの作り方</h2>
 <div class="table"><table><thead><tr><th>エンティティ</th><th>部品</th></tr></thead><tbody><tr><td>動かすキャラ</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>InputCommand</code>・<code>PlayerInput</code>・<code>CommandMove</code>・<code>Collider</code>（カプセル）・<code>CharacterBody</code>・<code>MoveRunner</code></td></tr><tr><td>当たりの箱（キャラの子）</td><td><code>Collider</code>（<code>enabled</code> は false、<code>layer</code> は <code>PlayerAttack</code>、<code>hits</code> は <code>Enemy</code>、<code>solid</code> は false）</td></tr><tr><td>受ける物</td><td><code>MeshRenderer</code>・<code>Animation</code>・<code>Collider</code>（<code>layer</code> は <code>Enemy</code>、<code>hits</code> は床の層）・<code>CharacterBody</code>・<code>Health</code></td></tr><tr><td>床</td><td><code>Collider</code>（<code>solid</code> は true、<code>movable</code> は false）</td></tr></tbody></table></div>
-<p>踏み込みとノックバックは <code>CharacterBody</code> に頼むので、壁を抜けない（<a href="19_character.html">キャラを歩かせる</a>）。<code>"systems"</code> の <code>Behaviours</code> の後に <code>CharacterBody</code> を置く。</p>
+<p>踏み込みとノックバックは <code>CharacterBody</code> に頼むので、壁を抜けない（<a href="19_character.html">キャラを歩かせる</a>）。</p>
 <h2 id="h4">当てた側と受ける側</h2>
 <p>当てた側は、相手の部品を取ってメソッドを呼ぶ（<a href="05_scripts.html">5. C# スクリプト</a>）。別の受け方（壊れる箱など）を足すときは、<code>MoveRunner</code> が取る部品を増やす。</p>
 <pre><code class="lang-csharp">if (hit.Other.GetComponent&lt;Health&gt;() is Health target)

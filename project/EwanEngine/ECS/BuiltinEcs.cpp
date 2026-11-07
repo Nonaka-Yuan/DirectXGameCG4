@@ -18,28 +18,28 @@ namespace EwanEngine {
 
 	void RegisterBuiltinEcs() {
 		// ここに書いた名前が、シーンの JSON に書く名前です。**後から変えると既存の JSON が読めなくなります**
-		ComponentRegistry::Register<TransformComponent>("Transform");
-		ComponentRegistry::Register<MeshRendererComponent>("MeshRenderer");
-		ComponentRegistry::Register<MaterialComponent>("Material");
-		ComponentRegistry::Register<AnimationComponent>("Animation");
-		ComponentRegistry::Register<BoneAttachmentComponent>("BoneAttachment");
-		ComponentRegistry::Register<CameraComponent>("Camera");
-		ComponentRegistry::Register<DirectionalLightComponent>("DirectionalLight");
-		ComponentRegistry::Register<PointLightComponent>("PointLight");
-		ComponentRegistry::Register<SpotLightComponent>("SpotLight");
-		ComponentRegistry::Register<SkyComponent>("Sky");
-		ComponentRegistry::Register<PostProcessComponent>("PostProcess");
-		ComponentRegistry::Register<AmbientOcclusionComponent>("AmbientOcclusion");
-		ComponentRegistry::Register<InputCommandComponent>("InputCommand");
-		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput");
-		ComponentRegistry::Register<CommandMoveComponent>("CommandMove");
-		ComponentRegistry::Register<ColliderComponent>("Collider");
-		ComponentRegistry::Register<CharacterBodyComponent>("CharacterBody");
-		ComponentRegistry::Register<UIRectComponent>("UIRect");
-		ComponentRegistry::Register<ImageComponent>("Image");
-		ComponentRegistry::Register<LabelComponent>("Label");
-		ComponentRegistry::Register<EffectEmitterComponent>("EffectEmitter");
-		ComponentRegistry::Register<AudioSourceComponent>("AudioSource");
+		ComponentRegistry::Register<TransformComponent>("Transform", { "Transform" });
+		ComponentRegistry::Register<MeshRendererComponent>("MeshRenderer", { "Render" });
+		ComponentRegistry::Register<MaterialComponent>("Material", { "Render" });
+		ComponentRegistry::Register<AnimationComponent>("Animation", { "Render" });
+		ComponentRegistry::Register<BoneAttachmentComponent>("BoneAttachment", { "Render" });
+		ComponentRegistry::Register<CameraComponent>("Camera", { "Camera", "Render" });
+		ComponentRegistry::Register<DirectionalLightComponent>("DirectionalLight", { "Render" });
+		ComponentRegistry::Register<PointLightComponent>("PointLight", { "Render" });
+		ComponentRegistry::Register<SpotLightComponent>("SpotLight", { "Render" });
+		ComponentRegistry::Register<SkyComponent>("Sky", { "Render" });
+		ComponentRegistry::Register<PostProcessComponent>("PostProcess", { "Render" });
+		ComponentRegistry::Register<AmbientOcclusionComponent>("AmbientOcclusion", { "Render" });
+		ComponentRegistry::Register<InputCommandComponent>("InputCommand", { "InputCommand" });
+		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput", { "PlayerInput", "InputCommand" });
+		ComponentRegistry::Register<CommandMoveComponent>("CommandMove", { "CommandMove" });
+		ComponentRegistry::Register<ColliderComponent>("Collider", { "Collision" });
+		ComponentRegistry::Register<CharacterBodyComponent>("CharacterBody", { "CharacterBody" });
+		ComponentRegistry::Register<UIRectComponent>("UIRect", { "UI" });
+		ComponentRegistry::Register<ImageComponent>("Image", { "UI" });
+		ComponentRegistry::Register<LabelComponent>("Label", { "UI" });
+		ComponentRegistry::Register<EffectEmitterComponent>("EffectEmitter", { "Effects" });
+		ComponentRegistry::Register<AudioSourceComponent>("AudioSource", { "Audio" });
 
 		SystemRegistry::Register<PlayerInputSystem>("PlayerInput");
 		SystemRegistry::Register<InputCommandSystem>("InputCommand");

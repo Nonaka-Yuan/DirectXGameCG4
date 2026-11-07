@@ -24,10 +24,10 @@ namespace EwanEngine {
 		}
 	}
 
-	void ComponentRegistry::Add(const std::string& name, std::optional<std::type_index> type, std::function<std::unique_ptr<IComponent>()> create) {
+	void ComponentRegistry::Add(const std::string& name, std::optional<std::type_index> type, std::function<std::unique_ptr<IComponent>()> create, std::vector<std::string> requiredSystems) {
 		auto& ids = ComponentIds();
 		auto [idIt, inserted] = ids.try_emplace(name, static_cast<ComponentTypeId>(ids.size() + 1));
-		Info info{ name, idIt->second, type, std::move(create) };
+		Info info{ name, idIt->second, type, std::move(create), std::move(requiredSystems) };
 
 		auto& list = Components();
 		// 同じ名前の二重登録はゲームの再起動（Restart Game）で起きうる。後から来た方で置き換える

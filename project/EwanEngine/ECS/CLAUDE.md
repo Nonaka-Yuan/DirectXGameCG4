@@ -11,6 +11,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - **エディタで止めている間は `RunsWhileStopped` のシステムだけ回る**（既定は false）。値から結果を計算するだけのシステム（行列・描画の準備・UI）は true にし、その中でゲームを進める処理は `World::IsSimulating` で分ける（`docs/design/editor.md` の再生・停止）。
 - **時間は `world.Clock()`。** 動く物は毎秒の値 × `DeltaTime()`、フレームで数える物は `FrameDelta()` を足す（`docs/design/time.md`）。
 - **システムの順番はシーンの JSON の `"systems"` に書く。** 動かすものは Transform より前（後だと1フレーム遅れる）。
+- **部品に要るシステムは `Register` の第2引数に書き、新しいシステムは `SceneSystems.cpp` の標準の順番の表にも足す。** エディタで部品を付けると自動で入り、手で書いたファイルで足りなければ開くときに問題になる（`docs/design/scenes.md`）。
 - **消す・付け外し・読み直しは予約して、更新の頭で実行する。**（ImGui のパネルや C# の入れ替えの途中で構造を変えない）
 - GPU の物を持つ物（描画用の分身など）を消すときは `DeferDelete` / `ReleaseAfterGpu` に渡す（GPU は最大2フレーム遅れて描いている。`Graphics/CLAUDE.md`）。
 - 登録されていない部品・システムは動かさないが、**保存では消さずに書き戻す。**

@@ -67,6 +67,8 @@ namespace EwanEngine {
 		/// <summary>手順の名前を古い順に（窓口の editor.history）</summary>
 		std::vector<std::string> Labels() const;
 		size_t GetCursor() const { return cursor_; }
+		/// <summary>今いる手順の番号（最初なら 0）。手順が増えた・戻した・やり直したら変わる</summary>
+		uint64_t CurrentSerial() const;
 
 		/// <summary>
 		/// 最後に保存（か読み直し）してから変えたか。**今いる手順が、保存したときの手順と違えば変えた**とみなす
@@ -89,8 +91,6 @@ namespace EwanEngine {
 			uint64_t serial = 0;
 		};
 
-		/// <summary>今いる手順の番号（最初なら 0）</summary>
-		uint64_t CurrentSerial() const;
 		uint64_t nextSerial_ = 0;
 		uint64_t savedSerial_ = 0;
 		bool forcedDirty_ = false;

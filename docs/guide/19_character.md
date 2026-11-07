@@ -5,10 +5,10 @@
 プレイヤーや敵は `CharacterBody` 部品で動かす。重力・床・壁・坂・段差は部品が解くので、スクリプトは「この速さで動きたい」と頼むだけでよい。**Transform を直接書かない**（壁を抜ける）。
 
 ## シーンの作り方
+Inspector の **+ 部品を足す** で付けると、要るシステムは `"systems"` に自動で入る。JSON を手で書くなら、`CharacterBody` は動かすものの後、`Transform` の前に置く。
 ```json
 "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render" ]
 ```
-`CharacterBody` は動かすものの後、`Transform` の前に置く。
 
 | エンティティ | 部品 |
 |---|---|
@@ -68,7 +68,6 @@ Entity.SetInput("Move", new Vector2(0.0f, 1.0f));
 - 立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。
 - 動く床に乗っても付いていかない。
 - 親の付いたエンティティには使えない。
-- `"systems"` に `CharacterBody` が無いと動かない（しばらくすると問題として報告される）。
 
 ## 見本
 Sandbox の `character` シーン（坂・段差・壁）と `action` シーン。台本は `resources/tests/character_body.json`。

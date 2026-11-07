@@ -208,6 +208,9 @@
     <ClCompile Include="ECS\SceneSerializer.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\SceneSystems.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\SceneEditor.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -581,6 +584,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\SceneSerializer.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\SceneSystems.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Prefab.h">

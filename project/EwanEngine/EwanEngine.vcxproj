@@ -117,6 +117,7 @@
     <ClCompile Include="ECS\AnimationEvents.cpp" />
     <ClCompile Include="ECS\BuiltinEcs.cpp" />
     <ClCompile Include="ECS\SceneSerializer.cpp" />
+    <ClCompile Include="ECS\SceneSystems.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EditorLabels.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
@@ -270,6 +271,7 @@
     <ClInclude Include="ECS\Systems.h" />
     <ClInclude Include="ECS\AnimationEvents.h" />
     <ClInclude Include="ECS\SceneSerializer.h" />
+    <ClInclude Include="ECS\SceneSystems.h" />
     <ClInclude Include="ECS\Prefab.h" />
     <ClInclude Include="ECS\Hierarchy.h" />
     <ClInclude Include="ECS\EditorView.h" />

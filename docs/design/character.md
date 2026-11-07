@@ -8,7 +8,7 @@
 "Collider": { "shape": "capsule", "center": [0, 1, 0], "radius": 0.4, "height": 2, "layer": "Player", "hits": [ "Ground" ], "solid": true },
 "CharacterBody": { "gravity": 30, "maxSlopeDegrees": 45, "stepHeight": 0.3 }
 ```
-`"systems"` は **動かすもの（CommandMove・Behaviours）→ `CharacterBody` → Transform → Collision** の順。
+`"systems"` は **動かすもの（CommandMove・Behaviours）→ `CharacterBody` → Transform → Collision** の順（エディタで部品を付ければ、この位置に自動で入る）。
 
 | C# | 中身 |
 |---|---|
@@ -65,5 +65,5 @@
 - **動く床に乗っても付いていかない。** 床の形は1フレーム遅れて見え、押し上げられるだけ。
 - キャラの子に `solid` の Collider を付けない（自分の子に立ってしまう）。
 - 当たりの形は `capsule` をすすめる。箱でも動くが、段差は越えない。
-- `"systems"` に `CharacterBody` を書き忘れると動かない。頼みがたまると問題として報告する。
+- `"systems"` の `CharacterBody` は、エディタで部品を付ければ自動で入る。手で書いたシーンで忘れると、開いたときに問題として報告する（`docs/design/scenes.md`）。
 - スクリプトの入れ替えとシーンの読み直しで `velocity` は消える（保存しない値）。
