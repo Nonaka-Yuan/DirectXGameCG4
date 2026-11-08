@@ -20,6 +20,7 @@
 #include "Effects/EffectSystem.h"
 #include <algorithm>
 #include <array>
+#include <filesystem>
 
 using nlohmann::json;
 
@@ -30,7 +31,7 @@ namespace EwanEngine {
 			"scene.get", "scene.save", "scene.reload", "scene.save_as", "scene.state",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
-			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.place", "scene.open", "editor.select", "editor.focus",
+			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.import", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
@@ -286,6 +287,33 @@ namespace EwanEngine {
 			}
 			return list;
 		});
+		RemoteConsole::Register("asset.import",
+			"copy files into the game's resources/ (same as dropping them on the Assets panel). "
+			"args: {paths: [\"C:/x/Sword.glb\"], conflict?: \"skip\" (default) | \"overwrite\" | \"rename\", "
+			"root?: a folder under logs/ that stands in for resources (tests), fresh?: true to empty that folder first}",
+			[this](const json& args, uint64_t) -> Result {
+				const std::string mode = args.value("conflict", std::string("skip"));
+				AssetImport::Conflict conflict = AssetImport::Conflict::Skip;
+				if (mode == "overwrite") { conflict = AssetImport::Conflict::Overwrite; }
+				else if (mode == "rename") { conflict = AssetImport::Conflict::Rename; }
+				else if (mode != "skip") { throw std::runtime_error("conflict must be skip / overwrite / rename"); }
+				std::string root = "resources";
+				if (args.contains("root")) {
+					// 台本が試すときだけ。消してよいのは logs/ の下だけにする
+					root = args["root"].get<std::string>();
+					if (!root.starts_with("logs/") || root.find("..") != std::string::npos) { throw std::runtime_error("root must be a folder under logs/"); }
+					if (args.value("fresh", false)) {
+						std::error_code ec;
+						std::filesystem::remove_all(std::filesystem::path(std::u8string(root.begin(), root.end())), ec);
+					}
+				}
+				json results = json::array();
+				for (const AssetImport::Result& r : editor_.GetAssets().ImportNow(args.at("paths").get<std::vector<std::string>>(), conflict, root)) {
+					results.push_back({ { "source", r.source }, { "status", r.status }, { "destination", r.destination },
+						{ "reference", r.reference }, { "files", r.files }, { "error", r.error } });
+				}
+				return json{ { "results", results } };
+			});
 		RemoteConsole::Register("asset.place",
 			"place a prefab or model where the camera looks (same as double-clicking it in Assets). args: {kind: \"Prefab\"|\"Model\", reference}",
 			[this](const json& args, uint64_t) -> Result {

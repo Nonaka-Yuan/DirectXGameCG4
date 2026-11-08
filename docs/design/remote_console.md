@@ -47,6 +47,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `prefab.save` | `{name}` | 子ごとプレハブとして書き出し、つなぐ |
 | `entity.parent` / `entity.rename` | `{name, parent?}` / `{name, to}` | 親を変える（位置そのまま）・名前を変える（子の parent も） |
 | `asset.list` / `asset.place` | `{kind, reference}` | エディタの Assets の一覧・カメラが見ている所に置く |
+| `asset.import` | `{paths, conflict?, root?, fresh?}` | 外のファイルを `resources/` へ取り込む（Assets へ落とすのと同じ）。`conflict` は `skip`（既定）/ `overwrite` / `rename`。`root` は `logs/` の下だけ（台本用。`fresh` で先に空にする）。結果は1つずつ `status`・`destination`・`reference`・`files` |
 | `scene.open` | `{name}` か `{path}`、`unsaved?`・`fade?` | 別のシーンを開く（再生中は再生したまま移る） |
 | `scene.list` / `scene.state` | | シーンの一覧（今・起動・最近）／今のシーンの名前・`dirty`・再生の状態 |
 | `scene.new` / `scene.save_as` | `{name}` | 基本の形で作って開く／別名で保存 |

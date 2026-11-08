@@ -1,5 +1,8 @@
 #include "AssetBrowser.h"
+#include "Systems.h"
 #include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "Base/WinApp.h"
 #include "Audio/GameAudio.h"
 #include "Scripting/ScriptFiles.h"
 #include "Effects/EffectAsset.h"
@@ -7,6 +10,7 @@
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <optional>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -132,18 +136,115 @@ namespace EwanEngine {
 		scanned_ = true;
 	}
 
+	std::vector<AssetImport::Result> AssetBrowser::ImportNow(const std::vector<std::string>& paths, AssetImport::Conflict conflict,
+		const std::string& resourcesRoot) {
+		std::vector<AssetImport::Result> results;
+		for (const std::string& path : paths) {
+			results.push_back(AssetImport::Import(AssetImport::MakePlan(path, resourcesRoot), conflict, resourcesRoot));
+			AfterImport(results.back(), resourcesRoot);
+		}
+		return results;
+	}
+
+	void AssetBrowser::ImportDropped(const std::vector<std::string>& paths) {
+		for (const std::string& path : paths) {
+			AssetImport::Plan plan = AssetImport::MakePlan(path);
+			if (plan.exists && plan.error.empty()) {
+				conflicts_.push_back(std::move(plan));
+				continue;
+			}
+			AfterImport(AssetImport::Import(plan, AssetImport::Conflict::Skip), "resources");
+		}
+	}
+
+	void AssetBrowser::AfterImport(const AssetImport::Result& result, const std::string& resourcesRoot) {
+		if (result.status == "error") {
+			Log("[Assets] cannot import " + result.source + ": " + result.error + "\n");
+			return;
+		}
+		if (result.status == "skipped") {
+			Log("[Assets] skipped " + result.source + " (" + result.destination + " already exists)\n");
+			return;
+		}
+		Log("[Assets] " + result.status + " " + result.source + " -> " + result.destination + "\n");
+		if (resourcesRoot != "resources") { return; }
+		Scan();
+		if (result.status != "overwritten") { return; }
+		const fs::path destination = ToPath(result.destination);
+		const std::string ext = Lower(destination.extension().string());
+		if (ext == ".glb" || ext == ".gltf" || ext == ".obj") {
+			// 置いてある物も、次の更新で新しいファイルから読み直す
+			InvalidateEcsModel(result.reference);
+		} else if (IsTexture(ext) || IsFont(ext)) {
+			// 絵とフォントは一度読むと覚えたまま（TextureManager・UISystem）。ゲームを開き直すと新しい物になる
+			Log("[Assets] " + result.destination + " was overwritten; reopen the game to see the new picture/font\n");
+		}
+	}
+
+	void AssetBrowser::DrawConflictPopup() {
+#ifdef USE_IMGUI
+		constexpr const char* kPopup = "同じ名前の素材があります##AssetImport";
+		if (conflicts_.empty()) { return; }
+		if (!ImGui::IsPopupOpen(kPopup)) { ImGui::OpenPopup(kPopup); }
+		if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { return; }
+		const AssetImport::Plan& plan = conflicts_.front();
+		ImGui::Text("%s", plan.source.c_str());
+		ImGui::Text("を取り込む先に、同じ名前の物があります:");
+		ImGui::Text("  %s", plan.destination.c_str());
+		if (conflicts_.size() > 1) { ImGui::TextDisabled("ほかに %d 個、同じように聞きます", static_cast<int>(conflicts_.size() - 1)); }
+		ImGui::Spacing();
+
+		std::optional<AssetImport::Conflict> choice;
+		if (ImGui::Button("上書き", { 120.0f, 0.0f })) { choice = AssetImport::Conflict::Overwrite; }
+		ImGui::SetItemTooltip("今の物を置き換える。置いてあるモデルはその場で読み直す");
+		ImGui::SameLine();
+		if (ImGui::Button("別の名前で", { 120.0f, 0.0f })) { choice = AssetImport::Conflict::Rename; }
+		ImGui::SetItemTooltip("名前_2 のような空いている名前で取り込む");
+		ImGui::SameLine();
+		if (ImGui::Button("やめる", { 120.0f, 0.0f })) { choice = AssetImport::Conflict::Skip; }
+		if (choice) {
+			AfterImport(AssetImport::Import(plan, *choice), "resources");
+			conflicts_.erase(conflicts_.begin());
+			if (conflicts_.empty()) { ImGui::CloseCurrentPopup(); }
+		}
+		ImGui::EndPopup();
+#endif
+	}
+
 	void AssetBrowser::Draw(const Actions& actions) {
 #ifdef USE_IMGUI
 		if (!scanned_ || scriptGeneration_ != ScriptFiles::Generation()) {
 			Scan();
 			scriptGeneration_ = ScriptFiles::Generation();
 		}
+
+		// エクスプローラーから落とされたファイル。前のフレームのこのパネルの上なら取り込む
+		for (const WinApp::DroppedFiles& drop : WinApp::GetInstance()->TakeDroppedFiles()) {
+			// 落とした場所はクライアント領域の座標。ImGui の座標（複数の窓を使うときは画面の座標）に直す
+			const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+			const float x = origin.x + static_cast<float>(drop.x);
+			const float y = origin.y + static_cast<float>(drop.y);
+			if (panelVisible_ && x >= panelMinX_ && x < panelMaxX_ && y >= panelMinY_ && y < panelMaxY_) {
+				ImportDropped(drop.paths);
+			} else {
+				Log("[Assets] drop files on the Assets panel to import them\n");
+			}
+		}
+		ImGuiWindow* panel = ImGui::GetCurrentWindow();
+		panelVisible_ = !panel->SkipItems;
+		panelMinX_ = panel->Pos.x;
+		panelMinY_ = panel->Pos.y;
+		panelMaxX_ = panel->Pos.x + panel->Size.x;
+		panelMaxY_ = panel->Pos.y + panel->Size.y;
+		DrawConflictPopup();
+
 		if (ImGui::Button("読み直す")) { Scan(); }
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::InputTextWithHint("##filter", "絞り込む", filter_, sizeof(filter_));
 		ImGui::TextDisabled("ダブルクリック: 置く・開く。ドラッグ: Hierarchy か Inspector の欄へ");
 		ImGui::TextDisabled("Hierarchy のエンティティをここへ落とすと、プレハブとして書き出します");
+		ImGui::TextDisabled("エクスプローラーのファイル（モデル・音・絵・フォント）をここへ落とすと、resources/ へ取り込みます");
 
 		const std::string filter = Lower(filter_);
 		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Script, Kind::Effect, Kind::Sound, Kind::Texture, Kind::Font, Kind::Scene }) {

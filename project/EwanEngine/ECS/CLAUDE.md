@@ -41,6 +41,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - Hierarchy・Inspector・Assets の3枚（Debug だけ）。**操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語**（`docs/design/editor.md` の「画面の言葉」）。
 - インスペクタの欄の名前と説明は `EditorLabels` の表から引く（`EditorLabels::Label("key")` と `Help("key")`）。**部品にキーを足したら表にも足す。**
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
+- 外のファイルの取り込みは `AssetImport`（ImGui に依存しない）。OS から落とされたファイルは `WinApp::TakeDroppedFiles` を Assets が取りに来る。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
 - Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
 - **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。

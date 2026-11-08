@@ -307,6 +307,9 @@
     <ClCompile Include="ECS\AssetBrowser.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\AssetImport.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\EcsScene.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -608,6 +611,9 @@
       <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="ECS\AssetBrowser.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\AssetImport.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\EditorDragDrop.h">

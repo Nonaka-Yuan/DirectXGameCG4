@@ -1,0 +1,28 @@
+{
+  "description": "外のファイルの取り込み: 拡張子で振り分ける・.gltf の参照も写す・知らない種類は断る・同じ名前は飛ばす / 別の名前 / 上書き（logs/ の下で試す）",
+  "steps": [
+    { "log": "sorted by type into the folder that stands in for resources" },
+    {
+      "expect": "asset.import",
+      "args": { "paths": [ "test_assets/import/Tri.gltf", "test_assets/import/Panel.png", "resources/sounds/coin.wav", "test_assets/import/notes.txt" ], "root": "logs/test_import/resources", "fresh": true },
+      "at": "results.0.destination", "equals": "logs/test_import/resources/Tri/Tri.gltf"
+    },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "fresh": true }, "at": "results.0.reference", "equals": "Tri" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "fresh": true }, "at": "results.0.files", "contains": "logs/test_import/resources/Tri/Tri.bin" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "fresh": true }, "at": "results.0.files", "contains": "logs/test_import/resources/Tri/textures/tri.png" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Panel.png" ], "root": "logs/test_import/resources" }, "at": "results.0.destination", "equals": "logs/test_import/resources/textures/Panel.png" },
+    { "expect": "asset.import", "args": { "paths": [ "resources/sounds/coin.wav" ], "root": "logs/test_import/resources" }, "at": "results.0.reference", "equals": "coin" },
+    { "expect": "asset.import", "args": { "paths": [ "resources/sounds/coin.wav" ], "root": "logs/test_import/resources" }, "at": "results.0.destination", "equals": "logs/test_import/resources/sounds/coin.wav" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/notes.txt" ], "root": "logs/test_import/resources" }, "at": "results.0.status", "equals": "error" },
+
+    { "log": "the same name again: skip by default, then rename, then overwrite" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources" }, "at": "results.0.status", "equals": "skipped" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "conflict": "rename" }, "at": "results.0.destination", "equals": "logs/test_import/resources/Tri_2/Tri_2.gltf" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "conflict": "rename" }, "at": "results.0.reference", "equals": "Tri_3" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Tri.gltf" ], "root": "logs/test_import/resources", "conflict": "rename" }, "at": "results.0.files", "contains": "logs/test_import/resources/Tri_4/Tri.bin" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Panel.png" ], "root": "logs/test_import/resources", "conflict": "overwrite" }, "at": "results.0.status", "equals": "overwritten" },
+
+    { "log": "only folders under logs/ may stand in for resources" },
+    { "expect": "asset.import", "args": { "paths": [ "test_assets/import/Panel.png" ], "root": "resources" }, "error": "root must be a folder under logs/" }
+  ]
+}

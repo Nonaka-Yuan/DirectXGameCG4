@@ -28,6 +28,11 @@ namespace EwanEngine {
 	std::unique_ptr<Model> LoadEcsModel(const std::string& name);
 
 	/// <summary>
+	/// モデルのファイルを書き換えた（Assets で上書きして取り込んだ）。その名前を使っている MeshRenderer は、次の更新で読み直す
+	/// </summary>
+	void InvalidateEcsModel(const std::string& name);
+
+	/// <summary>
 	/// Transform からワールド行列を作ります（CPU だけ）。**親を先に計算する**ので、子は親に付いていきます。
 	/// </summary>
 	class TransformSystem : public ISystem {

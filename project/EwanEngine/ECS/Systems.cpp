@@ -96,6 +96,8 @@ namespace EwanEngine {
 		std::unique_ptr<Model> model;
 		/// <summary>今読んであるもの。部品の model と違えば読み直す</summary>
 		std::string loadedName;
+		/// <summary>読んだときの InvalidateEcsModel の回数（ファイルを上書きしたら読み直す）</summary>
+		uint32_t loadedGeneration = 0;
 		/// <summary>読んだファイルの場所（アニメーションも同じファイルから引く）</summary>
 		std::string directory;
 		std::string file;
@@ -204,6 +206,22 @@ namespace EwanEngine {
 		std::string file;
 		return LoadModelByName(name, directory, file);
 	}
+
+	namespace {
+		/// <summary>モデルの名前 → 書き換えた回数。分身は読んだときの回数と比べて、違えば読み直す</summary>
+		std::unordered_map<std::string, uint32_t>& ModelGenerations() {
+			static std::unordered_map<std::string, uint32_t> generations;
+			return generations;
+		}
+
+		uint32_t ModelGeneration(const std::string& name) {
+			const auto& generations = ModelGenerations();
+			const auto it = generations.find(name);
+			return it == generations.end() ? 0 : it->second;
+		}
+	}
+
+	void InvalidateEcsModel(const std::string& name) { ++ModelGenerations()[name]; }
 
 	RenderSystem::RenderSystem() = default;
 	RenderSystem::~RenderSystem() {
@@ -383,9 +401,12 @@ namespace EwanEngine {
 				proxy->transform.Initialize();
 				proxy->color.Initialize();
 			}
-			if (proxy->loadedName != mesh.model) {
+			const uint32_t generation = ModelGeneration(mesh.model);
+			if (proxy->loadedName != mesh.model || proxy->loadedGeneration != generation) {
+				if (proxy->loadedName == mesh.model) { Log("[ECS] reloading model " + mesh.model + " (file was replaced)\n"); }
 				// 読めなくても同じ名前で毎フレーム探し直さないよう、名前は覚えておく
 				proxy->loadedName = mesh.model;
+				proxy->loadedGeneration = generation;
 				DirectXCommon::GetInstance()->DeferDelete(std::move(proxy->model));
 				proxy->model = LoadModelByName(mesh.model, proxy->directory, proxy->file);
 				if (!proxy->model) {

@@ -1,6 +1,8 @@
 #pragma once
 #include <Windows.h>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace EwanEngine {
 
@@ -75,6 +77,21 @@ namespace EwanEngine {
 		/// </summary>
 		void    ClearSizeDirty() { isSizeDirty_ = false; }
 
+		/// <summary>エクスプローラーからウィンドウへ落とされたファイル1回ぶん</summary>
+		struct DroppedFiles {
+			/// <summary>ファイルのパス（UTF-8）</summary>
+			std::vector<std::string> paths;
+			/// <summary>落とした場所（クライアント領域の座標）</summary>
+			int32_t x = 0;
+			int32_t y = 0;
+		};
+
+		/// <summary>
+		/// 落とされたファイルを受け取って空にします（エディタの Assets が毎フレーム呼ぶ）。
+		/// ファイルを受け付けるのは ImGui のある構成（Debug）だけ
+		/// </summary>
+		std::vector<DroppedFiles> TakeDroppedFiles() { return std::move(droppedFiles_); }
+
 		// 各種OSハンドルラッパーGetter
 		HWND      GetHwnd()      const { return hWnd_; }
 		HINSTANCE GetHinstance() const { return wc_.hInstance; }
@@ -111,5 +128,8 @@ namespace EwanEngine {
 		bool    isSizeDirty_ = false;
 		int32_t pendingWidth_ = 0;
 		int32_t pendingHeight_ = 0;
+
+		/// <summary>WM_DROPFILES で受けた物（TakeDroppedFiles まで貯める）</summary>
+		std::vector<DroppedFiles> droppedFiles_;
 	};
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "AssetImport.h"
 #include "EditorDragDrop.h"
 #include "Entity.h"
 #include <functional>
@@ -45,9 +46,27 @@ namespace EwanEngine {
 
 		const std::vector<Asset>& GetAssets() const { return assets_; }
 
+		/// <summary>
+		/// 外のファイルを取り込む（ImGui を使わない。窓口の asset.import から）。同じ名前の物があれば `conflict` に従う。
+		/// `resourcesRoot` が "resources" なら、取り込んだ後に一覧を読み直し、上書きしたモデルを読み直させる
+		/// </summary>
+		std::vector<AssetImport::Result> ImportNow(const std::vector<std::string>& paths, AssetImport::Conflict conflict,
+			const std::string& resourcesRoot = "resources");
+
 	private:
+		/// <summary>ウィンドウに落とされたファイルを取り込む。同じ名前の物があるものは確認の窓に回す</summary>
+		void ImportDropped(const std::vector<std::string>& paths);
+		/// <summary>取り込んだ後（ログ・上書きしたモデルの読み直し）</summary>
+		void AfterImport(const AssetImport::Result& result, const std::string& resourcesRoot);
+		void DrawConflictPopup();
+
 		std::vector<Asset> assets_;
 		bool scanned_ = false;
+		/// <summary>同じ名前の物があって、どうするか聞いている取り込み（前から順に聞く）</summary>
+		std::vector<AssetImport::Plan> conflicts_;
+		/// <summary>前のフレームの Assets パネルの場所（画面の座標）。落とされた場所がこの中なら取り込む</summary>
+		float panelMinX_ = 0.0f, panelMinY_ = 0.0f, panelMaxX_ = 0.0f, panelMaxY_ = 0.0f;
+		bool panelVisible_ = false;
 		/// <summary>読んだときの ScriptFiles::Generation（新しいスクリプトを作ったら読み直す）</summary>
 		uint32_t scriptGeneration_ = 0;
 		char filter_[64] = {};

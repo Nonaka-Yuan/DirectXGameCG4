@@ -130,6 +130,7 @@
     <ClCompile Include="Graphics\RaytracingScene.cpp" />
     <ClCompile Include="ECS\SceneEditorGizmo.cpp" />
     <ClCompile Include="ECS\AssetBrowser.cpp" />
+    <ClCompile Include="ECS\AssetImport.cpp" />
     <ClCompile Include="Framework\EngineCommands.cpp" />
     <ClCompile Include="Framework\TestRunner.cpp" />
     <ClCompile Include="Framework\LaunchOptions.cpp" />
@@ -279,6 +280,7 @@
     <ClInclude Include="ECS\SkyComponent.h" />
     <ClInclude Include="Graphics\RaytracingScene.h" />
     <ClInclude Include="ECS\AssetBrowser.h" />
+    <ClInclude Include="ECS\AssetImport.h" />
     <ClInclude Include="ECS\EditorDragDrop.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EditorLabels.h" />

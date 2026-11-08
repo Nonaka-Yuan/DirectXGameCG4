@@ -1,4 +1,6 @@
 #include "WinApp.h"
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui_impl_win32.h"
 // ImGuiのWindowsメッセージハンドラ（外部前方宣言）
@@ -32,6 +34,29 @@ namespace EwanEngine {
 				return TRUE;
 			}
 			break;
+
+		case WM_DROPFILES:
+		{
+			// エクスプローラーから落とされたファイル。パスは UTF-8 にして貯めておき、エディタの Assets が取りに来る
+			HDROP drop = reinterpret_cast<HDROP>(wParam);
+			WinApp::DroppedFiles files;
+			POINT point{};
+			DragQueryPoint(drop, &point);
+			files.x = point.x;
+			files.y = point.y;
+			const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+			for (UINT i = 0; i < count; ++i) {
+				std::wstring path(DragQueryFileW(drop, i, nullptr, 0), L'\0');
+				DragQueryFileW(drop, i, path.data(), static_cast<UINT>(path.size() + 1));
+				const int bytes = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), static_cast<int>(path.size()), nullptr, 0, nullptr, nullptr);
+				std::string utf8(static_cast<size_t>(bytes), '\0');
+				WideCharToMultiByte(CP_UTF8, 0, path.c_str(), static_cast<int>(path.size()), utf8.data(), bytes, nullptr, nullptr);
+				files.paths.push_back(std::move(utf8));
+			}
+			DragFinish(drop);
+			WinApp::GetInstance()->droppedFiles_.push_back(std::move(files));
+			return 0;
+		}
 
 		case WM_DESTROY:
 			// メッセージループを正常終了させるため、OSに終了コード0を送信
@@ -77,6 +102,11 @@ namespace EwanEngine {
 			CW_USEDEFAULT, CW_USEDEFAULT, // 生成時の初期配置座標（OSの自動規定値）
 			wrc.right - wrc.left, wrc.bottom - wrc.top, // 補正後の外枠を含む全体サイズ
 			nullptr, nullptr, wc_.hInstance, nullptr);
+
+#ifdef USE_IMGUI
+		// エディタの Assets へファイルを落として取り込めるように（エディタの無い構成では受けない）
+		DragAcceptFiles(hWnd_, TRUE);
+#endif
 
 		// 画面上にウィンドウを表示
 		ShowWindow(hWnd_, SW_SHOW);
