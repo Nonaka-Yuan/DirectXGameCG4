@@ -9,6 +9,7 @@
 #include "Collision/ColliderGizmo.h"
 #include "Effects/EffectEditor.h"
 #include "EditorLabels.h"
+#include "InspectContext.h"
 #include <algorithm>
 
 #ifdef USE_IMGUI
@@ -158,6 +159,9 @@ namespace EwanEngine {
 				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_K)) { playMode_->KeepTransforms(world, { selected_ }); }
 			}
 		}
+
+		// 選んでいる物の当たり判定は、「当たり判定」のチェックが無くても線で出す
+		ColliderGizmoSystem::selected = world.Find(selected_) ? selected_ : kInvalidEntity;
 
 		DockWithEngineOnFirstUse("Hierarchy");
 		ImGui::Begin("Hierarchy");
@@ -412,6 +416,8 @@ namespace EwanEngine {
 			if (open) {
 				// 欄の日本語の名前と説明は、この部品の表を引く（EditorLabels）
 				EditorLabels::ComponentScope scope(label);
+				// シーンのほかの物を見たい欄（レイヤーを選ぶなど）のために、World とエンティティを渡しておく
+				InspectContext::Scope context(world, *entity);
 				entity->GetRaw(type)->Inspect();
 			}
 			ImGui::PopID();
@@ -444,7 +450,10 @@ namespace EwanEngine {
 				if (entity->GetRaw(info.id)) { continue; }
 				if (ImGui::Selectable(info.name.c_str())) {
 					// 足すのもすぐでよい。GPU の物は次の更新でシステムが作る（履歴は下の「描く前と後を比べる」が拾う）
-					entity->AddRaw(info.id, info.create());
+					// 人が付けたときだけの初めの値（Collider は押し離す、など）
+					auto component = info.create();
+					component->OnAddedInEditor(*entity);
+					entity->AddRaw(info.id, std::move(component));
 				}
 			}
 			ImGui::Separator();

@@ -1,5 +1,6 @@
 #include "EditorLabels.h"
 #include <array>
+#include <cstdarg>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -97,9 +98,9 @@ namespace EwanEngine::EditorLabels {
 			{ "Collider", "radius", { "半径", "球・カプセルの半径（m）" } },
 			{ "Collider", "height", { "高さ", "カプセルの高さ（m）" } },
 			{ "Collider", "size", { "大きさ", "箱の大きさ（m）" } },
-			{ "Collider", "layer", { "レイヤー", "自分の種類の名前（Wall・Enemy など）" } },
-			{ "Collider", "hits", { "当たる相手", "当たりを知りたい相手のレイヤー（, で区切る。* で全部）" } },
-			{ "Collider", "solid", { "押し離す", "めり込んだら押し戻す" } },
+			{ "Collider", "layer", { "レイヤー", "自分の種類の名前（Wall・Enemy など）。右の ▼ でシーンとプレハブにある名前から選べる" } },
+			{ "Collider", "hits", { "当たる相手", "当たりを知りたい相手のレイヤー。一覧のチェックで選ぶ（* で全部）。当たりを知らされるのは、ここに相手を書いた側だけ" } },
+			{ "Collider", "solid", { "押し離す", "めり込んだら押し戻す。CharacterBody の床・壁になるのも、これが入った物だけ" } },
 			{ "Collider", "movable", { "動かされる", "押し離すときに自分も動く（壁は false）" } },
 			{ "Collider", "sweep", { "すり抜け防止", "速い物が1回の更新で通り過ぎても当てる" } },
 			{ "Collider", "enabled", { "有効", "" } },
@@ -188,6 +189,15 @@ namespace EwanEngine::EditorLabels {
 		} else {
 			ImGui::SetTooltip("JSON: %s", k.c_str());
 		}
+	}
+
+	void Warning(const char* format, ...) {
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{ 1.0f, 0.6f, 0.3f, 1.0f });
+		va_list args;
+		va_start(args, format);
+		ImGui::TextWrappedV(format, args);
+		va_end(args);
+		ImGui::PopStyleColor();
 	}
 #endif
 }

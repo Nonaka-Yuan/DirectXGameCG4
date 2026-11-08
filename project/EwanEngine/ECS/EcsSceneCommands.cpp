@@ -139,11 +139,15 @@ namespace EwanEngine {
 				editor_.GetHistory().RecordModify("Set " + info.name + " of " + entity.GetName(), std::move(before), world_);
 				return result;
 			});
-		RemoteConsole::Register("entity.add", "add a component. args: {name, component, value?: {...}}", [this](const json& args, uint64_t) -> Result {
+		RemoteConsole::Register("entity.add", "add a component. args: {name, component, value?: {...}, editor?: true (start from the values the Inspector's add-component gives, e.g. a solid Collider)}", [this](const json& args, uint64_t) -> Result {
 			Entity& entity = FindEntity(world_, args);
 			const ComponentRegistry::Info& info = FindComponentType(args);
 			auto before = std::vector{ EditorHistory::Capture(entity) };
-			if (!entity.GetRaw(info.id)) { entity.AddRaw(info.id, info.create()); }
+			if (!entity.GetRaw(info.id)) {
+				auto component = info.create();
+				if (args.value("editor", false)) { component->OnAddedInEditor(entity); }
+				entity.AddRaw(info.id, std::move(component));
+			}
 			json result = PatchComponent(*entity.GetRaw(info.id), args.value("value", json::object()));
 			editor_.GetHistory().RecordModify("Add " + info.name + " to " + entity.GetName(), std::move(before), world_);
 			return result;
@@ -637,16 +641,21 @@ namespace EwanEngine {
 			});
 
 		RemoteConsole::Register("character.state",
-			"runtime state of a CharacterBody (not saved). args: {name} or {id}",
+			"runtime state of a CharacterBody (not saved) and setup mistakes the Inspector warns about (check: noCollider, notSolid, noSolidObstacle, footBelowOrigin). args: {name} or {id}",
 			[this](const json& args, uint64_t) -> Result {
 				Entity& entity = FindEntity(world_, args);
 				const CharacterBodyComponent* body = entity.Get<CharacterBodyComponent>();
 				if (!body) { throw std::runtime_error(entity.GetName() + " has no CharacterBody"); }
 				const auto& rt = body->runtime;
+				const CharacterBodyComponent::Diagnosis d = CharacterBodyComponent::Diagnose(world_, entity);
 				return json{
 					{ "name", entity.GetName() }, { "grounded", rt.grounded },
 					{ "velocity", { rt.velocity.x, rt.velocity.y, rt.velocity.z } },
 					{ "groundNormal", { rt.groundNormal.x, rt.groundNormal.y, rt.groundNormal.z } },
+					{ "check", {
+						{ "noCollider", d.noCollider }, { "notSolid", d.notSolid }, { "noSolidObstacle", d.noSolidObstacle },
+						{ "footBelowOrigin", d.footBelowOrigin }, { "suggestedCenterY", d.suggestedCenterY },
+					} },
 				};
 			});
 	}

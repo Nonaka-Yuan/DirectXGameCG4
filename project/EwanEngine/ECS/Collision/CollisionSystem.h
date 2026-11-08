@@ -20,9 +20,12 @@ namespace EwanEngine {
 	/// 当たりを読むのは次の更新の Behaviours（C# の OnHitEnter など）。**反応は1フレーム後**になりますが、
 	/// 毎回同じ順で決まるので、同じ入力なら同じ結果です。
 	/// 組は全部の組み合わせを調べます（囲む箱で先に絞る）。数百体を超えて重くなったら、空間を区切る方式に替えます。
+	///
+	/// エディタで止めている間は 1. の形だけを作ります（線で見る・形をいじると線が付いてくる）。当たり・押し離し・Enter / Exit はしない。
 	/// </remarks>
 	class CollisionSystem : public ISystem {
 	public:
 		void Update(World& world) override;
+		bool RunsWhileStopped() const override { return true; }
 	};
 }

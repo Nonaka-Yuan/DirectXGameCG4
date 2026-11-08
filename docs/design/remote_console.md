@@ -41,7 +41,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `scene.get` / `scene.save` / `scene.reload` | | シーンの JSON・保存・読み直し |
 | `entity.list` / `entity.get` | `{name}` か `{id}` | エンティティの一覧・中身 |
 | `entity.set` | `{name, component, value}` | 部品の値を一部だけ変える（merge patch） |
-| `entity.add` / `entity.remove` | `{name, component, value?}` | 部品の付け外し |
+| `entity.add` / `entity.remove` | `{name, component, value?, editor?}` | 部品の付け外し。`editor: true` で、Inspector の「+ 部品を足す」と同じ初めの値から（Collider は押し離す形） |
 | `entity.create` / `entity.destroy` | `{name, components}` / `{name}` | エンティティを作る（シーンの JSON と同じ形）・消す（子とプレハブの部品も） |
 | `prefab.list` / `prefab.spawn` | `{prefab, name?, position?, rotation?}` | プレハブの一覧・出す（`rotation` は度） |
 | `prefab.save` | `{name}` | 子ごとプレハブとして書き出し、つなぐ |
@@ -74,10 +74,10 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `audio.state` | | 鳴っている音（音量 `gain`・左右 `pan`・高さ `pitch`）・BGM・グループ・音を出せるか（`device`） |
 | `effect.stats` | | 前の描画で描いた数と、エンティティが消えた後に粒が寿命を終えるのを待っているエフェクトの数（`orphans`）・GPU で生きている粒の数（`gpuAlive`。少し遅れる） |
 | `collision.hits` | `{name}` か `{id}` | Collider の最後の判定の当たり（相手・Enter/Stay/Exit・向き・深さ） |
-| `debug.colliders` | `{on?}` | 当たり判定の形を線で見せる・隠す（シーンに `ColliderGizmo` が要る）。`on` を省くと今の状態を返す |
+| `debug.colliders` | `{on?}` | 当たり判定の形を全部、線で見せる・隠す（シーンに `ColliderGizmo` が要る。エディタで選んでいる物は、これが無くても出る）。`on` を省くと今の状態を返す |
 | `physics.raycast` | `{origin, direction, maxDistance?, layers?, ignore?}` | 光線のいちばん近い当たり（`hit`・`entity`・`distance`・`point`・`normal`）。`layers` は `"Wall,Enemy"` |
 | `physics.overlap` | `{center, radius, layers?, ignore?}` | 球に重なる物（`entities`・`count`） |
-| `character.state` | `{name}` か `{id}` | CharacterBody の保存しない値（`grounded`・`velocity`・`groundNormal`） |
+| `character.state` | `{name}` か `{id}` | CharacterBody の保存しない値（`grounded`・`velocity`・`groundNormal`）と、作り方の間違い `check`（`noCollider`・`notSolid`・`noSolidObstacle`・`footBelowOrigin`・`suggestedCenterY`。`docs/design/character.md`） |
 
 ## 起動の引数（`Framework/LaunchOptions.h`）
 | 引数 | 中身 |

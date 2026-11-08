@@ -81,6 +81,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
+		/// <summary>エディタで付けたら押し離す形で始める（動かす部品があれば動かされる・CharacterBody があればカプセル）</summary>
+		void OnAddedInEditor(const Entity& entity) override;
+
+		/// <summary>シーン（Inspector が見ている World）とプレハブの Collider に出てくるレイヤーの名前（並べ替え済み・重なり無し）</summary>
+		static std::vector<std::string> KnownLayers();
 
 		static const char* ToString(ShapeType type);
 		/// <summary>知らない名前なら false（`out` は変えない）</summary>

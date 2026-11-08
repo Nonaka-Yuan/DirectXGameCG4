@@ -30,8 +30,8 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
 <body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html" class="current">キャラを歩かせる（CharacterBody）</a></nav>
-<main><h1 id="h0">キャラを歩かせる（CharacterBody）</h1><div class="toc"><a href="#h1">シーンの作り方</a><a href="#h2">C# から動かす</a><a href="#h3">値（付録の CharacterBody にも）</a><a href="#h4">AI で動かす</a><a href="#h5">気をつけること</a><a href="#h6">見本</a><a href="#h7">くわしく</a></div>
-<p>（2026-11-07 時点）</p>
+<main><h1 id="h0">キャラを歩かせる（CharacterBody）</h1><div class="toc"><a href="#h1">シーンの作り方</a><a href="#h2">C# から動かす</a><a href="#h3">値（付録の CharacterBody にも）</a><a href="#h4">AI で動かす</a><a href="#h5">落ちる・抜けるとき</a><a href="#h6">気をつけること</a><a href="#h7">見本</a><a href="#h8">くわしく</a></div>
+<p>（2026-11-08 時点）</p>
 <p>プレイヤーや敵は <code>CharacterBody</code> 部品で動かす。重力・床・壁・坂・段差は部品が解くので、スクリプトは「この速さで動きたい」と頼むだけでよい。<strong>Transform を直接書かない</strong>（壁を抜ける）。</p>
 <h2 id="h1">シーンの作り方</h2>
 <p>Inspector の <strong>+ 部品を足す</strong> で付けると、要るシステムは <code>"systems"</code> に自動で入る。JSON を手で書くなら、<code>CharacterBody</code> は動かすものの後、<code>Transform</code> の前に置く。</p>
@@ -61,9 +61,12 @@ body.Move(Transform.Forward * 3.0f);</code></pre>
 <p>人の入力元（<code>PlayerInput</code>）を付けずに、スクリプトから同じ操作を入れる（<a href="06_input.html">6. 入力</a>）。動かす側は人か AI かを知らない。</p>
 <pre><code class="lang-csharp">Entity.SetInput("Move", new Vector2(0.0f, 1.0f));</code></pre>
 <p>見本は Sandbox の <code>scripts/InputWalker.cs</code>。</p>
-<h2 id="h5">気をつけること</h2>
+<h2 id="h5">落ちる・抜けるとき</h2>
+<p>Inspector の CharacterBody の下に、作り方の間違いが橙の文字で出る。</p>
+<div class="table"><table><thead><tr><th>出る文字</th><th>直し方</th></tr></thead><tbody><tr><td>床・壁にならない（押し離すが切れている）: Ground</td><td>Ground の Collider の <strong>押し離す</strong> を入れる。立つ・止まるのは、押し離すが入った物だけ</td></tr><tr><td>立てる床が無い</td><td>当たる相手に床のレイヤーを足し、床の Collider の <strong>押し離す</strong> を入れる</td></tr><tr><td>形の下の端が位置より 1.00 m 下</td><td>Collider の <strong>中心</strong> の Y を、出ている値（カプセルなら高さの半分）にする。モデルが床に沈んで見えるのが直る</td></tr><tr><td>Collider が要る</td><td>Collider（形は capsule）を付ける</td></tr></tbody></table></div>
+<h2 id="h6">気をつけること</h2>
 <ul><li>立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。</li><li>動く床に乗っても付いていかない。</li><li>親の付いたエンティティには使えない。</li></ul>
-<h2 id="h6">見本</h2>
+<h2 id="h7">見本</h2>
 <p>Sandbox の <code>character</code> シーン（坂・段差・壁）と <code>action</code> シーン。台本は <code>resources/tests/character_body.json</code>。</p>
-<h2 id="h7">くわしく</h2>
+<h2 id="h8">くわしく</h2>
 <p><code>docs/design/character.md</code></p><div class="pager"><span><a href="18_action.html">← 攻撃を作る（アクションゲームの作り方の例）</a></span><span></span></div></main></div></body></html>

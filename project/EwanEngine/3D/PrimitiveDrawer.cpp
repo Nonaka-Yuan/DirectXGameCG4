@@ -45,6 +45,7 @@ namespace EwanEngine {
         for (size_t i = 0; i < static_cast<size_t>(BlendMode::kCount); ++i) {
             pipelineSets_[i] = CreateGraphicsPipeline(device_, static_cast<BlendMode>(i));
         }
+        onTopPipeline_ = CreateGraphicsPipeline(device_, BlendMode::kNormal, false);
     }
 
     // リソースの破棄と後始末
@@ -57,6 +58,7 @@ namespace EwanEngine {
                 pipelineSet.reset();
             }
         }
+        onTopPipeline_.reset();
 
 
         // 頂点バッファ（メッシュ）を解放
@@ -71,12 +73,13 @@ namespace EwanEngine {
     // 毎フレームのカウントリセット
     void PrimitiveDrawer::Reset() {
         indexLine_ = 0;
+        onTopLines_ = 0;
     }
 
     // 3D線分の追加登録
     void PrimitiveDrawer::DrawLine3d(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color) {
         // 上限を超えたらバッファオーバーフロー防止のため描画をスキップ
-        if (indexLine_ >= kMaxLineCount) return;
+        if (indexLine_ + onTopLines_ >= kMaxLineCount) return;
 
         // マップされたバッファに直接現在の線分データを書き込む
         uint32_t targetIndex = indexLine_ * kVertexCountLine;
@@ -86,6 +89,16 @@ namespace EwanEngine {
         vertices[targetIndex + 1] = { p2, color };
 
         indexLine_++;
+    }
+
+    // 隠れても見える線。バッファの後ろから詰める（描くときに1つの続いた範囲になる）
+    void PrimitiveDrawer::DrawLine3dOnTop(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color) {
+        if (indexLine_ + onTopLines_ >= kMaxLineCount) return;
+        ++onTopLines_;
+        const uint32_t targetIndex = (kMaxLineCount - onTopLines_) * kVertexCountLine;
+        VertexPosColor* vertices = lineMesh_->vertices.As<VertexPosColor>();
+        vertices[targetIndex] = { p1, color };
+        vertices[targetIndex + 1] = { p2, color };
     }
 
     // AABB（立方体）を線分の組み合わせとして登録
@@ -136,7 +149,7 @@ namespace EwanEngine {
     void PrimitiveDrawer::ExecuteDraw() {
         const bool useMatrix = hasViewProjection_;
         hasViewProjection_ = false;
-        if (indexLine_ == 0 || (!useMatrix && !camera_)) return;
+        if ((indexLine_ == 0 && onTopLines_ == 0) || (!useMatrix && !camera_)) return;
 
         auto commandList = EwanEngine::DirectXCommon::GetInstance()->GetCommandList();
 
@@ -155,7 +168,15 @@ namespace EwanEngine {
         commandList->SetGraphicsRootConstantBufferView(0, wvpConstant_.GpuAddress());
 
         // 描画実行
-        commandList->DrawInstanced(indexLine_ * kVertexCountLine, 1, 0, 0);
+        if (indexLine_ > 0) { commandList->DrawInstanced(indexLine_ * kVertexCountLine, 1, 0, 0); }
+
+        // 隠れても見える線（後ろから詰めた分）。根の署名は同じ形なので、定数と頂点はそのまま
+        if (onTopLines_ > 0) {
+            commandList->SetPipelineState(onTopPipeline_->pipelineState.Get());
+            commandList->SetGraphicsRootSignature(onTopPipeline_->rootSignature.Get());
+            commandList->SetGraphicsRootConstantBufferView(0, wvpConstant_.GpuAddress());
+            commandList->DrawInstanced(onTopLines_ * kVertexCountLine, 1, (kMaxLineCount - onTopLines_) * kVertexCountLine, 0);
+        }
     }
 
     // アップロードリソースのヘルパー生成関数
@@ -185,7 +206,7 @@ namespace EwanEngine {
     }
 
     // グラフィックスパイプラインおよびルートシグネチャの動的構築
-    std::unique_ptr<PrimitiveDrawer::PipelineSet> PrimitiveDrawer::CreateGraphicsPipeline(ID3D12Device* device, BlendMode blendMode) {
+    std::unique_ptr<PrimitiveDrawer::PipelineSet> PrimitiveDrawer::CreateGraphicsPipeline(ID3D12Device* device, BlendMode blendMode, bool depthTest) {
         auto pipelineSet = std::make_unique<PipelineSet>();
 
         // RootSignature 作成 (WVPのCBVが1つだけ)
@@ -255,7 +276,7 @@ namespace EwanEngine {
         rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
         D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
-        depthStencilDesc.DepthEnable = TRUE;
+        depthStencilDesc.DepthEnable = depthTest ? TRUE : FALSE;
         depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO; // デバッグ線なのでデプスバッファへの書き込みは避ける
         depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 

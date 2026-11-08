@@ -40,5 +40,8 @@ namespace EwanEngine::EditorLabels {
 #ifdef USE_IMGUI
 	/// <summary>直前の欄にマウスが乗っていたら、説明と JSON のキーを出す（表に無いキーはキーだけ）</summary>
 	void Help(std::string_view key);
+
+	/// <summary>作り方の間違いを知らせる文（橙・幅で折り返す）</summary>
+	void Warning(const char* format, ...);
 #endif
 }

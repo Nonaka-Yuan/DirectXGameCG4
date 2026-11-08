@@ -622,6 +622,9 @@
     <ClInclude Include="ECS\SceneEditor.h">
       <Filter>ECS</Filter>
     </ClInclude>
+    <ClInclude Include="ECS\InspectContext.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
     <ClInclude Include="ECS\EditorLabels.h">
       <Filter>ECS</Filter>
     </ClInclude>

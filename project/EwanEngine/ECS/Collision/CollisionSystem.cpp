@@ -62,6 +62,15 @@ namespace EwanEngine {
 	}
 
 	void CollisionSystem::Update(World& world) {
+		// 止めている間（編集中・一時停止）は形だけ作る。当たり（runtime.hits）と sweep の前の位置はそのまま残す
+		if (!world.IsSimulating()) {
+			world.ForEach<TransformComponent, ColliderComponent>([&](Entity& entity, TransformComponent& transform, ColliderComponent& collider) {
+				collider.runtime.hasShape = collider.enabled && transform.runtime.computed && Validate(entity, collider);
+				if (collider.runtime.hasShape) { collider.runtime.shape = collider.BuildWorldShape(transform.runtime.world); }
+			});
+			return;
+		}
+
 		// 前の判定で触れていた相手（Enter / Exit を付けるため）。ここで覚えてから runtime.hits を作り直す
 		std::unordered_map<ColliderComponent*, std::vector<ColliderHit>> previous;
 		std::vector<Body> bodies;

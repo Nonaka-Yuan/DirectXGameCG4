@@ -48,9 +48,18 @@
 - **段差は「丸い足で角に乗る」で越える。** 足の丸い所が角に当たると、向きは斜めになる。角の少し内側を真上から光線で調べ、そこが立てる面で、高さが `stepHeight` 以内なら床として扱う。すると真上に押され、歩くだけで滑らかに上る。
   急な坂は内側の面も急なので床にならない。高い段差は調べる始点が箱の中になるので越えない。持ち上げて下ろす方式より短く、箱にも坂にも同じ計算で済む。
 
+## 作り方の間違いを知らせる（2026-11-08）
+相手の `solid` が切れていると、何も言わずに床を抜ける（2026-11-08 にユーザーが Godzilla で踏んだ）。`CharacterBodyComponent::Diagnose` が次を調べ、Inspector の CharacterBody の下に橙の文字で、窓口の `character.state` の `check` に出す。
+- `noCollider`: Collider が無い。
+- `notSolid`: 当たる相手に**名前で**書いた層の物のうち、押し離す（`solid`）が切れている物の名前。`*` で拾った当たりだけの物（拾い物）はわざとなので数えない。
+- `noSolidObstacle`: 当たる相手に `solid` の物が1つも無い（落ち続ける）。
+- `footBelowOrigin` と `suggestedCenterY`: 形の下の端が Transform の位置より下にある量（中心の Y が 0 のカプセルは、高さの半分だけ沈んで見える）と、足元を位置に合わせる中心の Y。
+
+問題（`ReportProblem`）にはしない。当たりだけの床（すり抜けるわざとの物）もあり、作っている途中は間違いの状態を通るため。エディタで Collider を付けたときの初めの値も、間違えにくい形にした（`docs/design/collision.md` の「エディタで付けたときの初めの値」）。
+
 ## 確かめ方
-- 台本 `resources/tests/character_body.json`（シーン `character`）。
-- 窓口の `character.state {name}` で、保存しない値（`velocity`・`grounded`・`groundNormal`）を読める。
+- 台本 `resources/tests/character_body.json`（シーン `character`）と、作り方の間違いを知らせるのは `collider_editor.json`。
+- 窓口の `character.state {name}` で、保存しない値（`velocity`・`grounded`・`groundNormal`）と `check` を読める。
 
 | 2026-11-07 に確かめた値 | |
 |---|---|

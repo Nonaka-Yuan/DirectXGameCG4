@@ -17,8 +17,16 @@ namespace EwanEngine {
 		constexpr Vector4 kSolidColor = { 0.3f, 1.0f, 0.4f, 1.0f };
 		constexpr Vector4 kTriggerColor = { 0.3f, 0.8f, 1.0f, 1.0f };
 
+		/// <summary>物に隠れた所の濃さ。選んでいる物は濃く（中に埋まっていても形が分かるように）</summary>
+		constexpr float kHiddenAlpha = 0.3f;
+		constexpr float kSelectedHiddenAlpha = 0.9f;
+		float hiddenAlpha = kHiddenAlpha;
+
+		/// <summary>見えている所は普通に、隠れた所（モデルの中・面と重なる線）は薄く描く</summary>
 		void Line(const Vector3& a, const Vector3& b, const Vector4& color) {
-			PrimitiveDrawer::GetInstance()->DrawLine3d(a, b, color);
+			PrimitiveDrawer* drawer = PrimitiveDrawer::GetInstance();
+			drawer->DrawLine3d(a, b, color);
+			drawer->DrawLine3dOnTop(a, b, { color.x, color.y, color.z, color.w * hiddenAlpha });
 		}
 
 		/// <summary>`center` を中心に、x・y の向きが張る面の円弧（from〜to ラジアン）</summary>
@@ -82,14 +90,16 @@ namespace EwanEngine {
 	}
 
 	void ColliderGizmoSystem::Draw(World& world) {
-		if (!visible) { return; }
-		world.ForEach<ColliderComponent>([&](Entity&, ColliderComponent& collider) {
+		if (!visible && selected == kInvalidEntity) { return; }
+		world.ForEach<ColliderComponent>([&](Entity& entity, ColliderComponent& collider) {
 			if (!collider.runtime.hasShape) { return; }
+			if (!visible && entity.GetId() != selected) { return; }
 			bool touching = false;
 			for (const ColliderHit& hit : collider.runtime.hits) {
 				if (hit.phase != HitPhase::Exit) { touching = true; break; }
 			}
 			const Vector4& color = touching ? kTouchingColor : (collider.solid ? kSolidColor : kTriggerColor);
+			hiddenAlpha = entity.GetId() == selected ? kSelectedHiddenAlpha : kHiddenAlpha;
 			const Physics::Shape& shape = collider.runtime.shape;
 			if (shape.kind == Physics::Shape::Kind::Box) {
 				DrawBox(shape, color);

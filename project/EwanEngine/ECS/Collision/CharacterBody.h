@@ -2,6 +2,8 @@
 #include "ECS/IComponent.h"
 #include "ECS/ISystem.h"
 #include "Math/MyMath.h"
+#include <string>
+#include <vector>
 
 namespace EwanEngine {
 
@@ -46,6 +48,22 @@ namespace EwanEngine {
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
+		/// <summary>値の欄（自動）に加えて、床にならない相手・足元のずれを知らせる</summary>
+		void Inspect() override;
+
+		/// <summary>作り方の間違いで「床を抜ける・壁を抜ける」ことになっていないか（Inspector と窓口の character.state が見せる）</summary>
+		struct Diagnosis {
+			bool noCollider = false;
+			/// <summary>`hits` に名前で書いた相手のうち、押し離す（solid）が切れていて床・壁にならない物の名前</summary>
+			std::vector<std::string> notSolid;
+			/// <summary>当たる相手に solid な物が1つも無い（立てる床が無い）</summary>
+			bool noSolidObstacle = false;
+			/// <summary>形の下の端が Transform の位置より下にある量（m。0 なら足元＝位置）。モデルが床に沈んで見える</summary>
+			float footBelowOrigin = 0.0f;
+			/// <summary>足元を位置に合わせる center の Y（ローカル）</summary>
+			float suggestedCenterY = 0.0f;
+		};
+		static Diagnosis Diagnose(World& world, const Entity& self);
 	};
 
 	/// <summary>

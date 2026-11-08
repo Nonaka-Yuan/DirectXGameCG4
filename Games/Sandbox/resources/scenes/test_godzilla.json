@@ -1,0 +1,151 @@
+{
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render", "Effects", "Audio", "UI", "ColliderGizmo" ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "direction": [ 0.3, -1.0, 0.5 ],
+          "intensity": 1.0,
+          "shadowSoftness": 0.0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1.0,
+          "cloudColor": [ 1.0, 1.0, 1.0 ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800.0,
+          "cloudScale": 1.0,
+          "cloudWind": [ 0.024, 0.009 ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "horizonColor": [ 0.62, 0.76, 0.9 ],
+          "mode": "atmosphere",
+          "sunColor": [ 1.0, 0.95, 0.85 ],
+          "sunIntensity": 20.0,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [ 0.18, 0.38, 0.72 ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [ 0.0, -0.05, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 20.0, 0.1, 20.0 ]
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*" ],
+          "layer": "Ground",
+          "movable": false,
+          "shape": "aabb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000.0,
+          "fov": 45.0,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [ 0.0, 6.0, -10.0 ],
+          "rotation": [ 28.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    {
+      "name": "Godzilla",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 1.4, -0.6 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "model": "godzilla"
+        },
+        "InputCommand": {
+          "map": "resources/input/default.json"
+        },
+        "PlayerInput": {
+          "enabled": true,
+          "pad": 0
+        },
+        "CommandMove": {
+          "action": "Move",
+          "cameraRelative": true,
+          "enabled": true,
+          "faceMove": true,
+          "speed": 6.0
+        },
+        "Collider": {
+          "center": [ 0.0, 1.06, 0.0 ],
+          "enabled": true,
+          "height": 2.0,
+          "hits": [ "wall", "Ground" ],
+          "layer": "Godzilla",
+          "movable": true,
+          "radius": 0.68,
+          "shape": "capsule",
+          "solid": true
+        },
+        "BumpLogger": {},
+        "CharacterBody": {
+          "drag": 6.0,
+          "gravity": 30.0,
+          "maxFallSpeed": 40.0,
+          "maxSlopeDegrees": 45.0,
+          "snapDistance": 0.2,
+          "stepHeight": 0.3
+        }
+      }
+    },
+    {
+      "name": "wall",
+      "components": {
+        "Transform": {
+          "position": [ -2.68652, 1.5, 4.86057 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 3.46176, 3.0, 0.145316 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "model": "engine:cube"
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "Godzilla", "Ground" ],
+          "layer": "wall",
+          "movable": false,
+          "shape": "aabb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        }
+      }
+    }
+  ]
+}

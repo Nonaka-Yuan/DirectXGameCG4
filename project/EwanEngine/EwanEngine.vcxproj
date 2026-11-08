@@ -284,6 +284,7 @@
     <ClInclude Include="ECS\EditorDragDrop.h" />
     <ClInclude Include="ECS\SceneEditor.h" />
     <ClInclude Include="ECS\EditorLabels.h" />
+    <ClInclude Include="ECS\InspectContext.h" />
     <ClInclude Include="ECS\EcsScene.h" />
     <ClInclude Include="Framework\EngineCommands.h" />
     <ClInclude Include="Framework\TestRunner.h" />

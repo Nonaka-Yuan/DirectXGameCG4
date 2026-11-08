@@ -1,8 +1,15 @@
 #include "ColliderComponent.h"
+#include "ColliderGizmo.h"
 #include "ECS/EditorLabels.h"
+#include "ECS/InspectContext.h"
+#include "ECS/Prefab.h"
+#include "ECS/Registry.h"
+#include "ECS/World.h"
 #include "Math/JsonConverter.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <set>
 #include <sstream>
 
 #ifdef USE_IMGUI
@@ -25,6 +32,72 @@ namespace EwanEngine {
 				text += item;
 			}
 			return text;
+		}
+
+		bool Contains(const std::vector<std::string>& items, const std::string& item) {
+			return std::find(items.begin(), items.end(), item) != items.end();
+		}
+
+		/// <summary>名前で引く（Collider は動かす部品のヘッダを知らなくてよいように）</summary>
+		bool HasComponentNamed(const Entity& entity, const char* name) {
+			const ComponentRegistry::Info* info = ComponentRegistry::FindByName(name);
+			return info && entity.GetRaw(info->id);
+		}
+
+		/// <summary>プレハブの中の Collider のレイヤー。ファイルを読むので、一覧を開いたときに作り直す</summary>
+		std::vector<std::string> prefabLayers;
+		bool prefabLayersLoaded = false;
+
+		void RefreshPrefabLayers() {
+			prefabLayers.clear();
+			for (const std::string& name : Prefab::List()) {
+				const nlohmann::ordered_json* data = Prefab::Find(name);
+				if (!data || !data->contains("entities") || !(*data)["entities"].is_array()) { continue; }
+				for (const auto& entity : (*data)["entities"]) {
+					if (!entity.is_object() || !entity.contains("components")) { continue; }
+					const auto& components = entity["components"];
+					if (!components.is_object() || !components.contains("Collider")) { continue; }
+					const auto& collider = components["Collider"];
+					prefabLayers.push_back(collider.is_object() && collider.contains("layer") && collider["layer"].is_string()
+						? collider["layer"].get<std::string>() : std::string("Default"));
+				}
+			}
+			prefabLayersLoaded = true;
+		}
+
+		/// <summary>"レイヤー###layer" の見える所だけ</summary>
+		std::string VisiblePart(const char* label) {
+			const char* hidden = std::strstr(label, "##");
+			return hidden ? std::string(label, hidden) : std::string(label);
+		}
+	}
+
+	std::vector<std::string> ColliderComponent::KnownLayers() {
+		if (!prefabLayersLoaded) { RefreshPrefabLayers(); }
+		std::set<std::string> names(prefabLayers.begin(), prefabLayers.end());
+		if (World* world = InspectContext::world) {
+			world->ForEach<ColliderComponent>([&](Entity&, ColliderComponent& collider) {
+				if (!collider.layer.empty()) { names.insert(collider.layer); }
+			});
+		}
+		return { names.begin(), names.end() };
+	}
+
+	void ColliderComponent::OnAddedInEditor(const Entity& entity) {
+		// 人が付けるときは「ぶつかる物」がほとんど。当たりだけの物（弾・拾い物）は、あとで押し離すを外す
+		solid = true;
+		// 動かす部品が付いていれば押される側、無ければ壁・床（動かない）
+		movable = HasComponentNamed(entity, "CharacterBody") || HasComponentNamed(entity, "CommandMove");
+		if (HasComponentNamed(entity, "CharacterBody")) {
+			// 人の体。足元が Transform の位置になるように、中心を高さの半分だけ上げる
+			shape = ShapeType::Capsule;
+			radius = 0.4f;
+			height = 2.0f;
+			center = { 0.0f, height * 0.5f, 0.0f };
+		} else {
+			// engine:cube と同じ大きさの、一緒に回る箱
+			shape = ShapeType::Obb;
+			size = { 1.0f, 1.0f, 1.0f };
 		}
 	}
 
@@ -153,6 +226,10 @@ namespace EwanEngine {
 
 	void ColliderComponent::Inspect() {
 #ifdef USE_IMGUI
+		// 選んでいる物の形はいつも線で出る。これはシーンの全部を出す切り替え（Hierarchy の「当たり判定」と同じ値）
+		ImGui::Checkbox("全部の当たり判定を見せる", &ColliderGizmoSystem::visible);
+		ImGui::SetItemTooltip("選んでいる物の形は、これが無くても線で出ます。\n入れると、シーンの全部の形を出します（Hierarchy の「当たり判定」と同じ切り替え）。\n赤 = 触れている、緑 = 押し離す、水色 = 当たりだけ");
+
 		int current = static_cast<int>(shape);
 		if (ImGui::Combo(EditorLabels::Label("shape"), &current, kShapeNames, 4)) {
 			shape = static_cast<ShapeType>(current);
@@ -177,18 +254,79 @@ namespace EwanEngine {
 			EditorLabels::Help("size");
 		}
 
+		// ---- レイヤー: 打つか、シーンとプレハブに出てくる名前から選ぶ ----
+		const std::vector<std::string> known = KnownLayers();
+		const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		ImGui::BeginGroup();
 		char buffer[128] = {};
 		layer.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText(EditorLabels::Label("layer"), buffer, sizeof(buffer))) { layer = buffer; }
+		ImGui::SetNextItemWidth((std::max)(ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - spacing, 40.0f));
+		if (ImGui::InputText("##layer", buffer, sizeof(buffer))) { layer = buffer; }
+		ImGui::SameLine(0.0f, spacing);
+		if (ImGui::BeginCombo("##layerList", nullptr, ImGuiComboFlags_NoPreview | ImGuiComboFlags_PopupAlignLeft | ImGuiComboFlags_HeightLarge)) {
+			if (ImGui::IsWindowAppearing()) { RefreshPrefabLayers(); }
+			for (const std::string& name : known) {
+				if (ImGui::Selectable(name.c_str(), name == layer)) { layer = name; }
+			}
+			if (known.empty()) { ImGui::TextDisabled("（まだどこにもレイヤーが無い。左に打つ）"); }
+			ImGui::EndCombo();
+		}
+		ImGui::SameLine(0.0f, spacing);
+		ImGui::TextUnformatted(VisiblePart(EditorLabels::Label("layer")).c_str());
+		ImGui::EndGroup();
 		EditorLabels::Help("layer");
 
-		char list[256] = {};
-		JoinList(hits).copy(list, sizeof(list) - 1);
-		if (ImGui::InputText(EditorLabels::Label("hits"), list, sizeof(list))) { hits = SplitLayers(list); }
+		// ---- 当たる相手: 一覧のチェックで選ぶ（無い名前は下の欄に打って足す） ----
+		const std::string preview = hits.empty() ? std::string("（なし）") : JoinList(hits);
+		if (ImGui::BeginCombo(EditorLabels::Label("hits"), preview.c_str(), ImGuiComboFlags_HeightLarge)) {
+			if (ImGui::IsWindowAppearing()) { RefreshPrefabLayers(); }
+			auto toggle = [&](const std::string& name, bool on) {
+				if (on && !Contains(hits, name)) { hits.push_back(name); }
+				if (!on) { std::erase(hits, name); }
+			};
+			bool all = Contains(hits, "*");
+			if (ImGui::Checkbox("* （全部）", &all)) { toggle("*", all); }
+			ImGui::Separator();
+			int id = 0;
+			for (const std::string& name : known) {
+				ImGui::PushID(id++);
+				bool on = Contains(hits, name);
+				if (ImGui::Checkbox(name.c_str(), &on)) { toggle(name, on); }
+				if (name == layer) { ImGui::SameLine(); ImGui::TextDisabled("（自分のレイヤー）"); }
+				ImGui::PopID();
+			}
+			// 書いてあるのに、シーンにもプレハブにも無い名前（打ち間違い・まだ置いていない物）
+			for (const std::string& name : std::vector<std::string>(hits)) {
+				if (name == "*" || Contains(known, name)) { continue; }
+				ImGui::PushID(id++);
+				bool on = true;
+				if (ImGui::Checkbox(name.c_str(), &on)) { toggle(name, on); }
+				ImGui::SameLine();
+				ImGui::TextColored({ 1.0f, 0.6f, 0.3f, 1.0f }, "（シーンにもプレハブにも無い）");
+				ImGui::PopID();
+			}
+			ImGui::Separator();
+			static char newLayer[64] = {};
+			ImGui::SetNextItemWidth(220.0f);
+			if (ImGui::InputTextWithHint("##newHit", "ほかの名前を打って Enter", newLayer, sizeof(newLayer), ImGuiInputTextFlags_EnterReturnsTrue)) {
+				for (const std::string& name : SplitLayers(newLayer)) { toggle(name, true); }
+				newLayer[0] = '\0';
+			}
+			ImGui::EndCombo();
+		}
 		EditorLabels::Help("hits");
+		for (const std::string& name : hits) {
+			if (name != "*" && !Contains(known, name)) {
+				EditorLabels::Warning("当たる相手の \"%s\" は、シーンにもプレハブにも無い", name.c_str());
+			}
+		}
 
 		ImGui::Checkbox(EditorLabels::Label("solid"), &solid);
 		EditorLabels::Help("solid");
+		if (!solid) {
+			ImGui::SameLine();
+			ImGui::TextDisabled("（当たりを知るだけ。床・壁にならない）");
+		}
 		if (solid) {
 			ImGui::SameLine();
 			ImGui::Checkbox(EditorLabels::Label("movable"), &movable);

@@ -43,6 +43,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
 - 外のファイルの取り込みは `AssetImport`（ImGui に依存しない）。OS から落とされたファイルは `WinApp::TakeDroppedFiles` を Assets が取りに来る。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
+- `Inspect()` からシーンのほかの物を読むときは `InspectContext`（読むだけ）。人が付けたときだけの初めの値は `OnAddedInEditor` に書き、**`Load` の既定値は変えない**（書いていないキーの意味が変わる）。
 - Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
 - **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。
 - `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
@@ -62,6 +63,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 ## 当たり判定（`Collision/`）
 - `Collider` 部品と `Collision` システム。**`"systems"` では Transform の後・Camera の前**（ワールドの位置で判定し、押し離したら行列を作り直す）。
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。
+- **止めている間も形（`runtime.shape`）だけは作る**（線で見るため）。当たり・押し離しは再生中だけ。
 - 形の計算は `Physics/ShapeContact`（ECS に依存しない）。中ではカプセルと箱の2種類だけ。詳しくは `docs/design/collision.md`。
 - 形を線で見るのは `ColliderGizmo` システム（View。`runtime.shape` を読むだけ）。切り替えは static の `visible`（シーンの読み直しでシステムが作り直されても消えないように）。
 - 光線と範囲の問い合わせは `PhysicsQuery`（前の Collision の形を読むだけ）。

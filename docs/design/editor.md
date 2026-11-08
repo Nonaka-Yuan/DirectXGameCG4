@@ -29,6 +29,9 @@ Debug でだけ出る ImGui のパネル。実行中の World を見て直す。
 | **Inspector** | 選んだエンティティの名前・部品（値はその場で効く）・プレハブの印・+ Component |
 | **Assets** | ゲームとエンジンの resources/ にある物を種類ごとに（Prefab・Model・Texture・Font・Scene）。filter で絞れる |
 
+- Inspector で部品を描く間、`InspectContext` に World と選んだエンティティが入る（引数の無い `Inspect()` がシーンのほかの物を読むため。Collider のレイヤーの一覧・CharacterBody の警告）。読むだけにする。
+- 「+ 部品を足す」で付けた部品は、入れる前に `OnAddedInEditor` を1回呼ぶ（人が付けたときだけの初めの値。ファイルを読んだときの既定値は変えない）。今これを使うのは Collider（押し離す形で始める。`docs/design/collision.md`）。
+- 選んでいるエンティティの当たり判定は、いつも線で出る（`docs/design/collision.md` の「形を線で見る」）。
 - 3枚は**初めて出すときだけ** "Engine" パネルと同じ場所にタブで重ねる（imgui.ini に配置が無いときだけ。ユーザーが並べた配置は崩さない）。
 - プレハブから出たものは、木でも Inspector でも水色。
 

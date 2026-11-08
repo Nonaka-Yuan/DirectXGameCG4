@@ -31,5 +31,13 @@ namespace EwanEngine {
 		/// 度とラジアンの換算など、見せ方を変えたいときだけ書いてください。
 		/// </remarks>
 		virtual void Inspect();
+
+		/// <summary>
+		/// エディタの「+ 部品を足す」で付けた直後（エンティティに入る前）に1回呼ばれます。Debug だけ。
+		/// </summary>
+		/// <remarks>
+		/// 人が付けたときだけの初めの値（Collider は押し離す、など）。**ファイルを読んだときの既定値は変えない**（書いていないキーの意味が変わるため）。
+		/// </remarks>
+		virtual void OnAddedInEditor(const Entity& entity) { (void)entity; }
 	};
 }

@@ -1,0 +1,42 @@
+{
+  "description": "Collider をエディタで付けたときの初めの値・止めている間も形が付いてくる・CharacterBody の作り方の間違いを知らせる（床にならない相手・足元のずれ）",
+  "scene": "character",
+  "steps": [
+    { "log": "while paused, the shape is still built and follows the Transform" },
+    { "do": "play.pause", "args": {} },
+    { "do": "entity.create", "args": { "name": "Crate", "components": { "Transform": { "position": [ -35, 1, -20 ] } } } },
+    { "do": "entity.add", "args": { "name": "Crate", "component": "Collider", "editor": true } },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Collider.shape", "equals": "obb" },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Collider.solid", "equals": true },
+    { "expect": "entity.get", "args": { "name": "Crate" }, "at": "components.Collider.movable", "equals": false },
+    { "wait": 0.05 },
+    { "expect": "physics.raycast", "args": { "origin": [ -35, 1, -25 ], "direction": [ 0, 0, 1 ], "layers": "Default" }, "at": "entity", "equals": "Crate" },
+    { "expect": "physics.raycast", "args": { "origin": [ -35, 1, -25 ], "direction": [ 0, 0, 1 ], "layers": "Default" }, "at": "distance", "near": 4.5 },
+    { "do": "entity.set", "args": { "name": "Crate", "component": "Transform", "value": { "position": [ -35, 1, -22 ] } } },
+    { "wait": 0.05 },
+    { "expect": "physics.raycast", "args": { "origin": [ -35, 1, -25 ], "direction": [ 0, 0, 1 ], "layers": "Default" }, "at": "distance", "near": 2.5 },
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "paused" },
+
+    { "log": "a Collider added to something with a CharacterBody starts as a capsule standing on the position" },
+    { "do": "play.start", "args": {} },
+    { "do": "entity.create", "args": { "name": "Hero", "components": { "Transform": { "position": [ -30, 2, -20 ] }, "CharacterBody": {} } } },
+    { "do": "entity.add", "args": { "name": "Hero", "component": "Collider", "editor": true } },
+    { "expect": "entity.get", "args": { "name": "Hero" }, "at": "components.Collider.shape", "equals": "capsule" },
+    { "expect": "entity.get", "args": { "name": "Hero" }, "at": "components.Collider.center.1", "equals": 1 },
+    { "expect": "entity.get", "args": { "name": "Hero" }, "at": "components.Collider.movable", "equals": true },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "Hero" }, "at": "components.Transform.position.1", "near": 0, "tolerance": 0.02 },
+    { "expect": "character.state", "args": { "name": "Hero" }, "at": "check.footBelowOrigin", "equals": 0 },
+    { "expect": "character.state", "args": { "name": "Hero" }, "at": "check.noSolidObstacle", "equals": false },
+
+    { "log": "setup mistakes: the feet below the position, and a named floor that is not solid (then it really falls through)" },
+    { "do": "entity.set", "args": { "name": "Hero", "component": "Collider", "value": { "center": [ 0, 0, 0 ], "hits": [ "Ground" ] } } },
+    { "expect": "character.state", "args": { "name": "Hero" }, "at": "check.footBelowOrigin", "near": 1 },
+    { "expect": "character.state", "args": { "name": "Hero" }, "at": "check.suggestedCenterY", "near": 1 },
+    { "do": "entity.set", "args": { "name": "Hero", "component": "Collider", "value": { "center": [ 0, 1, 0 ] } } },
+    { "do": "entity.set", "args": { "name": "Ground", "component": "Collider", "value": { "solid": false } } },
+    { "expect": "character.state", "args": { "name": "Hero" }, "at": "check.notSolid", "contains": "Ground" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "Hero" }, "at": "components.Transform.position.1", "less": -0.5 }
+  ]
+}

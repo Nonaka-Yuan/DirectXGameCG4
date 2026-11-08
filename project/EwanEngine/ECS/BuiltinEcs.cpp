@@ -33,7 +33,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<InputCommandComponent>("InputCommand", { "InputCommand" });
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput", { "PlayerInput", "InputCommand" });
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove", { "CommandMove" });
-		ComponentRegistry::Register<ColliderComponent>("Collider", { "Collision" });
+		ComponentRegistry::Register<ColliderComponent>("Collider", { "Collision", "ColliderGizmo" }); // 線で見る（View）も。選んだ物の形はいつも出す
 		ComponentRegistry::Register<CharacterBodyComponent>("CharacterBody", { "CharacterBody" });
 		ComponentRegistry::Register<UIRectComponent>("UIRect", { "UI" });
 		ComponentRegistry::Register<ImageComponent>("Image", { "UI" });

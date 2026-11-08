@@ -2,11 +2,17 @@
 #include "ColliderComponent.h"
 #include "Base/Logger.h"
 #include "ECS/Components.h"
+#include "ECS/EditorLabels.h"
+#include "ECS/InspectContext.h"
 #include "ECS/World.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <vector>
+
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui.h"
+#endif
 
 using nlohmann::json;
 using MyMath::Vector3;
@@ -169,6 +175,67 @@ namespace EwanEngine {
 			{ "gravity", gravity }, { "maxFallSpeed", maxFallSpeed }, { "drag", drag },
 			{ "maxSlopeDegrees", maxSlopeDegrees }, { "stepHeight", stepHeight }, { "snapDistance", snapDistance },
 		};
+	}
+
+	CharacterBodyComponent::Diagnosis CharacterBodyComponent::Diagnose(World& world, const Entity& self) {
+		Diagnosis result;
+		const ColliderComponent* collider = self.Get<ColliderComponent>();
+		if (!collider) {
+			result.noCollider = true;
+			return result;
+		}
+		// 足元: 形の下の端（ローカル）× 大きさ。箱と球も同じ考え方
+		float bottom = collider->center.y;
+		switch (collider->shape) {
+		case ColliderComponent::ShapeType::Capsule: bottom -= (std::max)(collider->height * 0.5f, collider->radius); break;
+		case ColliderComponent::ShapeType::Sphere: bottom -= collider->radius; break;
+		default: bottom -= collider->size.y * 0.5f; break;
+		}
+		const TransformComponent* transform = self.Get<TransformComponent>();
+		const float scaleY = transform ? transform->scale.y : 1.0f;
+		result.footBelowOrigin = (std::max)(0.0f, -bottom * scaleY);
+		result.suggestedCenterY = collider->center.y - bottom;
+
+		// 床・壁になる相手（CharacterBodySystem と同じ選び方: どちらかが相手を当たる相手に書いている）
+		bool anySolid = false;
+		world.ForEach<ColliderComponent>([&](Entity& entity, ColliderComponent& other) {
+			if (&entity == &self || !other.enabled) { return; }
+			if (!collider->Hits(other.layer) && !other.Hits(collider->layer)) { return; }
+			if (other.solid) {
+				anySolid = true;
+			} else if (std::find(collider->hits.begin(), collider->hits.end(), other.layer) != collider->hits.end()) {
+				// "*" で拾った当たりだけの物（拾い物など）は、わざとなので数えない。名前で書いた相手だけ
+				result.notSolid.push_back(entity.GetName());
+			}
+		});
+		result.noSolidObstacle = !anySolid;
+		return result;
+	}
+
+	void CharacterBodyComponent::Inspect() {
+		IComponent::Inspect();
+#ifdef USE_IMGUI
+		World* world = InspectContext::world;
+		const Entity* self = InspectContext::entity;
+		if (!world || !self) { return; }
+		const Diagnosis d = Diagnose(*world, *self);
+		if (d.noCollider) {
+			EditorLabels::Warning("Collider が要る（形 capsule をすすめる）");
+			return;
+		}
+		if (!d.notSolid.empty()) {
+			std::string names;
+			for (const std::string& name : d.notSolid) { names += (names.empty() ? "" : ", ") + name; }
+			EditorLabels::Warning("床・壁にならない（押し離すが切れている）: %s", names.c_str());
+			ImGui::SetItemTooltip("CharacterBody が立つ・止まるのは、Collider の「押し離す」が入った物だけ。\n当たる相手に書いた物の Collider で「押し離す」を入れる");
+		}
+		if (d.noSolidObstacle) {
+			EditorLabels::Warning("立てる床が無い（当たる相手に「押し離す」の Collider が無い）。落ち続ける");
+		}
+		if (d.footBelowOrigin > 0.01f) {
+			EditorLabels::Warning("形の下の端が位置より %.2f m 下（中心の Y を %.2f にすると足元＝位置）", d.footBelowOrigin, d.suggestedCenterY);
+		}
+#endif
 	}
 
 	void CharacterBodySystem::Update(World& world) {

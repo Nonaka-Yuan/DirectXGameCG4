@@ -1,6 +1,6 @@
 # キャラを歩かせる（CharacterBody）
 
-（2026-11-07 時点）
+（2026-11-08 時点）
 
 プレイヤーや敵は `CharacterBody` 部品で動かす。重力・床・壁・坂・段差は部品が解くので、スクリプトは「この速さで動きたい」と頼むだけでよい。**Transform を直接書かない**（壁を抜ける）。
 
@@ -63,6 +63,15 @@ body.Move(Transform.Forward * 3.0f);
 Entity.SetInput("Move", new Vector2(0.0f, 1.0f));
 ```
 見本は Sandbox の `scripts/InputWalker.cs`。
+
+## 落ちる・抜けるとき
+Inspector の CharacterBody の下に、作り方の間違いが橙の文字で出る。
+| 出る文字 | 直し方 |
+|---|---|
+| 床・壁にならない（押し離すが切れている）: Ground | Ground の Collider の **押し離す** を入れる。立つ・止まるのは、押し離すが入った物だけ |
+| 立てる床が無い | 当たる相手に床のレイヤーを足し、床の Collider の **押し離す** を入れる |
+| 形の下の端が位置より 1.00 m 下 | Collider の **中心** の Y を、出ている値（カプセルなら高さの半分）にする。モデルが床に沈んで見えるのが直る |
+| Collider が要る | Collider（形は capsule）を付ける |
 
 ## 気をつけること
 - 立てるのは Collider の上だけ。モデルの三角形には立てないので、地形は箱を組み合わせて作る。

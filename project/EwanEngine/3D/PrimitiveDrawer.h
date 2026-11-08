@@ -88,6 +88,12 @@ namespace EwanEngine {
         void DrawLine3d(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color);
 
         /// <summary>
+        /// 物に隠れても見える線（深度を見ない）。普通の線のあとに描く。中に埋まった当たり判定の形・面と重なる線を見せるため
+        /// </summary>
+        /// <remarks>普通の線と同じバッファの後ろから詰める（合わせて kMaxLineCount 本まで）</remarks>
+        void DrawLine3dOnTop(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color);
+
+        /// <summary>
         /// 3D空間上に軸平行境界ボックス (AABB) をワイヤーフレームで描画登録します。
         /// </summary>
         /// <param name="aabb">描画対象のAABB構造体</param>
@@ -139,12 +145,14 @@ namespace EwanEngine {
         /// <summary>
         /// 指定されたブレンドモードに応じたグラフィックスパイプラインを構築します（内部ユーティリティ）。
         /// </summary>
-        std::unique_ptr<PipelineSet> CreateGraphicsPipeline(ID3D12Device* device, EwanEngine::BlendMode blendMode);
+        std::unique_ptr<PipelineSet> CreateGraphicsPipeline(ID3D12Device* device, EwanEngine::BlendMode blendMode, bool depthTest = true);
 
     private:
         ID3D12Device* device_ = nullptr;
         std::unique_ptr<Mesh> lineMesh_;
         uint32_t indexLine_ = 0;
+        /// <summary>隠れても見える線の本数（バッファの後ろから詰める）</summary>
+        uint32_t onTopLines_ = 0;
         const Camera* camera_ = nullptr;
         MyMath::Matrix4x4 viewProjection_{};
         bool hasViewProjection_ = false;
@@ -155,5 +163,7 @@ namespace EwanEngine {
 
         // 全ブレンドモードに対応するパイプライン配列
         std::array<std::unique_ptr<PipelineSet>, static_cast<size_t>(BlendMode::kCount)> pipelineSets_;
+        /// <summary>隠れても見える線（半透明・深度を見ない）</summary>
+        std::unique_ptr<PipelineSet> onTopPipeline_;
     };
 }

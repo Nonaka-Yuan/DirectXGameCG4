@@ -64,11 +64,24 @@ C# の `Physics.Raycast` / `Physics.OverlapSphere`、窓口の `physics.raycast`
 重力・床・壁・坂・段差は `CharacterBody`（`docs/design/character.md`）。Collision は動く物どうしの押し合いを受け持つ。
 
 ## 形を線で見る（`ColliderGizmo`）
-- シーンの `"systems"` に `"ColliderGizmo"` を足すと使える（並び順はどこでもよい）。見せるかは、エディタの ECS パネルの **Show colliders**、または窓口の `debug.colliders {"on": true}`。既定は消えている（起動テストの絵に線を入れないため）。
+- シーンの `"systems"` に `"ColliderGizmo"` が要る（並び順はどこでもよい）。`Collider` を付けると、`Collision` と一緒に自動で入る（2026-11-08）。
+- **エディタで選んでいる物の形は、いつも線で出る**（`ColliderGizmoSystem::selected`。SceneEditor が毎フレーム入れる）。全部を出すのは、Hierarchy の **当たり判定**・Collider の Inspector の **全部の当たり判定を見せる**（同じ値）・窓口の `debug.colliders {"on": true}`。既定は消えている（起動テストの絵に線を入れないため）。
+- **止めている間（編集中・一時停止）も、Collision は形だけ作る**（`RunsWhileStopped`。当たり・押し離し・Enter / Exit はしない。`runtime.hits` はそのまま）。前は再生中しか形が無く、編集中は線が出なかった（2026-11-08 にユーザーが気づいた）。
 - 色: **赤** = 触れている（自分の `hits` で何かと当たっている）／**緑** = `solid`／**水色** = すり抜ける。`hits` が空の物（壁など）は、相手が触れていても赤にならない。
 - `Collision` が Update で作った形（`runtime.shape`）を読むだけの View。判定の計算をやり直さないので、見えている線＝判定に使った形。
 - 線の描き方（エンジンの仕組み）: どのシステムも `Draw` の中で `PrimitiveDrawer` に線を積むだけ。**積んだ線は、エンジンがゲームの描画のあとにまとめて描く**（`Application.cpp`）。カメラは `RenderSystem` が `SetViewProjection` で渡す。だからシステムの並び順に左右されない。
-- 線は深さを見る（物の裏に回った線は隠れる）。模型の辺とちょうど重なる線は細く見える。
+- **見えている所は普通に、隠れた所は薄く描く**（`PrimitiveDrawer::DrawLine3dOnTop`。深度を見ない線を、普通の線のあとに描く）。当たり判定はモデルの中に埋まり、箱の線は見た目の面とちょうど重なるので、深度を見るだけだと見えなかった。選んでいる物は隠れた所も濃く描く。
+
+## エディタで付けたときの初めの値（2026-11-08）
+- Inspector の「+ 部品を足す」で付けた Collider は **押し離す（`solid`）が入った形**で始める（`IComponent::OnAddedInEditor`）。人が付けるのは「ぶつかる物」がほとんどで、押し離すが切れた床を CharacterBody がすり抜けたため（ユーザーと決めた）。
+  - 動かす部品（`CharacterBody` か `CommandMove`）があれば **動かされる**、無ければ動かない（壁・床）。
+  - `CharacterBody` があれば、足元が位置に来るカプセル（半径 0.4・高さ 2・中心の Y 1）。無ければ `engine:cube` と同じ大きさの、回る箱（obb）。
+- **ファイルを読んだときの既定値（`solid` は false）は変えない。** 書いていないキーの意味が変わると、今あるシーンとプレハブ（弾・拾い物）の振る舞いが変わるため。窓口の `entity.add` も、`"editor": true` を付けたときだけこの初めの値にする。
+
+## レイヤーと当たる相手を選ぶ（2026-11-08）
+- 名前は今までどおり文字（表のファイルは作らない。ユーザーと決めた）。Inspector では、**シーンとプレハブの Collider に出てくるレイヤーの名前**を集めて、レイヤーは ▼ から選ぶ（打ってもよい）、当たる相手は一覧のチェックで選ぶ（`* （全部）` と、ほかの名前を打つ欄もある）。
+- 当たる相手に書いてあるのに、シーンにもプレハブにも無い名前は橙の文字で知らせる（`wall` と `Wall` の打ち間違い・まだ置いていない物）。プレハブのレイヤーはファイルを読むので、一覧を開いたときに読み直す。
+- 部品の `Inspect()` は引数が無いので、シーンのほかの物は `InspectContext`（Inspector が部品を描く間だけの World とエンティティ）から読む。
 
 ## 確かめ方
 - 窓口の `collision.hits {name}` で、最後の判定の当たり（相手・段階・向き・深さ）が読める。
