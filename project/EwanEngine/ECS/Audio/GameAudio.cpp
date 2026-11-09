@@ -6,6 +6,7 @@
 #include "Audio/Audio.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
+#include "Debug/EditorPanels.h"
 #include "Framework/LaunchOptions.h"
 #include "externals/nlohmann/json.hpp"
 #include <algorithm>
@@ -429,7 +430,9 @@ namespace EwanEngine::GameAudio {
 		}
 
 		void DrawPanel() {
-			if (!ImGui::Begin("Audio")) { ImGui::End(); return; }
+			bool contentVisible = false;
+			if (!EditorPanels::Begin("Audio", 0, true, &contentVisible)) { return; }
+			if (!contentVisible) { ImGui::End(); return; }
 
 			if (!Audio::GetInstance()->HasDevice()) {
 				ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "音を出す機器がありません（音なしで動いています）");

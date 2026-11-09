@@ -268,6 +268,12 @@
     <ClCompile Include="Debug\RemoteConsole.cpp">
       <Filter>Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Debug\EditorPanels.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\CommandPalette.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
     <ClCompile Include="Debug\HelpMenu.cpp">
       <Filter>Debug</Filter>
     </ClCompile>
@@ -674,6 +680,12 @@
       <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Debug\RemoteConsole.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\EditorPanels.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\CommandPalette.h">
       <Filter>Debug</Filter>
     </ClInclude>
     <ClInclude Include="Debug\HelpMenu.h">

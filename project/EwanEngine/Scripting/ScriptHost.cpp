@@ -2,6 +2,7 @@
 #include "ScriptInterop.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
+#include "Debug/EditorPanels.h"
 #include "ECS/Collision/CharacterBody.h"
 #include "ECS/Collision/ColliderComponent.h"
 #include "ECS/Collision/PhysicsQuery.h"
@@ -796,7 +797,7 @@ namespace EwanEngine {
 	void ScriptHost::DrawImGui() {
 #ifdef USE_IMGUI
 		if (g_assemblyName.empty()) { return; }
-		ImGui::Begin("Scripts");
+		if (!EditorPanels::Begin("Scripts")) { return; }
 		if (!g_hot.enabled) {
 			ImGui::TextDisabled("実行中の入れ替え: 無し（scripts/*.csproj が無い）");
 		} else {

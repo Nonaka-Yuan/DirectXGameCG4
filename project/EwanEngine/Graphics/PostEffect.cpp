@@ -2,6 +2,7 @@
 #include "Base/DirectXCommon.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Debug/ImGuiManager.h"
+#include "Debug/EditorPanels.h"
 
 namespace EwanEngine {
 	namespace {
@@ -51,7 +52,7 @@ namespace EwanEngine {
 		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
 		static const char* kEffectNames[] = { "None (Copy)", "Grayscale" };
 
-		ImGui::Begin("PostEffect");
+		if (!EditorPanels::Begin("PostEffect")) { return; }
 		int current = static_cast<int>(effect_);
 		if (ImGui::Combo("かける物", &current, kEffectNames, IM_ARRAYSIZE(kEffectNames))) {
 			effect_ = static_cast<PostEffectType>(current);

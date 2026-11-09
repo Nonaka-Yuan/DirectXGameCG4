@@ -136,13 +136,13 @@ TomoEngine の Play Mode を参考にした。Unity と同じく、**Debug で�
 | 操作 | ボタン（Game パネルの上の帯の真ん中。アイコン） | キー | 窓口 |
 |---|---|---|---|
 | 再生（編集中なら今のシーンを写してから。一時停止中なら続きから） | Play | Ctrl+P | `play.start` |
-| 一時停止 | Pause | Ctrl+Shift+P | `play.pause` |
+| 一時停止 | Pause | Ctrl+Shift+Space（2026-11-09 に Ctrl+Shift+P から移した。そちらはコマンドパレット） | `play.pause` |
 | コマ送り（一時停止中に更新1回） | Step | Ctrl+Alt+P | `play.step {seconds?}` |
 | 停止（再生する前の写しへ戻す） | Stop | Ctrl+P | `play.stop` |
 | 持ち帰り（選んだ物の Transform を停止の戻り先へ写す） | Keep | Ctrl+K | `play.keep {name?}` |
 - ボタンは Game パネルの絵の上の帯（`IGame::DrawGameViewToolbar`。絵に重ねないので、ギズモやクリックで選ぶのとぶつからない）。並びは Unity / TomoEngine と同じ 再生・停止・持ち帰り・一時停止・コマ送り。アイコンは ImGui のフォントに無いので三角・四角・棒で描く。今の状態のボタンは青く光り、使えないボタンは薄くなる。帯の右に描画の FPS（ImGui が均して数えた値）。
 - 再生中は絵を水色、一時停止中は黄色の枠で囲む（いじった値が停止で戻ることが分かるように）。今の状態は `play.state`。
-- **止めている間（編集中・一時停止）は、ゲームを進めないシステムだけ回す**（`ISystem::RunsWhileStopped`: Transform・Camera・Render・UI）。入力・動き・当たり・C# の Behaviour は回らない。Render の中のアニメーションと雲も `World::IsSimulating` で止める。
+- **止めている間（編集中・一時停止）は、ゲームを進めないシステムだけ回す**（`ISystem::RunsWhileStopped`: Transform・Camera・Render・UI・Collision（形だけ））。入力・動き・当たり・C# の Behaviour は回らない。Render の中のアニメーションと雲も `World::IsSimulating` で止める。
 - **停止は World を消して、写しから同じ番号で作り直す**（`World::CreateWithId`）。番号が同じなので、描画の分身（モデル）は読み直さず、再生する前の「元に戻す」の履歴もそのまま使える。再生中に積んだ手順は外す（`EditorHistory::BeginPlayMark` / `EndPlayMark`）。再生中に戻す・やり直すをしたら、つじつまが合わないので履歴を捨てる。
 - **再生と停止は構造を変えるので、予約して更新の頭で行う**（ボタンとキー。窓口の命令はもともとフレームの頭で動くのでその場で）。
 - **再生中は保存しない**（Save のボタンが押せない。窓口の `scene.save` はエラー）。走った後の位置・出た物・消えた物が焼かれると、次に開いたときに壊れている。
@@ -151,7 +151,33 @@ TomoEngine の Play Mode を参考にした。Unity と同じく、**Debug で�
 - 止めた直後は Transform がまだ回っていないので、窓口の `entity.get` に `worldPosition` が無い（次の更新で出る）。
 - 台本 `play_stop` で確かめる（止めている間は Wall に埋めても押し出されない・再生で押し出される・停止で戻る・空中で一時停止すると落ちない・コマ送りで着地・Keep は残り、再生中に作った物は消える・再生中は保存できない）。
 
+## パネルの出し入れ（2026-11-09・`Debug/EditorPanels`）
+- パネルを描く所は `ImGui::Begin(name)` の代わりに **`EditorPanels::Begin(name)`**。閉じていれば false を返して窓を作らない（**false のときは End を呼ばない**）。新しいパネルを足すときもこれを使う（使わないと閉じられず、Window メニューにもパレットにも出ない）。
+- 初めて `Begin` を呼んだときに表に載る。閉じていても毎フレーム呼ぶので、閉じたパネルも表に残り、Window メニューとパレットに並ぶ。Game だけは閉じられない（`closable = false`。ゲームの絵の置き場）。
+- 開いているかは imgui.ini の `[EwanPanels][Open]` に覚える（窓の並びと同じファイル。✕ で閉じたら次に起動しても閉じたまま）。
+- Assets を閉じている間に落とされたファイルは取り込まずに捨てる（開いたときに古い落とし物を取り込まないように）。
+- 窓口: `editor.panel {name?, open?}`（一覧・開く・閉じる）。`editor.focus {panel}` は閉じていれば開いてから前に出す。エフェクトエディタは自分で出し入れを持つ（`effecteditor.show`）。
+
+## コマンドパレット（2026-11-09・`Debug/CommandPalette`）
+P で開いて、打って絞り、Enter で実行する。TomoEngine のパレット（`CommandPaletteWindow`・`ImGuiManagerPalette`）と見比べて作った（ユーザーと決めた）。
+
+| 決めたこと | 中身・なぜ |
+|---|---|
+| 開くキー | **P だけ**（ユーザーの希望）。文字を打っている間と、**再生中の Game ビュー**では開かない（ゲームが P を使うかもしれない）。どこでも開けるのは **Ctrl+Shift+P**（TomoEngine・VSCode と同じ）。前は Ctrl+Shift+P が一時停止だったので、一時停止を Ctrl+Shift+Space へ移した |
+| 並べる物 | パネルとエディタの命令（ファイル・再生・編集・表示・エフェクト・エンジン）と、打っているときは手引きの章。エンティティ・シーン・素材・窓口の命令を打って呼ぶのは、まだ入れない（ユーザーと決めた） |
+| 並べ方 | TomoEngine と同じ点の付け方（頭から当たる > 区切りの後 > 途中）。空白で区切った語は全部当たる物だけ。見える名前で当たる物を id・分類より上に。最近使った 12 個は上へ（このプロセスの間だけ覚える） |
+| 見た目 | 画面の上の真ん中に重ねる。右に同じことをするキーと分類 |
+
+- **命令は表**（`CommandPalette::Command`: id・見える名前・分類・キー・run・enabled）。エンジンの分（ゲームを作り直す）と、パネル・手引きの章は CommandPalette が作る。ゲームの分は持ち主の DataDrivenGame が `Register(this, ...)` で足し、Finalize で `UnregisterOwner(this)`。
+- **実行はフレームの頭**（`RunPending`。窓口の命令と同じ所）。選んだ瞬間は ImGui を描いている途中なので、構造を変える命令（再生・停止・元に戻す）をそこで走らせない。
+- **中身はなるべく窓口の命令を呼ぶだけ**（`CommandPalette::Remote` / `Call`）。エディタの操作は窓口の命令にもしてある（「窓口から」）ので、同じ処理を通る。
+- ただし**保存の確認が要る物（新しいシーン・開く・別名で保存）はメニューと同じ窓を開く**。窓口の `scene.new` などは確認せずに今の変更を捨てるため。SceneMenu はシーンを切り替えるたびに作り直されるので、頼みは static（`SceneMenu::RequestFromOutside`）に置き、次に描く SceneMenu が受ける。
+- 命令の表と実行は ImGui が無くても動く（Development の台本 `command_palette` で、`palette.list` と `palette.run` を確かめる）。描くのは Debug だけ。
+- 窓口: `palette.list {query?}`（パレットと同じ絞り方と並び）・`palette.run {id}`・`palette.show {visible?, query?}`（絵を撮る用）。
+- 失敗した命令は、ログ（`[Palette]`）と、次に開いたパレットの下の行に出る。
+
 ## まだ無いもの
+- コマンドパレットで、エンティティを選ぶ（@）・シーンを開く・素材を置く・窓口の命令を引数ごと打つ（TomoEngine の `/`）。
 - UI（UIRect）・カメラ・光など、モデルの無い物をクリックで選ぶ（Hierarchy で選ぶ）。
 - 複数を選ぶ・コピー（Ctrl+D）。
 - 木の中で並び順を変える（今は World に入った順）。

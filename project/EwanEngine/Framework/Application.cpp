@@ -9,6 +9,8 @@
 #include "Framework/LaunchOptions.h"
 #include "Framework/TestRunner.h"
 #include "Debug/HelpMenu.h"
+#include "Debug/CommandPalette.h"
+#include "Debug/EditorPanels.h"
 #include <fstream>
 
 #ifdef USE_IMGUI
@@ -108,7 +110,7 @@ namespace EwanEngine {
 		void DrawEngineImGui() {
 #ifdef USE_IMGUI
 			// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
-			ImGui::Begin("Engine");
+			if (!EditorPanels::Begin("Engine")) { return; }
 			ImGui::Text("使っている SRV: %u", DirectXCommon::GetInstance()->GetSrvInUseCount());
 			ImGui::Text("テクスチャ: エンジン %zu / ゲーム %zu",
 				TextureManager::GetInstance()->GetLoadedCount(true),
@@ -186,6 +188,8 @@ namespace EwanEngine {
 		// 外からの操作の窓口（Debug / Development だけ。Release では何もしない）
 		RemoteConsole::Start(options.pipeName);
 		EngineCommands::RegisterAll(game->GetTitle());
+		// コマンドパレットの命令の表と、その窓口の命令（palette.* / editor.panel）
+		CommandPalette::Initialize();
 		if (options.smoke) {
 			Log("[Smoke] running " + std::to_string(options.smokeFrames) + " frames\n");
 		}
@@ -225,6 +229,8 @@ namespace EwanEngine {
 				TestRunner::Tick();
 				if (!TestRunner::IsRunning()) { break; }
 			}
+			// コマンドパレットで前のフレームに選んだ命令も、ここで実行する（窓口の命令と同じ所）
+			CommandPalette::RunPending();
 
 			// -------------------------------------------------
 			// ウィンドウリサイズ処理（フルスクリーン切り替え含む）
@@ -258,6 +264,8 @@ namespace EwanEngine {
 			// 画面の上のメニューバー（File・Scene など。中身はゲームが決める）。ドックスペースより先に出すと、その分だけドックスペースが下がる
 			if (ImGui::BeginMainMenuBar()) {
 				game->DrawMainMenu();
+				// パネルの出し入れとコマンドパレット
+				EditorPanels::DrawWindowMenu();
 				// 最後に Help（ゲームの作り方の手引きを開く）
 				HelpMenu::Draw();
 				ImGui::EndMainMenuBar();
@@ -265,6 +273,9 @@ namespace EwanEngine {
 
 			// **ドックスペースはどのパネルよりも先に出します。** 後に出すと、そこへドックしたパネルが外れます
 			dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+
+			// Ctrl+Shift+P でコマンドパレット（どのゲームでも。P だけで開くのはエディタ（SceneEditor）が、再生中かを見て決める）
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P)) { CommandPalette::Toggle(); }
 #endif
 
 			// デバッグ表示を先に。パネルで動かした値がそのフレームの更新へ効きます
@@ -308,7 +319,8 @@ namespace EwanEngine {
 			// --- ゲーム画面を表示するビューポートウィンドウ ---
 			// 前のフレームでギズモがマウスを使っていたら、絵の上のクリックをギズモに渡す（下の見えないボタンを参照）
 			const bool overlayWantsMouse = game->GameViewOverlayWantsMouse();
-			ImGui::Begin("Game", nullptr, overlayWantsMouse ? ImGuiWindowFlags_NoMove : 0);
+			// Game は閉じられない（ゲームの絵の置き場）
+			EditorPanels::Begin("Game", overlayWantsMouse ? ImGuiWindowFlags_NoMove : 0, false);
 			{
 				// 絵の上の1行（再生・停止のボタン）。置いた分だけ、下の絵の場所が狭くなる
 				game->DrawGameViewToolbar();
@@ -376,6 +388,9 @@ namespace EwanEngine {
 			g_gameViewRect.isHovered = IsCursorInside(g_gameViewRect);
 			winApp->SetCursorVisible(g_isGameViewCursorVisible);
 #endif
+
+			// コマンドパレットはどのパネルよりも上に（最後に描く）
+			CommandPalette::Draw();
 
 			imGuiManager->End();
 

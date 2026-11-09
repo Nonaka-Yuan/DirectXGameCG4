@@ -4,6 +4,7 @@
 #include "Base/Logger.h"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -209,25 +210,33 @@ namespace EwanEngine {
 #endif
 	}
 
+	namespace {
+		SceneMenu::Request g_outsideRequest = SceneMenu::Request::None;
+	}
+
+	void SceneMenu::RequestFromOutside(Request request) { g_outsideRequest = request; }
+
 	void SceneMenu::DrawPopups(const Context& context) {
 #ifdef USE_IMGUI
+		// コマンドパレットからの頼み（ショートカットと同じ所で受ける）
+		const Request outside = std::exchange(g_outsideRequest, Request::None);
 		// ショートカット（文字を打っている間・別の窓が開いている間は効かせない）
 		// エフェクトエディタの窓に触っている間は、Ctrl+S などはエフェクトの方に効く
 		if (!ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !EffectEditor::HasFocus()) {
-			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_N) && !context.inPlay) {
+			if ((ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_N) || outside == Request::NewScene) && !context.inPlay) {
 				nameInput_[0] = '\0';
 				nameError_.clear();
 				openRequest_ = kNewPopup;
 			}
-			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O)) {
+			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O) || outside == Request::OpenScene) {
 				search_[0] = '\0';
 				openSelected_.clear();
 				openRequest_ = kOpenPopup;
 			}
-			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S) && context.save) {
+			if ((ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S) || outside == Request::Save) && context.save) {
 				if (context.inPlay) { Log("[Scene] not saved: stop Play first\n"); } else { context.save(); }
 			}
-			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S) && !context.inPlay) {
+			if ((ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S) || outside == Request::SaveAs) && !context.inPlay) {
 				strncpy_s(nameInput_, SceneCatalog::NameOf(context.currentPath).c_str(), _TRUNCATE);
 				nameError_.clear();
 				openRequest_ = kSaveAsPopup;

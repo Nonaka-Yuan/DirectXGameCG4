@@ -1,6 +1,7 @@
 #include "FrameTimer.h"
 #include "Base/DirectXCommon.h"
 #include "Base/WinApp.h"
+#include "Debug/EditorPanels.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -248,7 +249,7 @@ namespace EwanEngine {
 	void FrameTimer::DrawImGui() {
 #ifdef USE_IMGUI
 		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
-		ImGui::Begin("Frame");
+		if (!EditorPanels::Begin("Frame")) { return; }
 
 		ImGui::Text("描画: %6.1f fps（%.2f ms）", renderFps_, lastFrameSeconds_ * 1000.0);
 		ImGui::Text("更新: %6.1f 回/秒（ゲームの速さ %.0f%%）",

@@ -56,7 +56,9 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `game.open` | `{name}` | 別のゲームを開く（ゲームを作り直す。保存の確認はしない） |
 | `game.new` | `{name, open?}` | `Games/<name>/` をひな形で作る（`open` で開く。`docs/design/games.md`） |
 | `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
-| `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（`screenshot {editor:true}` と組み合わせる） |
+| `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（閉じていれば開く。`screenshot {editor:true}` と組み合わせる） |
+| `editor.panel` | `{name?, open?}` | パネルの一覧（名前・開いているか・閉じられるか）。`name` と `open` で開く・閉じる（Debug） |
+| `palette.list` / `palette.run` / `palette.show` | `{query?}` / `{id}` / `{visible?, query?}` | コマンドパレットの命令の一覧（パレットと同じ絞り方と並び）・実行・開く（`docs/design/editor.md` の「コマンドパレット」） |
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
 | `editor.pick` / `editor.tool` | `{x, y}`（0〜1） / `{tool, local}` | 画面の点で選ぶ（クリックと同じ。もう一度で奥へ）・ギズモの道具 |
 | `editor.undo` / `editor.redo` / `editor.history` | | 元に戻す・やり直す（Ctrl+Z / Ctrl+Y と同じ）・手順の一覧。編集の命令（`entity.set` など）も履歴に残る |

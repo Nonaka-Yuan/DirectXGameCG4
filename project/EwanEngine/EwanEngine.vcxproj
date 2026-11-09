@@ -135,6 +135,8 @@
     <ClCompile Include="Framework\TestRunner.cpp" />
     <ClCompile Include="Framework\LaunchOptions.cpp" />
     <ClCompile Include="Debug\RemoteConsole.cpp" />
+    <ClCompile Include="Debug\EditorPanels.cpp" />
+    <ClCompile Include="Debug\CommandPalette.cpp" />
     <ClCompile Include="Debug\HelpMenu.cpp" />
     <ClCompile Include="Graphics\PerFrameBuffer.cpp" />
     <ClCompile Include="Graphics\FrameUploadRing.cpp" />
@@ -290,6 +292,8 @@
     <ClInclude Include="Framework\TestRunner.h" />
     <ClInclude Include="Framework\LaunchOptions.h" />
     <ClInclude Include="Debug\RemoteConsole.h" />
+    <ClInclude Include="Debug\EditorPanels.h" />
+    <ClInclude Include="Debug\CommandPalette.h" />
     <ClInclude Include="Debug\HelpMenu.h" />
     <ClInclude Include="Graphics\PerFrameBuffer.h" />
     <ClInclude Include="Graphics\FrameConstant.h" />

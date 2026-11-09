@@ -217,7 +217,7 @@ namespace EwanEngine {
 		}
 		ImGui::SameLine(0.0f, spacing);
 		if (ToolbarButton("##pause", ToolbarIcon::Pause, size, state == PlayMode::State::kPlaying, state == PlayMode::State::kPaused,
-			"一時停止（Ctrl+Shift+P）\n何も動かない。再生で続きから")) {
+			"一時停止（Ctrl+Shift+Space）\n何も動かない。再生で続きから")) {
 			playMode_->Pause();
 		}
 		ImGui::SameLine(0.0f, spacing);

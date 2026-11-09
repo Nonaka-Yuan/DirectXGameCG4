@@ -71,7 +71,21 @@ namespace EwanEngine::HelpMenu {
 		ImGui::SetItemTooltip("docs/guide/html（正は docs/guide/*.md）");
 		ImGui::EndMenu();
 	}
+	std::vector<std::string> ChapterTitles() {
+		std::vector<std::string> titles;
+		for (const Chapter& chapter : ReadChapters()) { titles.push_back(chapter.title); }
+		return titles;
+	}
+
+	bool OpenChapter(const std::string& title) {
+		for (const Chapter& chapter : ReadChapters()) {
+			if (chapter.title == title) { Open(chapter.file); return true; }
+		}
+		return false;
+	}
 #else
 	void Draw() {}
+	std::vector<std::string> ChapterTitles() { return {}; }
+	bool OpenChapter(const std::string&) { return false; }
 #endif
 }

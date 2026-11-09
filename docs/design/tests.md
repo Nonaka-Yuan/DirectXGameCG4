@@ -69,6 +69,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `action_combo` | 3段攻撃: 発生前は当たらない・当たると減る・窓の中で押すと次へ・押さなければ動けるようになる（`docs/guide/18_action.md`） |
 | `character_body` | `character` シーンで: 落ちて立つ・AI の `SetInput` で歩いて壁で止まる・跳ぶ・坂を上る / 止まってもずれない / 下りても離れない・急な坂と高い段差は越えない・低い段差は越える・光線と範囲の問い合わせ・プレハブの子を `FindChild` で取り違えない・`GetComponent` で直接呼ぶ |
 | `asset_import` | 拡張子で振り分ける・`.gltf` の `.bin` と絵も写す・知らない種類は断る・同じ名前は飛ばす / 別の名前（`_2` `_3`…）/ 上書き・`root` は `logs/` の下だけ（素材は `test_assets/import/`） |
+| `command_palette` | コマンドパレットの命令の表: 日本語・英語で絞れる・選ぶと窓口の命令と同じことが起きる（一時停止 / 続ける・Game / Debug ビュー・当たり判定の表示）・使った物が上に来る・無い命令は失敗 |
 | `collider_editor` | エディタで付けた Collider の初めの値（箱は押し離す・動かない、CharacterBody があれば足元に合うカプセル）・一時停止の間も形が Transform に付いてくる（光線で確かめる）・CharacterBody の作り方の間違い（足元のずれ・押し離すが切れた床）を `character.state` の `check` で知らせ、実際に落ちる |
 | `auto_systems` | 部品を足すとシステムが標準の順番の位置に入る・元に戻すと外れる・やり直すと戻る・ファイルにあったシステムは部品が無くなっても外れない |
 | `animation` | 人形のシーンで: C# から名前で流す・混ぜて切り替える・イベントでエフェクトが出る・上半身だけ別に流す・骨に付けた剣が付いて動く |

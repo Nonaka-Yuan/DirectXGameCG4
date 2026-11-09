@@ -1,6 +1,7 @@
 ﻿#include "SceneManager.h"
 #include "Base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
+#include "Debug/EditorPanels.h"
 #include <Windows.h>
 #include <algorithm>
 
@@ -128,7 +129,7 @@ namespace EwanEngine {
 	void SceneManager::DrawImGui() {
 #ifdef USE_IMGUI
 		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
-		ImGui::Begin("Scenes");
+		if (EditorPanels::Begin("Scenes")) {
 
 		ImGui::Text("積み重ね（下 → 上）");
 		for (size_t i = 0; i < stack_.size(); ++i) {
@@ -155,6 +156,7 @@ namespace EwanEngine {
 		}
 
 		ImGui::End();
+		}
 #endif
 
 		for (const auto& scene : stack_) {

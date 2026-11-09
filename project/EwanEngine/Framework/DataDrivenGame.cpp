@@ -4,6 +4,10 @@
 #include "ECS/Registry.h"
 #include "ECS/SceneFlow.h"
 #include "ECS/Effects/EffectEditor.h"
+#include "ECS/EditorView.h"
+#include "ECS/SceneMenu.h"
+#include "ECS/Collision/ColliderGizmo.h"
+#include "Debug/CommandPalette.h"
 #include "Base/DirectXCommon.h"
 #include "Scripting/ScriptFiles.h"
 #include "Scripting/ScriptHost.h"
@@ -41,6 +45,42 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		effectEditor_ = std::make_unique<EffectEditor>();
 #endif
+		RegisterPaletteCommands();
+	}
+
+	void DataDrivenGame::RegisterPaletteCommands() {
+		using CommandPalette::Command;
+		using CommandPalette::Remote;
+		// 保存の確認が要る物は、メニューと同じ窓を開く（窓口の scene.new などは確認せずに捨てるため）
+		auto sceneMenu = [](SceneMenu::Request request) { return [request] { SceneMenu::RequestFromOutside(request); }; };
+		auto playState = [] {
+			const std::optional<nlohmann::json> state = CommandPalette::Call("play.state");
+			return state && state->is_object() ? state->value("state", std::string()) : std::string();
+		};
+		const Command commands[] = {
+			{ .id = "file.new_scene", .label = "新しいシーン...", .category = "ファイル", .shortcut = "Ctrl+N", .run = sceneMenu(SceneMenu::Request::NewScene) },
+			{ .id = "file.open_scene", .label = "シーンを開く...", .category = "ファイル", .shortcut = "Ctrl+O", .run = sceneMenu(SceneMenu::Request::OpenScene) },
+			{ .id = "file.save", .label = "シーンを保存", .category = "ファイル", .shortcut = "Ctrl+S", .run = sceneMenu(SceneMenu::Request::Save) },
+			{ .id = "file.save_as", .label = "シーンを別名で保存...", .category = "ファイル", .shortcut = "Ctrl+Shift+S", .run = sceneMenu(SceneMenu::Request::SaveAs) },
+			{ .id = "file.reload", .label = "シーンを読み直す（変更を捨てる）", .category = "ファイル", .run = Remote("scene.reload") },
+			{ .id = "file.new_script", .label = "新しいスクリプト...", .category = "ファイル",
+				.run = [this] { newScriptName_[0] = '\0'; newScriptError_.clear(); openNewScript_ = true; } },
+			{ .id = "file.new_game", .label = "新しいゲーム...", .category = "ファイル",
+				.run = [this] { newGameName_[0] = '\0'; newGameError_.clear(); openNewGame_ = true; } },
+			{ .id = "play.toggle", .label = "再生 / 停止", .category = "再生", .shortcut = "Ctrl+P",
+				.run = [playState] { CommandPalette::Call(playState() == "editing" ? "play.start" : "play.stop"); } },
+			{ .id = "play.pause", .label = "一時停止 / 続ける", .category = "再生", .shortcut = "Ctrl+Shift+Space",
+				.run = [playState] { CommandPalette::Call(playState() == "paused" ? "play.start" : "play.pause"); } },
+			{ .id = "play.step", .label = "コマ送り（一時停止中）", .category = "再生", .shortcut = "Ctrl+Alt+P", .run = Remote("play.step") },
+			{ .id = "edit.undo", .label = "元に戻す", .category = "編集", .shortcut = "Ctrl+Z", .run = Remote("editor.undo") },
+			{ .id = "edit.redo", .label = "やり直す", .category = "編集", .shortcut = "Ctrl+Y", .run = Remote("editor.redo") },
+			{ .id = "view.toggle", .label = "Game / Debug ビューを切り替える", .category = "表示", .shortcut = "Tab",
+				.run = [] { EditorView::SetMode(EditorView::IsDebug() ? EditorView::Mode::Game : EditorView::Mode::Debug); } },
+			{ .id = "view.colliders", .label = "当たり判定を全部見せる / 隠す", .category = "表示",
+				.run = [] { ColliderGizmoSystem::visible = !ColliderGizmoSystem::visible; } },
+			{ .id = "effect.editor", .label = "エフェクトエディタを出す", .category = "エフェクト", .run = Remote("effecteditor.show", { { "visible", true } }) },
+		};
+		for (const Command& command : commands) { CommandPalette::Register(this, command); }
 	}
 
 	void DataDrivenGame::Update() {
@@ -167,6 +207,7 @@ namespace EwanEngine {
 #endif
 
 	void DataDrivenGame::Finalize() {
+		CommandPalette::UnregisterOwner(this);
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
 		effectEditor_.reset();
 		scenes_.Clear();

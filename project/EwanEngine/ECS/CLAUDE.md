@@ -43,6 +43,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
 - 外のファイルの取り込みは `AssetImport`（ImGui に依存しない）。OS から落とされたファイルは `WinApp::TakeDroppedFiles` を Assets が取りに来る。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
+- **パネルは `ImGui::Begin` ではなく `EditorPanels::Begin`**（閉じられる・Window メニューとコマンドパレットに出る。false なら End を呼ばない）。エディタの操作を足したら、コマンドパレットの命令（DataDrivenGame の `RegisterPaletteCommands`）にも足す。
 - `Inspect()` からシーンのほかの物を読むときは `InspectContext`（読むだけ）。人が付けたときだけの初めの値は `OnAddedInEditor` に書き、**`Load` の既定値は変えない**（書いていないキーの意味が変わる）。
 - Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
 - **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。

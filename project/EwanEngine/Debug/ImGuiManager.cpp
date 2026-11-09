@@ -2,6 +2,7 @@
 #include "Base/WinApp.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
+#include "Debug/EditorPanels.h"
 #include "externals/imgui/imgui_internal.h"
 #include <algorithm>
 #include <cstring>
@@ -163,6 +164,8 @@ namespace EwanEngine {
 		handler.ReadLineFn = SettingsReadLine;
 		handler.WriteAllFn = SettingsWriteAll;
 		ImGui::AddSettingsHandler(&handler);
+		// パネルを開いているかも同じファイルに（[EwanPanels][Open]）
+		EditorPanels::InstallSettingsHandler();
 		ImGui::GetStyle().FontSizeBase = g_fontSize;
 #endif
 	}

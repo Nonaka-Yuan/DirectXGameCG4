@@ -10,6 +10,10 @@
 #include "Effects/EffectEditor.h"
 #include "EditorLabels.h"
 #include "InspectContext.h"
+#include "EditorView.h"
+#include "Base/WinApp.h"
+#include "Debug/CommandPalette.h"
+#include "Debug/EditorPanels.h"
 #include <algorithm>
 
 #ifdef USE_IMGUI
@@ -144,6 +148,13 @@ namespace EwanEngine {
 		// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 元に戻す / やり直す。文字を打っている間は ImGui の文字の取り消しに任せる
 		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
 		// エフェクトエディタの窓に触っている間は、エフェクトの元に戻すが効く
+		// P だけでコマンドパレット（Ctrl+Shift+P はどこでも Application が見る）。
+		// 文字を打っている間と、再生中の Game ビュー（ゲームが P を使うかもしれない）では開かない。一時停止中・Debug ビューなら開く
+		if (!ImGui::GetIO().WantTextInput && !CommandPalette::IsOpen() && ImGui::IsKeyChordPressed(ImGuiKey_P)) {
+			const bool gameHasKeys = playMode_ && playMode_->InPlay() && !playMode_->IsPaused() && !EditorView::IsDebug();
+			if (!gameHasKeys) { CommandPalette::Open(); }
+		}
+
 		if (!ImGui::GetIO().WantTextInput && !EffectEditor::HasFocus()) {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) { RequestUndo(); }
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { RequestRedo(); }
@@ -152,7 +163,8 @@ namespace EwanEngine {
 				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_P)) {
 					if (playMode_->InPlay()) { playMode_->RequestStop(); } else { playMode_->RequestPlay(); }
 				}
-				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P)) {
+				// 一時停止は Ctrl+Shift+Space（Ctrl+Shift+P はコマンドパレット。TomoEngine と同じ）
+				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Space)) {
 					if (playMode_->IsPaused()) { playMode_->RequestPlay(); } else { playMode_->Pause(); }
 				}
 				if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_P)) { playMode_->Step(); }
@@ -164,33 +176,40 @@ namespace EwanEngine {
 		ColliderGizmoSystem::selected = world.Find(selected_) ? selected_ : kInvalidEntity;
 
 		DockWithEngineOnFirstUse("Hierarchy");
-		ImGui::Begin("Hierarchy");
-		DrawHierarchy(world, scenePath, systemNames, callbacks);
-		ImGui::End();
+		if (EditorPanels::Begin("Hierarchy")) {
+			DrawHierarchy(world, scenePath, systemNames, callbacks);
+			ImGui::End();
+		}
 
 		DockWithEngineOnFirstUse("Inspector");
-		ImGui::Begin("Inspector");
-		DrawInspector(world);
-		ImGui::End();
+		if (EditorPanels::Begin("Inspector")) {
+			DrawInspector(world);
+			ImGui::End();
+		}
 
 		DockWithEngineOnFirstUse("Assets");
-		ImGui::Begin("Assets");
-		assets_.Draw({
-			.place = [this, &world](const AssetBrowser::Asset& asset) { Place(world, asset); },
-			.openScene = [&callbacks](const std::string& path) { if (callbacks.open) { callbacks.open(path); } },
-			.saveAsPrefab = [this, &world](EntityId id) {
-				if (Entity* entity = world.Find(id)) {
-					// 戻すと「プレハブにつながる前」に戻る（書いたファイルは残る）
-					auto before = EditorHistory::CaptureTree(world, *entity);
-					Prefab::SaveAsPrefab(world, *entity);
-					history_.RecordModify("Save prefab " + entity->GetName(), std::move(before), world);
-				}
-			},
-		});
-		ImGui::End();
+		if (EditorPanels::Begin("Assets")) {
+			assets_.Draw({
+				.place = [this, &world](const AssetBrowser::Asset& asset) { Place(world, asset); },
+				.openScene = [&callbacks](const std::string& path) { if (callbacks.open) { callbacks.open(path); } },
+				.saveAsPrefab = [this, &world](EntityId id) {
+					if (Entity* entity = world.Find(id)) {
+						// 戻すと「プレハブにつながる前」に戻る（書いたファイルは残る）
+						auto before = EditorHistory::CaptureTree(world, *entity);
+						Prefab::SaveAsPrefab(world, *entity);
+						history_.RecordModify("Save prefab " + entity->GetName(), std::move(before), world);
+					}
+				},
+			});
+			ImGui::End();
+		} else {
+			// 閉じている間に落とされたファイルは取り込まない（開いたときに古い落とし物を取り込まないよう、ここで捨てる）
+			if (!WinApp::GetInstance()->TakeDroppedFiles().empty()) { Log("[Assets] the Assets panel is closed; dropped files were not imported\n"); }
+		}
 
 		if (!focusRequest_.empty()) {
-			ImGui::SetWindowFocus(focusRequest_.c_str());
+			// 閉じていれば開いて前に出す（窓口の editor.focus）
+			EditorPanels::Open(focusRequest_);
 			focusRequest_.clear();
 		}
 #else

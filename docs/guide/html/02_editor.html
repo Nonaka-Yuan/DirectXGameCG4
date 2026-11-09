@@ -30,28 +30,32 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
 <body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html" class="current">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a></nav>
-<main><h1 id="h0">2. エディタ</h1><div class="toc"><a href="#h1">起動</a><a href="#h2">画面</a><a href="#h3">再生と停止</a><a href="#h4">エンティティを作る・直す</a><a href="#h5">素材を取り込む</a><a href="#h6">見回す（Debug ビュー）</a><a href="#h7">シーン</a><a href="#h8">くわしく</a></div>
-<p>（2026-11-08 時点）</p>
+<main><h1 id="h0">2. エディタ</h1><div class="toc"><a href="#h1">起動</a><a href="#h2">画面</a><a href="#h3">コマンドパレット（P）</a><a href="#h4">再生と停止</a><a href="#h5">エンティティを作る・直す</a><a href="#h6">素材を取り込む</a><a href="#h7">見回す（Debug ビュー）</a><a href="#h8">シーン</a><a href="#h9">くわしく</a></div>
+<p>（2026-11-09 時点）</p>
 <p>エディタは <strong>Debug で起動したときだけ</strong>出る（Development・Release はゲームだけ）。</p>
 <h2 id="h1">起動</h2>
 <ul><li>Visual Studio で <code>project/DirectXGameCG.slnx</code> を開き、<strong>EwanEditor</strong> を Debug で起動する。<strong>前回開いていたゲーム</strong>（初めては <code>Games/</code> の最初の1つ）が開く。</li><li>ゲームを替えるのは <strong>File → ゲームを開く</strong>、作るのは <strong>File → 新しいゲーム...</strong>（名前は英字で始まる A-Z a-z 0-9 _）。<code>Games/&lt;名前&gt;/</code> に光・空・地面・カメラのシーンと C# のひな形（<code>Spinner.cs</code>）ができて、そのまま開く。保存していない変更があれば先に聞く。</li><li>初めて開くゲームは C# をビルドするので、数十秒かかる。</li><li>起動すると、<strong>前回開いていたシーン</strong>を<strong>止まった状態</strong>で開く（編集してから再生する。Unity と同じ）。 起動シーン（ゲームのフォルダの <code>game.json</code> の <code>startScene</code>）はゲームとして起動したときに使う。</li></ul>
 <h2 id="h2">画面</h2>
 <div class="table"><table><thead><tr><th>パネル</th><th>中身</th></tr></thead><tbody><tr><td><strong>Game</strong></td><td>ゲームの絵。上の帯に再生・停止などのボタンと FPS</td></tr><tr><td><strong>Hierarchy</strong></td><td>シーンの中のエンティティの木。保存・読み直す・+ エンティティ・当たり判定の線・元に戻す</td></tr><tr><td><strong>Inspector</strong></td><td>選んだエンティティの名前と部品。値を直接いじれる</td></tr><tr><td><strong>Assets</strong></td><td>プレハブ・モデル・エフェクト・絵・フォント・シーンの一覧。エクスプローラーのファイルを落とすと取り込む</td></tr><tr><td>Effect Editor</td><td>エフェクトを作る窓（メニューの Effect から）</td></tr><tr><td>Audio</td><td>音量のグループ・鳴っている音・音ごとの設定（<a href="16_audio.html">音</a>）</td></tr><tr><td>Frame / Scenes / Scripts / Engine / PostEffect</td><td>速さ・シーンの積み重ね・C# の入れ替え・エンジンの状態（文字の大きさもここ）・画面の仕上げ</td></tr></tbody></table></div>
-<p>メニューバー: <strong>File</strong>（新しいシーン・開く・保存・別名で保存・新しいスクリプト・新しいゲーム・ゲームを開く）、<strong>Scene</strong>（シーンの一覧から開く・起動シーンにする）、<strong>Effect</strong>（エフェクトエディタ）、<strong>Help</strong>（この手引き）。</p>
-<h2 id="h3">再生と停止</h2>
-<div class="table"><table><thead><tr><th>ボタン</th><th>キー</th><th>中身</th></tr></thead><tbody><tr><td>▶ 再生</td><td>Ctrl+P</td><td>今のシーンをメモリに写してから遊ぶ</td></tr><tr><td>■ 停止</td><td>Ctrl+P</td><td><strong>再生を始めたときに全部戻す</strong>（遊んでいる間の変更は消える）</td></tr><tr><td>⤓ 持ち帰り</td><td>Ctrl+K</td><td>選んでいる物の位置・回転・大きさだけは、止めても残す</td></tr><tr><td>‖ 一時停止</td><td>Ctrl+Shift+P</td><td>止める（エディタは動く）</td></tr><tr><td>⏭ コマ送り</td><td>Ctrl+Alt+P</td><td>一時停止中に更新を1回だけ進める</td></tr></tbody></table></div>
+<ul><li>Game 以外のパネルは、タブの <strong>✕</strong> で閉じられる。出し直すのはメニューの <strong>Window</strong> か、コマンドパレット。閉じたままかどうかは次に起動しても覚えている。</li></ul>
+<p>メニューバー: <strong>File</strong>（新しいシーン・開く・保存・別名で保存・新しいスクリプト・新しいゲーム・ゲームを開く）、<strong>Scene</strong>（シーンの一覧から開く・起動シーンにする）、<strong>Effect</strong>（エフェクトエディタ）、<strong>Window</strong>（パネルの出し入れ・コマンドパレット）、<strong>Help</strong>（この手引き）。</p>
+<h2 id="h3">コマンドパレット（P）</h2>
+<p><strong>P</strong> を押すと、画面の上にパレットが開く。打って絞り、↑↓ で選んで <strong>Enter</strong>（Esc で閉じる）。</p>
+<ul><li>並ぶ物: パネルを出す・ファイル（新しいシーン・開く・保存…）・再生と停止・元に戻す・Game / Debug ビュー・当たり判定の表示・エフェクトエディタ・ゲームを作り直す。打っているときは手引きの章も出る。</li><li>日本語の名前でも、英語（<code>save</code>・<code>hier</code>・<code>play</code>）でも探せる。何も打たなければ、最近使った物が上に来る。</li><li>右に同じことをするキーが出るので、キーを覚えるのにも使える。</li><li>文字を打っている間と、<strong>再生中の Game ビュー</strong>（ゲームが P を使うかもしれないため）では P で開かない。そのときは <strong>Ctrl+Shift+P</strong>（どこでも開く・閉じる）。</li></ul>
+<h2 id="h4">再生と停止</h2>
+<div class="table"><table><thead><tr><th>ボタン</th><th>キー</th><th>中身</th></tr></thead><tbody><tr><td>▶ 再生</td><td>Ctrl+P</td><td>今のシーンをメモリに写してから遊ぶ</td></tr><tr><td>■ 停止</td><td>Ctrl+P</td><td><strong>再生を始めたときに全部戻す</strong>（遊んでいる間の変更は消える）</td></tr><tr><td>⤓ 持ち帰り</td><td>Ctrl+K</td><td>選んでいる物の位置・回転・大きさだけは、止めても残す</td></tr><tr><td>‖ 一時停止</td><td>Ctrl+Shift+Space</td><td>止める（エディタは動く）</td></tr><tr><td>⏭ コマ送り</td><td>Ctrl+Alt+P</td><td>一時停止中に更新を1回だけ進める</td></tr></tbody></table></div>
 <ul><li><strong>保存は止めているときだけ。</strong> 再生中の値は止めると消えるので、気に入った位置は「持ち帰り」で残す。</li></ul>
-<h2 id="h4">エンティティを作る・直す</h2>
+<h2 id="h5">エンティティを作る・直す</h2>
 <ul><li>Hierarchy の <strong>+ エンティティ</strong> で空のエンティティ。右クリックで「子を作る・親から外す・プレハブとして書き出す・消す」。</li><li>木の上にドラッグすると親子になる（親を変えても、見えている位置はそのまま）。</li><li>Inspector の <strong>+ 部品を足す</strong> で部品を付け、<strong>外す</strong> で外す。欄の名前にマウスを乗せると、説明と JSON のキーが出る。</li><li>Assets のプレハブ・モデルは、<strong>ダブルクリック</strong>か Hierarchy へ<strong>ドラッグ</strong>で置ける。絵やモデルは Inspector の文字の欄へドラッグすると入る。</li></ul>
-<h2 id="h5">素材を取り込む</h2>
+<h2 id="h6">素材を取り込む</h2>
 <p>エクスプローラーのファイルを <strong>Assets パネルの上へ落とす</strong>と、ゲームの <code>resources/</code> へコピーされる（元のファイルはそのまま）。</p>
 <div class="table"><table><thead><tr><th>落とした物</th><th>写す先</th><th>呼び方</th></tr></thead><tbody><tr><td>モデル <code>.glb</code> <code>.gltf</code> <code>.obj</code></td><td><code>resources/名前/名前.拡張子</code></td><td>MeshRenderer の <code>model</code> に <code>"名前"</code></td></tr><tr><td>音 <code>.wav</code> <code>.mp3</code> <code>.m4a</code></td><td><code>resources/sounds/</code></td><td>ファイルの名前（<code>Audio.Play("名前")</code>）</td></tr><tr><td>絵 <code>.png</code> <code>.jpg</code> <code>.dds</code> など</td><td><code>resources/textures/</code></td><td>パス（<code>resources/textures/x.png</code>）</td></tr><tr><td>フォント <code>.ttf</code> <code>.otf</code></td><td><code>resources/fonts/</code></td><td>パス</td></tr></tbody></table></div>
 <ul><li>同じ名前の物があると <strong>上書き / 別の名前で（<code>名前_2</code>）/ やめる</strong> を聞く。上書きしたモデルは、置いてある物もその場で読み直す。<strong>上書きした絵とフォントは、ゲームを開き直すまで前のまま</strong>（一度読むと覚えておくため）。</li><li><code>.gltf</code> と <code>.obj</code> が参照しているファイル（<code>.bin</code>・絵・<code>.mtl</code>）も、同じ場所の関係のまま一緒に写す。1つのファイルにまとまる <strong><code>.glb</code> をすすめる</strong>（Blender なら glTF 2.0 の書き出しで「glTF バイナリ」）。</li><li>ほかの種類のファイルとフォルダは取り込まない（ログに理由が出る）。Assets 以外の場所に落としても何も起きない。</li><li>取り込んだファイルはゲームのフォルダに入るので、そのまま git にも入る。配ってよい素材かを先に確かめる。</li><li><strong>Ctrl+Z / Ctrl+Y</strong> で元に戻す・やり直す。<strong>Ctrl+S</strong> で保存。保存していない変更があるまま別のシーンへ行こうとすると、「保存する / 保存しない / やめる」を聞かれる。</li></ul>
-<h2 id="h6">見回す（Debug ビュー）</h2>
+<h2 id="h7">見回す（Debug ビュー）</h2>
 <p>Game パネルの上で <strong>Tab</strong> を押すと、ゲームのカメラと「自由なカメラ（Debug ビュー）」が切り替わる。</p>
 <div class="table"><table><thead><tr><th>操作</th><th>中身</th></tr></thead><tbody><tr><td>右ボタンを押したまま</td><td>マウスで見回す。WASD で前後左右、Q / E で下 / 上（Shift で速く）</td></tr><tr><td>中ボタンのドラッグ / ホイール</td><td>平行に動かす / 前後に寄る</td></tr><tr><td>左クリック</td><td>その物を選ぶ（もう一度で奥の物）</td></tr><tr><td>F</td><td>選んだ物へ寄る</td></tr><tr><td>W / E / R</td><td>ギズモで移動 / 回転 / 拡大縮小（Ctrl でスナップ）</td></tr><tr><td>右上の立方体</td><td>面をクリックでその向きから見る</td></tr></tbody></table></div>
 <p>Debug ビューの間、ゲームへのキー入力は止まる（ゲームのカメラは動かない）。</p>
-<h2 id="h7">シーン</h2>
+<h2 id="h8">シーン</h2>
 <ul><li><strong>File → 新しいシーン...</strong>（Ctrl+N）: 光・空・地面・カメラの入った基本の形で作る。名前は <code>stages/stage1</code> のように <code>/</code> でフォルダにできる。</li><li><strong>Scene メニュー</strong>: 全部のシーン（フォルダごと）・最近開いたシーン・探す。右クリックで起動シーンにする。</li><li>再生中に別のシーンを選ぶと、再生したまま移る（停止で、再生を始めたシーンへ戻る）。</li></ul>
-<h2 id="h8">くわしく</h2>
+<h2 id="h9">くわしく</h2>
 <p><code>docs/design/editor.md</code>・<code>docs/design/scenes.md</code></p><div class="pager"><span><a href="01_overview.html">← 1. 考え方</a></span><span><a href="03_tutorial.html">3. はじめてのゲーム →</a></span></div></main></div></body></html>

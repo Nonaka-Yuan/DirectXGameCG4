@@ -1,0 +1,32 @@
+{
+  "description": "コマンドパレットの命令の表: 探すと見える名前・id で絞れる・選ぶと窓口の命令と同じことが起きる（再生・一時停止・表示）・無い命令は失敗",
+  "steps": [
+    { "log": "the list is filtered and ordered like the palette" },
+    { "expect": "palette.list", "args": { "query": "保存" }, "at": "0.id", "equals": "file.save" },
+    { "expect": "palette.list", "args": { "query": "play" }, "at": "0.category", "equals": "再生" },
+    { "expect": "palette.list", "args": { "query": "一時停止" }, "at": "0.shortcut", "equals": "Ctrl+Shift+Space" },
+    { "expect": "palette.list", "args": { "query": "存在しない言葉" }, "equals": [] },
+
+    { "log": "running a command does what its remote command does" },
+    { "do": "play.start", "args": {} },
+    { "do": "palette.run", "args": { "id": "play.pause" } },
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "paused" },
+    { "do": "palette.run", "args": { "id": "play.pause" } },
+    { "expect": "play.state", "args": {}, "at": "state", "equals": "playing" },
+    { "do": "editor.view", "args": { "mode": "game" } },
+    { "do": "palette.run", "args": { "id": "view.toggle" } },
+    { "expect": "editor.view", "args": {}, "at": "mode", "equals": "debug" },
+    { "do": "palette.run", "args": { "id": "view.toggle" } },
+    { "expect": "editor.view", "args": {}, "at": "mode", "equals": "game" },
+    { "do": "palette.run", "args": { "id": "view.colliders" } },
+    { "expect": "debug.colliders", "args": {}, "at": "on", "equals": true },
+    { "do": "palette.run", "args": { "id": "view.colliders" } },
+    { "expect": "debug.colliders", "args": {}, "at": "on", "equals": false },
+
+    { "log": "recently used commands come first when nothing is typed" },
+    { "expect": "palette.list", "args": {}, "at": "0.id", "equals": "view.colliders" },
+
+    { "log": "an unknown command fails" },
+    { "expect": "palette.run", "args": { "id": "no.such.command" }, "error": "no palette command" }
+  ]
+}

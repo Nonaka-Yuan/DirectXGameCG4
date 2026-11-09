@@ -56,6 +56,8 @@ namespace EwanEngine {
 	private:
 		/// <summary>保存の確認（エフェクトエディタ → シーン）をしてから、Games/<name> を開き直す</summary>
 		void SwitchGame(const std::string& name);
+		/// <summary>コマンドパレットの命令（ファイル・再生・編集・表示・エフェクト）を足す。外すのは Finalize</summary>
+		void RegisterPaletteCommands();
 		void DrawNewGamePopup();
 		void DrawNewScriptPopup();
 
