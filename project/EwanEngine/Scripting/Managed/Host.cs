@@ -106,6 +106,7 @@ public static unsafe class Host
         components_.Clear();
         componentTypes_.Clear();
         receivesHits_.Clear();
+        receivesUIActions_.Clear();
         if (context_ is null) { return; }
         WeakReference weak = UnloadContext();
         // 本当に捨てられたか確かめる（どこかに参照が残っていると、古いコードが生き残って入れ替わらない）
@@ -273,6 +274,17 @@ public static unsafe class Host
         return null;
     }
 
+    /// <summary>OnUIAction を書いた型か（書いていない型は、毎フレーム C++ に聞きに行かない）</summary>
+    static readonly Dictionary<Type, bool> receivesUIActions_ = new();
+
+    static bool ReceivesUIActions(Type type)
+    {
+        if (receivesUIActions_.TryGetValue(type, out bool yes)) { return yes; }
+        yes = type.GetMethod(nameof(Behaviour.OnUIAction), [typeof(string), typeof(Entity)])?.DeclaringType != typeof(Behaviour);
+        receivesUIActions_[type] = yes;
+        return yes;
+    }
+
     /// <summary>OnHit* を1つでも書いた型か（書いていない型は、毎フレーム C++ に当たりを聞きに行かない）</summary>
     static readonly Dictionary<Type, bool> receivesHits_ = new();
 
@@ -310,6 +322,10 @@ public static unsafe class Host
                         case HitPhase.Exit: b.OnHitExit(hit); break;
                     }
                 }
+            }
+            if (ReceivesUIActions(b.GetType()))
+            {
+                foreach ((string action, Entity source) in b.entity_.ReadUIActions()) { b.OnUIAction(action, source); }
             }
             b.Update();
         }

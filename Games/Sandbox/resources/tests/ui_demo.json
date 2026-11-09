@@ -1,0 +1,34 @@
+{
+  "description": "見本のシーン ui_demo: ダメージ・回復のボタンで HP のゲージと文字が変わる・押したボタンの名前が出る・押せないボタンは押せない・MP は時間で溜まって全回復に使える",
+  "scene": "ui_demo",
+  "steps": [
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 100 / 100" },
+
+    { "log": "damage twice: 100 -> 60, the gauge is 60 %" },
+    { "do": "ui.click", "args": { "name": "DamageButton" } },
+    { "wait": 0.05 },
+    { "do": "ui.click", "args": { "name": "DamageButton" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 60 / 100" },
+    { "expect": "entity.get", "args": { "name": "HpFill" }, "at": "components.Image.fill.amount", "near": 0.6 },
+    { "expect": "entity.get", "args": { "name": "Message" }, "at": "components.Label.text", "contains": "DamageButton" },
+
+    { "log": "heal: 60 -> 75" },
+    { "do": "ui.click", "args": { "name": "HealButton" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 75 / 100" },
+
+    { "log": "the locked button cannot be pressed" },
+    { "expect": "ui.click", "args": { "name": "LockedButton" }, "error": "not interactable" },
+
+    { "log": "MP fills over 5 seconds, then the spell heals to full and empties MP" },
+    { "wait": 5.2 },
+    { "expect": "entity.get", "args": { "name": "MpFill" }, "at": "components.Image.fill.amount", "near": 1 },
+    { "do": "ui.click", "args": { "name": "SpellButton" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 100 / 100" },
+    { "expect": "entity.get", "args": { "name": "MpFill" }, "at": "components.Image.fill.amount", "less": 0.05 },
+    { "screenshot": "logs/tests/ui_demo.png" }
+  ]
+}

@@ -12,13 +12,32 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 ```
 | 部品 | 値 |
 |---|---|
-| `UIRect` | `anchor`（画面のどこを起点に。(0,0) 左上〜(1,1) 右下）・`position`（起点からのずれ）・`size`・`pivot`（自分のどこをその点に合わせるか）・`order`（大きいほど手前）・`visible` |
-| `Image` | `texture`（"engine:white1x1.png" かゲームの resources からのパス）・`color`。白に色を掛ければ色の四角 |
+| `UIRect` | `parent`・`anchorMin` / `anchorMax`・`pivot`・`position`・`size`・`order`・`visible`（Unity の RectTransform と同じ。下の「置き方と親子」。2026-11-09 に 1点の `anchor` から広げた） |
+| `Image` | `texture`（"engine:white1x1.png" かゲームの resources からのパス）・`color`。白に色を掛ければ色の四角。`fill`（ゲージの塗り）・`slice`（9 スライス） |
+| `Button` | `action`・`interactable`・`normalColor` / `hoverColor` / `pressedColor` / `disabledColor`（Image の色に掛ける） |
 | `Label` | `text`（UTF-8・日本語可・"\n" で改行）・`font`（既定 "engine:NotoSansJP"）・`fontSize`・`weight`（400/500/700）・`color`・`align`（left/center/right。複数行の寄せ方）・`shadow` と `shadowColor`（a が 0 なら影なし） |
 
 - 同じエンティティに Image と Label があれば、絵の上に文字。
 - Label の置き方: UIRect の pivot の点に、**文字列全体のその点**を合わせる（pivot (1,0) なら右上揃え）。`size` は使わない（文字の大きさで決まる）。
 - シーンの `"systems"` に `"UI"` を **Render の後に**並べる（3D の上に描く。Sprite のパイプラインは深さを見ない）。
+
+## 置き方と親子（2026-11-09・`ECS/UI/UILayout`）
+- 四角を解くのは `UILayout::Resolve`（ECS の World を読むだけ。描画にも GPU にも依存しない）。**Unity と同じ式**: 親の四角の中でアンカーの2つの角を出し、大きさ = アンカーの幅 + `size`、基準の点 = 2つの角を `pivot` の割合で分けた点 + `position`。点のアンカー（anchorMin = anchorMax）なら、前の「anchor の点 + position」と同じ。
+- 根の親は画面（縦は 1080、横は画面の縦横比で決まる幅）。並びは**描く順**: 親の次にその子、兄弟は `order` の小さい順（同じなら World に入った順）。親の `visible` が false なら子も出ない。
+- 親の名前が見つからない・UI でない・輪になっている物は、画面を親として解き、1回だけ問題として報告する。
+- **親子の道具は Transform と UIRect の両方を見る**（`Hierarchy::ParentName`: UIRect を持つ物は UIRect の `parent`、それ以外は Transform の `parent`）。木・`SetParent`（UI は画面の上の四角を保つよう `position` と `size` を計算し直す。`UILayout::PlaceIn`）・`Rename`・プレハブ（出すときの名前の付け直し・消すとき子も・書き出すときの根の parent）・C# の `Parent` / `FindChild`。UI の親は UI だけ、3D の親は 3D だけ。
+- 前の `anchor` は anchorMin = anchorMax として読む。保存は新しいキー（`parent` は空なら書かない）。
+- 窓口 `ui.rect {name, aspect?}` が解いた四角を返す（`aspect` で、ほかの縦横比の画面の答えも出せる。UI パネルの縦横比の切り替えも同じ関数を使う予定）。台本 `ui_layout`。
+
+## ゲージの塗り・9 スライス・ボタン（2026-11-09）
+- **塗り**（`Image.fill`）: `UILayout::ApplyFill` が「縮めた四角」と「絵のどこを使うか（UV）」を出す（窓口の `ui.rect` の `fill` も同じ関数）。横は left / right、縦は top / bottom から。絵は潰さずに切る。円の塗りは無い（四角形 1 枚では描けないので、要るときに頂点を作る）。知らない向きは 1 回だけ問題として報告する。
+- **9 スライス**（`Image.slice`）: 絵の端の画素（`TextureManager::GetTextureSize` で割合に直す）を同じ太さで角に置き、辺と真ん中を伸ばす。四角が端より小さければ端を同じ割合で縮める。**1 つの Sprite を 9 回描く**（Sprite は描くたびに頂点と定数をリングへ写すので、同じ物を場所を変えて何度描いてもよい）。塗りと一緒なら、縮んだ四角を 9 スライスで描く。新しいパイプラインは足していない。
+- **ボタン**: `UISystem::UpdateButtons` が、カーソルの下の**いちばん手前の物**（描く順の後ろから。絵かボタンのある物）を探す。それがボタンなら hover、押し始めたボタンの上で離したら押したことにする（外へ出て離したら取り消し）。色は状態の色を Image に掛ける（Unity の Color Tint と同じ既定値）。
+  - **押せるのは再生中の Game ビューだけ**（止めている間と Debug ビューのマウスはエディタの物）。カーソルの位置は `GetGameViewCursor`（Application。ゲームの絵の中の 0〜1。Debug ではパネルの上なら読まない）。
+  - **押したことは C# が取りに来る**（当たり判定と同じ形）: `UIEvents::Click` が、押したボタンと親・祖先の全部に控えを入れる → 次の更新の Behaviours が `NativeApi.GetUIActions` で読み、`OnUIAction(action, source)` を呼ぶ → UISystem の Update の頭で控えを空にする。1 フレーム遅れるが、毎回同じ順で決まる。親まで届けるのは、メニューの親に 1 本書けば中のボタンを全部受けられるようにするため（どこで受けているかも木を辿れば分かる）。
+  - パッドとキーでボタンを選ぶ（フォーカス）はまだ無い（`docs/design/ui_editor.md` の ③。入れるときは `InputCommand` の名前を読む）。
+- **四角の中の文字**: UIRect が伸びている向きだけ、`align` / `verticalAlign` で四角の中に寄せる。伸びていない向きは前のまま（pivot の点に合わせる）なので、今のシーンの文字は動かない。
+- 台本 `ui_parts`（押すと親の C# に届く・1 回だけ・押せない / 隠れたボタンは押せない・塗りの四角）。見本のシーンは Sandbox の `ui_demo`（`scripts/UIDemo.cs`。台本 `ui_demo`）。
 
 ## 座標と大きさ（基準 1920x1080）
 - 値は全部、基準の 1920x1080 のピクセルで書く。描くときに**画面の高さに合わせて**伸縮する（倍率 = 画面の高さ / 1080）。
@@ -36,6 +55,8 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 ## C# から
 - 文字を変える: `entity.SetText("SCORE 7")`（中身は `SetComponentJson("Label", ...)`）。**変わったときだけ**呼ぶ（毎フレーム JSON を作らない）。
 - 位置・色など: `SetComponentJson("UIRect", "{\"position\":[...]}")`。
+- ゲージ: `entity.SetFill(0.7f)`（Image の `fill.amount`。変わったときだけ）。
+- ボタン: Behaviour の `OnUIAction(string action, Entity source)`。
 - Sandbox の例: `ScoreBoard`（点数を持って Label に出す）、`Shot`（コインを取ったら ScoreBoard に点を足す）。Behaviour どうしは、相手の public な値を JSON で読み書きしてやり取りする。
 
 ## フォント
@@ -44,8 +65,8 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 - `"engine:Name"` は `resources/fonts/` の `Name.ttf` / `Name-VF.ttf` / `Name.otf` を探す。それ以外はゲームのフォルダからのパス。
 
 ## まだ無いもの
-- UIRect の親子（パネルの中にボタンを並べる、など）。今はどれも画面が起点。
-- ボタン（マウス・パッドで選ぶ）・ゲージの塗り（fill）・9スライス。
+- パッド・キーでボタンを選ぶ（フォーカス）・Hover / Pressed の見た目を色以外でも変える（状態ごとの見た目）。
+- 円の塗り（クールダウン）。
 - 画面の大きさを変えたときの確認（今の確認は 1920x1080 の画面だけ）。
 - 3D の上に重ねる位置（頭の上の名前など）。
 

@@ -1,0 +1,40 @@
+{
+  "description": "UI の部品: ボタンを押すと、押した物から親へ OnUIAction が届く・押せないボタンは押せない（色も disabled）・ゲージの塗りの四角（横は左 / 右から、縦は下から）",
+  "steps": [
+    { "log": "a button inside a menu: the click reaches the menu's script" },
+    { "do": "entity.create", "args": { "name": "Menu", "components": { "UIRect": { "anchorMin": [ 0, 0 ], "anchorMax": [ 1, 1 ], "pivot": [ 0.5, 0.5 ], "size": [ 0, 0 ] }, "UIActionProbe": {} } } },
+    { "do": "entity.create", "args": { "name": "StartButton", "components": { "UIRect": { "parent": "Menu", "anchorMin": [ 0.5, 0.5 ], "anchorMax": [ 0.5, 0.5 ], "pivot": [ 0.5, 0.5 ], "size": [ 240, 64 ] }, "Image": {}, "Button": { "action": "start" } } } },
+    { "wait": 0.05 },
+    { "expect": "ui.click", "args": { "name": "StartButton" }, "at": "delivered", "equals": 2 },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "Menu" }, "at": "components.UIActionProbe.lastAction", "equals": "start" },
+    { "expect": "entity.get", "args": { "name": "Menu" }, "at": "components.UIActionProbe.lastSource", "equals": "StartButton" },
+    { "expect": "entity.get", "args": { "name": "Menu" }, "at": "components.UIActionProbe.count", "equals": 1 },
+    { "log": "the click is delivered once, not again on the next update" },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Menu" }, "at": "components.UIActionProbe.count", "equals": 1 },
+    { "expect": "ui.rect", "args": { "name": "StartButton" }, "at": "button", "equals": "normal" },
+
+    { "log": "a button that is not interactable cannot be pressed and shows the disabled colour" },
+    { "do": "entity.set", "args": { "name": "StartButton", "component": "Button", "value": { "interactable": false } } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "StartButton" }, "at": "button", "equals": "disabled" },
+    { "expect": "ui.click", "args": { "name": "StartButton" }, "error": "not interactable" },
+    { "log": "a hidden button cannot be pressed either" },
+    { "do": "entity.set", "args": { "name": "StartButton", "component": "Button", "value": { "interactable": true } } },
+    { "do": "entity.set", "args": { "name": "Menu", "component": "UIRect", "value": { "visible": false } } },
+    { "expect": "ui.click", "args": { "name": "StartButton" }, "error": "hidden" },
+
+    { "log": "a gauge: 400 x 20 at (100, 100); the fill shrinks the drawn rectangle" },
+    { "do": "entity.create", "args": { "name": "Gauge", "components": { "UIRect": { "position": [ 100, 100 ], "size": [ 400, 20 ] }, "Image": { "fill": { "amount": 0.25 } } } } },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.x", "near": 100 },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.width", "near": 100 },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "width", "near": 400 },
+    { "do": "entity.set", "args": { "name": "Gauge", "component": "Image", "value": { "fill": { "origin": "right" } } } },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.x", "near": 400 },
+    { "do": "entity.set", "args": { "name": "Gauge", "component": "Image", "value": { "fill": { "amount": 0.5, "method": "vertical", "origin": "bottom" } } } },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.y", "near": 110 },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.height", "near": 10 },
+    { "expect": "ui.rect", "args": { "name": "Gauge" }, "at": "fill.width", "near": 400 }
+  ]
+}

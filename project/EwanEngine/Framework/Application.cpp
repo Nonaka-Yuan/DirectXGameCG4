@@ -145,6 +145,17 @@ namespace EwanEngine {
 		return g_gameViewRect;
 	}
 
+	bool GetGameViewCursor(float& u, float& v) {
+		const GameViewRect& rect = g_gameViewRect;
+		if (rect.width <= 0.0f || rect.height <= 0.0f) { return false; }
+		POINT point{};
+		if (!GetCursorPos(&point) || !ScreenToClient(WinApp::GetInstance()->GetHwnd(), &point)) { return false; }
+		u = (static_cast<float>(point.x) - rect.left) / rect.width;
+		v = (static_cast<float>(point.y) - rect.top) / rect.height;
+		// Debug では、パネルの上（絵の外・ほかの窓が重なっている所）なら読まない
+		return rect.isHovered && u >= 0.0f && v >= 0.0f && u < 1.0f && v < 1.0f;
+	}
+
 	void SetGameViewCursorVisible(bool visible) {
 		g_isGameViewCursorVisible = visible;
 	}

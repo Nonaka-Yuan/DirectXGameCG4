@@ -4,6 +4,7 @@
 #include "Scripting/ScriptHost.h"
 #include "Components.h"
 #include "Hierarchy.h"
+#include "UI/UIComponents.h"
 #include "Prefab.h"
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
@@ -266,8 +267,8 @@ namespace EwanEngine {
 		// 根: 親が無いか、親の名前が見つからないもの。木は名前で親を辿って作る
 		std::vector<Entity*> roots;
 		for (const auto& entity : world.GetEntities()) {
-			const TransformComponent* t = entity->Get<TransformComponent>();
-			if (!t || t->parent.empty() || !world.FindByName(t->parent)) { roots.push_back(entity.get()); }
+			const std::string& parent = Hierarchy::ParentName(*entity);
+			if (parent.empty() || !world.FindByName(parent)) { roots.push_back(entity.get()); }
 		}
 		for (Entity* root : roots) { DrawHierarchyNode(world, *root); }
 
@@ -339,12 +340,12 @@ namespace EwanEngine {
 			selected_ = id;
 			if (ImGui::MenuItem("子を作る")) {
 				Entity& child = world.Create(Prefab::UniqueName(world, "Entity"));
-				child.Add<TransformComponent>().parent = entity.GetName();
+				// UI の子は UI（UIRect の parent）、3D の子は 3D（Transform の parent）
+				if (entity.Has<UIRectComponent>()) { child.Add<UIRectComponent>().parent = entity.GetName(); } else { child.Add<TransformComponent>().parent = entity.GetName(); }
 				selected_ = child.GetId();
 				history_.RecordCreate("Create " + child.GetName(), world, { child.GetId() });
 			}
-			const TransformComponent* t = entity.Get<TransformComponent>();
-			if (ImGui::MenuItem("親から外す", nullptr, false, t && !t->parent.empty())) {
+			if (ImGui::MenuItem("親から外す", nullptr, false, !Hierarchy::ParentName(entity).empty())) {
 				auto before = std::vector{ EditorHistory::Capture(entity) };
 				Hierarchy::SetParent(world, entity, nullptr);
 				history_.RecordModify("Unparent " + entity.GetName(), std::move(before), world);

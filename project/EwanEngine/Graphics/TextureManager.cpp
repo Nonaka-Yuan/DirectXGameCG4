@@ -177,6 +177,13 @@ namespace EwanEngine {
 		return textures_[textureHandle].gpuHandle;
 	}
 
+	bool TextureManager::GetTextureSize(uint32_t textureHandle, uint32_t& width, uint32_t& height) const {
+		if (textureHandle >= textures_.size() || textures_[textureHandle].width == 0) { return false; }
+		width = textures_[textureHandle].width;
+		height = textures_[textureHandle].height;
+		return true;
+	}
+
 	float TextureManager::GetTextureAspect(uint32_t textureHandle) const {
 		// 呼ぶ側が「読めていなければ触らない」を選べるように、ここでは止めずに0を返す
 		if (textureHandle >= textures_.size()) {

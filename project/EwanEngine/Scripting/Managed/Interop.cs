@@ -63,6 +63,9 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<nint, ulong, CharacterData*, int> GetCharacter;
     public delegate* unmanaged<nint, ulong, float, float, float, int> SetCharacterVelocity;
     public delegate* unmanaged<nint, ulong, float, float, float, int> MoveCharacter;
+
+    // ---- UI ----
+    public delegate* unmanaged<nint, ulong, UIActionData*, int, int> GetUIActions;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>
@@ -128,6 +131,13 @@ internal struct CharacterData
     public float VX, VY, VZ;
     public float NX, NY, NZ;
     public int Grounded;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct UIActionData
+{
+    public ulong Source;
+    public fixed byte Action[64];
 }
 
 [StructLayout(LayoutKind.Sequential)]

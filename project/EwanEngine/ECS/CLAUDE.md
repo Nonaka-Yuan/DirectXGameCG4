@@ -41,6 +41,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - Hierarchy・Inspector・Assets の3枚（Debug だけ）。**操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語**（`docs/design/editor.md` の「画面の言葉」）。
 - インスペクタの欄の名前と説明は `EditorLabels` の表から引く（`EditorLabels::Label("key")` と `Help("key")`）。**部品にキーを足したら表にも足す。**
 - 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
+- **親の名前は `Hierarchy::ParentName` で読む**（UI は UIRect の `parent`、それ以外は Transform の `parent`）。親子を辿るコードを足すときに Transform の parent を直接見ない（UI の親子を取りこぼす）。
 - 外のファイルの取り込みは `AssetImport`（ImGui に依存しない）。OS から落とされたファイルは `WinApp::TakeDroppedFiles` を Assets が取りに来る。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
 - **パネルは `ImGui::Begin` ではなく `EditorPanels::Begin`**（閉じられる・Window メニューとコマンドパレットに出る。false なら End を呼ばない）。エディタの操作を足したら、コマンドパレットの命令（DataDrivenGame の `RegisterPaletteCommands`）にも足す。
@@ -59,6 +60,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 ## 画面の 2D（`UI/`）
 - 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
+- 置き方は Unity の RectTransform と同じ（anchorMin / anchorMax・親子）。四角を解くのは `UILayout`（描画に依存しない。窓口・Hierarchy・UISystem が同じ関数を使う）。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
 
 ## 当たり判定（`Collision/`）

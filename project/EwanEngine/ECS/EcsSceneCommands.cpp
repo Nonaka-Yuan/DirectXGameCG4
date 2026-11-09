@@ -18,6 +18,9 @@
 #include "Effects/EffectComponent.h"
 #include "Effects/EffectInstance.h"
 #include "Effects/EffectSystem.h"
+#include "UI/UIComponents.h"
+#include "UI/UILayout.h"
+#include "UI/UIEvents.h"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -35,7 +38,7 @@ namespace EwanEngine {
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
-			"physics.raycast", "physics.overlap", "character.state",
+			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -199,7 +202,7 @@ namespace EwanEngine {
 				return json{ { "prefab", prefab } };
 			});
 		RemoteConsole::Register("entity.parent",
-			"set the parent, keeping the world position/rotation/scale. args: {name, parent?} (omit parent to unparent)",
+			"set the parent, keeping the world position/rotation/scale (UI: keeping the rectangle on the screen; UI parents only UI, 3D only 3D). args: {name, parent?} (omit parent to unparent)",
 			[this](const json& args, uint64_t) -> Result {
 				Entity& child = FindEntity(world_, args);
 				Entity* parent = nullptr;
@@ -208,7 +211,7 @@ namespace EwanEngine {
 					if (!parent) { throw std::runtime_error("parent not found: " + args["parent"].dump()); }
 				}
 				auto before = std::vector{ EditorHistory::Capture(child) };
-				if (!Hierarchy::SetParent(world_, child, parent)) { throw std::runtime_error("that parent would make a loop"); }
+				if (!Hierarchy::SetParent(world_, child, parent)) { throw std::runtime_error("cannot use that parent (it would make a loop, or mixes UI and 3D)"); }
 				editor_.GetHistory().RecordModify("Parent " + child.GetName(), std::move(before), world_);
 				return EntityToJson(child);
 			});
@@ -640,6 +643,47 @@ namespace EwanEngine {
 				return json{ { "entities", names }, { "count", names.size() } };
 			});
 
+		RemoteConsole::Register("ui.rect",
+			"the solved rectangle of a UI entity in reference pixels (height 1080; top-left origin) and whether it is shown. args: {name} or {id}, aspect?: width / height of the screen to lay out for (default: the window)",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				if (!entity.Has<UIRectComponent>()) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+				const float rootWidth = args.contains("aspect") ? UILayout::kReferenceHeight * args["aspect"].get<float>() : UILayout::RootWidthForScreen();
+				for (const UILayout::Node& node : UILayout::Resolve(world_, rootWidth)) {
+					if (node.entity != &entity) { continue; }
+					const UILayout::Rect& r = node.resolved;
+					json result = { { "x", r.min.x }, { "y", r.min.y }, { "width", r.size.x }, { "height", r.size.y },
+						{ "visible", node.visible }, { "parentMissing", node.parentMissing }, { "depth", node.depth }, { "rootWidth", rootWidth } };
+					// ゲージの塗りを当てた四角（描く四角）
+					if (const ImageComponent* image = entity.Get<ImageComponent>()) {
+						UILayout::Rect drawn = r;
+						MyMath::Vector2 uvBase, uvSize;
+						if (image->fill.amount < 1.0f) {
+							UILayout::ApplyFill(r, image->fill.amount, image->fill.method, image->fill.origin, drawn, uvBase, uvSize);
+						}
+						result["fill"] = { { "x", drawn.min.x }, { "y", drawn.min.y }, { "width", drawn.size.x }, { "height", drawn.size.y } };
+					}
+					if (const ButtonComponent* button = entity.Get<ButtonComponent>()) {
+						static constexpr const char* kStates[] = { "normal", "hover", "pressed", "disabled" };
+						result["button"] = kStates[static_cast<int>(button->runtime.state)];
+					}
+					return result;
+				}
+				throw std::runtime_error("not laid out: " + entity.GetName());
+			});
+		RemoteConsole::Register("ui.click",
+			"press a UI Button as if clicked (its action reaches OnUIAction of the button and its parents in the next Behaviours). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const ButtonComponent* button = entity.Get<ButtonComponent>();
+				if (!button) { throw std::runtime_error(entity.GetName() + " has no Button"); }
+				if (!button->interactable) { throw std::runtime_error(entity.GetName() + " is not interactable"); }
+				for (const UILayout::Node& node : UILayout::Resolve(world_, UILayout::RootWidthForScreen())) {
+					if (node.entity == &entity && !node.visible) { throw std::runtime_error(entity.GetName() + " is hidden"); }
+				}
+				const int delivered = UIEvents::Click(world_, entity, button->action);
+				return json{ { "action", button->action }, { "delivered", delivered } };
+			});
 		RemoteConsole::Register("character.state",
 			"runtime state of a CharacterBody (not saved) and setup mistakes the Inspector warns about (check: noCollider, notSolid, noSolidObstacle, footBelowOrigin). args: {name} or {id}",
 			[this](const json& args, uint64_t) -> Result {

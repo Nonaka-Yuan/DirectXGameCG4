@@ -57,6 +57,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `game.new` | `{name, open?}` | `Games/<name>/` をひな形で作る（`open` で開く。`docs/design/games.md`） |
 | `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（閉じていれば開く。`screenshot {editor:true}` と組み合わせる） |
+| `ui.rect` | `{name}` か `{id}`、`aspect?` | UI の解いた四角（基準の画素。縦 1080・左上が原点）と、見えているか・親が見つからないか・深さ。Image があれば塗りを当てた四角（`fill`）、Button があれば状態（`button`: normal / hover / pressed / disabled）。`aspect` を渡すと、その縦横比の画面での答え |
+| `ui.click` | `{name}` か `{id}` | ボタンを押したことにする（次の Behaviours で、押した物と親・祖先の `OnUIAction` が呼ばれる）。押せない・隠れているなら失敗 |
 | `editor.layout` | `{save?, restore?}` | パネルの配置のテンプレ（エンジンの `resources/templates/editor_layout.ini`）に今の配置を書く・テンプレに戻す。省けば場所とあるかを返す（Debug） |
 | `editor.panel` | `{name?, open?}` | パネルの一覧（名前・開いているか・閉じられるか）。`name` と `open` で開く・閉じる（Debug） |
 | `palette.list` / `palette.run` / `palette.show` | `{query?}` / `{id}` / `{visible?, query?}` | コマンドパレットの命令の一覧（パレットと同じ絞り方と並び）・実行・開く（`docs/design/editor.md` の「コマンドパレット」） |

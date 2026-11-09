@@ -100,6 +100,9 @@ namespace EwanEngine {
 		/// </remarks>
 		float GetTextureAspect(uint32_t textureHandle) const;
 
+		/// <summary>読み込んだ絵の大きさ（ピクセル）。読めていなければ false（UI の 9 スライスで、絵の端の画素を割合に直すのに使う）</summary>
+		bool GetTextureSize(uint32_t textureHandle, uint32_t& width, uint32_t& height) const;
+
 		/// <summary>
 		/// ゲームが読んだテクスチャを全部手放します。エンジンの素材（`EngineAsset` のパス）は残します。
 		/// </summary>

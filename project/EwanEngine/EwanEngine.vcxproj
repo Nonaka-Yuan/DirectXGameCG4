@@ -174,6 +174,8 @@
     <ClCompile Include="ECS\Collision\PhysicsQuery.cpp" />
     <ClCompile Include="ECS\Collision\CharacterBody.cpp" />
     <ClCompile Include="ECS\UI\UIComponents.cpp" />
+    <ClCompile Include="ECS\UI\UIEvents.cpp" />
+    <ClCompile Include="ECS\UI\UILayout.cpp" />
     <ClCompile Include="ECS\UI\UISystem.cpp" />
     <ClCompile Include="ECS\Effects\EffectAsset.cpp" />
     <ClCompile Include="ECS\Effects\EffectInstance.cpp" />
@@ -330,6 +332,8 @@
     <ClInclude Include="ECS\Collision\PhysicsQuery.h" />
     <ClInclude Include="ECS\Collision\CharacterBody.h" />
     <ClInclude Include="ECS\UI\UIComponents.h" />
+    <ClInclude Include="ECS\UI\UIEvents.h" />
+    <ClInclude Include="ECS\UI\UILayout.h" />
     <ClInclude Include="ECS\UI\UISystem.h" />
     <ClInclude Include="ECS\Effects\EffectAsset.h" />
     <ClInclude Include="ECS\Effects\EffectInstance.h" />

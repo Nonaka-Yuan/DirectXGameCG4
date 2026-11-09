@@ -1,5 +1,7 @@
 #include "Hierarchy.h"
 #include "Components.h"
+#include "UI/UIComponents.h"
+#include "UI/UILayout.h"
 #include <cmath>
 #include <unordered_set>
 
@@ -10,12 +12,6 @@ using MyMath::Vector3;
 namespace EwanEngine::Hierarchy {
 
 	namespace {
-		const std::string& ParentName(const Entity& entity) {
-			static const std::string kNone;
-			const TransformComponent* t = entity.Get<TransformComponent>();
-			return t ? t->parent : kNone;
-		}
-
 		/// <summary>
 		/// 回転の行列 → クォータニオン。**MyMath::MakeRotateMatrix の逆**（あちらは行ベクトルの流儀なので、教科書の式の転置になっている）
 		/// </summary>
@@ -81,6 +77,13 @@ namespace EwanEngine::Hierarchy {
 		}
 	}
 
+	const std::string& ParentName(const Entity& entity) {
+		static const std::string kNone;
+		if (const UIRectComponent* r = entity.Get<UIRectComponent>()) { return r->parent; }
+		const TransformComponent* t = entity.Get<TransformComponent>();
+		return t ? t->parent : kNone;
+	}
+
 	std::vector<Entity*> ChildrenOf(const World& world, const Entity& entity) {
 		std::vector<Entity*> children;
 		for (const auto& e : world.GetEntities()) {
@@ -123,6 +126,20 @@ namespace EwanEngine::Hierarchy {
 
 	bool SetParent(World& world, Entity& child, Entity* parent) {
 		if (parent && IsSelfOrAncestor(world, child, *parent)) { return false; }
+
+		// UI: 画面の上の四角を保つ（親の四角の中で position と size を決め直す）
+		if (UIRectComponent* r = child.Get<UIRectComponent>()) {
+			if (parent && !parent->Has<UIRectComponent>()) { return false; }
+			const float rootWidth = UILayout::RootWidthForScreen();
+			UILayout::Rect current;
+			if (!UILayout::Find(world, child, rootWidth, current)) { return false; }
+			UILayout::Rect parentRect = { { 0.0f, 0.0f }, { rootWidth, UILayout::kReferenceHeight } };
+			if (parent && !UILayout::Find(world, *parent, rootWidth, parentRect)) { return false; }
+			UILayout::PlaceIn(parentRect, current, *r);
+			r->parent = parent ? parent->GetName() : std::string();
+			return true;
+		}
+		if (parent && parent->Has<UIRectComponent>()) { return false; }
 		TransformComponent& t = child.Has<TransformComponent>() ? *child.Get<TransformComponent>() : child.Add<TransformComponent>();
 
 		// 子のワールド = 子のローカル × 親のワールド（行ベクトルの流儀）なので、ローカル = ワールド × 親のワールドの逆
@@ -159,8 +176,12 @@ namespace EwanEngine::Hierarchy {
 		const std::string old = entity.GetName();
 		if (old == name) { return; }
 		for (const auto& e : world.GetEntities()) {
-			TransformComponent* t = e->Get<TransformComponent>();
-			if (t && e.get() != &entity && t->parent == old) { t->parent = name; }
+			if (e.get() == &entity) { continue; }
+			if (UIRectComponent* r = e->Get<UIRectComponent>()) {
+				if (r->parent == old) { r->parent = name; }
+			} else if (TransformComponent* t = e->Get<TransformComponent>(); t && t->parent == old) {
+				t->parent = name;
+			}
 		}
 		entity.SetName(name);
 	}

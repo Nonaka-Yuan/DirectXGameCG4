@@ -38,6 +38,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<UIRectComponent>("UIRect", { "UI" });
 		ComponentRegistry::Register<ImageComponent>("Image", { "UI" });
 		ComponentRegistry::Register<LabelComponent>("Label", { "UI" });
+		ComponentRegistry::Register<ButtonComponent>("Button", { "UI" });
 		ComponentRegistry::Register<EffectEmitterComponent>("EffectEmitter", { "Effects" });
 		ComponentRegistry::Register<AudioSourceComponent>("AudioSource", { "Audio" });
 

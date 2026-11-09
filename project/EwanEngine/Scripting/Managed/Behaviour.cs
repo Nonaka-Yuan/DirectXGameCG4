@@ -54,6 +54,14 @@ public abstract class Behaviour
     /// <summary>離れた（相手が消えた・判定が切られたときも）</summary>
     public virtual void OnHitExit(Hit hit) { }
 
+    // ---- UI のボタン（Update の直前に、前の更新で押された分が呼ばれる） ----
+
+    /// <summary>
+    /// ボタンが押された。押したボタンと、その親・祖先の全部に届く（メニューの親に1本書けば、中のボタンを全部受けられる）。
+    /// action はボタンの Button.action、source は押したボタン
+    /// </summary>
+    public virtual void OnUIAction(string action, Entity source) { }
+
     internal bool Started;
     internal bool Broken;
 }

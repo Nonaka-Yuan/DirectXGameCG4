@@ -20,11 +20,13 @@
 #include "ECS/Effects/EffectAsset.h"
 #include "ECS/Effects/EffectComponent.h"
 #include "ECS/Effects/EffectSystem.h"
+#include "ECS/UI/UIEvents.h"
 #include <Windows.h>
 #include <cmath>
 #include <cstring>
 #include <algorithm>
 #include <filesystem>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <unordered_set>
@@ -279,9 +281,10 @@ namespace EwanEngine {
 			},
 			.GetParent = [](void* world, uint64_t id) -> uint64_t {
 				Entity* entity = FindEntity(world, id);
-				const TransformComponent* transform = entity ? entity->Get<TransformComponent>() : nullptr;
-				if (!transform || transform->parent.empty()) { return 0; }
-				Entity* parent = AsWorld(world).FindByName(transform->parent);
+				// UI なら UIRect の parent、それ以外は Transform の parent
+				const std::string& parentName = entity ? Hierarchy::ParentName(*entity) : std::string();
+				if (parentName.empty()) { return 0; }
+				Entity* parent = AsWorld(world).FindByName(parentName);
 				return parent ? parent->GetId() : 0;
 			},
 			.Raycast = [](void* world, const float* origin, const float* direction, float maxDistance, const char* layers, uint64_t ignore, RayHitData* out) -> int32_t {
@@ -346,6 +349,17 @@ namespace EwanEngine {
 				if (!body) { return 0; }
 				body->RequestMove({ x, y, z });
 				return 1;
+			},
+			.GetUIActions = [](void* world, uint64_t id, UIActionData* out, int32_t max) -> int32_t {
+				if (!world) { return 0; }
+				const std::vector<UIEvents::Action>* actions = UIEvents::Get(AsWorld(world), id);
+				if (!actions) { return 0; }
+				const int32_t count = static_cast<int32_t>(actions->size());
+				for (int32_t i = 0; out && i < count && i < max; ++i) {
+					out[i].source = (*actions)[i].source;
+					strncpy_s(out[i].action, (*actions)[i].action.c_str(), _TRUNCATE);
+				}
+				return count;
 			},
 		};
 

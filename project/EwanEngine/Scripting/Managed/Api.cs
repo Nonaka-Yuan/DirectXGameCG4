@@ -515,6 +515,35 @@ public readonly unsafe struct Entity
         }
     }
 
+    /// <summary>このエンティティに届いたボタンの控え（OnUIAction へ渡す）</summary>
+    internal (string Action, Entity Source)[] ReadUIActions()
+    {
+        int count = Host.Api->GetUIActions(World.Ptr, Id, null, 0);
+        if (count <= 0) { return []; }
+        var data = new UIActionData[count];
+        (string, Entity)[] result;
+        // 名前は固定長の byte の並び。配列を固定している間に読む
+        fixed (UIActionData* p = data)
+        {
+            count = Math.Min(count, Host.Api->GetUIActions(World.Ptr, Id, p, data.Length));
+            result = new (string, Entity)[count];
+            for (int i = 0; i < count; ++i)
+            {
+                byte* name = p[i].Action;
+                int length = 0;
+                while (length < 64 && name[length] != 0) { ++length; }
+                result[i] = (Encoding.UTF8.GetString(name, length), new Entity(World, p[i].Source));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Image のゲージの塗り（0〜1）を書き換えます。Image が無ければ false。変わったときだけ呼んでください（中身は SetComponentJson）
+    /// </summary>
+    public bool SetFill(float amount) =>
+        SetComponentJson("Image", "{\"fill\":{\"amount\":" + Math.Clamp(amount, 0.0f, 1.0f).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}");
+
     /// <summary>Exit も含めた全部</summary>
     internal Hit[] ReadHits()
     {

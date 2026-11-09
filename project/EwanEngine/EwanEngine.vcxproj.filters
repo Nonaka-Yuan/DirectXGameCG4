@@ -382,6 +382,12 @@
     <ClCompile Include="ECS\UI\UIComponents.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\UI\UIEvents.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\UI\UILayout.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\UI\UISystem.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
@@ -764,6 +770,12 @@
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIComponents.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIEvents.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UILayout.h">
       <Filter>ECS\UI</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UISystem.h">

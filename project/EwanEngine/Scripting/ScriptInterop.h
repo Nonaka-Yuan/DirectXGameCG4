@@ -28,6 +28,12 @@ namespace EwanEngine::ScriptInterop {
 		float depth;
 	};
 
+	/// <summary>ボタンを押した控え1つ（UIEvents）。action は UTF-8 で、終わりに 0。長い名前は切る</summary>
+	struct UIActionData {
+		uint64_t source;
+		char action[64];
+	};
+
 	/// <summary>ゲームの時間（GameClock）。秒は float（境目を渡るのは int / float だけ）</summary>
 	struct TimeData {
 		float deltaTime, unscaledDeltaTime, frameDelta, timeScale;
@@ -141,6 +147,11 @@ namespace EwanEngine::ScriptInterop {
 		int32_t (*SetCharacterVelocity)(void* world, uint64_t id, float x, float y, float z);
 		/// <summary>この更新だけの移動を足す（m/秒）</summary>
 		int32_t (*MoveCharacter)(void* world, uint64_t id, float x, float y, float z);
+
+		// ---- UI ----
+
+		/// <summary>このエンティティに届いたボタンの控え（押した物と、その親・祖先に届く）を最大 max 個書き、全部の数を返す。out が null なら数だけ</summary>
+		int32_t (*GetUIActions)(void* world, uint64_t id, UIActionData* out, int32_t max);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

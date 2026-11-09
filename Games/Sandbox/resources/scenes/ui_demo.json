@@ -1,0 +1,841 @@
+{
+  "systems": [
+    "PlayerInput",
+    "InputCommand",
+    "CommandMove",
+    "Behaviours",
+    "Transform",
+    "Collision",
+    "Camera",
+    "Render",
+    "Effects",
+    "Audio",
+    "UI",
+    "ColliderGizmo"
+  ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "direction": [
+            0.3,
+            -1,
+            0.5
+          ],
+          "intensity": 1,
+          "shadowSoftness": 0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1,
+          "cloudColor": [
+            1,
+            1,
+            1
+          ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800,
+          "cloudScale": 1,
+          "cloudWind": [
+            0.024,
+            0.009
+          ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [
+            0.25,
+            0.24,
+            0.22
+          ],
+          "horizonColor": [
+            0.62,
+            0.76,
+            0.9
+          ],
+          "mode": "atmosphere",
+          "sunColor": [
+            1,
+            0.95,
+            0.85
+          ],
+          "sunIntensity": 20,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [
+            0.18,
+            0.38,
+            0.72
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [
+            0.35,
+            0.4,
+            0.45,
+            1
+          ],
+          "model": "engine:cube"
+        },
+        "Transform": {
+          "position": [
+            0,
+            -0.05,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            20,
+            0.1,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000,
+          "fov": 45,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [
+            0,
+            6,
+            -10
+          ],
+          "rotation": [
+            28,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "Panel",
+      "components": {
+        "UIRect": {
+          "anchorMin": [
+            0.5,
+            0.5
+          ],
+          "anchorMax": [
+            0.5,
+            0.5
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            -20
+          ],
+          "size": [
+            560,
+            480
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0.1,
+            0.12,
+            0.2,
+            0.92
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        },
+        "UIDemo": {}
+      }
+    },
+    {
+      "name": "Title",
+      "components": {
+        "UIRect": {
+          "parent": "Panel",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            0
+          ],
+          "pivot": [
+            0.5,
+            0
+          ],
+          "position": [
+            0,
+            22
+          ],
+          "size": [
+            -48,
+            60
+          ]
+        },
+        "Label": {
+          "text": "UI の見本",
+          "fontSize": 44,
+          "weight": 700,
+          "align": "center",
+          "verticalAlign": "middle"
+        }
+      }
+    },
+    {
+      "name": "DamageButton",
+      "components": {
+        "UIRect": {
+          "parent": "Panel",
+          "anchorMin": [
+            0.5,
+            0.5
+          ],
+          "anchorMax": [
+            0.5,
+            0.5
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            -80
+          ],
+          "size": [
+            360,
+            72
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            1,
+            0.42,
+            0.38,
+            1
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        },
+        "Button": {
+          "action": "damage",
+          "interactable": true
+        }
+      }
+    },
+    {
+      "name": "DamageButtonLabel",
+      "components": {
+        "UIRect": {
+          "parent": "DamageButton",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            0,
+            0
+          ]
+        },
+        "Label": {
+          "text": "ダメージ（-20）",
+          "fontSize": 32,
+          "weight": 700,
+          "align": "center",
+          "verticalAlign": "middle"
+        }
+      }
+    },
+    {
+      "name": "HealButton",
+      "components": {
+        "UIRect": {
+          "parent": "Panel",
+          "anchorMin": [
+            0.5,
+            0.5
+          ],
+          "anchorMax": [
+            0.5,
+            0.5
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            10
+          ],
+          "size": [
+            360,
+            72
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0.3,
+            0.8,
+            0.45,
+            1
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        },
+        "Button": {
+          "action": "heal",
+          "interactable": true
+        }
+      }
+    },
+    {
+      "name": "HealButtonLabel",
+      "components": {
+        "UIRect": {
+          "parent": "HealButton",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            0,
+            0
+          ]
+        },
+        "Label": {
+          "text": "回復（+15）",
+          "fontSize": 32,
+          "weight": 700,
+          "align": "center",
+          "verticalAlign": "middle"
+        }
+      }
+    },
+    {
+      "name": "SpellButton",
+      "components": {
+        "UIRect": {
+          "parent": "Panel",
+          "anchorMin": [
+            0.5,
+            0.5
+          ],
+          "anchorMax": [
+            0.5,
+            0.5
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            100
+          ],
+          "size": [
+            360,
+            72
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0.3,
+            0.55,
+            1,
+            1
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        },
+        "Button": {
+          "action": "spell",
+          "interactable": true
+        }
+      }
+    },
+    {
+      "name": "SpellButtonLabel",
+      "components": {
+        "UIRect": {
+          "parent": "SpellButton",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            0,
+            0
+          ]
+        },
+        "Label": {
+          "text": "MP で全回復",
+          "fontSize": 32,
+          "weight": 700,
+          "align": "center",
+          "verticalAlign": "middle"
+        }
+      }
+    },
+    {
+      "name": "LockedButton",
+      "components": {
+        "UIRect": {
+          "parent": "Panel",
+          "anchorMin": [
+            0.5,
+            0.5
+          ],
+          "anchorMax": [
+            0.5,
+            0.5
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            190
+          ],
+          "size": [
+            360,
+            72
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0.6,
+            0.6,
+            0.65,
+            1
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        },
+        "Button": {
+          "action": "locked",
+          "interactable": false
+        }
+      }
+    },
+    {
+      "name": "LockedButtonLabel",
+      "components": {
+        "UIRect": {
+          "parent": "LockedButton",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            0,
+            0
+          ]
+        },
+        "Label": {
+          "text": "押せないボタン",
+          "fontSize": 32,
+          "weight": 700,
+          "align": "center",
+          "verticalAlign": "middle"
+        }
+      }
+    },
+    {
+      "name": "Message",
+      "components": {
+        "UIRect": {
+          "anchorMin": [
+            0.5,
+            1
+          ],
+          "anchorMax": [
+            0.5,
+            1
+          ],
+          "pivot": [
+            0.5,
+            1
+          ],
+          "position": [
+            0,
+            -110
+          ]
+        },
+        "Label": {
+          "text": "ボタンを押してみる（再生して Game ビューで）",
+          "fontSize": 30,
+          "align": "center",
+          "shadow": [
+            2,
+            2
+          ],
+          "shadowColor": [
+            0,
+            0,
+            0,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "HpBack",
+      "components": {
+        "UIRect": {
+          "anchorMin": [
+            0,
+            1
+          ],
+          "anchorMax": [
+            0,
+            1
+          ],
+          "pivot": [
+            0,
+            1
+          ],
+          "position": [
+            40,
+            -40
+          ],
+          "size": [
+            520,
+            48
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0,
+            0,
+            0,
+            0.6
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        }
+      }
+    },
+    {
+      "name": "HpFill",
+      "components": {
+        "UIRect": {
+          "parent": "HpBack",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            -12,
+            -12
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0.3,
+            1,
+            0.45,
+            1
+          ],
+          "slice": {
+            "left": 12,
+            "right": 12,
+            "top": 12,
+            "bottom": 12
+          },
+          "fill": {
+            "amount": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "HpText",
+      "components": {
+        "UIRect": {
+          "parent": "HpBack",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            -32,
+            0
+          ]
+        },
+        "Label": {
+          "text": "HP 100 / 100",
+          "fontSize": 28,
+          "weight": 700,
+          "align": "right",
+          "verticalAlign": "middle",
+          "shadow": [
+            2,
+            2
+          ],
+          "shadowColor": [
+            0,
+            0,
+            0,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "MpBack",
+      "components": {
+        "UIRect": {
+          "anchorMin": [
+            0,
+            1
+          ],
+          "anchorMax": [
+            0,
+            1
+          ],
+          "pivot": [
+            0,
+            1
+          ],
+          "position": [
+            580,
+            -40
+          ],
+          "size": [
+            48,
+            140
+          ]
+        },
+        "Image": {
+          "texture": "resources/textures/ui_frame.png",
+          "color": [
+            0,
+            0,
+            0,
+            0.6
+          ],
+          "slice": {
+            "left": 16,
+            "right": 16,
+            "top": 16,
+            "bottom": 16
+          }
+        }
+      }
+    },
+    {
+      "name": "MpFill",
+      "components": {
+        "UIRect": {
+          "parent": "MpBack",
+          "anchorMin": [
+            0,
+            0
+          ],
+          "anchorMax": [
+            1,
+            1
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "position": [
+            0,
+            0
+          ],
+          "size": [
+            -12,
+            -12
+          ]
+        },
+        "Image": {
+          "color": [
+            0.35,
+            0.6,
+            1,
+            1
+          ],
+          "fill": {
+            "amount": 0,
+            "method": "vertical",
+            "origin": "bottom"
+          }
+        }
+      }
+    },
+    {
+      "name": "MpLabel",
+      "components": {
+        "UIRect": {
+          "parent": "MpBack",
+          "anchorMin": [
+            0.5,
+            0
+          ],
+          "anchorMax": [
+            0.5,
+            0
+          ],
+          "pivot": [
+            0.5,
+            1
+          ],
+          "position": [
+            0,
+            -6
+          ]
+        },
+        "Label": {
+          "text": "MP",
+          "fontSize": 26,
+          "weight": 700,
+          "align": "center",
+          "shadow": [
+            2,
+            2
+          ],
+          "shadowColor": [
+            0,
+            0,
+            0,
+            0.8
+          ]
+        }
+      }
+    }
+  ]
+}

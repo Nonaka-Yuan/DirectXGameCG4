@@ -1,11 +1,13 @@
 #pragma once
 #include "ECS/ISystem.h"
 #include "ECS/Entity.h"
+#include "UILayout.h"
 #include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace EwanEngine {
 
@@ -44,9 +46,13 @@ namespace EwanEngine {
 		/// <summary>知らない物は1回だけ問題として報告する</summary>
 		void ReportOnce(const std::string& key, const std::string& message);
 		float CurrentScale() const;
+		/// <summary>ボタン: カーソルの下の手前の物を探し、押して離したら OnUIAction の控えを入れる。状態（色）も決める</summary>
+		void UpdateButtons(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth);
 
 		std::unordered_map<EntityId, std::unique_ptr<Proxy>> proxies_;
 		std::map<std::string, std::unique_ptr<Font>> fonts_;
 		std::unordered_set<std::string> reported_;
+		/// <summary>最後に回した World（壊すときにボタンの控えを消す）</summary>
+		World* world_ = nullptr;
 	};
 }

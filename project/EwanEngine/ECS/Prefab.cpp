@@ -1,6 +1,7 @@
 #include "Prefab.h"
 #include "Components.h"
 #include "Hierarchy.h"
+#include "UI/UIComponents.h"
 #include "Registry.h"
 #include "SceneSerializer.h"
 #include "Base/Logger.h"
@@ -208,6 +209,11 @@ namespace EwanEngine::Prefab {
 				auto it = nameByLocal.find(t->parent);
 				if (!t->parent.empty() && it != nameByLocal.end()) { t->parent = it->second; }
 			}
+			// UI の親も同じ（UIRect の parent）
+			if (UIRectComponent* r = entity->Get<UIRectComponent>()) {
+				auto it = nameByLocal.find(r->parent);
+				if (!r->parent.empty() && it != nameByLocal.end()) { r->parent = it->second; }
+			}
 		}
 		// 出す場所（親だけ）
 		if (options.position || options.rotation) {
@@ -229,8 +235,8 @@ namespace EwanEngine::Prefab {
 			grew = false;
 			for (const auto& entity : world.GetEntities()) {
 				if (doomed.contains(entity->GetId())) { continue; }
-				const TransformComponent* t = entity->Get<TransformComponent>();
-				const bool childOfDoomed = t && !t->parent.empty() && names.contains(t->parent);
+				const std::string& parent = Hierarchy::ParentName(*entity);
+				const bool childOfDoomed = !parent.empty() && names.contains(parent);
 				const bool partOfInstance = entity->IsPrefabChild() && entity->GetPrefabLink().root == id;
 				if (childOfDoomed || partOfInstance) {
 					doomed.insert(entity->GetId());
@@ -265,7 +271,7 @@ namespace EwanEngine::Prefab {
 				json saved = entity->GetRaw(type)->Save();
 				SceneSerializer::RoundFloats(saved);
 				// 親の外を指す parent は持ち込まない（プレハブの親は、置いた先で決まる）
-				if (entity == &root && info->name == "Transform") { saved.erase("parent"); }
+				if (entity == &root && (info->name == "Transform" || info->name == "UIRect")) { saved.erase("parent"); }
 				components[info->name] = ordered_json::parse(saved.dump());
 			}
 			for (const auto& [typeName, data] : entity->GetUnregistered()) {

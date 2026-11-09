@@ -45,6 +45,12 @@ namespace EwanEngine {
 	const GameViewRect& GetGameViewRect();
 
 	/// <summary>
+	/// マウスカーソルが、ゲームの絵の中のどこにあるか（左上 0,0 〜 右下 1,1）。絵の上に無ければ false。
+	/// </summary>
+	/// <remarks>UI のボタンなど、ゲームの中でマウスを使う物はこれを読む。絵の場所は前のフレームの値（GetGameViewRect と同じ）</remarks>
+	bool GetGameViewCursor(float& u, float& v);
+
+	/// <summary>
 	/// ゲームの絵の上でもマウスカーソルを出したままにするか。既定は true（出す）。
 	/// </summary>
 	/// <remarks>カーソルを消したいゲーム（照準を自分で描く、など）は false にしてください</remarks>

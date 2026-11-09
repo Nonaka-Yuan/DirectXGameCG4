@@ -1,0 +1,62 @@
+{
+  "description": "UIRect の置き方（Unity と同じ）: 伸びるアンカー・縦横比で幅が変わる・親の四角の中に子を置く・親を消すと子も消える・前の anchor のキーも読む・親を変えても四角はそのまま・改名で子の parent も変わる・UI と 3D は親子にできない",
+  "steps": [
+    { "log": "a bar stretched along the bottom: 20 px in from each side, 10 px above the bottom, 50 px tall" },
+    { "do": "entity.create", "args": { "name": "Bar", "components": { "UIRect": { "anchorMin": [ 0, 1 ], "anchorMax": [ 1, 1 ], "pivot": [ 0.5, 1 ], "position": [ 0, -10 ], "size": [ -40, 50 ] } } } },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.7777778 }, "at": "x", "near": 20 },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.7777778 }, "at": "y", "near": 1020 },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.7777778 }, "at": "width", "near": 1880 },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.7777778 }, "at": "height", "near": 50 },
+    { "log": "on a 4:3 screen the bar is narrower but still 20 px in from each side" },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.3333333 }, "at": "width", "near": 1400 },
+    { "expect": "ui.rect", "args": { "name": "Bar", "aspect": 1.3333333 }, "at": "x", "near": 20 },
+
+    { "log": "a child is placed inside its parent: 10 px from the bar's left edge, centred vertically" },
+    { "do": "entity.create", "args": { "name": "Icon", "components": { "UIRect": { "parent": "Bar", "anchorMin": [ 0, 0.5 ], "anchorMax": [ 0, 0.5 ], "pivot": [ 0, 0.5 ], "position": [ 10, 0 ], "size": [ 30, 30 ] } } } },
+    { "expect": "ui.rect", "args": { "name": "Icon", "aspect": 1.7777778 }, "at": "x", "near": 30 },
+    { "expect": "ui.rect", "args": { "name": "Icon", "aspect": 1.7777778 }, "at": "y", "near": 1030 },
+    { "expect": "ui.rect", "args": { "name": "Icon", "aspect": 1.7777778 }, "at": "depth", "equals": 1 },
+    { "log": "a child at the bar's right end follows the bar when the screen gets narrower" },
+    { "do": "entity.create", "args": { "name": "RightIcon", "components": { "UIRect": { "parent": "Bar", "anchorMin": [ 1, 0.5 ], "anchorMax": [ 1, 0.5 ], "pivot": [ 1, 0.5 ], "position": [ -10, 0 ], "size": [ 30, 30 ] } } } },
+    { "expect": "ui.rect", "args": { "name": "RightIcon", "aspect": 1.7777778 }, "at": "x", "near": 1860 },
+    { "expect": "ui.rect", "args": { "name": "RightIcon", "aspect": 1.3333333 }, "at": "x", "near": 1380 },
+
+    { "log": "hiding the parent hides the children" },
+    { "do": "entity.set", "args": { "name": "Bar", "component": "UIRect", "value": { "visible": false } } },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "visible", "equals": false },
+    { "do": "entity.set", "args": { "name": "Bar", "component": "UIRect", "value": { "visible": true } } },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "visible", "equals": true },
+
+    { "log": "the old one-point anchor key is read as anchorMin = anchorMax" },
+    { "do": "entity.create", "args": { "name": "OldStyle", "components": { "UIRect": { "anchor": [ 1, 0 ], "pivot": [ 1, 0 ], "position": [ -70, 58 ], "size": [ 300, 80 ] } } } },
+    { "expect": "ui.rect", "args": { "name": "OldStyle", "aspect": 1.7777778 }, "at": "x", "near": 1550 },
+    { "expect": "ui.rect", "args": { "name": "OldStyle", "aspect": 1.7777778 }, "at": "y", "near": 58 },
+    { "expect": "entity.get", "args": { "name": "OldStyle" }, "at": "components.UIRect.anchorMax", "equals": [ 1, 0 ] },
+
+    { "log": "changing the parent keeps the rectangle on the screen" },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "x", "near": 30 },
+    { "do": "entity.parent", "args": { "name": "Icon" } },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "depth", "equals": 0 },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "x", "near": 30 },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "y", "near": 1030 },
+    { "do": "entity.parent", "args": { "name": "Icon", "parent": "OldStyle" } },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "x", "near": 30 },
+    { "expect": "ui.rect", "args": { "name": "Icon" }, "at": "depth", "equals": 1 },
+    { "do": "entity.parent", "args": { "name": "Icon", "parent": "Bar" } },
+
+    { "log": "renaming the parent renames the children's parent too" },
+    { "do": "entity.rename", "args": { "name": "Bar", "to": "HpBar" } },
+    { "expect": "entity.get", "args": { "name": "RightIcon" }, "at": "components.UIRect.parent", "equals": "HpBar" },
+    { "expect": "ui.rect", "args": { "name": "RightIcon", "aspect": 1.7777778 }, "at": "x", "near": 1860 },
+
+    { "log": "a UI entity cannot be parented to a 3D entity" },
+    { "do": "entity.create", "args": { "name": "Cube3D", "components": { "Transform": {} } } },
+    { "expect": "entity.parent", "args": { "name": "Icon", "parent": "Cube3D" }, "error": true },
+    { "expect": "entity.parent", "args": { "name": "Cube3D", "parent": "HpBar" }, "error": true },
+
+    { "log": "deleting the parent deletes its children" },
+    { "do": "entity.destroy", "args": { "name": "HpBar" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "RightIcon" }, "error": "not found" }
+  ]
+}
