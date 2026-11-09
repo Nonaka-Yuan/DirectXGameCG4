@@ -100,9 +100,10 @@ namespace EwanEngine {
 	// ---------------- PlayerInput ----------------
 
 	void PlayerInputSystem::Update(World& world) {
-		// エディタの Debug ビューの間は、キーとマウスはカメラとギズモに使う。ゲームには何も押していないことにする
+		// Debug ビューでも、ゲームはキーとパッドを読む（自由なカメラで見ながら遊べる）。
+		// ただし右ボタンを押して WASDQE で飛んでいる間は、キーはカメラの物。ゲームには何も押していないことにする
 		// （入力元に書かなければ、その操作は「押していない」になる。窓口の input.press は別の道なので効く）
-		if (EditorView::IsDebug()) { return; }
+		if (EditorView::IsDebug() && EditorView::IsEditorUsingKeys()) { return; }
 		world.ForEach<PlayerInputComponent, InputCommandComponent>(
 			[&](Entity&, PlayerInputComponent& player, InputCommandComponent& command) {
 				EnsureMap(command);

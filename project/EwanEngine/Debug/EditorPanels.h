@@ -38,6 +38,23 @@ namespace EwanEngine::EditorPanels {
 	/// <summary>imgui.ini に開いているかを覚える読み書き手を足す（ImGui を作った直後、最初の NewFrame より前に）</summary>
 	void InstallSettingsHandler();
 
-	/// <summary>メニューバーの **Window**（パネルの出し入れとコマンドパレット）</summary>
+	/// <summary>メニューバーの **Window**（パネルの出し入れ・配置のテンプレ・コマンドパレット）</summary>
 	void DrawWindowMenu();
+
+	// ---- 配置のテンプレ（エンジンに1つ: project/EwanEngine/resources/templates/editor_layout.ini） ----
+	// 中身は imgui.ini から、窓の位置・大きさ・ドッキングと、パネルを開いているか（[EwanPanels]）だけを取った物。
+	// 文字の大きさ（[EwanEditor]）は入れない（好みなので、配置を戻しても変えない）。
+
+	/// <summary>テンプレのファイルがあるか</summary>
+	bool HasLayoutTemplate();
+	/// <summary>今の配置をテンプレに書く（次のフレームの頭）</summary>
+	void RequestSaveLayoutTemplate();
+	/// <summary>テンプレの配置に戻す（次のフレームの頭）</summary>
+	void RequestRestoreLayoutTemplate();
+	/// <summary>Application がフレームの間（ImGui の NewFrame の前）に呼ぶ。頼まれた保存・戻すをここでする。失敗は error に</summary>
+	void ApplyLayoutRequests(std::string* error = nullptr);
+	/// <summary>起動時、imgui.ini が無いときに最初の NewFrame の前に呼ぶ。テンプレを読めたら true</summary>
+	bool LoadLayoutTemplateNow();
+	/// <summary>テンプレの場所</summary>
+	std::string LayoutTemplatePath();
 }

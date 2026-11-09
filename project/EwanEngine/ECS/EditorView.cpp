@@ -23,6 +23,10 @@ namespace EwanEngine::EditorView {
 
 	Mode GetMode() { return g_mode; }
 	void SetMode(Mode mode) { g_mode = mode; }
+
+	namespace { bool g_editorUsingKeys = false; }
+	void SetEditorUsingKeys(bool using_) { g_editorUsingKeys = using_; }
+	bool IsEditorUsingKeys() { return g_editorUsingKeys; }
 	FreeCamera& GetCamera() { return g_camera; }
 
 	Matrix4x4 CameraWorld() {

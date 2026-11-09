@@ -103,6 +103,8 @@ namespace EwanEngine {
 
 		/// <summary>自由なカメラ（右ボタンで見回す・WASDQE で飛ぶ・中ボタンで横へ・ホイールで前後・F で選んだ物へ）</summary>
 		void UpdateFreeCamera(World& world, RenderSystem* render, bool hovered);
+		/// <summary>選んでいる物の手前へ自由なカメラを動かす（Debug ビューの「寄る」）</summary>
+		void FocusSelected(World& world, RenderSystem* render);
 		/// <summary>選んだ物を囲む黄色の箱（モデルの箱をワールドへ）</summary>
 		void DrawSelectionBox(World& world, RenderSystem* render);
 

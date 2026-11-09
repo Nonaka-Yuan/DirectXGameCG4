@@ -86,8 +86,17 @@ namespace EwanEngine {
 			camera.position += EditorView::CameraRight() * (-io.MouseDelta.x * k) + EditorView::CameraUp() * (io.MouseDelta.y * k);
 		}
 
-		// F: 選んでいる物へ寄る（向きはそのまま、手前に下がった所へ）
-		if (hovered && !looking_ && ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+		(void)world; (void)render;
+#else
+		(void)world; (void)render; (void)hovered;
+#endif
+	}
+
+	void SceneEditor::FocusSelected(World& world, RenderSystem* render) {
+#ifdef USE_IMGUI
+		EditorView::FreeCamera& camera = EditorView::GetCamera();
+		// 選んでいる物へ寄る（向きはそのまま、手前に下がった所へ）
+		{
 			if (Entity* entity = world.Find(selected_)) {
 				if (const TransformComponent* t = entity->Get<TransformComponent>(); t && t->runtime.computed) {
 					const Vector3 target = t->GetWorldPosition();
@@ -102,7 +111,7 @@ namespace EwanEngine {
 			}
 		}
 #else
-		(void)world; (void)render; (void)hovered;
+		(void)world; (void)render;
 #endif
 	}
 
@@ -264,18 +273,16 @@ namespace EwanEngine {
 			drawList->AddText({ left + 8.0f, top + 6.0f }, IM_COL32(255, 255, 255, 140), "ゲームビュー  [Tab] で Debug ビュー");
 			looking_ = false;
 			panning_ = false;
+			EditorView::SetEditorUsingKeys(false);
 			return;
 		}
 
 		// ---- ここから Debug ビュー ----
 		UpdateFreeCamera(world, render, hovered);
+		// 右ボタンで飛んでいる間だけ、キーはカメラの物（ゲームの PlayerInput は読まない）
+		EditorView::SetEditorUsingKeys(looking_);
 
-		// W / E / R: 道具（右ボタンで飛んでいる間は移動のキーなので変えない）
-		if (hovered && !looking_ && !io.WantTextInput) {
-			if (ImGui::IsKeyPressed(ImGuiKey_W, false)) { tool_ = GizmoTool::Translate; }
-			if (ImGui::IsKeyPressed(ImGuiKey_E, false)) { tool_ = GizmoTool::Rotate; }
-			if (ImGui::IsKeyPressed(ImGuiKey_R, false)) { tool_ = GizmoTool::Scale; }
-		}
+		// 道具・寄るはボタンだけ（W / E / R / F のキーはゲームに渡す。Debug ビューでも遊べるように）
 
 		// 道具の切り替えの帯（絵の左上）
 		const ImVec2 cursorBefore = ImGui::GetCursorScreenPos();
@@ -288,11 +295,16 @@ namespace EwanEngine {
 			if (active) { ImGui::PopStyleColor(); }
 			ImGui::SameLine();
 		};
-		toolButton("移動 (W)", GizmoTool::Translate);
-		toolButton("回転 (E)", GizmoTool::Rotate);
-		toolButton("拡大縮小 (R)", GizmoTool::Scale);
+		toolButton("移動", GizmoTool::Translate);
+		toolButton("回転", GizmoTool::Rotate);
+		toolButton("拡大縮小", GizmoTool::Scale);
 		if (ImGui::SmallButton(localSpace_ ? "ローカル" : "ワールド")) { localSpace_ = !localSpace_; }
 		ImGui::SetItemTooltip("ギズモの軸: ローカル = 物の向きの軸、ワールド = 世界の軸（拡大縮小はいつもローカル）");
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!world.Find(selected_));
+		if (ImGui::SmallButton("寄る")) { FocusSelected(world, render); }
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("選んでいる物の手前へカメラを動かす（向きはそのまま）");
 		ImGui::SameLine();
 		ImGui::TextColored({ 1.0f, 0.85f, 0.3f, 1.0f }, "Debug ビュー  [Tab] でゲームビュー");
 		ImGui::EndGroup();
@@ -301,7 +313,7 @@ namespace EwanEngine {
 		ImGui::SetCursorScreenPos(cursorBefore);
 		ImGui::Dummy({ 0.0f, 0.0f });
 		drawList->AddText({ left + 8.0f, top + height - 22.0f }, IM_COL32(255, 255, 255, 120),
-			"RMB: look + WASDQE fly (wheel: speed)  MMB: pan  Wheel: dolly  F: focus  Click: select (again: next behind)  Ctrl: snap");
+			"RMB: look + WASDQE fly (wheel: speed)  MMB: pan  Wheel: dolly  Click: select (again: next behind)  Ctrl: snap  /  other keys go to the game");
 
 		DrawSelectionBox(world, render);
 

@@ -57,6 +57,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `game.new` | `{name, open?}` | `Games/<name>/` をひな形で作る（`open` で開く。`docs/design/games.md`） |
 | `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（閉じていれば開く。`screenshot {editor:true}` と組み合わせる） |
+| `editor.layout` | `{save?, restore?}` | パネルの配置のテンプレ（エンジンの `resources/templates/editor_layout.ini`）に今の配置を書く・テンプレに戻す。省けば場所とあるかを返す（Debug） |
 | `editor.panel` | `{name?, open?}` | パネルの一覧（名前・開いているか・閉じられるか）。`name` と `open` で開く・閉じる（Debug） |
 | `palette.list` / `palette.run` / `palette.show` | `{query?}` / `{id}` / `{visible?, query?}` | コマンドパレットの命令の一覧（パレットと同じ絞り方と並び）・実行・開く（`docs/design/editor.md` の「コマンドパレット」） |
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |

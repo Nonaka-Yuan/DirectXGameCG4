@@ -139,6 +139,15 @@ namespace EwanEngine::CommandPalette {
 				.id = "engine.restart", .label = "ゲームを作り直す", .category = "エンジン",
 				.run = [] { RequestRestartGame(); },
 			});
+			Register(&kEngineOwner, {
+				.id = "layout.restore", .label = "テンプレの配置に戻す", .category = "パネル",
+				.run = [] { EditorPanels::RequestRestoreLayoutTemplate(); },
+				.enabled = [] { return EditorPanels::HasLayoutTemplate(); },
+			});
+			Register(&kEngineOwner, {
+				.id = "layout.save", .label = "今の配置をテンプレにする", .category = "パネル",
+				.run = [] { EditorPanels::RequestSaveLayoutTemplate(); },
+			});
 		}
 
 		void RegisterRemoteCommands() {
@@ -168,7 +177,17 @@ namespace EwanEngine::CommandPalette {
 					}
 					return json{ { "visible", g_open || g_openNextFrame }, { "query", g_pendingQuery.value_or(g_query) } };
 				});
-			RemoteConsole::Register("editor.panel", "list the editor panels, or open / close one (Debug). args: {name?, open?: bool} (open also brings it to the front)",
+			RemoteConsole::Register("editor.layout", "the panel layout template (engine resources/templates/editor_layout.ini). args: {save?: true (write the current layout), restore?: true (go back to it)} (omit to read)",
+				[](const json& args, uint64_t) -> Result {
+					if (args.value("save", false)) { EditorPanels::RequestSaveLayoutTemplate(); }
+					if (args.value("restore", false)) { EditorPanels::RequestRestoreLayoutTemplate(); }
+					// 窓口の命令はフレームの頭（NewFrame の前）で動くので、その場でしてよい
+					std::string error;
+					EditorPanels::ApplyLayoutRequests(&error);
+					if (!error.empty()) { throw std::runtime_error(error); }
+					return json{ { "template", EditorPanels::LayoutTemplatePath() }, { "exists", EditorPanels::HasLayoutTemplate() } };
+				});
+			RemoteConsole::Register("editor.panel","list the editor panels, or open / close one (Debug). args: {name?, open?: bool} (open also brings it to the front)",
 				[](const json& args, uint64_t) -> Result {
 					if (args.contains("name") && args.contains("open")) {
 						const std::string name = args["name"].get<std::string>();

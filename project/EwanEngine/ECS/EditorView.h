@@ -30,6 +30,13 @@ namespace EwanEngine::EditorView {
 	void SetMode(Mode mode);
 	inline bool IsDebug() { return GetMode() == Mode::Debug; }
 
+	/// <summary>
+	/// Debug ビューで、エディタがキーを使っているか（右ボタンを押して WASDQE で飛んでいる間）。この間は PlayerInput がキーを読まない。
+	/// </summary>
+	/// <remarks>SceneEditor が毎フレーム入れる。それ以外のときは、Debug ビューでもゲームがキーとパッドを読む（2026-11-09 にユーザーと決めた）</remarks>
+	void SetEditorUsingKeys(bool using_);
+	bool IsEditorUsingKeys();
+
 	FreeCamera& GetCamera();
 
 	/// <summary>自由なカメラのワールド行列（向き × 位置。行ベクトルの流儀）</summary>

@@ -45,7 +45,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。
 - **パネルは `ImGui::Begin` ではなく `EditorPanels::Begin`**（閉じられる・Window メニューとコマンドパレットに出る。false なら End を呼ばない）。エディタの操作を足したら、コマンドパレットの命令（DataDrivenGame の `RegisterPaletteCommands`）にも足す。
 - `Inspect()` からシーンのほかの物を読むときは `InspectContext`（読むだけ）。人が付けたときだけの初めの値は `OnAddedInEditor` に書き、**`Load` の既定値は変えない**（書いていないキーの意味が変わる）。
-- Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描き、PlayerInput は読まない。** 新しく「OS の入力を読むシステム」を足すときも、Debug ビューでは読まないようにする。
+- Game / Debug ビューの状態は `EditorView`（ImGui に依存しない）。**Debug ビューの間、RenderSystem は自由なカメラで描く。PlayerInput はキーとパッドを読むが、右ボタンで飛んでいる間（`EditorView::IsEditorUsingKeys`）は読まない。** 新しく「OS の入力を読むシステム」を足すときも同じにする。Debug ビューのエディタの操作はマウスとボタンで（キーを足すとゲームとぶつかる）。
 - **エディタで値・構造を変える操作を足したら、`EditorHistory` に残す**（値は前の写しを取ってから変えて `RecordModify`、作ったら `RecordCreate`、消す前に `RecordDelete`）。残さないと Ctrl+Z で戻せない。
 - `SceneEditorGizmo.cpp` で `SetCursorScreenPos` で位置を戻したら、`Dummy` を1つ置く（何も置かずに窓を閉じると ImGui の確認で止まる。2026-10-31 にこれで落ちた）。
 

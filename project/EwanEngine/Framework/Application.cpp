@@ -183,6 +183,11 @@ namespace EwanEngine {
 		ImGuiManager* imGuiManager = ImGuiManager::GetInstance();
 		FrameTimer* frameTimer = FrameTimer::GetInstance();
 
+#ifdef USE_IMGUI
+		// imgui.ini が無いゲームは、エンジンの配置のテンプレで始める（無ければ下の BuildDefaultDockLayout で組む）。最初の NewFrame より前に読む
+		if (buildsDefaultLayout && EditorPanels::LoadLayoutTemplateNow()) { buildsDefaultLayout = false; }
+#endif
+
 		StartGame(*game);
 
 		// 外からの操作の窓口（Debug / Development だけ。Release では何もしない）
@@ -251,6 +256,8 @@ namespace EwanEngine {
 			const int updateCount = testing ? 1 : timedUpdates;
 
 			///=== 更新処理 ===///
+			// 配置のテンプレの保存・戻すは、フレームの間（NewFrame の前）に
+			EditorPanels::ApplyLayoutRequests();
 			imGuiManager->Begin();
 
 #ifdef USE_IMGUI

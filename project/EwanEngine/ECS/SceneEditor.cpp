@@ -149,9 +149,10 @@ namespace EwanEngine {
 		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
 		// エフェクトエディタの窓に触っている間は、エフェクトの元に戻すが効く
 		// P だけでコマンドパレット（Ctrl+Shift+P はどこでも Application が見る）。
-		// 文字を打っている間と、再生中の Game ビュー（ゲームが P を使うかもしれない）では開かない。一時停止中・Debug ビューなら開く
+		// 文字を打っている間と、再生中（ゲームが P を使うかもしれない）は開かない。止めている間・一時停止中なら開く
 		if (!ImGui::GetIO().WantTextInput && !CommandPalette::IsOpen() && ImGui::IsKeyChordPressed(ImGuiKey_P)) {
-			const bool gameHasKeys = playMode_ && playMode_->InPlay() && !playMode_->IsPaused() && !EditorView::IsDebug();
+			// Debug ビューでもゲームはキーを読むので、ビューによらない
+			const bool gameHasKeys = playMode_ && playMode_->InPlay() && !playMode_->IsPaused();
 			if (!gameHasKeys) { CommandPalette::Open(); }
 		}
 
