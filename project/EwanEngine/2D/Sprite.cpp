@@ -8,6 +8,14 @@
 using namespace MyMath;
 
 namespace EwanEngine {
+	namespace {
+		/// <summary>描き先の大きさ（0 なら画面。UI パネルのプレビューが自分の描き先へ描く間だけ入れる）</summary>
+		float g_targetWidth = 0.0f;
+		float g_targetHeight = 0.0f;
+		float TargetWidth() { return g_targetWidth > 0.0f ? g_targetWidth : static_cast<float>(DirectXCommon::GetInstance()->GetWidth()); }
+		float TargetHeight() { return g_targetHeight > 0.0f ? g_targetHeight : static_cast<float>(DirectXCommon::GetInstance()->GetHeight()); }
+	}
+
 	std::unique_ptr<Sprite> Sprite::Create(uint32_t textureHandle, MyMath::Vector2 position) {
 		// 1. メモリを確保
 		std::unique_ptr<Sprite> sprite = std::make_unique<Sprite>();
@@ -123,7 +131,7 @@ namespace EwanEngine {
 			MyMath::Vector3{ 0.0f, 0.0f, rotation_ },
 			MyMath::Vector3{ position_.x, position_.y, 0.0f });
 
-		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
+		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, TargetWidth(), TargetHeight(), 0.0f, 1.0f);
 		wvpData->WVP = MyMath::Multiply(screenTransform, projectionMatrix2D);
 	}
 
@@ -133,9 +141,14 @@ namespace EwanEngine {
 		UpdateVertexAndMaterial(/*useLocalOnlyPosition=*/true);
 
 		TransformationMatrix* wvpData = &wvp_.Value();
-		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()), 0.0f, 1.0f);
+		MyMath::Matrix4x4 projectionMatrix2D = MyMath::MakeOrthographicMatrix(0, 0, TargetWidth(), TargetHeight(), 0.0f, 1.0f);
 		// ★SRTはWorldTransform側（transform.matWorld_）にすべて反映済み
 		wvpData->WVP = MyMath::Multiply(transform.matWorld_, projectionMatrix2D);
+	}
+
+	void Sprite::SetTargetSize(float width, float height) {
+		g_targetWidth = width;
+		g_targetHeight = height;
 	}
 
 	void Sprite::PreDraw() {
@@ -172,6 +185,19 @@ namespace EwanEngine {
 		commandList->SetGraphicsRootDescriptorTable(2, srvHandle);
 
 		// 描画実行（6インデックス）
+		commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+	}
+
+	void Sprite::DrawSrv(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle) {
+		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
+		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType_));
+		const D3D12_VERTEX_BUFFER_VIEW vertexBufferView = UploadVertices();
+		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+		commandList->IASetIndexBuffer(&indexBufferView);
+		commandList->SetGraphicsRootConstantBufferView(0, material_.GpuAddress());
+		commandList->SetGraphicsRootConstantBufferView(1, wvp_.GpuAddress());
+		commandList->SetGraphicsRootDescriptorTable(2, srvHandle);
 		commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 	}
 

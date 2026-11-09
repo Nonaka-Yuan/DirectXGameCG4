@@ -38,6 +38,25 @@ namespace EwanEngine {
 		bool RunsWhileStopped() const override { return true; }
 		void DrawUI(World& world) override;
 
+		/// <summary>どこへ・どの倍率で描くか（基準の画素 → 描き先の画素: origin + 基準 × scale）</summary>
+		struct DrawView {
+			MyMath::Vector2 origin = { 0.0f, 0.0f };
+			float scale = 1.0f;
+			/// <summary>根（画面）の横幅（基準の画素。縦は 1080）。縦横比を変えて見るときに変える</summary>
+			float rootWidth = 1920.0f;
+		};
+		/// <summary>
+		/// 今の描き先へ UI を描く。ゲームの絵（DrawUI）と、エディタの UI パネルのプレビュー（UIPreview）が同じ関数を使う。
+		/// 描き先の大きさは Sprite::SetTargetSize で（画面以外へ描くとき）
+		/// </summary>
+		void DrawTo(World& world, const DrawView& view);
+
+		/// <summary>
+		/// ゲームの絵に UI を描かない（エディタの UI パネルが「ゲームの絵」を背景にしている間。背景に UI が二重に見えないように）。
+		/// シーンを読み直してもシステムは作り直されるので static に持つ。UI パネルが毎フレーム入れる
+		/// </summary>
+		static inline bool hideOnScreen = false;
+
 	private:
 		struct Proxy;
 

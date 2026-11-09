@@ -36,6 +36,8 @@ namespace EwanEngine {
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
+		/// <summary>アンカーのプリセットの格子（4×4）と、欄を決まった順に（親・アンカー・基準点・位置・大きさ・順・表示）</summary>
+		void Inspect() override;
 	};
 
 	/// <summary>

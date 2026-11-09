@@ -61,6 +61,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
 - 置き方は Unity の RectTransform と同じ（anchorMin / anchorMax・親子）。四角を解くのは `UILayout`（描画に依存しない。窓口・Hierarchy・UISystem が同じ関数を使う）。
+- UI パネル（Debug）は、ゲームと同じ `UISystem::DrawTo` で自分の描き先（`UIPreview`）に描く。**UI の描き方を変えるときは `DrawTo` を直す**（ゲームの絵とパネルが同じ見た目のまま）。パネルの操作の中身は `UIEdit`（ImGui に依存しない。窓口 `ui.drag` などと同じ）。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
 
 ## 当たり判定（`Collision/`）

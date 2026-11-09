@@ -79,6 +79,12 @@ namespace EwanEngine {
 			{ .id = "view.colliders", .label = "当たり判定を全部見せる / 隠す", .category = "表示",
 				.run = [] { ColliderGizmoSystem::visible = !ColliderGizmoSystem::visible; } },
 			{ .id = "effect.editor", .label = "エフェクトエディタを出す", .category = "エフェクト", .run = Remote("effecteditor.show", { { "visible", true } }) },
+			// UI のひな形（画面の真ん中に作る。パネルの子に作るなら Hierarchy の「+ UI」）
+			{ .id = "ui.create.panel", .label = "UI: パネルを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "panel" } }) },
+			{ .id = "ui.create.image", .label = "UI: 絵を作る", .category = "UI", .run = Remote("ui.create", { { "kind", "image" } }) },
+			{ .id = "ui.create.text", .label = "UI: 文字を作る", .category = "UI", .run = Remote("ui.create", { { "kind", "text" } }) },
+			{ .id = "ui.create.button", .label = "UI: ボタンを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "button" } }) },
+			{ .id = "ui.create.gauge", .label = "UI: ゲージを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "gauge" } }) },
 		};
 		for (const Command& command : commands) { CommandPalette::Register(this, command); }
 	}

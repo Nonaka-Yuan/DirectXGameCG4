@@ -30,21 +30,25 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
 <body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html" class="current">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a></nav>
-<main><h1 id="h0">9. 画面の 2D（UI）</h1><div class="toc"><a href="#h1">部品</a><a href="#h2">見本のシーン（ui_demo）</a><a href="#h3">置き方（UIRect）</a><a href="#h4">例: 下の HP の帯</a><a href="#h5">部品の使い方</a><a href="#h10">例: 右上の点数</a><a href="#h11">C# から文字を変える</a><a href="#h12">くわしく</a></div>
+<main><h1 id="h0">9. 画面の 2D（UI）</h1><div class="toc"><a href="#h1">部品</a><a href="#h2">UI パネルで作る（Debug）</a><a href="#h3">見本のシーン（ui_demo）</a><a href="#h4">置き方（UIRect）</a><a href="#h5">例: 下の HP の帯</a><a href="#h6">部品の使い方</a><a href="#h11">例: 右上の点数</a><a href="#h12">C# から文字を変える</a><a href="#h13">くわしく</a></div>
 <p>（2026-11-09 時点）</p>
 <h2 id="h1">部品</h2>
 <div class="table"><table><thead><tr><th>部品</th><th>中身</th></tr></thead><tbody><tr><td><code>UIRect</code></td><td>置き場所（Unity の RectTransform と同じ）。<code>parent</code>・<code>anchorMin</code> / <code>anchorMax</code>・<code>pivot</code>・<code>position</code>・<code>size</code>・<code>order</code>・<code>visible</code>（下の「置き方」）</td></tr><tr><td><code>Image</code></td><td>絵（<code>texture</code>・<code>color</code>）。四角いパネルなら <code>engine:white1x1.png</code> に色。<strong>ゲージの塗り</strong>（<code>fill</code>）と<strong>9 スライス</strong>（<code>slice</code>）も（下の「部品の使い方」）</td></tr><tr><td><code>Button</code></td><td>マウスで押せる。押すと C# の <code>OnUIAction</code> が呼ばれる（下の「ボタン」）</td></tr><tr><td><code>Label</code></td><td>文字（<code>text</code>・<code>font</code>・<code>fontSize</code>・<code>weight</code>・<code>color</code>・<code>align</code>・<code>verticalAlign</code>・<code>shadow</code>・<code>shadowColor</code>）。日本語も出る（Noto Sans JP）。UIRect が伸びていれば四角の中で寄せる</td></tr></tbody></table></div>
 <ul><li>値は<strong>横 1920 × 縦 1080 の画面のつもりで</strong>書く。実際の画面の高さに合わせて伸び縮みする。</li><li>横に広い画面では、端に寄せた物は端に付いたまま、真ん中が広がる。</li><li>シーンの <code>"systems"</code> に <code>UI</code> が要る（Render の後）。</li></ul>
-<h2 id="h2">見本のシーン（ui_demo）</h2>
+<h2 id="h2">UI パネルで作る（Debug）</h2>
+<p><strong>Window → UI</strong>（か Hierarchy の「+ UI」で作ったとき）で開く。UI だけを描いた絵の上で、マウスで組める。</p>
+<div class="table"><table><thead><tr><th>操作</th><th>中身</th></tr></thead><tbody><tr><td>クリック</td><td>手前の UI を選ぶ（同じ所をもう一度で奥の物）。選んだ物は Hierarchy と Inspector でも選ばれる</td></tr><tr><td>中をドラッグ</td><td>動かす（position が変わる）</td></tr><tr><td>角・辺のつまみ</td><td>伸ばす（Shift で縦横比を保つ）</td></tr><tr><td>吸い付き</td><td>親と兄弟の端・真ん中に吸い付いて桃色の線が出る（Alt で吸い付かない）。帯の「グリッド」か Ctrl で、グリッドに吸い付く</td></tr><tr><td>ホイール / 中ボタン</td><td>拡大 / 移動。「全体」で戻す</td></tr><tr><td>帯の縦横比</td><td>16:9・4:3・21:9・9:16 など。端に付けた物が付いてくるかを確かめる</td></tr><tr><td>帯の背景</td><td>単色かゲームの絵（ゲームの絵にしている間は、Game パネルの絵に UI を描かない。二重に見えないように）</td></tr></tbody></table></div>
+<ul><li>選んだ物の枠に、つまみ・アンカー（白い三角）・基準点（青い丸）・親の四角（水色）が出る。</li><li>動かしたら Ctrl+Z で戻せる。保存はいつもどおり Ctrl+S（シーンの JSON に書かれる）。</li><li><strong>アンカーのプリセット</strong>: Inspector の UIRect の上の 4×4 の格子。左上〜右下と「伸びる」を選ぶ。「位置と基準点も合わせる」を入れると、その点にぴったり（伸びるなら親いっぱい）にする。外すと、見えている四角はそのままで、アンカーだけ変わる。</li><li><strong>+ UI</strong>（Hierarchy）: パネル・絵・文字・ボタン（中に文字）・ゲージ（中に塗り）。選んでいる物が UI なら、その子に作る。コマンドパレットの「UI: ボタンを作る」などでも作れる。</li></ul>
+<h2 id="h3">見本のシーン（ui_demo）</h2>
 <p>Sandbox の <strong>Scene → ui_demo</strong> を開いて再生し、Game ビューでボタンを押してみる。</p>
 <div class="table"><table><thead><tr><th>物</th><th>使っている部品</th></tr></thead><tbody><tr><td>真ん中のパネル</td><td>9 スライスの枠（<code>ui_frame.png</code>）。C# の <code>UIDemo</code> が付いていて、中のボタンが押されたことを全部受け取る</td></tr><tr><td>ダメージ・回復・MP で全回復</td><td><code>Button</code>（<code>action</code> は damage / heal / spell）と、子の文字（親いっぱい・真ん中寄せ）</td></tr><tr><td>押せないボタン</td><td><code>Button</code> の <code>interactable</code> が false（灰色）</td></tr><tr><td>左下の HP</td><td>横のゲージ（塗り＋9 スライスで端が丸い）。右寄せの文字</td></tr><tr><td>HP の右の MP</td><td>縦のゲージ（下から溜まる。5 秒で満タン）</td></tr><tr><td>下の文字</td><td>押したボタンの名前（<code>OnUIAction</code> の <code>source</code>）</td></tr></tbody></table></div>
 <p>スクリプトは <code>scripts/UIDemo.cs</code>（押されたら HP を変え、<code>SetFill</code> と <code>SetText</code> で出す）。</p>
-<h2 id="h3">置き方（UIRect）</h2>
+<h2 id="h4">置き方（UIRect）</h2>
 <div class="table"><table><thead><tr><th>キー</th><th>中身</th></tr></thead><tbody><tr><td><code>parent</code></td><td>親の UI の名前。<strong>親の四角の中に置く</strong>。空なら画面が親。Hierarchy で UI を UI の上へドラッグしても付けられる（画面の上の四角はそのまま）</td></tr><tr><td><code>anchorMin</code> / <code>anchorMax</code></td><td>親の四角の中の割合（(0,0) 左上〜(1,1) 右下）。<strong>同じなら点、違えばその間に伸びる</strong></td></tr><tr><td><code>pivot</code></td><td>自分の四角のどこを基準の点にするか（(1,0) なら右上の角）</td></tr><tr><td><code>position</code></td><td>基準の点の、アンカーの点からのずれ（右・下が正）</td></tr><tr><td><code>size</code></td><td>伸びない向きは大きさ。<strong>伸びる向きは「アンカーの幅からの差」</strong>（<code>-40</code> なら左右 20 ずつ内側）</td></tr><tr><td><code>order</code></td><td>兄弟の中で、大きいほど手前。<strong>子は親の上</strong>に描く</td></tr><tr><td><code>visible</code></td><td>消すと子も消える</td></tr></tbody></table></div>
 <p>よく使う形:</p>
 <div class="table"><table><thead><tr><th>作りたい物</th><th>anchorMin</th><th>anchorMax</th><th>pivot</th><th>size の意味</th></tr></thead><tbody><tr><td>右上の点数（点）</td><td>[1, 0]</td><td>[1, 0]</td><td>[1, 0]</td><td>大きさそのもの</td></tr><tr><td>下の端いっぱいの帯</td><td>[0, 1]</td><td>[1, 1]</td><td>[0.5, 1]</td><td>横は「端からの差」、縦は高さ</td></tr><tr><td>全画面のパネル</td><td>[0, 0]</td><td>[1, 1]</td><td>[0.5, 0.5]</td><td>[0, 0] で親いっぱい</td></tr><tr><td>ゲージの塗り（7 割）</td><td>[0, 0]</td><td>[0.7, 1]</td><td>[0, 0.5]</td><td>親の中で横 7 割・縦いっぱい</td></tr></tbody></table></div>
 <ul><li>前の <code>"anchor": [x, y]</code>（1点）も読める（anchorMin = anchorMax として。保存すると新しいキーになる）。</li><li>UI の親は UI だけ、3D の物の親は 3D の物だけ（混ぜられない）。</li><li>親を消すと子も消える。名前を変えると、子の <code>parent</code> も変わる（3D と同じ）。</li><li>窓口の <code>ui.rect {name, aspect?}</code> で、解いた四角（基準の画素）が分かる。<code>aspect</code> を変えると、ほかの縦横比の画面でどうなるかも見られる。</li></ul>
-<h2 id="h4">例: 下の HP の帯</h2>
+<h2 id="h5">例: 下の HP の帯</h2>
 <pre><code class="lang-json">{ "name": "HpBar", "components": {
     "UIRect": { "anchorMin": [0, 1], "anchorMax": [1, 1], "pivot": [0.5, 1], "position": [0, -20], "size": [-80, 40] },
     "Image": { "color": [0, 0, 0, 0.6] } } },
@@ -55,16 +59,16 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
     "UIRect": { "parent": "HpBar", "anchorMin": [1, 0.5], "anchorMax": [1, 0.5], "pivot": [1, 0.5], "position": [-16, 0] },
     "Label": { "text": "HP 70", "fontSize": 30, "weight": 700 } } }</code></pre>
 <p>HP を変えるのは、下の「ゲージの塗り」を使うほうが簡単（<code>entity.SetFill(0.7f)</code>）。</p>
-<h2 id="h5">部品の使い方</h2>
-<h3 id="h6">ゲージの塗り（Image.fill）</h3>
+<h2 id="h6">部品の使い方</h2>
+<h3 id="h7">ゲージの塗り（Image.fill）</h3>
 <pre><code class="lang-json">"Image": { "color": [0.3, 1, 0.45, 1], "fill": { "amount": 0.6, "method": "horizontal", "origin": "left" } }</code></pre>
 <ul><li><code>amount</code>（0〜1）だけ塗る。<code>method</code> は <code>horizontal</code>（横。<code>origin</code> は left / right）か <code>vertical</code>（縦。top / bottom）。</li><li>絵は潰さずに、塗る分だけ切って描く。</li><li>C# からは <code>entity.SetFill(hp / maxHp)</code>（変わったときだけ呼ぶ）。</li><li>円の塗り（クールダウン）はまだ無い。</li></ul>
-<h3 id="h7">伸ばしても角が崩れない枠（Image.slice・9 スライス）</h3>
+<h3 id="h8">伸ばしても角が崩れない枠（Image.slice・9 スライス）</h3>
 <pre><code class="lang-json">"Image": { "texture": "resources/textures/ui_frame.png", "color": [0.1, 0.12, 0.2, 0.9], "slice": { "left": 16, "right": 16, "top": 16, "bottom": 16 } }</code></pre>
 <ul><li>絵の端から <code>slice</code> の画素までを角と辺にして、真ん中だけ伸ばす。角の丸いパネル・ボタンに。</li><li>Sandbox の <code>resources/textures/ui_frame.png</code>（64x64、端は 16 画素）は <code>node project/tools/gen/gen_ui.mjs Games/Sandbox/resources/textures</code> で作った白い板。色は <code>color</code> で掛ける。</li><li>塗りと一緒に使うと、縮んだ四角を 9 スライスで描く（端の丸いゲージ）。</li></ul>
-<h3 id="h8">四角の中の文字（Label）</h3>
+<h3 id="h9">四角の中の文字（Label）</h3>
 <ul><li>UIRect が横に伸びていれば <code>align</code>（left / center / right）で、縦に伸びていれば <code>verticalAlign</code>（top / middle / bottom）で、四角の中に寄せる。</li><li>ボタンの文字は、ボタンの子に「親いっぱい」の UIRect（anchorMin [0, 0]・anchorMax [1, 1]・size [0, 0]）と Label（center・middle）を置く。</li></ul>
-<h3 id="h9">ボタン（Button）</h3>
+<h3 id="h10">ボタン（Button）</h3>
 <pre><code class="lang-json">{ "name": "Menu", "components": { "UIRect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "size": [0, 0] }, "TitleMenu": {} } },
 { "name": "StartButton", "components": {
     "UIRect": { "parent": "Menu", "anchorMin": [0.5, 0.5], "anchorMax": [0.5, 0.5], "pivot": [0.5, 0.5], "size": [320, 72] },
@@ -79,13 +83,13 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
     }
 }</code></pre>
 <ul><li>押して離すと、押したボタンから親へ順に、付いている C# の <code>OnUIAction(action, source)</code> が呼ばれる（次の更新の Update の直前）。</li><li>色は Image の色に掛ける（<code>normalColor</code> / <code>hoverColor</code> / <code>pressedColor</code> / <code>disabledColor</code>）。<code>interactable</code> を外すと押せない。</li><li>押せるのは<strong>再生中の Game ビュー</strong>だけ（Debug ビューのマウスはエディタの物）。パッドやキーでボタンを選ぶのは、まだ無い。</li><li>台本では <code>ui.click {name}</code> で押せる。</li></ul>
-<h2 id="h10">例: 右上の点数</h2>
+<h2 id="h11">例: 右上の点数</h2>
 <pre><code class="lang-json">{ "name": "ScoreLabel", "components": {
     "UIRect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-70, 58], "order": 1 },
     "Label": { "text": "SCORE 0", "fontSize": 56, "weight": 700, "color": [1, 0.9, 0.35, 1] },
     "ScoreBoard": {}
 } }</code></pre>
-<h2 id="h11">C# から文字を変える</h2>
+<h2 id="h12">C# から文字を変える</h2>
 <pre><code class="lang-csharp">Entity.SetText($"SCORE {score}");   // 変わったときだけ呼ぶ（毎フレーム呼ばない）</code></pre>
-<h2 id="h12">くわしく</h2>
+<h2 id="h13">くわしく</h2>
 <p><code>docs/design/ui.md</code></p><div class="pager"><span><a href="08_prefabs.html">← 8. プレハブ</a></span><span><a href="10_effects.html">10. エフェクト →</a></span></div></main></div></body></html>

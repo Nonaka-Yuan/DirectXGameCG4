@@ -103,10 +103,18 @@ namespace EwanEngine {
 		static void PostDraw();
 
 		/// <summary>
+		/// 描き先の大きさ（画素）を決める。0 なら画面（DirectXCommon の幅・高さ）。自分の描き先へ描くとき（UI パネルのプレビュー）に使い、終わったら 0 に戻す
+		/// </summary>
+		static void SetTargetSize(float width, float height);
+
+		/// <summary>
 		/// 指定されたテクスチャインデックスを使用して、スプライトを描画します。
 		/// </summary>
 		/// <param name="textureIndex">使用するテクスチャのインデックス番号</param>
 		void Draw(uint32_t textureIndex);
+
+		/// <summary>テクスチャの番号ではなく、SRV の GPU ハンドルで描く（ゲームの絵など、TextureManager に無い絵。普通の Sprite のパイプライン）</summary>
+		void DrawSrv(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle);
 
 		/// <summary>
 		/// 特殊なパイプライン（複数のテクスチャ等）向けに、ハンドルを直接指定して描画を行います。

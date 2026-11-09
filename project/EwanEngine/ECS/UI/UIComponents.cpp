@@ -1,4 +1,12 @@
 #include "UIComponents.h"
+#include "UIEdit.h"
+#include "ECS/EditorLabels.h"
+#include "ECS/InspectContext.h"
+#include "ECS/World.h"
+
+#ifdef USE_IMGUI
+#include "externals/imgui/imgui.h"
+#endif
 
 using nlohmann::json;
 using MyMath::Vector2;
@@ -50,6 +58,81 @@ namespace EwanEngine {
 		};
 		if (!parent.empty()) { j["parent"] = parent; }
 		return j;
+	}
+
+	void UIRectComponent::Inspect() {
+#ifdef USE_IMGUI
+		// ---- アンカーのプリセット（4×4。横: 左・真ん中・右・伸びる / 縦: 上・真ん中・下・伸びる） ----
+		// 今のアンカーが当てはまる升目を光らせる
+		auto indexOf = [](float lo, float hi) {
+			if (lo == 0.0f && hi == 1.0f) { return 3; }
+			if (lo != hi) { return -1; }
+			if (lo == 0.0f) { return 0; }
+			if (lo == 0.5f) { return 1; }
+			if (lo == 1.0f) { return 2; }
+			return -1;
+		};
+		const int currentX = indexOf(anchorMin.x, anchorMax.x);
+		const int currentY = indexOf(anchorMin.y, anchorMax.y);
+		static bool matchPosition = false;
+		World* world = InspectContext::world;
+		Entity* entity = InspectContext::entity;
+
+		ImGui::TextDisabled("アンカーのプリセット");
+		constexpr float kCell = 30.0f;
+		const float kValues[3] = { 0.0f, 0.5f, 1.0f };
+		ImDrawList* drawList = ImGui::GetWindowDrawList();
+		for (int y = 0; y < 4; ++y) {
+			for (int x = 0; x < 4; ++x) {
+				ImGui::PushID(y * 4 + x);
+				if (x > 0) { ImGui::SameLine(0.0f, 3.0f); }
+				const bool current = x == currentX && y == currentY;
+				if (current) { ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)); }
+				const bool clicked = ImGui::Button("##preset", { kCell, kCell });
+				if (current) { ImGui::PopStyleColor(); }
+				// 升目の絵: 外の四角（親）と、アンカーの置き場（点なら小さな四角、伸びるなら棒）
+				const ImVec2 a = ImGui::GetItemRectMin();
+				const ImVec2 b = ImGui::GetItemRectMax();
+				const float inset = 6.0f;
+				const ImVec2 p0 = { a.x + inset, a.y + inset }, p1 = { b.x - inset, b.y - inset };
+				drawList->AddRect(p0, p1, IM_COL32(200, 200, 200, 160));
+				const float w = p1.x - p0.x, h = p1.y - p0.y;
+				const float x0 = x == 3 ? p0.x : p0.x + w * kValues[x] - 2.5f, x1 = x == 3 ? p1.x : p0.x + w * kValues[x] + 2.5f;
+				const float y0 = y == 3 ? p0.y : p0.y + h * kValues[y] - 2.5f, y1 = y == 3 ? p1.y : p0.y + h * kValues[y] + 2.5f;
+				drawList->AddRectFilled({ x0, y0 }, { x1, y1 }, IM_COL32(255, 200, 60, 230));
+				if (clicked && world && entity) {
+					UIEdit::ApplyAnchorPreset(*world, *entity, x, y, matchPosition, UILayout::RootWidthForScreen());
+				}
+				static const char* kX[] = { "左", "真ん中", "右", "横に伸びる" };
+				static const char* kY[] = { "上", "真ん中", "下", "縦に伸びる" };
+				ImGui::SetItemTooltip("%s・%s", kY[y], kX[x]);
+				ImGui::PopID();
+			}
+		}
+		ImGui::Checkbox("位置と基準点も合わせる", &matchPosition);
+		ImGui::SetItemTooltip("外: アンカーだけ変える（画面の上の四角はそのまま）\n入: 基準点もアンカーに合わせ、点ならその点にぴったり、伸びるなら親いっぱいにする");
+		ImGui::Separator();
+
+		// ---- 欄（決まった順） ----
+		char buffer[128] = {};
+		parent.copy(buffer, sizeof(buffer) - 1);
+		if (ImGui::InputText(EditorLabels::Label("parent"), buffer, sizeof(buffer))) { parent = buffer; }
+		EditorLabels::Help("parent");
+		ImGui::DragFloat2(EditorLabels::Label("anchorMin"), &anchorMin.x, 0.01f, 0.0f, 1.0f);
+		EditorLabels::Help("anchorMin");
+		ImGui::DragFloat2(EditorLabels::Label("anchorMax"), &anchorMax.x, 0.01f, 0.0f, 1.0f);
+		EditorLabels::Help("anchorMax");
+		ImGui::DragFloat2(EditorLabels::Label("pivot"), &pivot.x, 0.01f, 0.0f, 1.0f);
+		EditorLabels::Help("pivot");
+		ImGui::DragFloat2(EditorLabels::Label("position"), &position.x, 1.0f);
+		EditorLabels::Help("position");
+		ImGui::DragFloat2(EditorLabels::Label("size"), &size.x, 1.0f);
+		EditorLabels::Help("size");
+		ImGui::DragInt(EditorLabels::Label("order"), &order);
+		EditorLabels::Help("order");
+		ImGui::Checkbox(EditorLabels::Label("visible"), &visible);
+		EditorLabels::Help("visible");
+#endif
 	}
 
 	// ---------------- Image ----------------

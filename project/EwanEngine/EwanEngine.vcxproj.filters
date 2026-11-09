@@ -211,6 +211,9 @@
     <ClCompile Include="ECS\SceneSystems.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\SceneEditorUI.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\SceneEditor.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -380,6 +383,12 @@
       <Filter>ECS\Collision</Filter>
     </ClCompile>
     <ClCompile Include="ECS\UI\UIComponents.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\UI\UIEdit.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\UI\UIPreview.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
     <ClCompile Include="ECS\UI\UIEvents.cpp">
@@ -770,6 +779,12 @@
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIComponents.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIEdit.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIPreview.h">
       <Filter>ECS\UI</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIEvents.h">

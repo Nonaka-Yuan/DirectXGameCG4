@@ -3,6 +3,9 @@
 #include "EditorHistory.h"
 #include "PlayMode.h"
 #include "World.h"
+#include "UI/UIEdit.h"
+#include "UI/UIPreview.h"
+#include <memory>
 #include <functional>
 #include <string>
 #include <vector>
@@ -10,6 +13,7 @@
 namespace EwanEngine {
 
 	class RenderSystem;
+	class UISystem;
 
 	/// <summary>ギズモの道具（Debug ビューで W / E / R）</summary>
 	enum class GizmoTool { Translate, Rotate, Scale };
@@ -90,10 +94,36 @@ namespace EwanEngine {
 		/// <summary>再生・停止（シーンが持つ。エディタはボタンとキーで頼むだけ）</summary>
 		void SetPlayMode(PlayMode* playMode) { playMode_ = playMode; }
 
+		// ---- UI パネル（SceneEditorUI.cpp。docs/design/ui_editor.md の ②） ----
+		
+		/// <summary>UI パネルの見え方（拡大・移動・縦横比・背景）。窓口の ui.view も書き換える</summary>
+		struct UIView {
+			/// <summary>1 で枠に収まる大きさ</summary>
+			float zoom = 1.0f;
+			/// <summary>収まる位置からのずれ（パネルの画素）</summary>
+			MyMath::Vector2 pan = { 0.0f, 0.0f };
+			/// <summary>UIAspects() の番号</summary>
+			int aspect = 0;
+			bool gameBackground = false;
+			MyMath::Vector4 color = { 0.18f, 0.2f, 0.24f, 1.0f };
+			bool snapGrid = false;
+			float grid = 10.0f;
+		};
+		UIView& GetUIView() { return uiView_; }
+		/// <summary>縦横比の候補（名前と 横 / 縦）。0 は今のウィンドウ</summary>
+		static const std::vector<std::pair<std::string, float>>& UIAspects();
+		/// <summary>今の縦横比での根の横幅（基準の画素）</summary>
+		float UIRootWidth() const;
+		/// <summary>描画の途中（Draw）で呼ぶ。UI パネルが開いていれば、UI だけの絵を描く。描いたら true（呼んだ側が描き先を戻す）</summary>
+		bool RenderUIPreview(World& world, UISystem* ui);
+		/// <summary>UI パネルの絵を前のフレームに描いたか</summary>
+		bool UIPreviewDrawn() const { return uiPreview_ && uiPreview_->GetWidth() > 0; }
+
 	private:
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 		void DrawHierarchyNode(World& world, Entity& entity);
 		void DrawInspector(World& world);
+		void DrawUIPanel(World& world);
 		PlayMode* playMode_ = nullptr;
 
 		EntityId selected_ = kInvalidEntity;
@@ -134,5 +164,26 @@ namespace EwanEngine {
 		bool gizmoEditing_ = false;
 		/// <summary>向きを示す立方体（Debug ビューの右上）の上にマウスがあったか（クリックで選ぶのを止める）</summary>
 		bool overViewCube_ = false;
+
+		// ---- UI パネル ----
+		UIView uiView_;
+		std::unique_ptr<UIPreview> uiPreview_;
+		/// <summary>このフレームの ImGui で決めた描き方（Draw で使う）</summary>
+		UIPreview::Params uiParams_;
+		bool uiWantsPreview_ = false;
+		/// <summary>シーンに UI システムがあるか（前の Draw で見た）</summary>
+		bool uiHasSystem_ = true;
+		bool uiDragging_ = false;
+		/// <summary>つかんでから実際に動かしたか（クリックだけなら履歴に残さない）</summary>
+		bool uiDragMoved_ = false;
+		UIEdit::Handle uiHandle_ = UIEdit::Handle::Move;
+		UILayout::Rect uiStart_;
+		MyMath::Vector2 uiStartMouse_ = { 0.0f, 0.0f };
+		EntityId uiDragEntity_ = kInvalidEntity;
+		std::vector<EditorHistory::Snapshot> uiBefore_;
+		std::vector<UIEdit::Guide> uiGuides_;
+		bool uiPanning_ = false;
+		/// <summary>同じ点をもう一度クリックしたら奥の物へ（前にクリックした点。基準の画素）</summary>
+		MyMath::Vector2 uiLastClick_ = { -1.0e9f, -1.0e9f };
 	};
 }

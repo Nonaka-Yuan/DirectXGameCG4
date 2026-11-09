@@ -1,0 +1,48 @@
+{
+  "description": "UI パネルの操作（UIEdit）: ひな形を作る・つかんで動かす / 伸ばす（縦横比を保つ）・親の真ん中に吸い付く・グリッド・元に戻す・アンカーのプリセット（四角はそのまま / 合わせる）・クリックで手前から選び、同じ点でもう一度で奥へ・縦横比の切り替え",
+  "steps": [
+    { "do": "ui.view", "args": { "aspect": 1 } },
+
+    { "log": "a panel from the template: 480 x 320 in the middle of a 16:9 screen" },
+    { "expect": "ui.create", "args": { "kind": "panel" }, "at": "created.0", "equals": "Panel" },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "x", "near": 720 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "y", "near": 380 },
+
+    { "log": "drag to move, then pull the right edge, then a corner keeping the aspect" },
+    { "expect": "ui.drag", "args": { "name": "Panel", "handle": "move", "dx": 100, "dy": 50, "guides": false }, "at": "x", "near": 820 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "y", "near": 430 },
+    { "expect": "ui.drag", "args": { "name": "Panel", "handle": "right", "dx": 20, "dy": 0, "guides": false }, "at": "width", "near": 500 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "x", "near": 820 },
+    { "expect": "ui.drag", "args": { "name": "Panel", "handle": "bottom-right", "dx": 100, "dy": 0, "keepAspect": true, "guides": false }, "at": "height", "near": 384 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "width", "near": 600 },
+
+    { "log": "moving the centre near the screen's centre snaps onto it (a vertical guide at 960)" },
+    { "expect": "ui.drag", "args": { "name": "Panel", "handle": "move", "dx": -157, "dy": 0 }, "at": "guides.0.position", "near": 960 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "x", "near": 660 },
+
+    { "log": "with a 10 px grid, a 7 px move lands on 670; undo puts it back at 660" },
+    { "expect": "ui.drag", "args": { "name": "Panel", "handle": "move", "dx": 7, "dy": 0, "grid": 10 }, "at": "x", "near": 670 },
+    { "do": "editor.undo", "args": {} },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "x", "near": 660 },
+
+    { "log": "anchor presets: stretch keeps the rectangle; match centres it on the anchor" },
+    { "expect": "ui.anchor", "args": { "name": "Panel", "x": "stretch", "y": "stretch" }, "at": "rect.x", "near": 660 },
+    { "expect": "entity.get", "args": { "name": "Panel" }, "at": "components.UIRect.anchorMax", "equals": [ 1, 1 ] },
+    { "expect": "ui.anchor", "args": { "name": "Panel", "x": "center", "y": "middle", "match": true }, "at": "rect.x", "near": 660 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "aspect": 1.7777778 }, "at": "y", "near": 348 },
+    { "expect": "entity.get", "args": { "name": "Panel" }, "at": "components.UIRect.pivot", "equals": [ 0.5, 0.5 ] },
+
+    { "log": "a button inside the panel; clicking its centre picks the label on top, then the button behind, then the panel" },
+    { "expect": "ui.create", "args": { "kind": "button", "parent": "Panel" }, "at": "created.1", "equals": "ButtonLabel" },
+    { "expect": "entity.get", "args": { "name": "ButtonLabel" }, "at": "components.UIRect.parent", "equals": "Button" },
+    { "expect": "ui.pick", "args": { "x": 960, "y": 540 }, "at": "selected", "equals": "ButtonLabel" },
+    { "expect": "ui.pick", "args": { "x": 960, "y": 540, "again": true }, "at": "selected", "equals": "Button" },
+    { "expect": "ui.pick", "args": { "x": 960, "y": 540, "again": true }, "at": "selected", "equals": "Panel" },
+    { "expect": "ui.pick", "args": { "x": 5, "y": 5 }, "at": "selected", "equals": null },
+
+    { "log": "the view's aspect changes the root width (4:3 -> 1440)" },
+    { "expect": "ui.view", "args": { "aspect": 3 }, "at": "rootWidth", "near": 1440 },
+    { "do": "ui.view", "args": { "aspect": 0 } }
+  ]
+}

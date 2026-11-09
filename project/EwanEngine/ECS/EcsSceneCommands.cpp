@@ -21,6 +21,7 @@
 #include "UI/UIComponents.h"
 #include "UI/UILayout.h"
 #include "UI/UIEvents.h"
+#include "UI/UIEdit.h"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -38,7 +39,7 @@ namespace EwanEngine {
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
-			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click",
+			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -683,6 +684,99 @@ namespace EwanEngine {
 				}
 				const int delivered = UIEvents::Click(world_, entity, button->action);
 				return json{ { "action", button->action }, { "delivered", delivered } };
+			});
+		// ---- UI パネルの操作（中身は UIEdit。パネルのマウス操作と同じ関数）。基準の画素（縦 1080・左上が原点） ----
+		auto rootWidthOf = [this](const json& args) {
+			return args.contains("aspect") ? UILayout::kReferenceHeight * args["aspect"].get<float>() : editor_.UIRootWidth();
+		};
+		auto rectJson = [](const UILayout::Rect& r) { return json{ { "x", r.min.x }, { "y", r.min.y }, { "width", r.size.x }, { "height", r.size.y } }; };
+		RemoteConsole::Register("ui.pick",
+			"select the UI under a point like clicking it in the UI panel (again at the same point: the next one behind). args: {x, y} in reference pixels (height 1080), aspect?",
+			[this, rootWidthOf](const json& args, uint64_t) -> Result {
+				const MyMath::Vector2 point = { args.at("x").get<float>(), args.at("y").get<float>() };
+				Entity* picked = UIEdit::Pick(world_, point, rootWidthOf(args), args.value("again", false) ? editor_.GetSelected() : kInvalidEntity);
+				editor_.Select(picked ? picked->GetId() : kInvalidEntity);
+				return json{ { "selected", picked ? json(picked->GetName()) : json(nullptr) } };
+			});
+		RemoteConsole::Register("ui.drag",
+			"move or resize a UI like dragging it in the UI panel (one drag from the current rectangle; undoable). args: {name, handle: move|left|right|top|bottom|top-left|top-right|bottom-left|bottom-right, dx, dy, grid?: px, guides?: bool (default true), keepAspect?, aspect?}",
+			[this, rootWidthOf, rectJson](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				UIEdit::Handle handle;
+				if (!UIEdit::HandleFromName(args.value("handle", std::string("move")), handle)) { throw std::runtime_error("unknown handle: " + args.value("handle", std::string())); }
+				const float rootWidth = rootWidthOf(args);
+				UILayout::Rect start;
+				if (!entity.Has<UIRectComponent>() || !UILayout::Find(world_, entity, rootWidth, start)) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+				UIEdit::DragOptions options;
+				options.grid = args.value("grid", 0.0f);
+				options.guides = args.value("guides", true);
+				options.keepAspect = args.value("keepAspect", false);
+				auto before = std::vector{ EditorHistory::Capture(entity) };
+				const std::vector<UIEdit::Guide> guides = UIEdit::Drag(world_, entity, start, handle, { args.value("dx", 0.0f), args.value("dy", 0.0f) }, options, rootWidth);
+				editor_.GetHistory().RecordModify("Move UI " + entity.GetName(), std::move(before), world_);
+				UILayout::Rect now;
+				UILayout::Find(world_, entity, rootWidth, now);
+				json guideList = json::array();
+				for (const UIEdit::Guide& g : guides) { guideList.push_back({ { "vertical", g.vertical }, { "position", g.position } }); }
+				json result = rectJson(now);
+				result["guides"] = guideList;
+				return result;
+			});
+		RemoteConsole::Register("ui.anchor",
+			"set the anchors from a preset (same as the grid in the UIRect Inspector; undoable). args: {name, aspect?, x: left|center|right|stretch, y: top|middle|bottom|stretch, match?: also move the pivot and position (default false: keep the rectangle on the screen)}",
+			[this, rootWidthOf, rectJson](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const int x = UIEdit::AnchorIndexFromName(args.at("x").get<std::string>(), false);
+				const int y = UIEdit::AnchorIndexFromName(args.at("y").get<std::string>(), true);
+				if (x < 0 || y < 0) { throw std::runtime_error("x must be left / center / right / stretch and y top / middle / bottom / stretch"); }
+				auto before = std::vector{ EditorHistory::Capture(entity) };
+				if (!UIEdit::ApplyAnchorPreset(world_, entity, x, y, args.value("match", false), rootWidthOf(args))) {
+					throw std::runtime_error(entity.GetName() + " has no UIRect");
+				}
+				editor_.GetHistory().RecordModify("Anchor " + entity.GetName(), std::move(before), world_);
+				UILayout::Rect now;
+				UILayout::Find(world_, entity, rootWidthOf(args), now);
+				json result = EntityToJson(entity);
+				result["rect"] = rectJson(now);
+				return result;
+			});
+		RemoteConsole::Register("ui.create",
+			"create a UI from a template (same as Hierarchy's + UI; undoable). args: {kind: panel|image|text|button|gauge, parent?: name of a UI} -> the created entities (parent first)",
+			[this](const json& args, uint64_t) -> Result {
+				UIEdit::Template kind;
+				if (!UIEdit::TemplateFromName(args.at("kind").get<std::string>(), kind)) { throw std::runtime_error("kind must be panel / image / text / button / gauge"); }
+				Entity* parent = args.contains("parent") ? world_.FindByName(args["parent"].get<std::string>()) : nullptr;
+				if (args.contains("parent") && !parent) { throw std::runtime_error("parent not found: " + args["parent"].dump()); }
+				std::vector<Entity*> created = UIEdit::Create(world_, kind, parent);
+				std::vector<EntityId> ids;
+				json names = json::array();
+				for (Entity* e : created) { ids.push_back(e->GetId()); names.push_back(e->GetName()); }
+				editor_.GetHistory().RecordCreate("Create " + created.front()->GetName(), world_, ids);
+				editor_.Select(ids.front());
+				return json{ { "created", names } };
+			});
+		RemoteConsole::Register("ui.view",
+			"the UI panel's view (Debug draws it). args: {aspect?: index of the presets (0 = window, 1 = 16:9, 2 = 16:10, 3 = 4:3, 4 = 21:9, 5 = 9:16), zoom?, pan?: [x, y], background?: color|game, color?: [r,g,b,a], snapGrid?, grid?} (omit to read)",
+			[this](const json& args, uint64_t) -> Result {
+				SceneEditor::UIView& view = editor_.GetUIView();
+				if (args.contains("aspect")) {
+					const int aspect = args["aspect"].get<int>();
+					if (aspect < 0 || aspect >= static_cast<int>(SceneEditor::UIAspects().size())) { throw std::runtime_error("aspect index out of range"); }
+					view.aspect = aspect;
+				}
+				if (args.contains("zoom")) { view.zoom = (std::clamp)(args["zoom"].get<float>(), 0.1f, 16.0f); }
+				if (args.contains("pan")) { view.pan = { args["pan"].at(0).get<float>(), args["pan"].at(1).get<float>() }; }
+				if (args.contains("background")) {
+					const std::string background = args["background"].get<std::string>();
+					if (background != "color" && background != "game") { throw std::runtime_error("background must be color or game"); }
+					view.gameBackground = background == "game";
+				}
+				if (args.contains("color")) { const json& c = args["color"]; view.color = { c.at(0).get<float>(), c.at(1).get<float>(), c.at(2).get<float>(), c.at(3).get<float>() }; }
+				if (args.contains("snapGrid")) { view.snapGrid = args["snapGrid"].get<bool>(); }
+				if (args.contains("grid")) { view.grid = args["grid"].get<float>(); }
+				return json{ { "aspect", SceneEditor::UIAspects()[view.aspect].first }, { "rootWidth", editor_.UIRootWidth() }, { "zoom", view.zoom },
+					{ "pan", { view.pan.x, view.pan.y } }, { "background", view.gameBackground ? "game" : "color" }, { "snapGrid", view.snapGrid }, { "grid", view.grid },
+					{ "drawn", editor_.UIPreviewDrawn() } };
 			});
 		RemoteConsole::Register("character.state",
 			"runtime state of a CharacterBody (not saved) and setup mistakes the Inspector warns about (check: noCollider, notSolid, noSolidObstacle, footBelowOrigin). args: {name} or {id}",

@@ -1,4 +1,4 @@
-# UI エディタ（設計・2026-11-09。① まで作った）
+# UI エディタ（設計・2026-11-09。① と ② を作った。③ はまだ）
 
 画面の 2D（`docs/design/ui.md`）を、**見ながら手で組める**ようにする計画。
 TomoEngine の UI（`ui_system.md`・`ui_editor_v3_plan.md`・`ui_editor_direct_manipulation.md`）と見比べて、ユーザーと決めた。
@@ -74,6 +74,19 @@ TomoEngine の UI（`ui_system.md`・`ui_editor_v3_plan.md`・`ui_editor_direct_
 - 窓口: `ui.view {aspect?, zoom?, background?}`・`ui.pick {x, y}`（パネルの上の点で選ぶ）・`ui.rect {name}`（解いた四角を返す）・`ui.click {name}`。絵は `screenshot {editor: true}`。
 - 再生中も開ける（再生中の UI を見る）。いじった値は停止で戻る（ほかの値と同じ）。
 
+## ② で作った形（2026-11-09）
+- **描き先**: `UIPreview`（`ECS/UI/UIPreview`）。パネルの大きさの画面の形式の絵に、背景と **`UISystem::DrawTo`**（ゲームの絵と同じ関数・同じ Sprite と Text）で描く。拡大と移動は `DrawTo` の origin と scale。字は拡大した大きさのフォントで描き直す。描くのは **EcsScene::Draw の最後**（ImGui で決めた描き方を、そのフレームの描画で使う）で、描いたら `BindOffscreen` でゲームの絵へ戻す（EffectPreview と同じ）。
+  - Sprite は描き先の大きさを `Sprite::SetTargetSize` で受ける（0 なら画面）。ゲームの絵を敷くために `Sprite::DrawSrv`（SRV のハンドルで描く）を足した（`DrawWithHandle` は水の描き方用で、根の署名の4つ目を使うため使えない）。
+  - 背景の「ゲームの絵」は前のフレームの最後の絵。縦横比が違えば真ん中を切り抜く。**その間はゲームの絵に UI を描かない**（`UISystem::hideOnScreen`。描くと背景に UI が二重に見える。TomoEngine も同じ対処）。
+- **操作の中身**は `UIEdit`（`ECS/UI/UIEdit`。ImGui に依存しない）: `Pick`（描く順の後ろから。同じ点で奥へ）・`Drag`（つかみ始めの四角＋動いた量 → 新しい四角 → `UILayout::PlaceIn` でアンカーと pivot を変えずに position と size へ）・`ApplyAnchorPreset`・`Create`。パネル（`SceneEditorUI.cpp`）と窓口（`ui.pick` / `ui.drag` / `ui.anchor` / `ui.create`）が同じ関数を呼ぶので、Development の台本（CI）で操作の答えを確かめられる。
+  - つかみ始めの四角から毎回計算し直す（動いた量を足していかない）ので、吸い付きで値がずれていかない。
+  - 吸い付き: グリッド（チェックか Ctrl。間隔は帯の欄）が先、無ければ親と兄弟の端・真ん中（6 画素以内。Alt で切る）。吸い付いた線を桃色で出す。Shift で角の縦横比を保つ。
+  - はなしたときに、つかむ前の写しと比べて `EditorHistory` に残す（Ctrl+Z で戻る）。クリックだけ（2 画素未満）なら残さない。
+- **アンカーのプリセット**: UIRect の Inspector の 4×4 の格子（`UIRectComponent::Inspect`。欄も決まった順に並べ直した）。「位置と基準点も合わせる」を外すと四角はそのまま、入れるとその点にぴったり / 親いっぱい。
+- **ひな形**: Hierarchy の「+ UI」（パネル・絵・文字・ボタン（子に文字）・ゲージ（子に塗り））。選んでいる物が UI ならその子。コマンドパレットの「UI: ボタンを作る」など（画面の真ん中に）。
+- 初めて開くときは画面の真ん中に広めに出す（"Engine" パネルが開いていれば、その隣にタブで重ねる）。
+- 台本 `ui_edit`（ひな形・動かす / 伸ばす / 縦横比・真ん中への吸い付き・グリッド・元に戻す・アンカーのプリセット・手前から選んで奥へ・縦横比の切り替え）。手触りはユーザーに頼む。
+
 ## ③ その後（今回は作らない）
 - 状態ごとの見た目（Normal / Hover / Pressed / Selected / Disabled の違いを置くと、切り替えを自動で補間する。TomoEngine の State Variants）とパッド・キーでのフォーカス。
 - 動きのタイムライン（出入りの演出・キーフレーム）。エフェクトエディタのカーブの欄を使い回す。
@@ -87,8 +100,8 @@ TomoEngine の UI（`ui_system.md`・`ui_editor_v3_plan.md`・`ui_editor_direct_
 |---|---|---|
 | ①a（済・2026-11-09） | UIRect の伸びる置き方と親子（Hierarchy・プレハブの親子も） | 台本: 画面の縦横比を変えても、端の帯は端いっぱい・パネルの中の子は親に付いてくる。今のシーンの見た目が変わらない（起動テストの絵） |
 | ①b（済・2026-11-09。円の塗りは後回し） | `Image.fill`・`Image.slice`・`Button`・Label の四角 | 台本: `ui.click` で `OnUIAction` が届く・塗りの割合で四角の幅が変わる。絵を撮って見る |
-| ②a | UI パネル（描き先・拡大・縦横比・背景・クリックで選ぶ） | 窓口で縦横比と拡大を変えて `screenshot {editor:true}` |
-| ②b | つかむ・伸ばす・スナップ・ガイド・アンカーのプリセット・「+ UI」 | 手触りはユーザーに頼む。値は台本（窓口から同じ操作を呼ぶ） |
+| ②a（済・2026-11-09） | UI パネル（描き先・拡大・縦横比・背景・クリックで選ぶ） | 窓口で縦横比と拡大を変えて `screenshot {editor:true}` |
+| ②b（済・2026-11-09） | つかむ・伸ばす・スナップ・ガイド・アンカーのプリセット・「+ UI」 | 手触りはユーザーに頼む。値は台本（窓口から同じ操作を呼ぶ） |
 
 各段階で手引き（`docs/guide/09_ui.md`）と `docs/design/ui.md` を直す。
 

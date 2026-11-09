@@ -262,9 +262,16 @@ namespace EwanEngine {
 	}
 
 	void UISystem::DrawUI(World& world) {
-		const float scale = CurrentScale();
+		if (hideOnScreen) { return; }
+		// ゲームの絵: 左上から、画面の高さ / 1080 の倍率で、今の画面の縦横比の根の幅
+		DrawTo(world, { { 0.0f, 0.0f }, CurrentScale(), UILayout::RootWidthForScreen() });
+	}
+
+	void UISystem::DrawTo(World& world, const DrawView& view) {
+		const float scale = view.scale;
+		const Vector2 origin = view.origin;
 		// 親から子へ四角を解く（並びがそのまま描く順。子は親の上）
-		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, UILayout::RootWidthForScreen());
+		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, view.rootWidth);
 
 		struct Item {
 			Entity* entity;
@@ -287,8 +294,8 @@ namespace EwanEngine {
 			// 解いた四角（基準の画素）を画面の画素へ。pivot の点に、絵と文字の pivot を合わせて置く
 			const Vector2 size = { item.resolved.size.x * scale, item.resolved.size.y * scale };
 			const Vector2 pivotPoint = {
-				item.resolved.min.x * scale + rect.pivot.x * size.x,
-				item.resolved.min.y * scale + rect.pivot.y * size.y,
+				origin.x + item.resolved.min.x * scale + rect.pivot.x * size.x,
+				origin.y + item.resolved.min.y * scale + rect.pivot.y * size.y,
 			};
 
 			if (const ImageComponent* image = item.entity->Get<ImageComponent>(); image && item.proxy->image) {
@@ -302,7 +309,7 @@ namespace EwanEngine {
 				if (image->fill.amount < 1.0f) {
 					UILayout::ApplyFill(item.resolved, image->fill.amount, image->fill.method, image->fill.origin, drawn, uvBase, uvSize);
 				}
-				const Vector2 min = { drawn.min.x * scale, drawn.min.y * scale };
+				const Vector2 min = { origin.x + drawn.min.x * scale, origin.y + drawn.min.y * scale };
 				const Vector2 drawnSize = { drawn.size.x * scale, drawn.size.y * scale };
 				uint32_t width = 0, height = 0;
 				if (image->HasSlice() && TextureManager::GetInstance()->GetTextureSize(item.proxy->textureHandle, width, height)) {
@@ -312,20 +319,23 @@ namespace EwanEngine {
 					DrawPiece(sprite, item.proxy->textureHandle, min, drawnSize, uvBase, uvSize, color);
 				}
 			}
-			if (const LabelComponent* label = item.entity->Get<LabelComponent>(); label && item.proxy->text && item.proxy->font) {
+			if (const LabelComponent* label = item.entity->Get<LabelComponent>(); label && item.proxy->text) {
+				// フォントはこの倍率での字の大きさのもの（UI パネルで拡大しても、にじまない）
+				Font* font = GetFont(label->font, label->weight, label->fontSize * scale);
+				if (!font) { continue; }
 				Text& text = *item.proxy->text;
-				text.SetFont(item.proxy->font);
+				text.SetFont(font);
 				text.SetText(label->text);
 				// 伸びている向きは、四角の中で寄せる（左・真ん中・右 / 上・真ん中・下）。伸びていない向きは pivot の点に合わせる
 				Vector2 position = pivotPoint;
 				Vector2 anchor = rect.pivot;
 				if (rect.anchorMin.x != rect.anchorMax.x) {
 					anchor.x = AlignFraction(label->align);
-					position.x = item.resolved.min.x * scale + anchor.x * size.x;
+					position.x = origin.x + item.resolved.min.x * scale + anchor.x * size.x;
 				}
 				if (rect.anchorMin.y != rect.anchorMax.y) {
 					anchor.y = AlignFraction(label->verticalAlign);
-					position.y = item.resolved.min.y * scale + anchor.y * size.y;
+					position.y = origin.y + item.resolved.min.y * scale + anchor.y * size.y;
 				}
 				text.SetPosition(position);
 				text.SetAnchor(anchor);

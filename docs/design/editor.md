@@ -152,6 +152,11 @@ TomoEngine の Play Mode を参考にした。Unity と同じく、**Debug で�
 - 止めた直後は Transform がまだ回っていないので、窓口の `entity.get` に `worldPosition` が無い（次の更新で出る）。
 - 台本 `play_stop` で確かめる（止めている間は Wall に埋めても押し出されない・再生で押し出される・停止で戻る・空中で一時停止すると落ちない・コマ送りで着地・Keep は残り、再生中に作った物は消える・再生中は保存できない）。
 
+## UI パネル（2026-11-09）
+UI だけを描いた絵の上で、UI を選ぶ・動かす・伸ばす（Figma / Unity の Rect Tool と同じ形）。中身と決めたことは `docs/design/ui_editor.md` の「② で作った形」。
+- パネルは `SceneEditorUI.cpp`（`SceneEditor::DrawUIPanel`）。描くのは `EcsScene::Draw` の最後に `SceneEditor::RenderUIPreview`。操作の中身は `UIEdit`（ImGui に依存しない）。
+- 選んでいる物は 1 つ（Hierarchy・Inspector・Debug ビューと同じ `selected_`）。
+
 ## パネルの出し入れ（2026-11-09・`Debug/EditorPanels`）
 - パネルを描く所は `ImGui::Begin(name)` の代わりに **`EditorPanels::Begin(name)`**。閉じていれば false を返して窓を作らない（**false のときは End を呼ばない**）。新しいパネルを足すときもこれを使う（使わないと閉じられず、Window メニューにもパレットにも出ない）。
 - 初めて `Begin` を呼んだときに表に載る。閉じていても毎フレーム呼ぶので、閉じたパネルも表に残り、Window メニューとパレットに並ぶ。Game だけは閉じられない（`closable = false`。ゲームの絵の置き場）。

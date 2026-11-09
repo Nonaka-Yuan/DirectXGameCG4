@@ -6,6 +6,8 @@
 #include "SceneCatalog.h"
 #include "SceneSystems.h"
 #include "Systems.h"
+#include "UI/UISystem.h"
+#include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "Framework/LaunchOptions.h"
 #include <algorithm>
@@ -202,6 +204,12 @@ namespace EwanEngine {
 		for (auto& system : scene_.systems) {
 			system->Draw(world_);
 		}
+		// エディタの UI パネルの絵（UI だけを自分の描き先へ）。描き先が変わるので、ゲームの絵へ戻す
+		UISystem* ui = nullptr;
+		for (auto& system : scene_.systems) {
+			if (auto* found = dynamic_cast<UISystem*>(system.get())) { ui = found; break; }
+		}
+		if (editor_.RenderUIPreview(world_, ui)) { DirectXCommon::GetInstance()->BindOffscreen(); }
 	}
 
 	void EcsScene::DrawUI() {

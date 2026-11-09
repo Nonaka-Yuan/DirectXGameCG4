@@ -118,6 +118,7 @@
     <ClCompile Include="ECS\BuiltinEcs.cpp" />
     <ClCompile Include="ECS\SceneSerializer.cpp" />
     <ClCompile Include="ECS\SceneSystems.cpp" />
+    <ClCompile Include="ECS\SceneEditorUI.cpp" />
     <ClCompile Include="ECS\SceneEditor.cpp" />
     <ClCompile Include="ECS\EditorLabels.cpp" />
     <ClCompile Include="ECS\EcsScene.cpp" />
@@ -174,6 +175,8 @@
     <ClCompile Include="ECS\Collision\PhysicsQuery.cpp" />
     <ClCompile Include="ECS\Collision\CharacterBody.cpp" />
     <ClCompile Include="ECS\UI\UIComponents.cpp" />
+    <ClCompile Include="ECS\UI\UIEdit.cpp" />
+    <ClCompile Include="ECS\UI\UIPreview.cpp" />
     <ClCompile Include="ECS\UI\UIEvents.cpp" />
     <ClCompile Include="ECS\UI\UILayout.cpp" />
     <ClCompile Include="ECS\UI\UISystem.cpp" />
@@ -332,6 +335,8 @@
     <ClInclude Include="ECS\Collision\PhysicsQuery.h" />
     <ClInclude Include="ECS\Collision\CharacterBody.h" />
     <ClInclude Include="ECS\UI\UIComponents.h" />
+    <ClInclude Include="ECS\UI\UIEdit.h" />
+    <ClInclude Include="ECS\UI\UIPreview.h" />
     <ClInclude Include="ECS\UI\UIEvents.h" />
     <ClInclude Include="ECS\UI\UILayout.h" />
     <ClInclude Include="ECS\UI\UISystem.h" />

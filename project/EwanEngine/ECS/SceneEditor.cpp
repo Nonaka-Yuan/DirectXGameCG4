@@ -209,6 +209,10 @@ namespace EwanEngine {
 			if (!WinApp::GetInstance()->TakeDroppedFiles().empty()) { Log("[Assets] the Assets panel is closed; dropped files were not imported\n"); }
 		}
 
+		// UI パネル（UI だけの絵の上で選ぶ・動かす。SceneEditorUI.cpp）
+		DockWithEngineOnFirstUse("UI");
+		DrawUIPanel(world);
+
 		if (!focusRequest_.empty()) {
 			// 閉じていれば開いて前に出す（窓口の editor.focus）
 			EditorPanels::Open(focusRequest_);
@@ -238,6 +242,29 @@ namespace EwanEngine {
 			selected_ = entity.GetId();
 			history_.RecordCreate("Create " + entity.GetName(), world, { entity.GetId() });
 		}
+		ImGui::SameLine();
+		// UI のひな形。選んでいる物が UI ならその子に、そうでなければ画面の真ん中に作る
+		ImGui::SetNextItemWidth(70.0f);
+		if (ImGui::BeginCombo("##AddUI", "+ UI", ImGuiComboFlags_NoArrowButton)) {
+			static const std::pair<const char*, UIEdit::Template> kTemplates[] = {
+				{ "パネル", UIEdit::Template::Panel }, { "絵", UIEdit::Template::Image }, { "文字", UIEdit::Template::Text },
+				{ "ボタン", UIEdit::Template::Button }, { "ゲージ", UIEdit::Template::Gauge },
+			};
+			for (const auto& [label, kind] : kTemplates) {
+				if (ImGui::Selectable(label)) {
+					std::vector<Entity*> created = UIEdit::Create(world, kind, world.Find(selected_));
+					if (!created.empty()) {
+						selected_ = created.front()->GetId();
+						std::vector<EntityId> ids;
+						for (Entity* e : created) { ids.push_back(e->GetId()); }
+						history_.RecordCreate("Create " + created.front()->GetName(), world, ids);
+						EditorPanels::Open("UI");
+					}
+				}
+			}
+			ImGui::EndCombo();
+		}
+		ImGui::SetItemTooltip("UI のひな形を作る（選んでいる物が UI なら、その子に）。UI パネルで動かせる");
 		ImGui::SameLine();
 		ImGui::Checkbox("当たり判定", &ColliderGizmoSystem::visible);
 		ImGui::SetItemTooltip("Collider の形を線で見せる（systems に \"ColliderGizmo\" が要る）\n赤 = 触れている、緑 = 押し離す、水色 = 当たりだけ");

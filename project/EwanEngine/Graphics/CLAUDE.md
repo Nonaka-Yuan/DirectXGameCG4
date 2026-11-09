@@ -28,6 +28,7 @@ GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU �
 
 ## 自分の描画先を ImGui に出す
 - パイプラインは a（不透明度）を書かない（書き込みマスクが RGB）。描く前に不透明の色で消しておく（消す色は作ったときの ClearValue と同じに）。
+- Sprite（と Text）を画面以外の描き先へ描くときは、`Sprite::SetTargetSize(幅, 高さ)` で描き先の大きさを渡し、終わったら `(0, 0)` に戻す（射影が画面の大きさのままになる）。見本は `ECS/UI/UIPreview`。
 
 ## 絵の取り込み
 `DirectXCommon::CaptureFinalImage` はポストエフェクト後の絵（ImGui なし）を PNG に書く。GPU の完了を待つので、そのフレームは少し止まる。使い方は `docs/design/remote_console.md`。
