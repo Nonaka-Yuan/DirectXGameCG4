@@ -44,6 +44,7 @@ namespace EwanEngine {
 		entities_.clear();
 		byId_.clear();
 		pendingDestroy_.clear();
+		postKicks_.Clear();
 	}
 
 	Entity* World::Find(EntityId id) const {

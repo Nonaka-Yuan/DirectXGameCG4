@@ -462,6 +462,8 @@ namespace EwanEngine {
 				ReportProblem("[ECS] PostProcess.tonemap must be \"aces\", \"reinhard\" or \"none\": " + post.tonemap + " (entity " + entity.GetName() + ")\n");
 			}
 		});
+		// 演出の上乗せ（C# の PostEffects.Kick）は、ゲームの時間で消えていく（スローで遅く、ヒットストップの間は残る）
+		if (world.IsSimulating()) { world.PostEffectKicks().Advance(world.Clock().DeltaTime()); }
 
 		// 雲を流す時間も、ゲームの時間（秒）
 		world.ForEach<SkyComponent>([&](Entity& entity, SkyComponent& sky) {
@@ -536,10 +538,42 @@ namespace EwanEngine {
 				: p.tonemap == "reinhard" ? HdrSettings::Tonemap::kReinhard : HdrSettings::Tonemap::kAces;
 			settings.encodeSrgb = true;
 			settings.exposure = p.exposure;
-			settings.bloom = p.bloom;
-			settings.bloomThreshold = p.bloomThreshold;
-			settings.bloomIntensity = p.bloomIntensity;
-			settings.bloomRadius = p.bloomRadius;
+			settings.bloom = p.bloom.intensity > 0.0f;
+			settings.bloomThreshold = p.bloom.threshold;
+			settings.bloomIntensity = p.bloom.intensity;
+			settings.bloomRadius = p.bloom.radius;
+
+			// 画面の効果: 部品の値（普段の見た目）＋ C# の上乗せ（演出）。色は JSON が sRGB なので線形に直して渡す
+			const PostKicks& kicks = world.PostEffectKicks();
+			auto toLinear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+			auto writeLinear = [&](float (&out)[3], const Vector3& c) { out[0] = toLinear(c.x); out[1] = toLinear(c.y); out[2] = toLinear(c.z); };
+			settings.saturation = p.colorGrading.saturation;
+			settings.contrast = p.colorGrading.contrast;
+			settings.temperature = p.colorGrading.temperature;
+			settings.tint = p.colorGrading.tint;
+			writeLinear(settings.filter, p.colorGrading.filterColor);
+			settings.vignetteIntensity = p.vignette.intensity + kicks.Value(PostKicks::Target::kVignette);
+			settings.vignetteSmoothness = p.vignette.smoothness;
+			writeLinear(settings.vignetteColor, p.vignette.color);
+			settings.chromaticAberration = p.chromaticAberration.intensity + kicks.Value(PostKicks::Target::kChromaticAberration);
+			settings.radialBlur = p.radialBlur.intensity + kicks.Value(PostKicks::Target::kRadialBlur);
+			settings.radialCenter[0] = p.radialBlur.center.x;
+			settings.radialCenter[1] = p.radialBlur.center.y;
+			settings.grainIntensity = p.grain.intensity + kicks.Value(PostKicks::Target::kGrain);
+			settings.grainSize = p.grain.size;
+			// 粒の模様は更新ごとに変える（実時間の刻みで数える。ヒットストップの間もざらざら動く）
+			settings.grainSeed = static_cast<float>(static_cast<int64_t>(world.Clock().UnscaledTime() / kFixedDeltaTime) % 1024);
+			// フラッシュ: 部品の色と上乗せの色を、強さの割合で混ぜる
+			const float flashKick = kicks.Value(PostKicks::Target::kFlash);
+			const float flashTotal = p.flash.intensity + flashKick;
+			Vector3 flashColor = p.flash.color;
+			if (flashTotal > 0.0f) {
+				const Vector3 k = kicks.FlashColor();
+				const float a = p.flash.intensity / flashTotal;
+				flashColor = { p.flash.color.x * a + k.x * (1.0f - a), p.flash.color.y * a + k.y * (1.0f - a), p.flash.color.z * a + k.z * (1.0f - a) };
+			}
+			settings.flashIntensity = flashTotal;
+			writeLinear(settings.flashColor, flashColor);
 			HdrPostProcess::GetInstance()->SetFrameSettings(settings);
 		}
 

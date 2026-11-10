@@ -236,20 +236,73 @@ namespace EwanEngine {
 	};
 
 	/// <summary>
-	/// 画面に出す前の仕上げ（露出・トーンマップ・ブルーム）。最初の1つが使われます。
+	/// 画面に出す前の仕上げ（露出・トーンマップ・ブルームと、画面の効果）。最初の1つが使われます。
 	/// </summary>
 	/// <remarks>
 	/// ECS のゲームの絵は線形の HDR（1 を超える明るさを持てる）で描くので、部品が無くても既定の値で仕上げます。
-	/// `tonemap` は "aces" / "reinhard" / "none"。ブルームは `bloomThreshold` より明るい所がにじむ。
+	/// `tonemap` は "aces" / "reinhard" / "none"。効果は JSON で効果ごとのまとまり（`"vignette": { "intensity": 0.3 }`）で、
+	/// **強さ（intensity）0 で切れる**。色のキーは sRGB で書く（シェーダへ送るときに線形に直す）。
+	/// 演出で一瞬だけ足すのは C# の `PostEffects.Kick`（部品の値は書き換えない。`World::PostEffectKicks`）。
+	/// 旧い平らなキー（`bloom: true` と `bloomThreshold` など）も読める。保存は新しい形。
 	/// </remarks>
 	class PostProcessComponent : public IComponent {
 	public:
 		float exposure = 1.0f;
 		std::string tonemap = "aces";
-		bool bloom = true;
-		float bloomThreshold = 1.0f;
-		float bloomIntensity = 0.15f;
-		float bloomRadius = 1.0f;
+		/// <summary>明るい所のにじみ</summary>
+		struct Bloom {
+			float intensity = 0.15f;
+			/// <summary>これより明るい所がにじむ</summary>
+			float threshold = 1.0f;
+			/// <summary>にじみの広がり（拡大のときに見る範囲）</summary>
+			float radius = 1.0f;
+		} bloom;
+		/// <summary>色の調整（トーンマップの前、線形の HDR で掛ける）</summary>
+		struct ColorGrading {
+			/// <summary>0 = 白黒、1 = そのまま、2 = 倍の鮮やかさ</summary>
+			float saturation = 1.0f;
+			/// <summary>中間の灰（0.18）を中心に明暗の差を広げる。1 = そのまま</summary>
+			float contrast = 1.0f;
+			/// <summary>色温度。−1 = 青く（寒色）、+1 = 黄色く（暖色）</summary>
+			float temperature = 0.0f;
+			/// <summary>色味。−1 = 緑、+1 = 赤紫</summary>
+			float tint = 0.0f;
+			/// <summary>全体に掛ける色（sRGB）</summary>
+			MyMath::Vector3 filterColor = { 1.0f, 1.0f, 1.0f };
+		} colorGrading;
+		/// <summary>画面の端を暗く（color の色に）する</summary>
+		struct Vignette {
+			/// <summary>0 = なし、1 = 四隅が color になる</summary>
+			float intensity = 0.0f;
+			/// <summary>暗くなり始める所。大きいほど中心から広く、なめらかに暗くなる（0〜1）</summary>
+			float smoothness = 0.5f;
+			MyMath::Vector3 color = { 0.0f, 0.0f, 0.0f };
+		} vignette;
+		/// <summary>色のずれ（レンズの色収差）。画面の端ほど赤と青が外と内へずれる</summary>
+		struct ChromaticAberration {
+			/// <summary>0 = なし、1 = 四隅で画面の幅の約 2% ずれる</summary>
+			float intensity = 0.0f;
+		} chromaticAberration;
+		/// <summary>中心へ流れるぼかし（必殺技・加速の演出）</summary>
+		struct RadialBlur {
+			/// <summary>ぼかす長さ。中心までの距離に対する割合（0.2 で 2 割）。0 = なし</summary>
+			float intensity = 0.0f;
+			/// <summary>流れの中心（画面の割合。左上が 0,0）</summary>
+			MyMath::Vector2 center = { 0.5f, 0.5f };
+		} radialBlur;
+		/// <summary>フィルムの粒（ざらつき）</summary>
+		struct Grain {
+			/// <summary>0 = なし。0.2〜0.4 くらいがほどよい</summary>
+			float intensity = 0.0f;
+			/// <summary>粒の大きさ（画素）</summary>
+			float size = 1.5f;
+		} grain;
+		/// <summary>画面を色で覆う（白いフラッシュ・赤い被弾・暗転）。トーンマップの後に重ねる</summary>
+		struct Flash {
+			/// <summary>0 = なし、1 = 全部 color</summary>
+			float intensity = 0.0f;
+			MyMath::Vector3 color = { 1.0f, 1.0f, 1.0f };
+		} flash;
 
 		struct Runtime {
 			/// <summary>`tonemap` が知らない名前だったことを報告したか</summary>

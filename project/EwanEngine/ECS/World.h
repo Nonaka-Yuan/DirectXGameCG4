@@ -1,6 +1,7 @@
 #pragma once
 #include "Entity.h"
 #include "GameClock.h"
+#include "PostKicks.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -36,6 +37,10 @@ namespace EwanEngine {
 		/// <summary>ゲームの時間（DeltaTime・スロー・ヒットストップ）。動く物は「毎秒の値 × Clock().DeltaTime()」で進める</summary>
 		GameClock& Clock() { return clock_; }
 		const GameClock& Clock() const { return clock_; }
+
+		/// <summary>ポストエフェクトの一時的な上乗せ（C# の PostEffects.Kick）。見た目だけ。Clear で消える</summary>
+		PostKicks& PostEffectKicks() { return postKicks_; }
+		const PostKicks& PostEffectKicks() const { return postKicks_; }
 
 		/// <summary>消す予約。同じ更新の中ではまだ見つかります</summary>
 		void Destroy(EntityId id);
@@ -78,5 +83,6 @@ namespace EwanEngine {
 		EntityId nextId_ = 1;
 		bool simulating_ = true;
 		GameClock clock_;
+		PostKicks postKicks_;
 	};
 }

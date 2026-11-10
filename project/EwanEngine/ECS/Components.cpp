@@ -329,21 +329,75 @@ namespace EwanEngine {
 	// ---------------- PostProcess ----------------
 	// 編集欄は書かない（Save の JSON から自動で出る）
 
+	namespace {
+		/// <summary>効果のまとまり（"vignette": {...}）を返す。無い・形が違えば空</summary>
+		const json& Group(const json& j, const char* key) {
+			static const json kEmpty = json::object();
+			const auto it = j.find(key);
+			return (it != j.end() && it->is_object()) ? *it : kEmpty;
+		}
+		MyMath::Vector2 ReadVector2(const json& j, const char* key, const MyMath::Vector2& defaultValue) {
+			const auto it = j.find(key);
+			if (it == j.end() || !it->is_array() || it->size() < 2 || !(*it)[0].is_number() || !(*it)[1].is_number()) { return defaultValue; }
+			return { (*it)[0].get<float>(), (*it)[1].get<float>() };
+		}
+	}
+
 	void PostProcessComponent::Load(const json& j) {
 		const std::string previous = tonemap;
 		exposure = j.value("exposure", exposure);
 		tonemap = j.value("tonemap", tonemap);
 		if (tonemap != previous) { runtime.reported = false; }
-		bloom = j.value("bloom", bloom);
-		bloomThreshold = j.value("bloomThreshold", bloomThreshold);
-		bloomIntensity = j.value("bloomIntensity", bloomIntensity);
-		bloomRadius = j.value("bloomRadius", bloomRadius);
+
+		// ブルーム: 新しい形は "bloom": { ... }。旧い形（"bloom": true/false と平らな bloomThreshold など）も読む
+		if (const auto it = j.find("bloom"); it != j.end() && it->is_boolean() && !it->get<bool>()) { bloom.intensity = 0.0f; }
+		bloom.intensity = j.value("bloomIntensity", bloom.intensity);
+		bloom.threshold = j.value("bloomThreshold", bloom.threshold);
+		bloom.radius = j.value("bloomRadius", bloom.radius);
+		const json& b = Group(j, "bloom");
+		bloom.intensity = b.value("intensity", bloom.intensity);
+		bloom.threshold = b.value("threshold", bloom.threshold);
+		bloom.radius = b.value("radius", bloom.radius);
+
+		const json& g = Group(j, "colorGrading");
+		colorGrading.saturation = g.value("saturation", colorGrading.saturation);
+		colorGrading.contrast = g.value("contrast", colorGrading.contrast);
+		colorGrading.temperature = g.value("temperature", colorGrading.temperature);
+		colorGrading.tint = g.value("tint", colorGrading.tint);
+		colorGrading.filterColor = ReadVector3(g, "filterColor", colorGrading.filterColor);
+
+		const json& v = Group(j, "vignette");
+		vignette.intensity = v.value("intensity", vignette.intensity);
+		vignette.smoothness = v.value("smoothness", vignette.smoothness);
+		vignette.color = ReadVector3(v, "color", vignette.color);
+
+		chromaticAberration.intensity = Group(j, "chromaticAberration").value("intensity", chromaticAberration.intensity);
+
+		const json& r = Group(j, "radialBlur");
+		radialBlur.intensity = r.value("intensity", radialBlur.intensity);
+		radialBlur.center = ReadVector2(r, "center", radialBlur.center);
+
+		const json& gr = Group(j, "grain");
+		grain.intensity = gr.value("intensity", grain.intensity);
+		grain.size = gr.value("size", grain.size);
+
+		const json& f = Group(j, "flash");
+		flash.intensity = f.value("intensity", flash.intensity);
+		flash.color = ReadVector3(f, "color", flash.color);
 	}
 
 	json PostProcessComponent::Save() const {
+		// 色のキーは color / ...Color（インスペクタで色の欄になる）
 		return {
-			{ "exposure", exposure }, { "tonemap", tonemap }, { "bloom", bloom },
-			{ "bloomThreshold", bloomThreshold }, { "bloomIntensity", bloomIntensity }, { "bloomRadius", bloomRadius },
+			{ "exposure", exposure }, { "tonemap", tonemap },
+			{ "bloom", { { "intensity", bloom.intensity }, { "threshold", bloom.threshold }, { "radius", bloom.radius } } },
+			{ "colorGrading", { { "saturation", colorGrading.saturation }, { "contrast", colorGrading.contrast },
+				{ "temperature", colorGrading.temperature }, { "tint", colorGrading.tint }, { "filterColor", WriteVector3(colorGrading.filterColor) } } },
+			{ "vignette", { { "intensity", vignette.intensity }, { "smoothness", vignette.smoothness }, { "color", WriteVector3(vignette.color) } } },
+			{ "chromaticAberration", { { "intensity", chromaticAberration.intensity } } },
+			{ "radialBlur", { { "intensity", radialBlur.intensity }, { "center", json::array({ radialBlur.center.x, radialBlur.center.y }) } } },
+			{ "grain", { { "intensity", grain.intensity }, { "size", grain.size } } },
+			{ "flash", { { "intensity", flash.intensity }, { "color", WriteVector3(flash.color) } } },
 		};
 	}
 }

@@ -17,6 +17,7 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - エンティティを出す・消すのは `World.Instantiate("プレハブ名", 位置, 回転)` と `entity.Destroy()`（境目は `NativeApi.Instantiate` / `Destroy`）。何を出すかは名前で選び、中身はプレハブの JSON に置く。
 - シーンの切り替えは `Scene.Load("名前")`（暗転あり。予約）・`Scene.Name`・`Scene.Reload()`。シーンをまたぐ値は `GameState`（static は入れ替えで消えるので使わない）。境目は `NativeApi.LoadScene` / `GetSceneName` / `GetGameState` / `SetGameState` / `ClearGameState`（`docs/design/scenes.md`）。
 - エフェクトは `Effect.Play("名前", 位置, 回転)`（終わったら消えるエンティティを作る）・`Effect.Stop(entity)`。境目は `NativeApi.PlayEffect` / `StopEffect`（`docs/design/effects.md`）。
+- 画面の効果の演出は `PostEffects.Kick("radialBlur", 強さ, 秒)`・`Flash(色, 強さ, 秒)`・`Clear()`（部品の値は書き換えない上乗せ。今の強さは読ませない）。境目は `NativeApi.PostKick` / `ClearPostKicks`（`docs/design/rendering.md`）。
 - アニメーションは `entity.PlayAnimation("名前", 秒)`・`PlayUpperAnimation`・`StopUpperAnimation`（中は `SetComponentJson`。新しい境目は無い）。長さや終わったかは読めない（`docs/design/animation.md`）。
 - 音は `Audio.Play("名前", 位置)`・`Audio.Stop(番号)`・`Audio.SetGroupVolume`、BGM は `Music.Play("名前", 秒)`・`Music.Stop`。境目は `NativeApi.PlayAudio` など（`docs/design/audio.md`）。
 - 画面の文字は `entity.SetText("...")`、ゲージは `entity.SetFill(0〜1)`、UI の状態は `entity.SetUIState("open")`（どれも JSON で書き換える。変わったときだけ呼ぶ）。UI の動きは `PlayUIMotion` / `StopUIMotion` / `ShowUI` / `HideUI`、パッド・キーで選ぶのは `FocusUI` / `ClearUIFocus`（境目は `NativeApi.UICommand` 1つ。番号で頼みを分ける）。ボタンは Behaviour の `OnUIAction(action, source)`（押した物と親・祖先に届く。Update の直前。書いていない型には聞きに行かない `Host.ReceivesUIActions`。境目は `NativeApi.GetUIActions`）。

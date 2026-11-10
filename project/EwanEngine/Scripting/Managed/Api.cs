@@ -258,6 +258,41 @@ public static class Effect
     public static unsafe bool Stop(Entity entity) => Host.Api->StopEffect(entity.World.Ptr, entity.Id) != 0;
 }
 
+/// <summary>
+/// 画面の効果を、演出で一瞬だけ上乗せします（必殺技のラジアルブラー・被弾の赤いフラッシュなど）。
+/// </summary>
+/// <remarks>
+/// - 普段の見た目はシーンの <c>PostProcess</c> 部品。ここはその上に足すだけで、部品の値は書き換えません（再生を止めれば元のまま）。
+/// - 足した強さは **ゲームの時間** で seconds 秒かけて 0 へ消えます（始めが強く、すぐ弱まる）。スローなら遅く消え、
+///   ヒットストップの間は止まったまま残ります。フレームで書くなら <c>Time.Frames(20)</c>。
+/// - 同じ効果を重ねると、足さずにいちばん強い物が出ます（連打しても白く飛びません）。
+/// - 名前は部品のキーと同じ: "radialBlur"・"chromaticAberration"・"vignette"・"grain"・"flash"。強さの意味も部品の intensity と同じ。
+/// - 見た目だけです。ゲームの挙動の根拠にしないでください（今の強さは読めません）。
+/// </remarks>
+public static class PostEffects
+{
+    /// <summary>名前の効果を strength 足し、seconds 秒で消します。知らない名前なら false（問題として報告されます）</summary>
+    public static unsafe bool Kick(string effect, float strength, float seconds)
+    {
+        if (Time.CurrentWorld == 0) { return false; }
+        fixed (byte* n = Utf8.Z(effect)) { return Host.Api->PostKick(Time.CurrentWorld, n, strength, seconds, null) != 0; }
+    }
+
+    /// <summary>画面を color（sRGB、0〜1）で覆い、seconds 秒で消します。strength 1 で全部その色</summary>
+    public static unsafe void Flash(Vector3 color, float strength, float seconds)
+    {
+        if (Time.CurrentWorld == 0) { return; }
+        float* c = stackalloc float[3] { color.X, color.Y, color.Z };
+        fixed (byte* n = Utf8.Z("flash")) { Host.Api->PostKick(Time.CurrentWorld, n, strength, seconds, c); }
+    }
+
+    /// <summary>上乗せを全部すぐ消します</summary>
+    public static unsafe void Clear()
+    {
+        if (Time.CurrentWorld != 0) { Host.Api->ClearPostKicks(Time.CurrentWorld); }
+    }
+}
+
 public static class Debug
 {
     public static unsafe void Log(string message)

@@ -154,6 +154,12 @@ namespace EwanEngine::ScriptInterop {
 		int32_t (*GetUIActions)(void* world, uint64_t id, UIActionData* out, int32_t max);
 		/// <summary>UI への頼み。command: 0 動きを流す（flag 1 で頭から）・1 動きをやめる・2 ShowUI・3 HideUI・4 FocusUI（パッド・キーで選ぶ）・5 選ぶのをやめる。name は 0 と 1 だけ使う。できなければ 0</summary>
 		int32_t (*UICommand)(void* world, uint64_t id, int32_t command, const char* name, int32_t flag);
+
+		// ---- ポストエフェクトの上乗せ（World::PostEffectKicks） ----
+
+		/// <summary>effect の強さを strength 足し、ゲームの時間で seconds 秒かけて消す。color（3つの float・sRGB）は flash だけ。知らない名前なら 0（問題として報告）</summary>
+		int32_t (*PostKick)(void* world, const char* effect, float strength, float seconds, const float* color);
+		void (*ClearPostKicks)(void* world);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

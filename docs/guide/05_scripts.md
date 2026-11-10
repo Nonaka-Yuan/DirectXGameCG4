@@ -1,6 +1,6 @@
 # 5. C# スクリプト
 
-（2026-11-07 時点）
+（2026-11-10 時点）
 
 ## 開く・作る
 - **作って付ける**: Inspector の **+ 部品を足す → 新しいスクリプト...** で名前を打つと、ひな形の `名前.cs` ができて開く。ビルドが終わると、選んでいるエンティティに自動で付く。
@@ -59,6 +59,7 @@ public sealed class Mover : Behaviour
 | `Entity.SetInput("Move", 値)` | AI の入力 → [6. 入力](06_input.md) |
 | `Entity.SetText("SCORE 1")` | 同じエンティティの Label の文字 |
 | `Effect.Play("hit_spark", 位置)` | エフェクトを一発出す → [10. エフェクト](10_effects.md) |
+| `PostEffects.Kick("radialBlur", 0.3f, 0.4f)`・`PostEffects.Flash(色, 強さ, 秒)` | 画面の効果を一瞬だけ上乗せ（必殺技・被弾）→ [11. 見た目](11_look.md) |
 | `Scene.Load("stage2")`・`GameState` | シーンの切り替え・シーンをまたぐ値 → [4. シーン](04_scenes.md) |
 | `Debug.Log("...")`・`Debug.LogError("...")` | ログ。直してほしいことは LogError（起動テストで数えられる） |
 

@@ -376,6 +376,20 @@ namespace EwanEngine {
 				default: return 0;
 				}
 			},
+			.PostKick = [](void* world, const char* effect, float strength, float seconds, const float* color) -> int32_t {
+				if (!world || !effect) { return 0; }
+				PostKicks::Target target;
+				if (!PostKicks::Parse(effect, target)) {
+					ReportProblem(std::string("[Script] PostEffects.Kick: unknown effect \"") + effect + "\" (" + PostKicks::Names() + ")\n");
+					return 0;
+				}
+				const MyMath::Vector3 c = color ? MyMath::Vector3{ color[0], color[1], color[2] } : MyMath::Vector3{ 1.0f, 1.0f, 1.0f };
+				AsWorld(world).PostEffectKicks().Kick(target, strength, seconds, c);
+				return 1;
+			},
+			.ClearPostKicks = [](void* world) {
+				if (world) { AsWorld(world).PostEffectKicks().Clear(); }
+			},
 		};
 
 		// ---------------- .NET の起動 ----------------

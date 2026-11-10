@@ -17,8 +17,47 @@
 | `PointLight` / `SpotLight` | 電球・スポットライト（場所は Transform、スポットは Transform の前向き） |
 | `Sky` | 空（大気の散乱か3色のグラデーション）・太陽・雲。空からの環境光と映り込みも作る |
 | `AmbientOcclusion` | 物の影で暗くなる所（レイトレ。重い） |
-| `PostProcess` | 仕上げ: 露出・トーンマップ・ブルーム |
+| `PostProcess` | 仕上げ: 露出・トーンマップ・ブルームと画面の効果（下の「画面の仕上げ」） |
 - 新しいシーンの基本の形に、光・空・カメラが入っている。
+
+## 画面の仕上げ（ポストエフェクト）
+画面全体に掛ける効果は `PostProcess` 部品に書く（シーンに1つ。空のエンティティに付ける）。効果ごとにまとまっていて、**強さ（`intensity`）0 で切れる**。色は sRGB で書く。
+```json
+"PostProcess": {
+  "exposure": 1, "tonemap": "aces",
+  "bloom": { "intensity": 0.15, "threshold": 1, "radius": 1 },
+  "colorGrading": { "saturation": 1.2, "contrast": 1.1, "temperature": 0.3, "tint": 0, "filterColor": [ 1, 1, 1 ] },
+  "vignette": { "intensity": 0.4, "smoothness": 0.5, "color": [ 0, 0, 0 ] },
+  "chromaticAberration": { "intensity": 0.3 },
+  "radialBlur": { "intensity": 0, "center": [ 0.5, 0.5 ] },
+  "grain": { "intensity": 0.2, "size": 1.5 },
+  "flash": { "intensity": 0, "color": [ 1, 1, 1 ] }
+}
+```
+| 効果 | 何に使う | 値 |
+|---|---|---|
+| `bloom` | 明るい所がにじむ（発光・炎） | `threshold` より明るい所がにじむ |
+| `colorGrading` | 場面の色の雰囲気（夕方は暖かく、夜は青く、ピンチは色を抜く） | 彩度（0 で白黒）・コントラスト・色温度（−1 青〜+1 黄）・色味（−1 緑〜+1 赤紫）・フィルタの色 |
+| `vignette` | 画面の端を暗くして目を真ん中へ。赤くすれば被弾・瀕死 | `smoothness` が大きいほど広くなめらか |
+| `chromaticAberration` | 端の色ずれ。衝撃・カメラっぽさ | 0.2〜0.5 くらい |
+| `radialBlur` | 中心へ流れるぼかし（必殺技・加速・ダッシュ） | 中心までの距離に対する割合（0.2 で 2 割） |
+| `grain` | フィルムのざらつき | 0.2〜0.4 くらい |
+| `flash` | 画面を色で覆う（白い閃光・赤い被弾・暗転） | 1 で全部その色 |
+- Inspector の PostProcess にも同じまとまりで出る。触るとすぐ絵が変わる。
+- 前の書き方（`"bloom": true` と `bloomThreshold` など）も読める。保存すると新しい形になる。
+
+### 演出で一瞬だけ足す（C#）
+必殺技のブラーや被弾のフラッシュは、部品を書き換えずに **上乗せ** する。足した強さはゲームの時間で消えていく（始めが強く、すぐ弱まる）。
+```csharp
+PostEffects.Kick("radialBlur", 0.3f, Time.Frames(24));     // 24 フレームで消える
+PostEffects.Kick("chromaticAberration", 0.8f, 0.2f);
+PostEffects.Flash(new Vector3(1, 0.1f, 0.1f), 0.6f, 0.25f); // 赤いフラッシュ
+```
+- 名前は部品のキーと同じ（`radialBlur`・`chromaticAberration`・`vignette`・`grain`・`flash`）。強さの意味も部品の `intensity` と同じで、部品の値に足される。
+- **ヒットストップの間は消えずに残る**（止まった瞬間にブラーが張り付く）。スローなら遅く消える。
+- 同じ効果を重ねると、足さずにいちばん強い物が出る（連打しても白く飛ばない）。
+- 再生を止める・シーンを替えると消える。部品の値は変わらない。
+- 窓口からも試せる: `post.kick {"effect":"radialBlur","strength":0.3,"seconds":1}`・今の強さは `post.state`。
 
 ## カメラ
 `Camera` 部品（視野角・近い面・遠い面・使う）。場所と向きは Transform。追いかけるカメラは、プレイヤーの子にするか、C# で Transform を動かす。

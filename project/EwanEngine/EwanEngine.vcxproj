@@ -111,6 +111,7 @@
     <ClCompile Include="Framework\Application.cpp" />
     <ClCompile Include="ECS\Entity.cpp" />
     <ClCompile Include="ECS\World.cpp" />
+    <ClCompile Include="ECS\PostKicks.cpp" />
     <ClCompile Include="ECS\Registry.cpp" />
     <ClCompile Include="ECS\Components.cpp" />
     <ClCompile Include="ECS\Systems.cpp" />
@@ -276,6 +277,7 @@
     <ClInclude Include="ECS\IComponent.h" />
     <ClInclude Include="ECS\Entity.h" />
     <ClInclude Include="ECS\World.h" />
+    <ClInclude Include="ECS\PostKicks.h" />
     <ClInclude Include="ECS\ISystem.h" />
     <ClInclude Include="ECS\Registry.h" />
     <ClInclude Include="ECS\Components.h" />

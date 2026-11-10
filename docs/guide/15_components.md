@@ -103,10 +103,25 @@
 |---|---|---|
 | `exposure` | 露出 | 丸める前に掛ける明るさ |
 | `tonemap` | トーンマップ | aces / reinhard / none |
-| `bloom` | ブルーム | 明るい所をにじませる |
-| `bloomThreshold` | にじむ明るさ | これより明るい所がにじむ |
-| `bloomIntensity` | にじみの強さ |  |
-| `bloomRadius` | にじみの広がり |  |
+| `bloom` | ブルーム | 明るい所をにじませる。intensity 0 で切れる |
+| `colorGrading` | 色の調整 | 彩度・コントラスト・色温度・色味・フィルタ。トーンマップの前に掛ける |
+| `vignette` | ビネット | 画面の端を暗く（color の色に）する。intensity 0 で切れる |
+| `chromaticAberration` | 色収差 | 画面の端ほど赤と青がずれる。intensity 0 で切れる |
+| `radialBlur` | ラジアルブラー | 中心へ流れるぼかし（必殺技・加速）。intensity 0 で切れる |
+| `grain` | フィルムの粒 | ざらつき。intensity 0 で切れる |
+| `flash` | フラッシュ | 画面を color で覆う（白い閃光・赤い被弾・暗転）。intensity 0 で切れる |
+| `intensity` | 強さ | 0 で切れる。ビネット・フラッシュは 1 で全部その色、ラジアルブラーは中心までの距離に対する割合 |
+| `threshold` | にじむ明るさ | これより明るい所がにじむ |
+| `radius` | にじみの広がり |  |
+| `saturation` | 彩度 | 0 = 白黒、1 = そのまま、2 = 倍の鮮やかさ |
+| `contrast` | コントラスト | 中間の灰を中心に明暗の差を広げる。1 = そのまま |
+| `temperature` | 色温度 | −1 = 青く（寒色）、+1 = 黄色く（暖色） |
+| `tint` | 色味 | −1 = 緑、+1 = 赤紫 |
+| `filterColor` | フィルタの色 | 全体に掛ける色（sRGB） |
+| `smoothness` | なめらかさ | 大きいほど中心から広く、なめらかに暗くなる（0〜1） |
+| `color` | 色 | sRGB |
+| `center` | 中心 | 流れの中心（画面の割合。左上が 0,0） |
+| `size` | 粒の大きさ | 画素 |
 
 ## Sky
 

@@ -87,6 +87,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `play.start` / `play.stop` / `play.pause` / `play.step` / `play.keep` / `play.state` | `{seconds?}`（step）/ `{name?}`（keep） | エディタの再生・停止（停止で再生する前に戻る）・一時停止・コマ送り・Transform の持ち帰り・今の状態。再生中は `scene.save` がエラー（`docs/design/editor.md`） |
 | `input.press` | `{action, seconds?, axis?, name?}` | 操作を秒だけ押す（いちばん近い更新の回数。省くと1回。`axis` なら2軸。`frames` はエラー） |
 | `time.state` / `time.scale` / `time.hitstop` | `{value}`（scale）/ `{frames}`（hitstop） | ゲームの時間・スローの倍率・ヒットストップ（実際のフレーム）（`docs/design/time.md`） |
+| `post.kick` / `post.state` | `{effect, strength, seconds, color?}` / なし | ポストエフェクトの上乗せ（C# の `PostEffects.Kick` と同じ。ゲームの時間で消える）・今の強さ（`docs/design/rendering.md`） |
 | `render.stats` | | 前のフレームで描いた数（`drawn`）・視錐台の外で描かなかった数（`culled`。Game ビューだけ）・パイプラインの設定し直しの回数 |
 | `effect.list` / `effect.play` | / `{effect, position?, rotation?}` | エフェクトの一覧・今すぐ出す（C# の `Effect.Play` と同じ。終わったら消えるエンティティ。`rotation` は度）（`docs/design/effects.md`） |
 | `effect.stop` / `effect.state` | `{name}` / `{name, particles?: N}` | 新しく出すのをやめる・動いている様子（経過フレーム・生きている粒の数。N を渡すと粒の場所も） |

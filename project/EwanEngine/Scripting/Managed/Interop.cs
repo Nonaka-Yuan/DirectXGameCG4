@@ -67,6 +67,10 @@ internal unsafe struct NativeApi
     // ---- UI ----
     public delegate* unmanaged<nint, ulong, UIActionData*, int, int> GetUIActions;
     public delegate* unmanaged<nint, ulong, int, byte*, int, int> UICommand;
+
+    // ---- ポストエフェクトの上乗せ ----
+    public delegate* unmanaged<nint, byte*, float, float, float*, int> PostKick;
+    public delegate* unmanaged<nint, void> ClearPostKicks;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

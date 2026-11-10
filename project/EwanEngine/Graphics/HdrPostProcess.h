@@ -24,6 +24,29 @@ namespace EwanEngine {
 		float bloomIntensity = 0.15f;
 		/// <summary>にじみの広がり（拡大のときに見る範囲。1 で隣の画素まで）</summary>
 		float bloomRadius = 1.0f;
+
+		// ---- 画面の効果。既定は全部「何もしない」（旧 API のゲームとエフェクトのプレビューの見た目は変わらない） ----
+		// 色はここでは線形（sRGB から直すのは渡す側）
+
+		/// <summary>色の調整（トーンマップの前の線形の HDR に掛ける）</summary>
+		float saturation = 1.0f;
+		float contrast = 1.0f;
+		/// <summary>色温度・色味（−1〜1。0 でそのまま）</summary>
+		float temperature = 0.0f;
+		float tint = 0.0f;
+		float filter[3] = { 1.0f, 1.0f, 1.0f };
+		float vignetteIntensity = 0.0f;
+		float vignetteSmoothness = 0.5f;
+		float vignetteColor[3] = { 0.0f, 0.0f, 0.0f };
+		float chromaticAberration = 0.0f;
+		float radialBlur = 0.0f;
+		float radialCenter[2] = { 0.5f, 0.5f };
+		float grainIntensity = 0.0f;
+		float grainSize = 1.5f;
+		/// <summary>粒の模様を変える種（毎フレーム変えると粒が動く）</summary>
+		float grainSeed = 0.0f;
+		float flashIntensity = 0.0f;
+		float flashColor[3] = { 1.0f, 1.0f, 1.0f };
 	};
 
 	/// <summary>
@@ -36,6 +59,8 @@ namespace EwanEngine {
 	///   受け取らなかったフレームは既定（丸めない・sRGB に直さない・にじまない）＝旧 API のゲームの今までの見た目。
 	/// - ブルーム: 明るい所だけを半分の大きさに取り出し、さらに半分ずつ縮めてから（最大6段）、
 	///   小さいほうから拡大して足し戻す。縮めるほど広くにじむので、近くは鋭く遠くは柔らかい光になる。
+	/// - 画面の効果（色の調整・ビネット・色収差・ラジアルブラー・粒・フラッシュ）は、トーンマップと同じ1パスの中で掛ける
+	///   （どれも「その画素の色と、近くの数点」だけで決まるので、パスを増やさない。Tonemap.PS.hlsl に順番を書いてある）。
 	/// - ブルームの縮小した絵はここが持ち、画面の大きさが変わったら作り直す（前の物は GPU が使い終わってから捨てる）。
 	/// </remarks>
 	class HdrPostProcess {
@@ -83,7 +108,7 @@ namespace EwanEngine {
 		/// <summary>ブルームを作る。にじみの絵（作らなければ src）と、トーンマップで足す強さを返す</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity);
 		/// <summary>今の描画先へトーンマップ（全画面の三角形1枚）</summary>
-		void DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale);
+		void DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale, float aspect);
 		void EnsureLevels(int width, int height);
 		void ReleaseLevels();
 		/// <summary>全画面の三角形1枚で、src を読んで target へ描く</summary>

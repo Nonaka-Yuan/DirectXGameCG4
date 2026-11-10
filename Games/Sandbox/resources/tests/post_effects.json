@@ -1,0 +1,61 @@
+{
+  "description": "ポストエフェクト: PostProcess の効果ごとのまとまりが読める・旧い平らなキーも読める・上乗せ（post.kick ＝ C# の PostEffects.Kick）がゲームの時間で 2 乗で消える・ヒットストップの間は残る・重ねると強い方・flash の色・知らない名前は失敗。絵を1枚撮る",
+  "steps": [
+    { "do": "entity.create", "args": { "name": "TestPost", "components": {
+      "PostProcess": {
+        "colorGrading": { "saturation": 1.3, "contrast": 1.1, "temperature": 0.3, "filterColor": [ 1, 0.95, 0.9 ] },
+        "vignette": { "intensity": 0.4, "smoothness": 0.6 },
+        "chromaticAberration": { "intensity": 0.5 },
+        "grain": { "intensity": 0.2 }
+      }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "TestPost" }, "at": "components.PostProcess.vignette.intensity", "near": 0.4 },
+    { "expect": "entity.get", "args": { "name": "TestPost" }, "at": "components.PostProcess.colorGrading.temperature", "near": 0.3 },
+    { "expect": "entity.get", "args": { "name": "TestPost" }, "at": "components.PostProcess.radialBlur.intensity", "equals": 0 },
+    { "expect": "entity.get", "args": { "name": "TestPost" }, "at": "components.PostProcess.bloom.intensity", "near": 0.15 },
+
+    { "log": "old flat keys: bloom false turns the bloom off, bloomThreshold is read into bloom.threshold" },
+    { "do": "entity.create", "args": { "name": "TestOldPost", "components": {
+      "PostProcess": { "bloom": false, "bloomThreshold": 2 }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "TestOldPost" }, "at": "components.PostProcess.bloom.intensity", "equals": 0 },
+    { "expect": "entity.get", "args": { "name": "TestOldPost" }, "at": "components.PostProcess.bloom.threshold", "near": 2 },
+    { "do": "entity.destroy", "args": { "name": "TestOldPost" } },
+
+    { "log": "kick: 0.4 for 0.5 s fades as 0.4 x (1 - t / 0.5)^2. After 0.25 s it is about 0.1" },
+    { "do": "post.kick", "args": { "effect": "radialBlur", "strength": 0.4, "seconds": 0.5 } },
+    { "expect": "post.state", "args": {}, "at": "kicks.radialBlur", "near": 0.4, "tolerance": 0.05 },
+    { "wait": 0.25 },
+    { "expect": "post.state", "args": {}, "at": "kicks.radialBlur", "near": 0.1, "tolerance": 0.02 },
+    { "expect": "entity.get", "args": { "name": "TestPost" }, "at": "components.PostProcess.radialBlur.intensity", "equals": 0 },
+
+    { "log": "hit stop: the kick stays while game time is stopped" },
+    { "do": "time.hitstop", "args": { "frames": 40 } },
+    { "wait": 0.5 },
+    { "expect": "post.state", "args": {}, "at": "kicks.radialBlur", "greater": 0.05 },
+    { "wait": 0.5 },
+    { "expect": "post.state", "args": {}, "at": "kicks.radialBlur", "equals": 0 },
+
+    { "log": "two kicks of the same effect: the stronger one wins (not added)" },
+    { "do": "post.kick", "args": { "effect": "vignette", "strength": 0.3, "seconds": 1 } },
+    { "do": "post.kick", "args": { "effect": "vignette", "strength": 0.5, "seconds": 1 } },
+    { "expect": "post.state", "args": {}, "at": "kicks.vignette", "near": 0.5, "tolerance": 0.03 },
+
+    { "log": "flash keeps its color" },
+    { "do": "post.kick", "args": { "effect": "flash", "strength": 0.8, "seconds": 0.3, "color": [ 1, 0, 0 ] } },
+    { "expect": "post.state", "args": {}, "at": "flashColor", "near": [ 1, 0, 0 ] },
+    { "wait": 1.2 },
+    { "expect": "post.state", "args": {}, "at": "kicks.flash", "equals": 0 },
+    { "expect": "post.state", "args": {}, "at": "kicks.vignette", "equals": 0 },
+
+    { "expect": "post.kick", "args": { "effect": "bogus", "strength": 1, "seconds": 1 }, "error": "unknown effect" },
+    { "log": "picture: the look of TestPost plus a long radial blur kick" },
+    { "do": "post.kick", "args": { "effect": "radialBlur", "strength": 0.25, "seconds": 5 } },
+    { "wait": 0.0333 },
+    { "screenshot": "logs/tests/post_effects.png" },
+    { "do": "entity.destroy", "args": { "name": "TestPost" } },
+    { "wait": 0.0333 }
+  ]
+}

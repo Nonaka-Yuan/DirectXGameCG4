@@ -28,9 +28,85 @@ namespace EwanEngine {
 			float bloomIntensity;
 			int32_t tonemap;
 			int32_t flags;
+			/// <summary>色温度・色味・フィルタをまとめた 3x3（行ごと。w は使わない）</summary>
+			float grading[3][4];
+			float contrast;
+			float saturation;
+			float chromaticAberration;
+			float radialBlur;
+			float radialCenter[2];
+			float aspect;
+			float grainIntensity;
+			float vignetteColor[3];
+			float vignetteIntensity;
+			float vignetteSmoothness;
+			float grainSize;
+			float grainSeed;
+			float flashIntensity;
+			float flashColor[3];
+			float pad;
 		};
+		static_assert(sizeof(TonemapParams) == 144, "Tonemap.PS.hlsl の TonemapParams と同じ大きさにする");
 		constexpr int32_t kFlagSrgb = 1;
 		constexpr int32_t kFlagGrayscale = 2;
+
+		using Mat3 = std::array<std::array<float, 3>, 3>;
+		Mat3 Mul(const Mat3& a, const Mat3& b) {
+			Mat3 r{};
+			for (int i = 0; i < 3; ++i) {
+				for (int j = 0; j < 3; ++j) {
+					for (int k = 0; k < 3; ++k) { r[i][j] += a[i][k] * b[k][j]; }
+				}
+			}
+			return r;
+		}
+
+		/// <summary>
+		/// 色温度・色味・フィルタを1つの 3x3 にまとめる（線形の RGB に掛ける）。
+		/// </summary>
+		/// <remarks>
+		/// 白の基準（D65）を、色温度で黄〜青の線の上へ、色味で緑〜赤紫へずらし、目の錐体の応答（LMS）の空間で
+		/// 「ずらした白」が白に見えるように各成分を割る（Unity の White Balance と同じ考え方。式も同じ）。
+		/// temperature を上げると、白の基準が青へ寄る＝絵は暖色に見える。
+		/// </remarks>
+		Mat3 GradingMatrix(const HdrSettings& s) {
+			// 色温度も色味も 0 なら、行列の行き来の誤差も入れない（効果なしの絵を1ビットも変えない）
+			if (s.temperature == 0.0f && s.tint == 0.0f) {
+				Mat3 m{};
+				for (int i = 0; i < 3; ++i) { m[i][i] = s.filter[i]; }
+				return m;
+			}
+			static constexpr Mat3 kLinToLms = { {
+				{ 3.90405e-1f, 5.49941e-1f, 8.92632e-3f },
+				{ 7.08416e-2f, 9.63172e-1f, 1.35775e-3f },
+				{ 2.31082e-2f, 1.28021e-1f, 9.36245e-1f } } };
+			static constexpr Mat3 kLmsToLin = { {
+				{ 2.85847e+0f, -1.62879e+0f, -2.48910e-2f },
+				{ -2.10182e-1f, 1.15820e+0f, 3.24281e-4f },
+				{ -4.18120e-2f, -1.18169e-1f, 1.06867e+0f } } };
+			const float t1 = s.temperature * (100.0f / 65.0f);
+			const float t2 = s.tint * (100.0f / 65.0f);
+			const float x = 0.31271f - t1 * (t1 < 0.0f ? 0.1f : 0.05f);
+			const float standardY = 2.87f * x - 3.0f * x * x - 0.27509507f;
+			const float y = standardY + t2 * 0.05f;
+			// 白（D65）の LMS
+			const float w1[3] = { 0.949237f, 1.03542f, 1.08728f };
+			const float X = x / y;
+			const float Y = 1.0f;
+			const float Z = (1.0f - x - y) / y;
+			const float lms[3] = {
+				0.7328f * X + 0.4296f * Y - 0.1624f * Z,
+				-0.7036f * X + 1.6975f * Y + 0.0061f * Z,
+				0.0030f * X + 0.0136f * Y + 0.9834f * Z,
+			};
+			Mat3 balance{};
+			for (int i = 0; i < 3; ++i) { balance[i][i] = w1[i] / lms[i]; }
+			Mat3 m = Mul(kLmsToLin, Mul(balance, kLinToLms));
+			for (int i = 0; i < 3; ++i) {
+				for (int j = 0; j < 3; ++j) { m[i][j] *= s.filter[i]; }
+			}
+			return m;
+		}
 	}
 
 	HdrPostProcess* HdrPostProcess::GetInstance() {
@@ -180,7 +256,7 @@ namespace EwanEngine {
 		return dx->GetSrvGPUHandle(levels_[0].srvIndex);
 	}
 
-	void HdrPostProcess::DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale) {
+	void HdrPostProcess::DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale, float aspect) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
@@ -194,6 +270,29 @@ namespace EwanEngine {
 		p.bloomIntensity = bloomIntensity;
 		p.tonemap = static_cast<int32_t>(settings.tonemap);
 		p.flags = (settings.encodeSrgb ? kFlagSrgb : 0) | (grayscale ? kFlagGrayscale : 0);
+		const Mat3 grading = GradingMatrix(settings);
+		for (int i = 0; i < 3; ++i) {
+			for (int j = 0; j < 3; ++j) { p.grading[i][j] = grading[i][j]; }
+			p.grading[i][3] = 0.0f;
+		}
+		p.contrast = (std::max)(settings.contrast, 0.0f);
+		p.saturation = (std::max)(settings.saturation, 0.0f);
+		p.chromaticAberration = (std::max)(settings.chromaticAberration, 0.0f);
+		p.radialBlur = std::clamp(settings.radialBlur, 0.0f, 1.0f);
+		p.radialCenter[0] = settings.radialCenter[0];
+		p.radialCenter[1] = settings.radialCenter[1];
+		// 描画先の縦横比（ビネットを丸く・粒を正方形にする）
+		p.aspect = aspect;
+		p.grainIntensity = (std::max)(settings.grainIntensity, 0.0f);
+		for (int i = 0; i < 3; ++i) {
+			p.vignetteColor[i] = settings.vignetteColor[i];
+			p.flashColor[i] = settings.flashColor[i];
+		}
+		p.vignetteIntensity = std::clamp(settings.vignetteIntensity, 0.0f, 1.0f);
+		p.vignetteSmoothness = std::clamp(settings.vignetteSmoothness, 0.01f, 1.0f);
+		p.grainSize = (std::max)(settings.grainSize, 1.0f);
+		p.grainSeed = settings.grainSeed;
+		p.flashIntensity = std::clamp(settings.flashIntensity, 0.0f, 1.0f);
 		const auto upload = dx->AllocateUpload(sizeof(p));
 		std::memcpy(upload.cpu, &p, sizeof(p));
 		commandList->SetGraphicsRootConstantBufferView(2, upload.gpu);
@@ -210,7 +309,8 @@ namespace EwanEngine {
 
 		// --- トーンマップ: 画面の絵へ（PreDrawToPostEffect で描画先・画面いっぱいのビューポートに戻る） ---
 		dx->PreDrawToPostEffect();
-		DrawTonemap(settings, dx->GetSurfaceSRV(), bloom, bloomIntensity, grayscale);
+		DrawTonemap(settings, dx->GetSurfaceSRV(), bloom, bloomIntensity, grayscale,
+			static_cast<float>(dx->GetWidth()) / static_cast<float>((std::max)(dx->GetHeight(), 1)));
 	}
 
 	void HdrPostProcess::ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
@@ -226,7 +326,7 @@ namespace EwanEngine {
 		const D3D12_RECT scissor = { 0, 0, dstWidth, dstHeight };
 		commandList->RSSetViewports(1, &viewport);
 		commandList->RSSetScissorRects(1, &scissor);
-		DrawTonemap(settings, src, bloom, bloomIntensity, false);
+		DrawTonemap(settings, src, bloom, bloomIntensity, false, static_cast<float>(dstWidth) / static_cast<float>((std::max)(dstHeight, 1)));
 	}
 
 	void HdrPostProcess::Finalize() {

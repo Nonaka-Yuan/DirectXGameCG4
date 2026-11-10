@@ -9,6 +9,7 @@
 #include "SceneCatalog.h"
 #include "Systems.h"
 #include "Debug/RemoteConsole.h"
+#include "Math/JsonConverter.h"
 #include "Input/InputComponents.h"
 #include "Collision/CharacterBody.h"
 #include "Collision/ColliderComponent.h"
@@ -42,7 +43,7 @@ namespace EwanEngine {
 			"prefab.save", "entity.parent", "entity.rename", "asset.list", "asset.import", "asset.place", "scene.open", "editor.select", "editor.focus",
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
-			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
+			"time.state", "time.scale", "time.hitstop", "post.kick", "post.state", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
 			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click", "ui.hover", "ui.press", "ui.state", "ui.play", "ui.show", "ui.hide", "ui.motion", "ui.focus", "ui.nav", "uimotion.open", "uimotion.state", "uimotion.set", "uimotion.key", "uimotion.addkey", "uimotion.save", "uimotion.undo", "uimotion.redo", "uimotion.close", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
 		};
 
@@ -287,6 +288,32 @@ namespace EwanEngine {
 		RemoteConsole::Register("time.hitstop", "stop game time for N real frames (1 frame = 1/60 s). args: {frames}", [this, timeState](const json& args, uint64_t) -> Result {
 			world_.Clock().HitStop(args.at("frames").get<float>());
 			return timeState();
+		});
+
+		// ポストエフェクトの上乗せ（C# の PostEffects.Kick と同じ所）。見た目だけ
+		auto postState = [this]() -> json {
+			const PostKicks& kicks = world_.PostEffectKicks();
+			json values = json::object();
+			for (int i = 0; i < static_cast<int>(PostKicks::Target::kCount); ++i) {
+				const auto target = static_cast<PostKicks::Target>(i);
+				values[PostKicks::Name(target)] = kicks.Value(target);
+			}
+			const MyMath::Vector3 flash = kicks.FlashColor();
+			return json{ { "kicks", values }, { "flashColor", { flash.x, flash.y, flash.z } } };
+		};
+		RemoteConsole::Register("post.kick",
+			"add a short post effect on top of PostProcess that fades out in game time (like C# PostEffects.Kick). args: {effect: radialBlur|chromaticAberration|vignette|grain|flash, strength, seconds, color?: [r,g,b] (flash, sRGB)}",
+			[this, postState](const json& args, uint64_t) -> Result {
+				PostKicks::Target target;
+				const std::string name = args.at("effect").get<std::string>();
+				if (!PostKicks::Parse(name, target)) { throw std::runtime_error("unknown effect: " + name + " (" + PostKicks::Names() + ")"); }
+				MyMath::Vector3 color = { 1.0f, 1.0f, 1.0f };
+				if (args.contains("color")) { color = ReadVector3(args, "color", color); }
+				world_.PostEffectKicks().Kick(target, args.at("strength").get<float>(), args.at("seconds").get<float>(), color);
+				return postState();
+			});
+		RemoteConsole::Register("post.state", "current post effect kicks (strength of each, after fading) and the flash color", [postState](const json&, uint64_t) -> Result {
+			return postState();
 		});
 		RemoteConsole::Register("editor.history", "undo history (oldest first) and how many of them are done", [this](const json&, uint64_t) -> Result {
 			return json{ { "steps", editor_.GetHistory().Labels() }, { "done", editor_.GetHistory().GetCursor() } };

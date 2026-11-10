@@ -190,6 +190,9 @@
     <ClCompile Include="ECS\World.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\PostKicks.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\Registry.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -599,6 +602,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\World.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\PostKicks.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\ISystem.h">
