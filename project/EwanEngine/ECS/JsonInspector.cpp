@@ -39,7 +39,7 @@ namespace EwanEngine {
 		}
 
 		/// <summary>型名が分からないときに JSON の見た目から決める</summary>
-		std::string GuessType(const json& v) {
+		std::string GuessType(const std::string& key, const json& v) {
 			if (v.is_boolean()) { return "bool"; }
 			if (v.is_number_integer() || v.is_number_unsigned()) { return "int"; }
 			if (v.is_number_float()) { return "float"; }
@@ -48,6 +48,9 @@ namespace EwanEngine {
 				for (const json& e : v) {
 					if (!e.is_number()) { return ""; }
 				}
+				// 名前が color / ...Color の 3〜4 個の数は色（MeshRenderer と同じ、色の四角と色を選ぶ窓。Label の shadowColor・Button の hoverColor など）
+				const bool colorName = key == "color" || (key.size() > 5 && key.ends_with("Color"));
+				if (colorName && v.size() >= 3) { return "color"; }
 				return "vec" + std::to_string(v.size());
 			}
 			return "";
@@ -99,7 +102,7 @@ namespace EwanEngine {
 			if (schema && schema->is_object() && schema->contains(key) && (*schema)[key].is_string()) {
 				type = (*schema)[key].get<std::string>();
 			} else {
-				type = GuessType(v);
+				type = GuessType(key, v);
 			}
 			// 欄の名前は今の部品の表の日本語（無ければキーのまま）。マウスを乗せると説明と JSON のキー
 			changed |= EditValue(EditorLabels::Label(key), v, type);

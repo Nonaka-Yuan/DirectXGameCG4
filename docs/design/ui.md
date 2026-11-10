@@ -12,7 +12,9 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 ```
 | 部品 | 値 |
 |---|---|
-| `UIRect` | `parent`・`anchorMin` / `anchorMax`・`pivot`・`position`・`size`・`order`・`visible`（Unity の RectTransform と同じ。下の「置き方と親子」。2026-11-09 に 1点の `anchor` から広げた） |
+| `UIRect` | `parent`・`anchorMin` / `anchorMax`・`pivot`・`position`・`size`・`scale`・`opacity`・`order`・`visible`（Unity の RectTransform と同じ。下の「置き方と親子」。2026-11-09 に 1点の `anchor` から広げた。`scale` と `opacity` は 2026-11-10） |
+| `UIStates` | 状態ごとの見た目（hover / pressed などで Normal と違う値だけ）。下の「状態ごとの見た目」 |
+| `UIMotion` | 決まった時（出たとき・消すとき・状態に入ったとき）に動き（`.uimotion.json`）を流す。`docs/design/ui_editor.md` の ③b |
 | `Image` | `texture`（"engine:white1x1.png" かゲームの resources からのパス）・`color`。白に色を掛ければ色の四角。`fill`（ゲージの塗り）・`slice`（9 スライス） |
 | `Button` | `action`・`interactable`・`normalColor` / `hoverColor` / `pressedColor` / `disabledColor`（Image の色に掛ける） |
 | `Label` | `text`（UTF-8・日本語可・"\n" で改行）・`font`（既定 "engine:NotoSansJP"）・`fontSize`・`weight`（400/500/700）・`color`・`align`（left/center/right。複数行の寄せ方）・`shadow` と `shadowColor`（a が 0 なら影なし） |
@@ -35,9 +37,20 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 - **ボタン**: `UISystem::UpdateButtons` が、カーソルの下の**いちばん手前の物**（描く順の後ろから。絵かボタンのある物）を探す。それがボタンなら hover、押し始めたボタンの上で離したら押したことにする（外へ出て離したら取り消し）。色は状態の色を Image に掛ける（Unity の Color Tint と同じ既定値）。
   - **押せるのは再生中の Game ビューだけ**（止めている間と Debug ビューのマウスはエディタの物）。カーソルの位置は `GetGameViewCursor`（Application。ゲームの絵の中の 0〜1。Debug ではパネルの上なら読まない）。
   - **押したことは C# が取りに来る**（当たり判定と同じ形）: `UIEvents::Click` が、押したボタンと親・祖先の全部に控えを入れる → 次の更新の Behaviours が `NativeApi.GetUIActions` で読み、`OnUIAction(action, source)` を呼ぶ → UISystem の Update の頭で控えを空にする。1 フレーム遅れるが、毎回同じ順で決まる。親まで届けるのは、メニューの親に 1 本書けば中のボタンを全部受けられるようにするため（どこで受けているかも木を辿れば分かる）。
-  - パッドとキーでボタンを選ぶ（フォーカス）はまだ無い（`docs/design/ui_editor.md` の ③。入れるときは `InputCommand` の名前を読む）。
+  - パッドとキーでボタンを選ぶのは `UISystem::focus`（`docs/design/ui_editor.md` の ③d）。
+  - UIStates の付いたボタンには色を掛けない（状態の見た目は UIStates。2026-11-10）。
 - **四角の中の文字**: UIRect が伸びている向きだけ、`align` / `verticalAlign` で四角の中に寄せる。伸びていない向きは前のまま（pivot の点に合わせる）なので、今のシーンの文字は動かない。
 - 台本 `ui_parts`（押すと親の C# に届く・1 回だけ・押せない / 隠れたボタンは押せない・塗りの四角）。見本のシーンは Sandbox の `ui_demo`（`scripts/UIDemo.cs`。台本 `ui_demo`）。
+
+## 拡大・不透明度と状態ごとの見た目（2026-11-10・`ECS/UI/UIStates`）
+- **`scale`**: `UILayout::Resolve` が、子を「親の拡大を当てる前の四角（`Node::layout`）」の中で解き、親から子へ掛け合わせた拡大（基準点が中心）で画面へ移す（Unity の localScale と同じ）。`Node::scale` は掛け合わせた拡大で、字の大きさ（フォントを作り直す）・影・9 スライスの端に掛ける。
+- **`opacity`**: 親から子へ掛け合わせ（`Node::opacity`）、Image と Label の色の a に掛ける。0 なら描かない。
+- `scale` / `opacity` は既定のままなら保存しない（今のシーンのファイルを変えない）。
+- **状態ごとの見た目**（`UIStates` 部品）の決まりは `docs/design/ui_editor.md` の ③。ここでは描き方だけ:
+  - 保存してある値は書き換えない。状態と動きを重ねた値は UIRect の `runtime.shown`（`UIShown`。`UIMotions::Compose` が作る）に持つ。
+  - `UILayout::Resolve(world, rootWidth, shown)`: shown が true なら見た目の値で解く。**描く（`DrawTo`）のは shown、当たり（`UpdateButtons`）・エディタの操作・窓口の `ui.rect` は保存してある値**（`ui.rect` は `shown: true` で見た目）。
+  - UISystem の Update の順: 保存してある値で解く → ボタン → `UIStates::Update`（ボタンの状態を見る。刻みは `kFixedDeltaTime` で本当の時間）→ 分身（状態で替えた絵で作る）。
+  - UIStates の付いた物には Button の色を掛けない。
 
 ## 座標と大きさ（基準 1920x1080）
 - 値は全部、基準の 1920x1080 のピクセルで書く。描くときに**画面の高さに合わせて**伸縮する（倍率 = 画面の高さ / 1080）。
@@ -57,6 +70,8 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 - 位置・色など: `SetComponentJson("UIRect", "{\"position\":[...]}")`。
 - ゲージ: `entity.SetFill(0.7f)`（Image の `fill.amount`。変わったときだけ）。
 - ボタン: Behaviour の `OnUIAction(string action, Entity source)`。
+- 動き: `entity.PlayUIMotion("bump")`・`StopUIMotion`・`ShowUI()`・`HideUI()`。パッド・キーで選ぶ: `FocusUI()`・`ClearUIFocus()`（境目は `NativeApi.UICommand`）。
+- 状態: `entity.SetUIState("open")`（UIStates の状態。`""` で Button の状態に戻す。中身は `SetComponentJson("UIStates", {"state": ...})`。`state` は保存しない）。
 - Sandbox の例: `ScoreBoard`（点数を持って Label に出す）、`Shot`（コインを取ったら ScoreBoard に点を足す）。Behaviour どうしは、相手の public な値を JSON で読み書きしてやり取りする。
 
 ## フォント
@@ -65,7 +80,7 @@ HUD（点数・体力・操作の案内）やメニューを、シーンの JSON
 - `"engine:Name"` は `resources/fonts/` の `Name.ttf` / `Name-VF.ttf` / `Name.otf` を探す。それ以外はゲームのフォルダからのパス。
 
 ## まだ無いもの
-- パッド・キーでボタンを選ぶ（フォーカス）・Hover / Pressed の見た目を色以外でも変える（状態ごとの見た目）。
+- 円の塗り（下）。値をつなぐ・3D の上の UI など（`docs/design/ui_editor.md` の「その後」）。
 - 円の塗り（クールダウン）。
 - 画面の大きさを変えたときの確認（今の確認は 1920x1080 の画面だけ）。
 - 3D の上に重ねる位置（頭の上の名前など）。

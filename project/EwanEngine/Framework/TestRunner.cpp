@@ -46,13 +46,18 @@ namespace EwanEngine::TestRunner {
 			return "step " + std::to_string(index + 1) + " " + text;
 		}
 
-		/// <summary>"components.Label.text" や "worldPosition.1" の場所の値。無ければ nullopt</summary>
+		/// <summary>"components.Label.text" や "worldPosition.1" の場所の値。無ければ nullopt。キーの中の点は "\." と書く（"UIStates.hover.UIRect\.scale"）</summary>
 		std::optional<json> ValueAt(const json& root, const std::string& path) {
+			if (path.empty()) { return root; }
+			// 点で区切る（"\." は区切らずに点そのもの）
+			std::vector<std::string> keys(1);
+			for (size_t i = 0; i < path.size(); ++i) {
+				if (path[i] == '\\' && i + 1 < path.size() && path[i + 1] == '.') { keys.back() += '.'; ++i; }
+				else if (path[i] == '.') { keys.emplace_back(); }
+				else { keys.back() += path[i]; }
+			}
 			const json* current = &root;
-			size_t begin = 0;
-			while (begin <= path.size() && !path.empty()) {
-				const size_t end = path.find('.', begin);
-				const std::string key = path.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+			for (const std::string& key : keys) {
 				if (current->is_array()) {
 					char* parsedEnd = nullptr;
 					const long index = std::strtol(key.c_str(), &parsedEnd, 10);
@@ -63,8 +68,6 @@ namespace EwanEngine::TestRunner {
 				} else {
 					return std::nullopt;
 				}
-				if (end == std::string::npos) { break; }
-				begin = end + 1;
 			}
 			return *current;
 		}
@@ -134,6 +137,11 @@ namespace EwanEngine::TestRunner {
 				if (!result.ok) { Fail(StepLabel(index, step) + ": " + result.error); return; }
 				const std::string at = step.value("at", std::string());
 				const std::optional<json> actual = at.empty() ? std::optional<json>(result.value) : ValueAt(result.value, at);
+				// "missing": true は「その場所に値が無い」ことを確かめる（消えたキー）
+				if (step.value("missing", false)) {
+					if (actual) { Fail(StepLabel(index, step) + ": expected nothing at \"" + at + "\" but found " + actual->dump().substr(0, 120)); }
+					return;
+				}
 				if (!actual) { Fail(StepLabel(index, step) + ": nothing at \"" + at + "\" in " + result.value.dump().substr(0, 200)); return; }
 				if (const std::string mismatch = Compare(step, *actual); !mismatch.empty()) { Fail(StepLabel(index, step) + ": " + mismatch); }
 				return;

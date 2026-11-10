@@ -52,7 +52,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/character.md` | キャラの体（`CharacterBody`。重力・床・壁・坂・段差・`Move` と `SetVelocity`・Collision との受け持ち） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
 | `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
-| `docs/design/ui_editor.md` | UI エディタの設計（まだ作っていない。エンティティのまま・専用の UI パネル・Unity と同じ置き方・ゲージ・9 スライス・ボタン・段階） |
+| `docs/design/ui_editor.md` | UI エディタ（エンティティのまま・専用の UI パネル・Unity と同じ置き方・ゲージ・9 スライス・ボタン・③ 状態ごとの見た目・動き（`.uimotion.json`）とタイムライン＋録画・パッド・キーで選ぶ） |
 | `docs/design/editor.md` | エディタ（画面の言葉は日本語・データの名前は英語と `EditorLabels`・Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
 | `docs/design/tests.md` | 操作の流れの自動テスト（`-test`・台本の JSON・1回の描画に更新1回） |
 | `docs/design/time.md` | ゲームの時間（固定の刻み＋DeltaTime・秒とフレーム・スロー・ヒットストップ・C# の `Time`） |
@@ -116,6 +116,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-08: エクスプローラーのファイルを Assets に落とすと `resources/` へ取り込む（拡張子で振り分け・同じ名前は上書き / 別の名前 / やめるを聞く・上書きしたモデルは読み直す。ユーザーと決めた。`docs/design/editor.md` の Assets）。
 - 2026-11-09: コマンドパレット（P。再生中は Ctrl+Shift+P）とパネルの出し入れ（✕ で閉じる・Window メニュー・imgui.ini に覚える）。並べるのはパネルとエディタの命令、中身はなるべく窓口の命令を呼ぶ。一時停止は Ctrl+Shift+Space へ移した。TomoEngine と見比べてユーザーと決めた（`docs/design/editor.md`）。同日、パネルの配置のテンプレ（Window から保存・戻す。エンジンに1つ `resources/templates/editor_layout.ini`。imgui.ini の無いゲームもこれで始まる）。同日、Debug ビューでもゲームを操作できるようにした（キーとパッドはゲームへ。右ボタンで飛んでいる間だけカメラ。道具と「寄る」は W/E/R/F をやめてボタンに。ユーザーと決めた）。
 - 2026-11-09: UI エディタを設計した（`docs/design/ui_editor.md`。TomoEngine と見比べてユーザーと決めた）。UI はエンティティのまま・編集は専用の UI パネル・置き方は Unity と同じ（伸びる・親子）・最初は「置き方と部品（ゲージ・9 スライス・ボタン）→ UI パネル」まで。動きと状態ごとの見た目はその後。同日 ①a（伸びる置き方と UI の親子。`ECS/UI/UILayout`）と ①b（ゲージの塗り・9 スライス・ボタンと C# の `OnUIAction`・四角の中の文字）を作った。同日 ②（UI パネル: UI だけを描いた絵の上で選ぶ・動かす・伸ばす・吸い付き・アンカーのプリセット・+ UI。`UIPreview`・`UIEdit`）も作った。残りは ③（状態ごとの見た目・タイムライン・値をつなぐ など）。
+- 2026-11-10: UI エディタの ③（状態ごとの見た目と動き）を設計した（`docs/design/ui_editor.md` の「③」。TomoEngine と見比べてユーザーと決めた）。状態は違う値だけ書いて自動で補間・動きは `.uimotion.json` を名前で呼ぶ・C# と show / hide / 状態で自動で流す・UI パネルの下のタイムライン＋録画。保存してある値は書き換えず「見た目の上書き」に重ねる。同日 ③a（`UIStates`・`UIRect.scale` / `opacity`・UI パネルの「状態」の欄・C# の `SetUIState`）を作った。同日 ③b（`.uimotion.json`・`UIMotion`・C# の `PlayUIMotion` / `ShowUI` / `HideUI`）・③c（UI パネルの下のタイムライン＋録画。`UIMotionEditor`）・③d（パッド・キーで選ぶ。`UISystem::focus`・`selectFirst`・C# の `FocusUI`）も作った。台本の間は UI が OS のマウス・キーを読まない。残りは「その後」（値をつなぐ・3D の上の UI など）。
 - 2026-11-08: コライダーを分かりやすくした（ユーザーが練習で気づいた3つ）。選んだ物の形はいつも線で出る・止めている間も形を作る・隠れた所は薄く透ける／レイヤーと当たる相手はシーンとプレハブにある名前から選ぶ（表のファイルは作らない）／エディタで付けた Collider は押し離す形で始め、CharacterBody は床にならない相手と足元のずれを Inspector で知らせる（ユーザーと決めた。`docs/design/collision.md`・`character.md`）。
 - 2026-11-06: アニメーション（`docs/design/animation.md`）。C# が名前で言う（状態の表は作らない）・なめらかな切り替え・上半身・骨に物を付ける・イベントは見た目と音だけで C# へ知らせない・Inspector で止めたまま姿勢を見る（ユーザーと決めた）。
 - 2026-11-04: 音（`docs/design/audio.md`）。ファイルの名前で呼び、必要な音だけ設定を書く・距離と左右まで（ドップラーと反響は無し）・既定はゲームの時間に従わない・BGM はシーンをまたぐ・グループ・エディタの試聴（ユーザーと決めた）。

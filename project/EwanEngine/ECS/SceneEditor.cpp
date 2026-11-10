@@ -5,6 +5,7 @@
 #include "Components.h"
 #include "Hierarchy.h"
 #include "UI/UIComponents.h"
+#include "UI/UIStates.h"
 #include "Prefab.h"
 #include "Registry.h"
 #include "Collision/ColliderGizmo.h"
@@ -16,6 +17,7 @@
 #include "Debug/CommandPalette.h"
 #include "Debug/EditorPanels.h"
 #include <algorithm>
+#include <optional>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -435,6 +437,9 @@ namespace EwanEngine {
 		}
 
 		// 並びをコピーして回す（Remove の予約はここでは配列を変えないが、念のため）
+		if (const std::string redirect = UIEditTarget(world, *entity); !redirect.empty()) {
+			ImGui::TextColored({ 1.0f, 0.67f, 0.24f, 1.0f }, "%s（UIRect・Image・Label の欄で変えた値はそこへ入る）", redirect.c_str());
+		}
 		const std::vector<ComponentTypeId> types = entity->GetComponentTypes();
 		for (ComponentTypeId type : types) {
 			const ComponentRegistry::Info* info = ComponentRegistry::FindById(type);
@@ -466,6 +471,9 @@ namespace EwanEngine {
 				EditorLabels::ComponentScope scope(label);
 				// シーンのほかの物を見たい欄（レイヤーを選ぶなど）のために、World とエンティティを渡しておく
 				InspectContext::Scope context(world, *entity);
+				// UI パネルで状態を直している間は、欄にその状態の値を出し、変えた値を UIStates のその状態へ入れる
+				// （frameBefore は入れ替える前に取ってあるので、履歴には UIStates の変化として残る）
+				std::unique_ptr<UIEditRedirect> stateScope = BeginUIEdit(world, *entity);
 				entity->GetRaw(type)->Inspect();
 			}
 			ImGui::PopID();

@@ -22,8 +22,12 @@
 #include "UI/UILayout.h"
 #include "UI/UIEvents.h"
 #include "UI/UIEdit.h"
+#include "UI/UIStates.h"
+#include "UI/UIMotion.h"
+#include "UI/UISystem.h"
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <filesystem>
 
 using nlohmann::json;
@@ -39,7 +43,7 @@ namespace EwanEngine {
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
-			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
+			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click", "ui.hover", "ui.press", "ui.state", "ui.play", "ui.show", "ui.hide", "ui.motion", "ui.focus", "ui.nav", "uimotion.open", "uimotion.state", "uimotion.set", "uimotion.key", "uimotion.addkey", "uimotion.save", "uimotion.undo", "uimotion.redo", "uimotion.close", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -645,16 +649,35 @@ namespace EwanEngine {
 			});
 
 		RemoteConsole::Register("ui.rect",
-			"the solved rectangle of a UI entity in reference pixels (height 1080; top-left origin) and whether it is shown. args: {name} or {id}, aspect?: width / height of the screen to lay out for (default: the window)",
+			"the solved rectangle of a UI entity in reference pixels (height 1080; top-left origin) and whether it is shown. args: {name} or {id}, aspect?: width / height of the screen to lay out for (default: the window), shown?: true to lay out with the shown values (UIStates applied; what is drawn) instead of the saved values (what is hit)",
 			[this](const json& args, uint64_t) -> Result {
 				Entity& entity = FindEntity(world_, args);
 				if (!entity.Has<UIRectComponent>()) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
 				const float rootWidth = args.contains("aspect") ? UILayout::kReferenceHeight * args["aspect"].get<float>() : UILayout::RootWidthForScreen();
-				for (const UILayout::Node& node : UILayout::Resolve(world_, rootWidth)) {
+				const bool shown = args.value("shown", false);
+				for (const UILayout::Node& node : UILayout::Resolve(world_, rootWidth, shown)) {
 					if (node.entity != &entity) { continue; }
 					const UILayout::Rect& r = node.resolved;
 					json result = { { "x", r.min.x }, { "y", r.min.y }, { "width", r.size.x }, { "height", r.size.y },
-						{ "visible", node.visible }, { "parentMissing", node.parentMissing }, { "depth", node.depth }, { "rootWidth", rootWidth } };
+						{ "visible", node.visible }, { "parentMissing", node.parentMissing }, { "depth", node.depth }, { "rootWidth", rootWidth },
+						{ "scale", { node.scale.x, node.scale.y } }, { "opacity", node.opacity } };
+					// 流れている動き（名前）
+					if (const auto& motions = entity.Get<UIRectComponent>()->runtime.motions; !motions.empty()) {
+						json names = json::array();
+						for (const UIMotionPlaying& p : motions) { names.push_back(p.name); }
+						result["motions"] = names;
+					}
+					// 状態ごとの見た目: 今の状態と、見た目の色（shown のとき）
+					if (const UIStatesComponent* states = entity.Get<UIStatesComponent>()) {
+						result["state"] = states->runtime.current;
+					}
+					if (const UIShown* shownValues = UIStates::ShownOf(entity); shown && shownValues) {
+						{
+							const UIShown& s = *shownValues;
+							if (entity.Has<ImageComponent>()) { result["imageColor"] = { s.imageColor.x, s.imageColor.y, s.imageColor.z, s.imageColor.w }; }
+							if (entity.Has<LabelComponent>()) { result["labelColor"] = { s.labelColor.x, s.labelColor.y, s.labelColor.z, s.labelColor.w }; }
+						}
+					}
 					// ゲージの塗りを当てた四角（描く四角）
 					if (const ImageComponent* image = entity.Get<ImageComponent>()) {
 						UILayout::Rect drawn = r;
@@ -665,7 +688,7 @@ namespace EwanEngine {
 						result["fill"] = { { "x", drawn.min.x }, { "y", drawn.min.y }, { "width", drawn.size.x }, { "height", drawn.size.y } };
 					}
 					if (const ButtonComponent* button = entity.Get<ButtonComponent>()) {
-						static constexpr const char* kStates[] = { "normal", "hover", "pressed", "disabled" };
+						static constexpr const char* kStates[] = { "normal", "hover", "pressed", "disabled", "selected" }; // ButtonComponent::State の順
 						result["button"] = kStates[static_cast<int>(button->runtime.state)];
 					}
 					return result;
@@ -685,6 +708,207 @@ namespace EwanEngine {
 				const int delivered = UIEvents::Click(world_, entity, button->action);
 				return json{ { "action", button->action }, { "delivered", delivered } };
 			});
+		// マウスの代わりの指（UISystem::remotePointer）。乗る・押す・離すを、OS の入力を通さずに作る（再生中だけ）
+		auto pointAt = [this](const json& args, bool down) -> Result {
+			if (!args.contains("name") && !args.contains("id")) {
+				UISystem::remotePointer = {};
+				return json{ { "pointer", nullptr } };
+			}
+			Entity& entity = FindEntity(world_, args);
+			if (!entity.Has<UIRectComponent>()) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+			UISystem::remotePointer = { true, entity.GetId(), down };
+			return json{ { "pointer", entity.GetName() }, { "down", down }, { "simulating", world_.IsSimulating() } };
+		};
+		RemoteConsole::Register("ui.hover",
+			"put the remote pointer over a UI entity (instead of the mouse; only while playing). The Button there becomes hover; releasing over the button you pressed clicks it. args: {name} or {id}; {} to take the pointer away",
+			[pointAt](const json& args, uint64_t) -> Result { return pointAt(args, false); });
+		RemoteConsole::Register("ui.press",
+			"put the remote pointer over a UI entity and hold it down (pressed). ui.hover on the same entity afterwards releases it (a click). args: {name} or {id}",
+			[pointAt](const json& args, uint64_t) -> Result { return pointAt(args, true); });
+		// ---- 動き（C# の PlayUIMotion / StopUIMotion / ShowUI / HideUI と同じ） ----
+		RemoteConsole::Register("ui.play",
+			"play a UI motion (resources/ui/motions/<motion>.uimotion.json) on a UI entity like C# PlayUIMotion, or stop it with stop: true. args: {name} or {id}, motion, restart? (default true), stop?",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				if (!entity.Has<UIRectComponent>()) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+				const std::string motion = args.at("motion").get<std::string>();
+				if (args.value("stop", false)) { return json{ { "stopped", UIMotions::Stop(entity, motion) } }; }
+				if (!UIMotions::Play(world_, entity, motion, args.value("restart", true))) { throw std::runtime_error("cannot play motion: " + motion); }
+				json playing = json::array();
+				for (const UIMotionPlaying& p : entity.Get<UIRectComponent>()->runtime.motions) { playing.push_back({ { "name", p.name }, { "time", p.time }, { "hide", p.hide } }); }
+				return json{ { "playing", playing } };
+			});
+		RemoteConsole::Register("ui.show",
+			"show a UI entity like C# ShowUI (visible = true; its UIMotion show motion plays while playing). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				UIMotions::Show(entity);
+				return json{ { "visible", true } };
+			});
+		RemoteConsole::Register("ui.hide",
+			"hide a UI entity like C# HideUI (plays its UIMotion hide motion first, then visible = false). args: {name} or {id}",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				UIMotions::Hide(world_, entity);
+				const UIRectComponent* rect = entity.Get<UIRectComponent>();
+				return json{ { "visible", rect && rect->visible } };
+			});
+		RemoteConsole::Register("ui.motion",
+			"show a UI entity as a motion looks at a time, stopped there (like scrubbing the UI panel timeline; drawn only, nothing saved). args: {name} or {id}, motion, seconds; {} to end",
+			[this](const json& args, uint64_t) -> Result {
+				if (!args.contains("name") && !args.contains("id")) {
+					UIMotions::preview = {};
+					return json{ { "preview", nullptr } };
+				}
+				Entity& entity = FindEntity(world_, args);
+				const std::string motion = args.at("motion").get<std::string>();
+				auto asset = UIMotionLibrary::Get(motion);
+				if (!asset) { throw std::runtime_error("motion not found: " + motion); }
+				UIMotions::preview = { true, entity.GetId(), asset, args.value("seconds", 0.0f) };
+				return json{ { "preview", motion }, { "lengthSeconds", asset->lengthSeconds } };
+			});
+		// ---- UI パネルのタイムライン（中身は UIMotionEditor。パネルと同じ関数） ----
+		auto motionState = [this]() -> json {
+			UIMotionEditor& m = editor_.GetUIMotionEditor();
+			if (!m.IsOpen()) { return json{ { "open", false } }; }
+			const Entity* root = world_.Find(m.Root());
+			return json{ { "open", true }, { "name", m.Name() }, { "root", root ? json(root->GetName()) : json(nullptr) }, { "time", m.Time() },
+				{ "recording", m.IsRecording() }, { "playing", m.IsPlaying() }, { "dirty", m.IsDirty() }, { "motion", m.Asset()->ToJson() } };
+		};
+		RemoteConsole::Register("uimotion.open",
+			"open a UI motion in the UI panel timeline (a new empty one if the file does not exist; saved only by uimotion.save). The root (the entity that plays it; tracks target its children by name) is {name}/{id} or the selected entity. args: {motion, name?|id?}",
+			[this, motionState](const json& args, uint64_t) -> Result {
+				EntityId root = editor_.GetSelected();
+				if (args.contains("name") || args.contains("id")) { root = FindEntity(world_, args).GetId(); }
+				editor_.GetUIMotionEditor().Open(args.at("motion").get<std::string>(), root);
+				editor_.GetUIView().timeline = true;
+				return motionState();
+			});
+		RemoteConsole::Register("uimotion.state", "the motion open in the timeline (name, root, time, recording, dirty, and its JSON)",
+			[motionState](const json&, uint64_t) -> Result { return motionState(); });
+		RemoteConsole::Register("uimotion.set",
+			"timeline settings: time (seconds; the UI shows the motion stopped there), record (while on, ui.drag and Inspector edits of the root or its children become keys at that time), length, loop, hold, gameTime, curve (show the curve view), track / key (select them), play (true: play from here, false: pause), stop (true: stop and go back to 0 s). args: any of {time?, record?, length?, loop?, hold?, gameTime?, curve?, track?, key?, play?, stop?}",
+			[this, motionState](const json& args, uint64_t) -> Result {
+				UIMotionEditor& m = editor_.GetUIMotionEditor();
+				if (!m.IsOpen()) { throw std::runtime_error("no motion is open (uimotion.open)"); }
+				if (args.contains("length")) { m.SetLength(args["length"].get<float>()); }
+				if (args.contains("loop")) { m.SetLoop(args["loop"].get<bool>()); }
+				if (args.contains("hold")) { m.SetHold(args["hold"].get<bool>()); }
+				if (args.contains("gameTime")) { m.SetGameTime(args["gameTime"].get<bool>()); }
+				if (args.contains("record")) { m.SetRecording(args["record"].get<bool>()); }
+				if (args.contains("time")) { m.SetTime(args["time"].get<float>()); }
+				if (args.contains("curve")) { editor_.GetUIView().curve = args["curve"].get<bool>(); }
+				if (args.contains("play")) { m.SetPlaying(args["play"].get<bool>()); }
+				if (args.value("stop", false)) { m.Stop(); }
+				if (args.contains("track")) { editor_.SelectUIMotionKey(args["track"].get<int>(), args.value("key", -1)); }
+				m.ApplyPreview();
+				return motionState();
+			});
+		RemoteConsole::Register("uimotion.key",
+			"change a key like in the timeline / curve: move it (seconds), its value (like dragging a curve point or the key fields), its ease to the next key, or delete it. args: {track, key, seconds?, value?, ease?, delete?}",
+			[this, motionState](const json& args, uint64_t) -> Result {
+				UIMotionEditor& m = editor_.GetUIMotionEditor();
+				if (!m.IsOpen()) { throw std::runtime_error("no motion is open (uimotion.open)"); }
+				const int track = args.at("track").get<int>();
+				int key = args.at("key").get<int>();
+				if (args.value("delete", false)) {
+					if (!m.RemoveKey(track, key)) { throw std::runtime_error("no such key"); }
+					return motionState();
+				}
+				if (args.contains("seconds")) {
+					key = m.MoveKey(track, key, args["seconds"].get<float>());
+					if (key < 0) { throw std::runtime_error("no such key"); }
+				}
+				if (args.contains("value")) {
+					const auto& tracks = m.Asset()->tracks;
+					if (track < 0 || track >= static_cast<int>(tracks.size())) { throw std::runtime_error("no such track"); }
+					bool ok = false;
+					const UIMotionAsset::Value value = UIMotionAsset::FromJson(tracks[track].channel, args["value"], ok);
+					if (!ok || !m.SetKeyValue(track, key, value)) { throw std::runtime_error("no such key or wrong value"); }
+				}
+				if (args.contains("ease") && !m.SetEase(track, key, args["ease"].get<std::string>())) { throw std::runtime_error("no such key or unknown ease"); }
+				return motionState();
+			});
+		RemoteConsole::Register("uimotion.addkey",
+			"add a key to a track at a time like double-clicking the curve (its value is the curve value there, so the shape does not change). Returns the key index. args: {track, seconds}",
+			[this, motionState](const json& args, uint64_t) -> Result {
+				UIMotionEditor& m = editor_.GetUIMotionEditor();
+				if (!m.IsOpen()) { throw std::runtime_error("no motion is open (uimotion.open)"); }
+				const int key = m.AddKey(args.at("track").get<int>(), args.at("seconds").get<float>());
+				if (key < 0) { throw std::runtime_error("no such track"); }
+				json state = motionState();
+				state["key"] = key;
+				return state;
+			});
+		RemoteConsole::Register("uimotion.save", "save the motion open in the timeline to resources/ui/motions/<name>.uimotion.json (playing motions of the same name change too)",
+			[this, motionState](const json&, uint64_t) -> Result {
+				std::string error;
+				if (!editor_.GetUIMotionEditor().Save(&error)) { throw std::runtime_error(error.empty() ? "no motion is open" : error); }
+				return motionState();
+			});
+		RemoteConsole::Register("uimotion.undo", "undo the last change in the timeline (separate from the scene history)",
+			[this, motionState](const json&, uint64_t) -> Result { editor_.GetUIMotionEditor().Undo(); return motionState(); });
+		RemoteConsole::Register("uimotion.redo", "redo in the timeline",
+			[this, motionState](const json&, uint64_t) -> Result { editor_.GetUIMotionEditor().Redo(); return motionState(); });
+		RemoteConsole::Register("uimotion.close", "close the timeline's motion (unsaved changes are dropped)",
+			[this](const json&, uint64_t) -> Result { editor_.GetUIMotionEditor().Close(); editor_.GetUIView().timeline = false; return json{ { "open", false } }; });
+		// ---- パッド・キーで選ぶ（UISystem::focus。C# の FocusUI と同じ） ----
+		auto focusName = [this]() -> json {
+			const Entity* e = UISystem::focus == kInvalidEntity ? nullptr : world_.Find(UISystem::focus);
+			return e ? json(e->GetName()) : json(nullptr);
+		};
+		RemoteConsole::Register("ui.focus",
+			"choose the button selected by pad / keys like C# FocusUI ({} = choose none). Returns the selected one. args: {name} or {id}, or {}",
+			[this, focusName](const json& args, uint64_t) -> Result {
+				if (!args.contains("name") && !args.contains("id")) {
+					UISystem::focus = kInvalidEntity;
+					return json{ { "focus", nullptr } };
+				}
+				Entity& entity = FindEntity(world_, args);
+				if (!UISystem::SetFocus(world_, entity.GetId())) { throw std::runtime_error(entity.GetName() + " cannot be selected (a visible, interactable Button)"); }
+				return json{ { "focus", focusName() } };
+			});
+		RemoteConsole::Register("ui.nav",
+			"pad / key navigation without the OS: move: up|down|left|right moves the selection to the nearest button that way (none selected: the Button with selectFirst), submit: true presses the selected button. Returns the selected one. args: {move?} or {submit?}",
+			[this, focusName](const json& args, uint64_t) -> Result {
+				if (args.contains("move")) {
+					const std::string move = args["move"].get<std::string>();
+					MyMath::Vector2 dir = { 0.0f, 0.0f };
+					if (move == "up") { dir = { 0.0f, -1.0f }; }
+					else if (move == "down") { dir = { 0.0f, 1.0f }; }
+					else if (move == "left") { dir = { -1.0f, 0.0f }; }
+					else if (move == "right") { dir = { 1.0f, 0.0f }; }
+					else { throw std::runtime_error("move must be up / down / left / right"); }
+					if (const EntityId next = UISystem::NextFocus(world_, UISystem::focus, dir, UILayout::RootWidthForScreen()); next != kInvalidEntity) { UISystem::focus = next; }
+				}
+				json result = { { "focus", focusName() } };
+				if (args.value("submit", false)) {
+					Entity* entity = UISystem::focus == kInvalidEntity ? nullptr : world_.Find(UISystem::focus);
+					const ButtonComponent* button = entity ? entity->Get<ButtonComponent>() : nullptr;
+					if (!button) { throw std::runtime_error("nothing is selected"); }
+					result["action"] = button->action;
+					result["delivered"] = UIEvents::Click(world_, *entity, button->action);
+				}
+				return result;
+			});
+		RemoteConsole::Register("ui.state",
+			"set the state of a UI entity like C# SetUIState (\"\" = back to the Button's state), or with preview: true show it in that state like the UI panel's state box (the entity and its children; \"normal\" ends the preview). Returns the current state. args: {name} or {id}, state, preview?",
+			[this](const json& args, uint64_t) -> Result {
+				Entity& entity = FindEntity(world_, args);
+				const std::string state = args.value("state", std::string());
+				if (args.value("preview", false)) {
+					UIStates::preview = { state != "normal" && !state.empty(), entity.GetId(), state };
+					// UI パネルの「状態」の欄も同じに（パネルは選んでいる物を、その状態で見せる）
+					editor_.GetUIView().state = state.empty() ? "normal" : state;
+					editor_.Select(entity.GetId());
+				} else {
+					UIStatesComponent* states = entity.Get<UIStatesComponent>();
+					if (!states) { throw std::runtime_error(entity.GetName() + " has no UIStates"); }
+					states->runtime.forced = state;
+				}
+				const UIStatesComponent* states = entity.Get<UIStatesComponent>();
+				return json{ { "state", UIStates::StateOf(world_, entity) }, { "current", states ? json(states->runtime.current) : json(nullptr) } };
+			});
 		// ---- UI パネルの操作（中身は UIEdit。パネルのマウス操作と同じ関数）。基準の画素（縦 1080・左上が原点） ----
 		auto rootWidthOf = [this](const json& args) {
 			return args.contains("aspect") ? UILayout::kReferenceHeight * args["aspect"].get<float>() : editor_.UIRootWidth();
@@ -699,23 +923,28 @@ namespace EwanEngine {
 				return json{ { "selected", picked ? json(picked->GetName()) : json(nullptr) } };
 			});
 		RemoteConsole::Register("ui.drag",
-			"move or resize a UI like dragging it in the UI panel (one drag from the current rectangle; undoable). args: {name, handle: move|left|right|top|bottom|top-left|top-right|bottom-left|bottom-right, dx, dy, grid?: px, guides?: bool (default true), keepAspect?, aspect?}",
+			"move or resize a UI like dragging it in the UI panel (one drag from the current rectangle; undoable; while the UI panel state (ui.state preview) is not normal, the change goes into that state of UIStates instead of the saved values). args: {name, handle: move|left|right|top|bottom|top-left|top-right|bottom-left|bottom-right, dx, dy, grid?: px, guides?: bool (default true), keepAspect?, aspect?}",
 			[this, rootWidthOf, rectJson](const json& args, uint64_t) -> Result {
 				Entity& entity = FindEntity(world_, args);
 				UIEdit::Handle handle;
 				if (!UIEdit::HandleFromName(args.value("handle", std::string("move")), handle)) { throw std::runtime_error("unknown handle: " + args.value("handle", std::string())); }
 				const float rootWidth = rootWidthOf(args);
+				if (!entity.Has<UIRectComponent>()) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+				// UI パネルと同じ: 状態を直している間は、その状態の値を動かして UIStates へ入れる（履歴の写しは入れ替える前）
+				auto before = std::vector{ EditorHistory::Capture(entity) };
+				const std::string editTarget = editor_.UIEditTarget(world_, entity);
+				std::unique_ptr<UIEditRedirect> stateScope = editor_.BeginUIEdit(world_, entity);
 				UILayout::Rect start;
-				if (!entity.Has<UIRectComponent>() || !UILayout::Find(world_, entity, rootWidth, start)) { throw std::runtime_error(entity.GetName() + " has no UIRect"); }
+				UILayout::Find(world_, entity, rootWidth, start);
 				UIEdit::DragOptions options;
 				options.grid = args.value("grid", 0.0f);
 				options.guides = args.value("guides", true);
 				options.keepAspect = args.value("keepAspect", false);
-				auto before = std::vector{ EditorHistory::Capture(entity) };
 				const std::vector<UIEdit::Guide> guides = UIEdit::Drag(world_, entity, start, handle, { args.value("dx", 0.0f), args.value("dy", 0.0f) }, options, rootWidth);
-				editor_.GetHistory().RecordModify("Move UI " + entity.GetName(), std::move(before), world_);
 				UILayout::Rect now;
 				UILayout::Find(world_, entity, rootWidth, now);
+				if (stateScope) { stateScope->End(); }
+				editor_.GetHistory().RecordModify((stateScope ? "Edit " + editTarget + " of " : "Move UI ") + entity.GetName(), std::move(before), world_);
 				json guideList = json::array();
 				for (const UIEdit::Guide& g : guides) { guideList.push_back({ { "vertical", g.vertical }, { "position", g.position } }); }
 				json result = rectJson(now);

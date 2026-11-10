@@ -24,6 +24,7 @@ namespace EwanEngine {
 	/// - フォントは「ファイル × 太さ × 実際の字の大きさ」ごとに1つ作って覚える（画面の大きさに合わせて描き直すので、にじまない）。
 	///   字の大きさを毎フレーム変えると、そのたびにフォントができるので、動かすなら UIRect で動かす。
 	/// - 描く順は UIRect の `order`（同じなら作った順）。同じエンティティに Image と Label があれば、絵の上に文字。
+	/// - 状態ごとの見た目（UIStates）もここで進める（本当の時間で。止めている間も）。描くのは見た目の値、当たりは保存してある値。
 	/// </remarks>
 	class UISystem : public ISystem {
 	public:
@@ -57,6 +58,27 @@ namespace EwanEngine {
 		/// </summary>
 		static inline bool hideOnScreen = false;
 
+		/// <summary>
+		/// 窓口（ui.hover / ui.press）から動かす、マウスの代わりの指。active の間は、マウスの代わりに entity の上に乗っている（down なら押している）ことにする。
+		/// 再生中だけ効く。OS の入力を通さないので、ユーザーの操作と混ざらない。シーンを読み直すと消える
+		/// </summary>
+		struct RemotePointer {
+			bool active = false;
+			EntityId entity = kInvalidEntity;
+			bool down = false;
+		};
+		static inline RemotePointer remotePointer;
+
+		/// <summary>
+		/// パッド・キーで選んでいるボタン（無ければ kInvalidEntity）。UIStates の selected の見た目になり、A・Enter で押せる。
+		/// 選ぶのは十字キー・矢印（何も選んでいなければ Button.selectFirst の物）、C# の FocusUI、窓口の ui.focus。シーンを読み直すと消える
+		/// </summary>
+		static inline EntityId focus = kInvalidEntity;
+		/// <summary>選べるか（見えていて押せるボタン）を確かめて選ぶ</summary>
+		static bool SetFocus(World& world, EntityId id);
+		/// <summary>from から dir（画面の向き。下が +Y）の方の、いちばん近い選べるボタン。無ければ kInvalidEntity。from が無ければ selectFirst の物</summary>
+		static EntityId NextFocus(World& world, EntityId from, const MyMath::Vector2& dir, float rootWidth);
+
 	private:
 		struct Proxy;
 
@@ -73,5 +95,11 @@ namespace EwanEngine {
 		std::unordered_set<std::string> reported_;
 		/// <summary>最後に回した World（壊すときにボタンの控えを消す）</summary>
 		World* world_ = nullptr;
+		/// <summary>前の更新で remotePointer が押していたか（押した瞬間・離した瞬間を作る）</summary>
+		bool remoteWasDown_ = false;
+		/// <summary>決定（A・Enter）を押している間（離したら押したことにする）</summary>
+		bool submitHeld_ = false;
+		/// <summary>パッド・キーで選ぶ（十字キー・矢印で動かす・決定で押す）。UpdateButtons の中で</summary>
+		void UpdateFocus(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth, bool mouseClicked);
 	};
 }

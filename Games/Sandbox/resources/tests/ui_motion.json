@@ -1,0 +1,62 @@
+{
+  "description": "UI の動き（.uimotion.json）: 出たときの動き（入場）・HideUI は流し終えてから消える・ShowUI でまた入場・C# の PlayUIMotion・状態に入ったときの動き・時間が止まっても動く・止めた時刻の見た目（タイムラインと同じ）・保存してある値は変わらない",
+  "scene": "ui_demo",
+  "steps": [
+    { "log": "entering: the panel pops in (pop_in: scale 0.6 -> 1, opacity 0 -> 1 in 0.3 s)" },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "scale.0", "less": 0.98 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "motions", "contains": "pop_in" },
+    { "wait": 0.4 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "scale", "near": [1, 1] },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "opacity", "near": 1 },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "motions", "missing": true },
+
+    { "log": "HideUI: fade_out plays first (0.25 s), then visible becomes false; children fade with it" },
+    { "do": "ui.hide", "args": { "name": "Panel" } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Panel" }, "at": "components.UIRect.visible", "equals": true },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "opacity", "less": 0.95 },
+    { "expect": "ui.rect", "args": { "name": "HealButton", "shown": true }, "at": "opacity", "less": 0.95 },
+    { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "Panel" }, "at": "components.UIRect.visible", "equals": false },
+
+    { "log": "ShowUI: visible again and pop_in plays again" },
+    { "do": "ui.show", "args": { "name": "Panel" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "Panel" }, "at": "components.UIRect.visible", "equals": true },
+    { "expect": "ui.rect", "args": { "name": "Panel", "shown": true }, "at": "motions", "contains": "pop_in" },
+    { "wait": 0.4 },
+
+    { "log": "C# PlayUIMotion: the message bumps when a button is pressed (UIDemo.cs)" },
+    { "do": "ui.click", "args": { "name": "HealButton" } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Message", "shown": true }, "at": "scale.0", "greater": 1.02 },
+    { "wait": 0.3 },
+    { "expect": "ui.rect", "args": { "name": "Message", "shown": true }, "at": "scale", "near": [1, 1] },
+
+    { "log": "entering a state plays its motion (DamageButton: pressed -> wiggle)" },
+    { "do": "ui.press", "args": { "name": "DamageButton" } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "motions", "contains": "wiggle" },
+    { "do": "ui.hover", "args": {} },
+    { "wait": 0.3 },
+
+    { "log": "motions run on real time: they still move while the game time is stopped" },
+    { "do": "time.scale", "args": { "value": 0 } },
+    { "do": "ui.play", "args": { "name": "Title", "motion": "bump" } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "scale.0", "greater": 1.02 },
+    { "wait": 0.3 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "scale", "near": [1, 1] },
+    { "do": "time.scale", "args": { "value": 1 } },
+
+    { "log": "a motion stopped at a time (like the timeline): fade_out at its end is transparent; the saved values do not change" },
+    { "do": "ui.motion", "args": { "name": "Title", "motion": "fade_out", "seconds": 0.25 } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "opacity", "near": 0 },
+    { "expect": "entity.get", "args": { "name": "Title" }, "at": "components.UIRect.opacity", "missing": true },
+    { "do": "ui.motion", "args": {} },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "opacity", "near": 1 }
+  ]
+}

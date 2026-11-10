@@ -29,7 +29,16 @@ namespace EwanEngine::UILayout {
 	struct Node {
 		Entity* entity = nullptr;
 		UIRectComponent* rect = nullptr;
+		/// <summary>画面の上の四角（親と自分の拡大を当てた後）</summary>
 		Rect resolved;
+		/// <summary>拡大を当てる前の、親の中での四角（PlaceIn と同じ考え方の四角）</summary>
+		Rect layout;
+		/// <summary>使った基準点（見た目の値なら状態で変わる）</summary>
+		MyMath::Vector2 pivot = { 0.0f, 0.0f };
+		/// <summary>自分と親・祖先の拡大を掛けた物（字の大きさ・9 スライスの端に掛ける）</summary>
+		MyMath::Vector2 scale = { 1.0f, 1.0f };
+		/// <summary>自分と親・祖先の不透明度を掛けた物</summary>
+		float opacity = 1.0f;
 		/// <summary>自分と親・祖先が全部 visible か</summary>
 		bool visible = true;
 		/// <summary>親の名前が書いてあるのに、その UI が見つからない（画面を親として解いた）</summary>
@@ -42,7 +51,8 @@ namespace EwanEngine::UILayout {
 	/// 全部の UIRect を解く。並びは**描く順**（親の次にその子。兄弟は order の小さい順、同じなら World に入った順）。
 	/// </summary>
 	/// <param name="rootWidth">画面（根の親）の横幅（基準の画素）。縦は kReferenceHeight</param>
-	std::vector<Node> Resolve(World& world, float rootWidth);
+	/// <param name="shown">true なら見た目の値（UIStates を重ねた値）で解く。描くとき・窓口の shown。当たりとエディタの操作は false（保存してある値）</param>
+	std::vector<Node> Resolve(World& world, float rootWidth, bool shown = false);
 
 	/// <summary>今のウィンドウの縦横比での、根の横幅（= 画面の幅 ÷ (画面の高さ / 1080)）</summary>
 	float RootWidthForScreen();

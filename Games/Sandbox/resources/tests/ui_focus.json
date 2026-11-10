@@ -1,0 +1,35 @@
+{
+  "description": "パッド・キーで選ぶ（UISystem::focus）: 何も選んでいなければ selectFirst の物・下へ / 上へで隣のボタン・押せないボタンは飛ばす・選んだ物は selected の見た目・決定で押せる・押せない物は選べない・隠れたら選ぶのをやめる",
+  "scene": "ui_demo",
+  "steps": [
+    { "wait": 0.5 },
+    { "expect": "ui.focus", "args": {}, "at": "focus", "equals": null },
+
+    { "log": "down with nothing selected: the selectFirst button (DamageButton), drawn in the selected look" },
+    { "expect": "ui.nav", "args": { "move": "down" }, "at": "focus", "equals": "DamageButton" },
+    { "wait": 0.15 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "selected" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1.06, 1.06] },
+
+    { "log": "down, down: Heal, Spell; down again stays (the locked button cannot be selected); up: Heal" },
+    { "expect": "ui.nav", "args": { "move": "down" }, "at": "focus", "equals": "HealButton" },
+    { "expect": "ui.nav", "args": { "move": "down" }, "at": "focus", "equals": "SpellButton" },
+    { "expect": "ui.nav", "args": { "move": "down" }, "at": "focus", "equals": "SpellButton" },
+    { "expect": "ui.nav", "args": { "move": "up" }, "at": "focus", "equals": "HealButton" },
+    { "wait": 0.15 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "normal" },
+
+    { "log": "up to Damage and submit: HP 100 -> 80" },
+    { "expect": "ui.nav", "args": { "move": "up" }, "at": "focus", "equals": "DamageButton" },
+    { "expect": "ui.nav", "args": { "submit": true }, "at": "action", "equals": "damage" },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 80 / 100" },
+
+    { "log": "a button that cannot be pressed cannot be selected; a hidden one loses the selection" },
+    { "expect": "ui.focus", "args": { "name": "LockedButton" }, "error": "cannot be selected" },
+    { "expect": "ui.focus", "args": { "name": "SpellButton" }, "at": "focus", "equals": "SpellButton" },
+    { "do": "ui.hide", "args": { "name": "Panel" } },
+    { "wait": 0.4 },
+    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": null }
+  ]
+}

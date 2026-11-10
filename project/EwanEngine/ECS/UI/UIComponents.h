@@ -1,7 +1,10 @@
 #pragma once
 #include "ECS/IComponent.h"
 #include "Math/MyMath.h"
+#include <memory>
 #include <string>
+#include <vector>
+#include "ECS/Entity.h"
 
 /// 画面の 2D（HUD・メニュー）の部品。**場所（UIRect）と中身（Image・Label）を分けます**（3D の Transform と MeshRenderer と同じ関係）。
 ///
@@ -10,6 +13,45 @@
 
 namespace EwanEngine {
 
+	struct UIMotionAsset;
+
+	/// <summary>
+	/// 見た目の値（保存してある値に、状態（③b からは動きも）を重ねた後）。UIRect・Image・Label の動かせる値だけ
+	/// </summary>
+	struct UIShown {
+		MyMath::Vector2 position = { 0.0f, 0.0f };
+		MyMath::Vector2 size = { 100.0f, 100.0f };
+		MyMath::Vector2 pivot = { 0.0f, 0.0f };
+		MyMath::Vector2 scale = { 1.0f, 1.0f };
+		float opacity = 1.0f;
+		bool visible = true;
+		MyMath::Vector4 imageColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+		float fillAmount = 1.0f;
+		std::string texture;
+		MyMath::Vector4 labelColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+		MyMath::Vector4 shadowColor = { 0.0f, 0.0f, 0.0f, 0.0f };
+		float fontSize = 40.0f;
+		std::string text;
+
+		/// <summary>保存してある値（部品が無い値は既定のまま）</summary>
+		static UIShown FromAuthored(const Entity& entity);  // UIStates.cpp
+	};
+
+	/// <summary>流れている動き1つ（UIRect の runtime が持つ。保存しない）</summary>
+	struct UIMotionPlaying {
+		std::string name;
+		std::shared_ptr<const UIMotionAsset> asset;
+		/// <summary>流し始めてからの秒</summary>
+		float time = 0.0f;
+		/// <summary>流し始めた順（同じ値を set する動きは、後から流した物が勝つ）</summary>
+		uint64_t sequence = 0;
+		/// <summary>終わったら visible を false にする（HideUI）</summary>
+		bool hide = false;
+		/// <summary>終わった（hold なら最後の値のまま残る）</summary>
+		bool finished = false;
+		/// <summary>トラックごとの対象（流した物から子の名前で探した物）</summary>
+		std::vector<EntityId> targets;
+	};
 	/// <summary>
 	/// 画面の上の四角（Unity の RectTransform）。Image・Label はこれを見て描く場所を決めます。
 	/// </summary>
@@ -20,6 +62,9 @@ namespace EwanEngine {
 	/// - `position`: 基準の点の、アンカーの点（anchorMin〜anchorMax を pivot の割合で分けた点）からのずれ（基準 1920x1080 のピクセル。右・下が正）。
 	/// - `size`: 伸びない向きは大きさそのもの。伸びる向きは「アンカーの幅からの差」（-48 なら左右 24 ずつ内側）。
 	/// - `order`: 兄弟の中で描く順（大きいほど手前）。同じなら作った順。子は親の上に描く。
+	/// - `scale`: 基準点を中心に、子ごと拡大する（Unity の localScale。字も拡大した大きさで描き直す）。当たり（ボタン）も広がる。
+	/// - `opacity`: 不透明度。子にも掛かる（親を薄くすれば中身ごと薄くなる）。
+	/// - 状態（UIStates）で変わった値は、ここには書かない（見た目の値だけ。docs/design/ui_editor.md の ③）。
 	/// - 前の `anchor`（1点）は anchorMin = anchorMax として読む（保存は新しいキー）。
 	/// 四角を解くのは `UILayout`。
 	/// </remarks>
@@ -31,8 +76,19 @@ namespace EwanEngine {
 		MyMath::Vector2 position = { 0.0f, 0.0f };
 		MyMath::Vector2 size = { 100.0f, 100.0f };
 		MyMath::Vector2 pivot = { 0.0f, 0.0f };
+		MyMath::Vector2 scale = { 1.0f, 1.0f };
+		float opacity = 1.0f;
 		int order = 0;
 		bool visible = true;
+
+		struct Runtime {
+			/// <summary>見た目の値があるか（状態か動きが重なっている）。無ければ保存してある値で描く</summary>
+			bool hasShown = false;
+			/// <summary>保存してある値に状態と動きを重ねた値（UIMotions::Compose が毎刻み作る）</summary>
+			UIShown shown;
+			/// <summary>この物から流している動き（対象は自分か子）</summary>
+			std::vector<UIMotionPlaying> motions;
+		} runtime;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
@@ -101,7 +157,9 @@ namespace EwanEngine {
 	/// - `action`: 押したときの名前（"start" など）。JSON だけでボタンの意味を変えられる。
 	/// - `normalColor` など: 同じエンティティの Image の色に掛ける色（normal / hover / pressed / disabled。Unity の Color Tint と同じ）。
 	/// - `interactable`: false なら押せない（disabled の色）。
-	/// - 受けるのは再生中の Game ビューだけ（Debug ビューのマウスはエディタの物）。パッドとキーで選ぶのは、まだ無い（docs/design/ui_editor.md の ③）。
+	/// - マウスで受けるのは再生中の Game ビューだけ（Debug ビューのマウスはエディタの物）。
+	/// - パッド・キー: 選んでいる物（UISystem::focus）を十字キー・矢印で隣のボタンへ動かし、A・Enter で押す。何も選んでいなければ、十字キー・矢印で `selectFirst` の物を選ぶ（C# の FocusUI でも選べる）。
+	/// - 同じ物に UIStates があれば、色は掛けない（状態の見た目は UIStates で書く。両方掛かると二重になる）。
 	/// </remarks>
 	class ButtonComponent : public IComponent {
 	public:
@@ -111,8 +169,12 @@ namespace EwanEngine {
 		MyMath::Vector4 hoverColor = { 0.96f, 0.96f, 0.96f, 1.0f };
 		MyMath::Vector4 pressedColor = { 0.78f, 0.78f, 0.78f, 1.0f };
 		MyMath::Vector4 disabledColor = { 0.78f, 0.78f, 0.78f, 0.5f };
+		/// <summary>パッド・キーで選んでいる間の色</summary>
+		MyMath::Vector4 selectedColor = { 0.96f, 0.96f, 0.96f, 1.0f };
+		/// <summary>十字キー・矢印を押したとき、何も選んでいなければこれを選ぶ（Unity の First Selected。メニューの最初のボタンに）</summary>
+		bool selectFirst = false;
 
-		enum class State { Normal, Hover, Pressed, Disabled };
+		enum class State { Normal, Hover, Pressed, Disabled, Selected };
 		struct Runtime {
 			State state = State::Normal;
 			/// <summary>押し始めたのがこのボタンか（離したときに、同じボタンの上なら押したことにする）</summary>

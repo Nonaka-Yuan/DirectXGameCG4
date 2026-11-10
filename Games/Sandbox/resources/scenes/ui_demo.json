@@ -177,7 +177,12 @@
             "bottom": 16
           }
         },
-        "UIDemo": {}
+        "UIDemo": {},
+        "UIMotion": {
+          "show": "pop_in",
+          "hide": "fade_out",
+          "states": {}
+        }
       }
     },
     {
@@ -258,7 +263,59 @@
         },
         "Button": {
           "action": "damage",
-          "interactable": true
+          "interactable": true,
+          "selectFirst": true
+        },
+        "UIStates": {
+          "seconds": 0.08,
+          "ease": "out",
+          "hover": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              1,
+              0.575,
+              0.525,
+              1
+            ]
+          },
+          "pressed": {
+            "UIRect.scale": [
+              0.94,
+              0.94
+            ],
+            "Image.color": [
+              0.7,
+              0.294,
+              0.266,
+              1
+            ],
+            "seconds": 0.04
+          },
+          "disabled": {
+            "UIRect.opacity": 0.45
+          },
+          "selected": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              1,
+              0.575,
+              0.525,
+              1
+            ]
+          }
+        },
+        "UIMotion": {
+          "show": "",
+          "hide": "",
+          "states": {
+            "pressed": "wiggle"
+          }
         }
       }
     },
@@ -341,6 +398,50 @@
         "Button": {
           "action": "heal",
           "interactable": true
+        },
+        "UIStates": {
+          "seconds": 0.08,
+          "ease": "out",
+          "hover": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.425,
+              1,
+              0.613,
+              1
+            ]
+          },
+          "pressed": {
+            "UIRect.scale": [
+              0.94,
+              0.94
+            ],
+            "Image.color": [
+              0.21,
+              0.56,
+              0.315,
+              1
+            ],
+            "seconds": 0.04
+          },
+          "disabled": {
+            "UIRect.opacity": 0.45
+          },
+          "selected": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.425,
+              1,
+              0.613,
+              1
+            ]
+          }
         }
       }
     },
@@ -423,6 +524,50 @@
         "Button": {
           "action": "spell",
           "interactable": true
+        },
+        "UIStates": {
+          "seconds": 0.08,
+          "ease": "out",
+          "hover": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.425,
+              0.738,
+              1,
+              1
+            ]
+          },
+          "pressed": {
+            "UIRect.scale": [
+              0.94,
+              0.94
+            ],
+            "Image.color": [
+              0.21,
+              0.385,
+              0.7,
+              1
+            ],
+            "seconds": 0.04
+          },
+          "disabled": {
+            "UIRect.opacity": 0.45
+          },
+          "selected": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.425,
+              0.738,
+              1,
+              1
+            ]
+          }
         }
       }
     },
@@ -505,6 +650,50 @@
         "Button": {
           "action": "locked",
           "interactable": false
+        },
+        "UIStates": {
+          "seconds": 0.08,
+          "ease": "out",
+          "hover": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.8,
+              0.8,
+              0.863,
+              1
+            ]
+          },
+          "pressed": {
+            "UIRect.scale": [
+              0.94,
+              0.94
+            ],
+            "Image.color": [
+              0.42,
+              0.42,
+              0.455,
+              1
+            ],
+            "seconds": 0.04
+          },
+          "disabled": {
+            "UIRect.opacity": 0.45
+          },
+          "selected": {
+            "UIRect.scale": [
+              1.06,
+              1.06
+            ],
+            "Image.color": [
+              0.8,
+              0.8,
+              0.863,
+              1
+            ]
+          }
         }
       }
     },

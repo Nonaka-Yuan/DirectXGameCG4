@@ -1,0 +1,33 @@
+{
+  "lengthSeconds": 0.25,
+  "tracks": [
+    {
+      "keys": [
+        {
+          "ease": "in",
+          "seconds": 0.0,
+          "value": 1.0
+        },
+        {
+          "seconds": 0.25,
+          "value": 0.0
+        }
+      ],
+      "value": "UIRect.opacity"
+    },
+    {
+      "keys": [
+        {
+          "ease": "in",
+          "seconds": 0.0,
+          "value": [ 0.0, 0.0 ]
+        },
+        {
+          "seconds": 0.25,
+          "value": [ 0.0, 39.7205 ]
+        }
+      ],
+      "value": "UIRect.position"
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 #include "World.h"
 #include "UI/UIEdit.h"
 #include "UI/UIPreview.h"
+#include "UI/UIMotionEditor.h"
 #include <memory>
 #include <functional>
 #include <string>
@@ -108,8 +109,25 @@ namespace EwanEngine {
 			MyMath::Vector4 color = { 0.18f, 0.2f, 0.24f, 1.0f };
 			bool snapGrid = false;
 			float grid = 10.0f;
+			/// <summary>見せる・直す状態（normal 以外なら、選んだ物と子をこの状態で描き、パネルと Inspector で直した値は UIStates のこの状態へ入る）</summary>
+			std::string state = "normal";
+			/// <summary>下にタイムライン（動きを作る）を出す</summary>
+			bool timeline = false;
+			/// <summary>タイムラインをカーブ（値のグラフ）で見る。false ならキーの表示（行ごとの菱形）</summary>
+			bool curve = false;
 		};
 		UIView& GetUIView() { return uiView_; }
+		/// <summary>UI パネルのタイムラインの中身（窓口の uimotion.* も使う）</summary>
+		UIMotionEditor& GetUIMotionEditor() { return uiMotion_; }
+		/// <summary>タイムラインで選ぶトラックとキー（-1 で無し）。窓口の uimotion.set</summary>
+		void SelectUIMotionKey(int track, int key) { uiKeyTrack_ = track; uiKey_ = key; }
+		/// <summary>
+		/// UI の編集（パネルでつかむ・Inspector の欄・窓口の ui.drag）を、保存してある値ではない所へ入れる入れ替えを始める。
+		/// 録画中で entity が動きの対象かその子孫なら動きのキーへ、「状態」が normal 以外なら UIStates のその状態へ。どちらでもなければ nullptr（そのまま保存してある値）
+		/// </summary>
+		std::unique_ptr<UIEditRedirect> BeginUIEdit(World& world, Entity& entity);
+		/// <summary>BeginUIEdit が何かへ入れるなら、その説明（パネルと Inspector の帯に出す）。入れないなら空</summary>
+		std::string UIEditTarget(World& world, const Entity& entity) const;
 		/// <summary>縦横比の候補（名前と 横 / 縦）。0 は今のウィンドウ</summary>
 		static const std::vector<std::pair<std::string, float>>& UIAspects();
 		/// <summary>今の縦横比での根の横幅（基準の画素）</summary>
@@ -185,5 +203,22 @@ namespace EwanEngine {
 		bool uiPanning_ = false;
 		/// <summary>同じ点をもう一度クリックしたら奥の物へ（前にクリックした点。基準の画素）</summary>
 		MyMath::Vector2 uiLastClick_ = { -1.0e9f, -1.0e9f };
+
+		// ---- タイムライン ----
+		UIMotionEditor uiMotion_;
+		/// <summary>選んでいるキー（トラックとキーの番号。-1 なら無し）</summary>
+		int uiKeyTrack_ = -1;
+		int uiKey_ = -1;
+		bool uiKeyDragging_ = false;
+		char uiNewMotion_[64] = {};
+		std::string uiMotionError_;
+		/// <summary>前のフレームにタイムラインを出していたか（閉じたら見せるのをやめる）</summary>
+		bool uiTimelineWasShown_ = false;
+		/// <summary>カーブでつかんで動かす成分（X/Y・R/G/B/A の番号）と、つかんでいる間の縦の範囲</summary>
+		int uiCurveComponent_ = 0;
+		bool uiCurveDrag_ = false;
+		float uiCurveLo_ = 0.0f;
+		float uiCurveHi_ = 1.0f;
+		void DrawUITimeline(World& world, float height);
 	};
 }

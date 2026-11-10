@@ -42,6 +42,8 @@ namespace EwanEngine {
 		position = ReadVector2(j, "position", position);
 		size = ReadVector2(j, "size", size);
 		pivot = ReadVector2(j, "pivot", pivot);
+		scale = ReadVector2(j, "scale", scale);
+		opacity = j.value("opacity", opacity);
 		order = j.value("order", order);
 		visible = j.value("visible", visible);
 	}
@@ -57,6 +59,9 @@ namespace EwanEngine {
 			{ "visible", visible },
 		};
 		if (!parent.empty()) { j["parent"] = parent; }
+		// 拡大と不透明度は、既定のままなら書かない（今のシーンのファイルを変えないように）
+		if (scale.x != 1.0f || scale.y != 1.0f) { j["scale"] = Write(scale); }
+		if (opacity != 1.0f) { j["opacity"] = opacity; }
 		return j;
 	}
 
@@ -128,6 +133,10 @@ namespace EwanEngine {
 		EditorLabels::Help("position");
 		ImGui::DragFloat2(EditorLabels::Label("size"), &size.x, 1.0f);
 		EditorLabels::Help("size");
+		ImGui::DragFloat2(EditorLabels::Label("scale"), &scale.x, 0.01f);
+		EditorLabels::Help("scale");
+		ImGui::SliderFloat(EditorLabels::Label("opacity"), &opacity, 0.0f, 1.0f);
+		EditorLabels::Help("opacity");
 		ImGui::DragInt(EditorLabels::Label("order"), &order);
 		EditorLabels::Help("order");
 		ImGui::Checkbox(EditorLabels::Label("visible"), &visible);
@@ -169,6 +178,7 @@ namespace EwanEngine {
 		case State::Hover: return hoverColor;
 		case State::Pressed: return pressedColor;
 		case State::Disabled: return disabledColor;
+		case State::Selected: return selectedColor;
 		default: return normalColor;
 		}
 	}
@@ -180,6 +190,8 @@ namespace EwanEngine {
 		hoverColor = ReadVector4(j, "hoverColor", hoverColor);
 		pressedColor = ReadVector4(j, "pressedColor", pressedColor);
 		disabledColor = ReadVector4(j, "disabledColor", disabledColor);
+		selectedColor = ReadVector4(j, "selectedColor", selectedColor);
+		selectFirst = j.value("selectFirst", selectFirst);
 	}
 
 	json ButtonComponent::Save() const {
@@ -190,6 +202,8 @@ namespace EwanEngine {
 			{ "hoverColor", Write(hoverColor) },
 			{ "pressedColor", Write(pressedColor) },
 			{ "disabledColor", Write(disabledColor) },
+			{ "selectedColor", Write(selectedColor) },
+			{ "selectFirst", selectFirst },
 		};
 	}
 

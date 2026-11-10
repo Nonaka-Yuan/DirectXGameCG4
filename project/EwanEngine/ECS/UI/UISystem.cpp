@@ -2,8 +2,12 @@
 #include "UIComponents.h"
 #include "UILayout.h"
 #include "UIEvents.h"
+#include "UIStates.h"
+#include "UIMotion.h"
+#include "ECS/GameClock.h"
 #include "ECS/EditorView.h"
 #include "Framework/Application.h"
+#include "Framework/LaunchOptions.h"
 #include "Input/Input.h"
 #include "ECS/World.h"
 #include "2D/Font.h"
@@ -78,9 +82,9 @@ namespace EwanEngine {
 		/// 9 スライス: 絵の端（画素）を同じ大きさのまま角に置き、辺と真ん中だけ伸ばす。四角が端より小さければ、端を同じ割合で縮める
 		/// </summary>
 		void DrawSliced(Sprite& sprite, uint32_t texture, const Vector2& min, const Vector2& size, const Vector4& slicePixels,
-			const Vector2& textureSize, float scale, const Vector4& color) {
-			// 画面の上の端の太さ（基準の画素 = 絵の画素として、画面の倍率を掛ける）
-			float left = slicePixels.x * scale, right = slicePixels.y * scale, top = slicePixels.z * scale, bottom = slicePixels.w * scale;
+			const Vector2& textureSize, const Vector2& scale, const Vector4& color) {
+			// 画面の上の端の太さ（基準の画素 = 絵の画素として、画面の倍率と UIRect の拡大を掛ける）
+			float left = slicePixels.x * scale.x, right = slicePixels.y * scale.x, top = slicePixels.z * scale.y, bottom = slicePixels.w * scale.y;
 			if (left + right > size.x && left + right > 0.0f) { const float k = size.x / (left + right); left *= k; right *= k; }
 			if (top + bottom > size.y && top + bottom > 0.0f) { const float k = size.y / (top + bottom); top *= k; bottom *= k; }
 			const float xs[4] = { min.x, min.x + left, min.x + size.x - right, min.x + size.x };
@@ -113,7 +117,11 @@ namespace EwanEngine {
 		Font* font = nullptr;
 	};
 
-	UISystem::UISystem() = default;
+	UISystem::UISystem() {
+		// 窓口の指と、選んでいるボタンは、シーンをまたいで残さない
+		remotePointer = {};
+		focus = kInvalidEntity;
+	}
 
 	UISystem::~UISystem() {
 		// 前のフレームはまだ GPU が描いているかもしれない。分身とフォントは GPU が使い終わってから捨てる
@@ -156,6 +164,16 @@ namespace EwanEngine {
 		const float scale = CurrentScale();
 		std::unordered_set<EntityId> alive;
 
+		// ボタン（当たりは保存してある値の四角）→ 状態ごとの見た目（ボタンの状態を見るので後）。絵の作り直しは見た目の絵で決めるので、その後
+		const float rootWidth = UILayout::RootWidthForScreen();
+		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, rootWidth);
+		UpdateButtons(world, nodes, rootWidth);
+		// 本当の時間（スロー・ヒットストップ・一時停止に従わない。一時停止のメニューも動くように）
+		UIStates::Update(world, kFixedDeltaTime);
+		// 動き（決まった時に流す・進める）→ 保存してある値に状態と動きを重ねる
+		UIMotions::Update(world, kFixedDeltaTime);
+		UIMotions::Compose(world);
+
 		world.ForEach<UIRectComponent>([&](Entity& entity, UIRectComponent&) {
 			ImageComponent* image = entity.Get<ImageComponent>();
 			LabelComponent* label = entity.Get<LabelComponent>();
@@ -164,16 +182,18 @@ namespace EwanEngine {
 			std::unique_ptr<Proxy>& proxy = proxies_[entity.GetId()];
 			if (!proxy) { proxy = std::make_unique<Proxy>(); }
 
-			// 絵: 変わったら作り直す（古いものは GPU が使い終わってから捨てる）
-			if (image && (!proxy->image || proxy->imageTexture != image->texture)) {
+			// 絵: 変わったら作り直す（古いものは GPU が使い終わってから捨てる）。状態で絵を替えていれば、その絵
+			const UIShown* shown = UIStates::ShownOf(entity);
+			const std::string texture = image ? (shown ? shown->texture : image->texture) : proxy->imageTexture;
+			if (image && (!proxy->image || proxy->imageTexture != texture)) {
 				dx->DeferDelete(std::move(proxy->image));
-				proxy->imageTexture = image->texture;
-				const std::string path = ResolveTexture(image->texture);
+				proxy->imageTexture = texture;
+				const std::string path = ResolveTexture(texture);
 				if (FileExists(path)) {
 					proxy->textureHandle = TextureManager::GetInstance()->Load(path);
 					proxy->image = Sprite::Create(proxy->textureHandle, { 0.0f, 0.0f });
 				} else {
-					ReportOnce("texture:" + image->texture, "[UI] texture not found: " + image->texture + " (entity " + entity.GetName() + ")");
+					ReportOnce("texture:" + texture, "[UI] texture not found: " + texture + " (entity " + entity.GetName() + ")");
 				}
 			} else if (!image && proxy->image) {
 				dx->DeferDelete(std::move(proxy->image));
@@ -186,16 +206,12 @@ namespace EwanEngine {
 					ReportOnce("align:" + label->align, "[UI] " + entity.GetName() + ": align must be left / center / right (got \"" + label->align + "\")");
 				}
 				if (!proxy->text) { proxy->text = std::make_unique<Text>(); }
-				proxy->font = GetFont(label->font, label->weight, label->fontSize * scale);
+				proxy->font = GetFont(label->font, label->weight, (shown ? shown->fontSize : label->fontSize) * scale);
 			} else if (proxy->text) {
 				dx->DeferDelete(std::move(proxy->text));
 				proxy->font = nullptr;
 			}
 		});
-
-		const float rootWidth = UILayout::RootWidthForScreen();
-		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, rootWidth);
-		UpdateButtons(world, nodes, rootWidth);
 
 		// 親の名前が見つからない UI は、画面を親として描く（1回だけ知らせる）。知らない塗りの向きも
 		for (const UILayout::Node& node : nodes) {
@@ -220,7 +236,9 @@ namespace EwanEngine {
 
 	void UISystem::UpdateButtons(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth) {
 		// 押せるのは再生中の Game ビューだけ（止めている間・Debug ビューのマウスはエディタの物）
-		const bool live = world.IsSimulating() && !EditorView::IsDebug();
+		const bool remote = remotePointer.active && world.IsSimulating();
+		// 台本（-test）の間は OS のマウスを読まない（台本の窓の上にあるユーザーのマウスで、結果が変わらないように。指は ui.hover / ui.press）
+		const bool live = !remote && world.IsSimulating() && !EditorView::IsDebug() && GetLaunchOptions().test.empty();
 		float u = 0.0f, v = 0.0f;
 		const bool hasCursor = live && GetGameViewCursor(u, v);
 		const Vector2 point = { u * rootWidth, v * UILayout::kReferenceHeight };
@@ -239,9 +257,21 @@ namespace EwanEngine {
 		}
 
 		Input* input = Input::GetInstance();
-		const bool down = live && input->PushMouseButton(0);
-		const bool pressedNow = live && input->TriggerMouseButton(0);
-		const bool releasedNow = live && input->ReleaseMouseButton(0);
+		bool down = live && input->PushMouseButton(0);
+		bool pressedNow = live && input->TriggerMouseButton(0);
+		bool releasedNow = live && input->ReleaseMouseButton(0);
+		if (remote) {
+			// 窓口の指: その物の上に乗っている（見えていなければ乗らない）
+			for (const UILayout::Node& node : nodes) {
+				if (node.entity->GetId() == remotePointer.entity && node.visible) { top = node.entity; }
+			}
+			down = remotePointer.down;
+			pressedNow = down && !remoteWasDown_;
+			releasedNow = !down && remoteWasDown_;
+		}
+		remoteWasDown_ = remote && remotePointer.down;
+		// パッド・キーで選ぶ（マウスで押したら、選んでいる物はやめる）
+		UpdateFocus(world, nodes, rootWidth, pressedNow && !remote);
 		world.ForEach<ButtonComponent>([&](Entity& entity, ButtonComponent& button) {
 			auto& rt = button.runtime;
 			if (!button.interactable) {
@@ -257,8 +287,113 @@ namespace EwanEngine {
 				rt.pressing = false;
 			}
 			if (!down) { rt.pressing = false; }
-			rt.state = hovered ? (rt.pressing ? ButtonComponent::State::Pressed : ButtonComponent::State::Hover) : ButtonComponent::State::Normal;
+			// 押している > 選んでいる（パッド・キー）> 乗っている（Unity と同じ順）
+			const bool focused = entity.GetId() == focus;
+			if (hovered && rt.pressing) { rt.state = ButtonComponent::State::Pressed; }
+			else if (focused && submitHeld_) { rt.state = ButtonComponent::State::Pressed; }
+			else if (focused) { rt.state = ButtonComponent::State::Selected; }
+			else if (hovered) { rt.state = ButtonComponent::State::Hover; }
+			else { rt.state = ButtonComponent::State::Normal; }
 		});
+	}
+
+	namespace {
+		/// <summary>選べるボタン（見えていて押せる）か</summary>
+		bool Focusable(const UILayout::Node& node) {
+			const ButtonComponent* button = node.entity->Get<ButtonComponent>();
+			return node.visible && button && button->interactable;
+		}
+		MyMath::Vector2 Center(const UILayout::Rect& r) { return { r.min.x + r.size.x * 0.5f, r.min.y + r.size.y * 0.5f }; }
+	}
+
+	bool UISystem::SetFocus(World& world, EntityId id) {
+		for (const UILayout::Node& node : UILayout::Resolve(world, UILayout::RootWidthForScreen())) {
+			if (node.entity->GetId() == id && Focusable(node)) {
+				focus = id;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	EntityId UISystem::NextFocus(World& world, EntityId from, const Vector2& dir, float rootWidth) {
+		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, rootWidth);
+		const UILayout::Node* current = nullptr;
+		for (const UILayout::Node& node : nodes) {
+			if (node.entity->GetId() == from && Focusable(node)) { current = &node; }
+		}
+		if (!current) {
+			// 何も選んでいない: selectFirst の物（無ければ選ばない。動かす十字キーと取り合わないように、決めた物だけ）
+			for (const UILayout::Node& node : nodes) {
+				if (Focusable(node) && node.entity->Get<ButtonComponent>()->selectFirst) { return node.entity->GetId(); }
+			}
+			return kInvalidEntity;
+		}
+		// 向きの先にある物のうち、向きに沿った距離 + 横のずれ × 2 がいちばん小さい物（真っすぐ先を選びやすく）
+		const Vector2 origin = Center(current->resolved);
+		EntityId best = kInvalidEntity;
+		float bestScore = 1.0e30f;
+		for (const UILayout::Node& node : nodes) {
+			if (&node == current || !Focusable(node)) { continue; }
+			const Vector2 c = Center(node.resolved);
+			const Vector2 d = { c.x - origin.x, c.y - origin.y };
+			const float along = d.x * dir.x + d.y * dir.y;
+			if (along <= 1.0f) { continue; }
+			const float across = std::abs(d.x * dir.y - d.y * dir.x);
+			const float score = along + across * 2.0f;
+			if (score < bestScore) { bestScore = score; best = node.entity->GetId(); }
+		}
+		return best;
+	}
+
+	void UISystem::UpdateFocus(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth, bool mouseClicked) {
+		// 選んでいる物が消えた・隠れた・押せなくなったら、選ぶのをやめる
+		if (focus != kInvalidEntity) {
+			bool alive = false;
+			for (const UILayout::Node& node : nodes) {
+				if (node.entity->GetId() == focus && Focusable(node)) { alive = true; }
+			}
+			if (!alive) { focus = kInvalidEntity; }
+		}
+		if (mouseClicked) { focus = kInvalidEntity; }
+		// キーとパッドは再生中だけ（Debug ビューで右ボタンで飛んでいる間はエディタの物）
+		// 台本（-test）の間も読まない（窓口の ui.nav で動かす）
+		if (!world.IsSimulating() || (EditorView::IsDebug() && EditorView::IsEditorUsingKeys()) || !GetLaunchOptions().test.empty()) {
+			submitHeld_ = false;
+			return;
+		}
+		Input* input = Input::GetInstance();
+		XINPUT_STATE pad{}, padBefore{};
+		const bool hasPad = input->GetJoystickState(0, pad) && input->GetJoystickStatePrevious(0, padBefore);
+		auto padTriggered = [&](WORD button) { return hasPad && (pad.Gamepad.wButtons & button) && !(padBefore.Gamepad.wButtons & button); };
+		auto padDown = [&](WORD button) { return hasPad && (pad.Gamepad.wButtons & button); };
+
+		Vector2 dir = { 0.0f, 0.0f };
+		if (input->TriggerKey(DIK_UP) || padTriggered(XINPUT_GAMEPAD_DPAD_UP)) { dir = { 0.0f, -1.0f }; }
+		else if (input->TriggerKey(DIK_DOWN) || padTriggered(XINPUT_GAMEPAD_DPAD_DOWN)) { dir = { 0.0f, 1.0f }; }
+		else if (input->TriggerKey(DIK_LEFT) || padTriggered(XINPUT_GAMEPAD_DPAD_LEFT)) { dir = { -1.0f, 0.0f }; }
+		else if (input->TriggerKey(DIK_RIGHT) || padTriggered(XINPUT_GAMEPAD_DPAD_RIGHT)) { dir = { 1.0f, 0.0f }; }
+		if (dir.x != 0.0f || dir.y != 0.0f) {
+			if (const EntityId next = NextFocus(world, focus, dir, rootWidth); next != kInvalidEntity) {
+				focus = next;
+				submitHeld_ = false;
+			}
+		}
+
+		// 決定: 押している間は pressed、離したら押したことにする（選んでいる物があるときだけ）
+		const bool submitDown = input->PushKey(DIK_RETURN) || padDown(XINPUT_GAMEPAD_A);
+		if (focus == kInvalidEntity) {
+			submitHeld_ = false;
+			return;
+		}
+		if (submitDown) {
+			if (input->TriggerKey(DIK_RETURN) || padTriggered(XINPUT_GAMEPAD_A)) { submitHeld_ = true; }
+		} else if (submitHeld_) {
+			submitHeld_ = false;
+			if (Entity* entity = world.Find(focus)) {
+				if (const ButtonComponent* button = entity->Get<ButtonComponent>()) { UIEvents::Click(world, *entity, button->action); }
+			}
+		}
 	}
 
 	void UISystem::DrawUI(World& world) {
@@ -271,64 +406,76 @@ namespace EwanEngine {
 		const float scale = view.scale;
 		const Vector2 origin = view.origin;
 		// 親から子へ四角を解く（並びがそのまま描く順。子は親の上）
-		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, view.rootWidth);
+		// 見た目の値（状態を重ねた値）で解く
+		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, view.rootWidth, true);
 
 		struct Item {
 			Entity* entity;
 			const UIRectComponent* rect;
 			UILayout::Rect resolved;
 			Proxy* proxy;
+			Vector2 pivot;
+			/// <summary>UIRect の拡大（親から掛け合わせた物）</summary>
+			Vector2 nodeScale;
+			float opacity;
 		};
 		std::vector<Item> items;
 		for (const UILayout::Node& node : nodes) {
 			if (!node.visible) { continue; }
 			auto it = proxies_.find(node.entity->GetId());
 			if (it == proxies_.end()) { continue; }
-			items.push_back({ node.entity, node.rect, node.resolved, it->second.get() });
+			if (node.opacity <= 0.0f) { continue; }
+			items.push_back({ node.entity, node.rect, node.resolved, it->second.get(), node.pivot, node.scale, node.opacity });
 		}
 		if (items.empty()) { return; }
 
 		Sprite::PreDraw();
 		for (const Item& item : items) {
 			const UIRectComponent& rect = *item.rect;
+			const UIShown* shown = UIStates::ShownOf(*item.entity);
 			// 解いた四角（基準の画素）を画面の画素へ。pivot の点に、絵と文字の pivot を合わせて置く
 			const Vector2 size = { item.resolved.size.x * scale, item.resolved.size.y * scale };
 			const Vector2 pivotPoint = {
-				origin.x + item.resolved.min.x * scale + rect.pivot.x * size.x,
-				origin.y + item.resolved.min.y * scale + rect.pivot.y * size.y,
+				origin.x + item.resolved.min.x * scale + item.pivot.x * size.x,
+				origin.y + item.resolved.min.y * scale + item.pivot.y * size.y,
 			};
+			// 不透明度（親から掛け合わせた物）を色の a に掛ける
+			auto fade = [&](Vector4 c) { c.w *= item.opacity; return c; };
 
 			if (const ImageComponent* image = item.entity->Get<ImageComponent>(); image && item.proxy->image) {
 				Sprite& sprite = *item.proxy->image;
-				// ボタンなら、今の状態の色を掛ける（Unity の Color Tint）
-				Vector4 color = image->color;
-				if (const ButtonComponent* button = item.entity->Get<ButtonComponent>()) { color = Multiply(color, button->CurrentColor()); }
+				// ボタンなら、今の状態の色を掛ける（Unity の Color Tint）。UIStates があれば掛けない（状態の見た目はそちらで書く）
+				Vector4 color = shown ? shown->imageColor : image->color;
+				if (const ButtonComponent* button = item.entity->Get<ButtonComponent>(); button && !shown) { color = Multiply(color, button->CurrentColor()); }
+				color = fade(color);
+				const float fillAmount = shown ? shown->fillAmount : image->fill.amount;
 				// 塗り: 四角を縮め、絵は潰さずに切る（9 スライスなら、縮んだ四角を 9 スライスで描く）
 				UILayout::Rect drawn = item.resolved;
 				Vector2 uvBase = { 0.0f, 0.0f }, uvSize = { 1.0f, 1.0f };
-				if (image->fill.amount < 1.0f) {
-					UILayout::ApplyFill(item.resolved, image->fill.amount, image->fill.method, image->fill.origin, drawn, uvBase, uvSize);
+				if (fillAmount < 1.0f) {
+					UILayout::ApplyFill(item.resolved, fillAmount, image->fill.method, image->fill.origin, drawn, uvBase, uvSize);
 				}
 				const Vector2 min = { origin.x + drawn.min.x * scale, origin.y + drawn.min.y * scale };
 				const Vector2 drawnSize = { drawn.size.x * scale, drawn.size.y * scale };
 				uint32_t width = 0, height = 0;
 				if (image->HasSlice() && TextureManager::GetInstance()->GetTextureSize(item.proxy->textureHandle, width, height)) {
 					DrawSliced(sprite, item.proxy->textureHandle, min, drawnSize, image->slice,
-						{ static_cast<float>(width), static_cast<float>(height) }, scale, color);
+						{ static_cast<float>(width), static_cast<float>(height) }, { scale * (std::abs)(item.nodeScale.x), scale * (std::abs)(item.nodeScale.y) }, color);
 				} else {
 					DrawPiece(sprite, item.proxy->textureHandle, min, drawnSize, uvBase, uvSize, color);
 				}
 			}
 			if (const LabelComponent* label = item.entity->Get<LabelComponent>(); label && item.proxy->text) {
-				// フォントはこの倍率での字の大きさのもの（UI パネルで拡大しても、にじまない）
-				Font* font = GetFont(label->font, label->weight, label->fontSize * scale);
+				// フォントはこの倍率での字の大きさのもの（UI パネルで拡大しても、UIRect の拡大でも、にじまない）
+				const float textScale = scale * (std::abs)(item.nodeScale.y);
+				Font* font = GetFont(label->font, label->weight, (shown ? shown->fontSize : label->fontSize) * textScale);
 				if (!font) { continue; }
 				Text& text = *item.proxy->text;
 				text.SetFont(font);
-				text.SetText(label->text);
+				text.SetText(shown ? shown->text : label->text);
 				// 伸びている向きは、四角の中で寄せる（左・真ん中・右 / 上・真ん中・下）。伸びていない向きは pivot の点に合わせる
 				Vector2 position = pivotPoint;
-				Vector2 anchor = rect.pivot;
+				Vector2 anchor = item.pivot;
 				if (rect.anchorMin.x != rect.anchorMax.x) {
 					anchor.x = AlignFraction(label->align);
 					position.x = origin.x + item.resolved.min.x * scale + anchor.x * size.x;
@@ -339,9 +486,9 @@ namespace EwanEngine {
 				}
 				text.SetPosition(position);
 				text.SetAnchor(anchor);
-				text.SetColor(label->color);
+				text.SetColor(fade(shown ? shown->labelColor : label->color));
 				text.SetAlign(ToAlign(label->align));
-				text.SetShadow({ label->shadow.x * scale, label->shadow.y * scale }, label->shadowColor);
+				text.SetShadow({ label->shadow.x * textScale, label->shadow.y * textScale }, fade(shown ? shown->shadowColor : label->shadowColor));
 				text.Update();
 				text.Draw();
 			}

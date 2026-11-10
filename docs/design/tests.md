@@ -37,7 +37,9 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `{"log": 文字}` | ログに出すだけ（どこまで進んだかの目印） |
 
 - `at`: 点でつないだ場所。配列は番号（`"components.Label.text"`、`"worldPosition.1"`、`"hits.0.other"`）。省けば答え全体。
-- 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）。
+- 台本の間は、UI は OS のマウス・キー・パッドを読まない（窓の上のユーザーのマウスで結果が変わらないように。`ui.hover` / `ui.press` / `ui.nav` で動かす）。
+- 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）／`"missing": true`（その場所に値が無い。消えたキー）。
+- `at` は点で区切る（`components.Label.text`・`worldPosition.1`）。キーの中に点があるときは `\.` と書く（JSON の中では `"UIStates.hover.UIRect\\.scale"`）。
   比べ方を書かなければ、命令が通ったことだけを確かめる。
 - `"error": true` か `"error": "文字"`: 命令が**失敗する**ことを確かめる（消えたものを `entity.get` すると "not found"）。
 - 台本ごとの設定: `"scene"`（そのシーンを開いてから始める。無ければ起動シーン（`game.json` の `startScene`）から始める。`-scene` で渡したならそのシーン）・`"maxSeconds"`（既定 60。超えたら打ち切って落とす。古い `"maxFrames"` は落とす）・`"allowProblems"`。
@@ -69,6 +71,10 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `action_combo` | 3段攻撃: 発生前は当たらない・当たると減る・窓の中で押すと次へ・押さなければ動けるようになる（`docs/guide/18_action.md`） |
 | `character_body` | `character` シーンで: 落ちて立つ・AI の `SetInput` で歩いて壁で止まる・跳ぶ・坂を上る / 止まってもずれない / 下りても離れない・急な坂と高い段差は越えない・低い段差は越える・光線と範囲の問い合わせ・プレハブの子を `FindChild` で取り違えない・`GetComponent` で直接呼ぶ |
 | `asset_import` | 拡張子で振り分ける・`.gltf` の `.bin` と絵も写す・知らない種類は断る・同じ名前は飛ばす / 別の名前（`_2` `_3`…）/ 上書き・`root` は `logs/` の下だけ（素材は `test_assets/import/`） |
+| `ui_motion` | 動き（.uimotion.json）: 出たときの動き（入場）・HideUI は流し終えてから消える・ShowUI でまた入場・C# の PlayUIMotion（UIDemo.cs）・状態に入ったときの動き・ゲームの時間が止まっても動く・止めた時刻の見た目・保存してある値は変わらない |
+| `ui_timeline` | UI パネルのタイムライン（UIMotionEditor）: 新しい動き・録画中の `ui.drag` がその時刻のキー（保存してある値からのずれ）・止めた時刻の見た目・キーの時刻と緩急・元に戻す・カーブで値を変える / 形を変えずに点を足す・閉じると見せない |
+| `ui_focus` | パッド・キーで選ぶ: selectFirst・上下で隣へ・押せないボタンは飛ばす・selected の見た目・決定で押す・押せない物は選べない・隠れたら選ぶのをやめる |
+| `ui_states` | 状態ごとの見た目（UIStates）: 乗る・押すと膨らむ・沈む（子の文字も）・保存してある値と当たりは変わらない・押して離すと押したことになる・押せないボタンは薄い・`ui.state`（C# の SetUIState と同じ）・UI パネルのプレビュー・状態を直す間の `ui.drag` は UIStates へ入り、元に戻すで戻る |
 | `ui_edit` | UI パネルの操作（UIEdit）: ひな形を作る・動かす / 伸ばす / 角で縦横比を保つ・画面の真ん中に吸い付く・グリッド・元に戻す・アンカーのプリセット（四角はそのまま / 合わせる）・手前から選んで同じ点で奥へ・縦横比の切り替え |
 | `ui_demo` | 見本のシーン `ui_demo` で: ダメージ・回復のボタンで HP のゲージと文字が変わる・押したボタンの名前が出る・押せないボタンは押せない・MP が時間で溜まって全回復に使える。絵を 1 枚撮る |
 | `ui_parts` | UI の部品: ボタンを押すと押した物から親へ `OnUIAction` が届く（1 回だけ）・押せない / 隠れたボタンは押せない（色は disabled）・ゲージの塗りの四角（横は左 / 右から、縦は下から） |

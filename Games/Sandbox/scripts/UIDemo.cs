@@ -33,7 +33,10 @@ public sealed class UIDemo : Behaviour
                 if (mp >= 1.0f) { mp = 0.0f; hp = maxHp; }
                 break;
         }
-        World.Find("Message")?.SetText($"「{source.Name}」を押した（action: {action}）");
+        Entity? message = World.Find("Message");
+        message?.SetText($"「{source.Name}」を押した（action: {action}）");
+        // 文字が変わったことを、少し跳ねて知らせる（resources/ui/motions/bump.uimotion.json。見た目だけ）
+        message?.PlayUIMotion("bump");
     }
 
     public override void Update()

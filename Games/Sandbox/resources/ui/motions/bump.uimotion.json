@@ -1,0 +1,6 @@
+{
+  "lengthSeconds": 0.2,
+  "tracks": [
+    { "value": "UIRect.scale", "keys": [ { "seconds": 0, "value": [1.12, 1.12], "ease": "out" }, { "seconds": 0.2, "value": [1, 1] } ] }
+  ]
+}

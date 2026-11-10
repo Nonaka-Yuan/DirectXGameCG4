@@ -1,5 +1,6 @@
 #include "UILayout.h"
 #include "UIComponents.h"
+#include "UIStates.h"
 #include "ECS/World.h"
 #include "Base/DirectXCommon.h"
 #include <algorithm>
@@ -22,14 +23,34 @@ namespace EwanEngine::UILayout {
 		}
 	}
 
+	namespace {
+		/// <summary>四角を解くのに使う値（保存してある値か、見た目の値）</summary>
+		struct Placement {
+			Vector2 position, size, pivot, scale;
+			float opacity;
+			bool visible;
+		};
+
+		Rect ResolveWith(const Rect& parent, const UIRectComponent& rect, const Vector2& position, const Vector2& sizeDelta, const Vector2& pivot) {
+			// Unity と同じ: 大きさ = アンカーの幅 + size、基準の点 = アンカーの2つの角を pivot の割合で分けた点 + position
+			Vector2 a0, a1;
+			AnchorCorners(parent, rect, a0, a1);
+			const Vector2 size = { (a1.x - a0.x) + sizeDelta.x, (a1.y - a0.y) + sizeDelta.y };
+			const Vector2 anchorPoint = Lerp(a0, a1, pivot);
+			const Vector2 pivotPoint = { anchorPoint.x + position.x, anchorPoint.y + position.y };
+			return { { pivotPoint.x - pivot.x * size.x, pivotPoint.y - pivot.y * size.y }, size };
+		}
+
+		/// <summary>拡大と移動（p → offset + p × scale）。親から子へ掛け合わせる</summary>
+		struct Transform2 {
+			Vector2 offset = { 0.0f, 0.0f };
+			Vector2 scale = { 1.0f, 1.0f };
+			Vector2 Apply(const Vector2& p) const { return { offset.x + p.x * scale.x, offset.y + p.y * scale.y }; }
+		};
+	}
+
 	Rect ResolveIn(const Rect& parent, const UIRectComponent& rect) {
-		// Unity と同じ: 大きさ = アンカーの幅 + size、基準の点 = アンカーの2つの角を pivot の割合で分けた点 + position
-		Vector2 a0, a1;
-		AnchorCorners(parent, rect, a0, a1);
-		const Vector2 size = { (a1.x - a0.x) + rect.size.x, (a1.y - a0.y) + rect.size.y };
-		const Vector2 anchorPoint = Lerp(a0, a1, rect.pivot);
-		const Vector2 pivotPoint = { anchorPoint.x + rect.position.x, anchorPoint.y + rect.position.y };
-		return { { pivotPoint.x - rect.pivot.x * size.x, pivotPoint.y - rect.pivot.y * size.y }, size };
+		return ResolveWith(parent, rect, rect.position, rect.size, rect.pivot);
 	}
 
 	void PlaceIn(const Rect& parent, const Rect& desired, UIRectComponent& rect) {
@@ -78,7 +99,7 @@ namespace EwanEngine::UILayout {
 		return height > 0.0f ? static_cast<float>(dx->GetWidth()) * kReferenceHeight / height : kReferenceHeight * 16.0f / 9.0f;
 	}
 
-	std::vector<Node> Resolve(World& world, float rootWidth) {
+	std::vector<Node> Resolve(World& world, float rootWidth, bool shown) {
 		// UI だけを集める（World に入った順）
 		struct Item {
 			Entity* entity;
@@ -117,26 +138,48 @@ namespace EwanEngine::UILayout {
 		nodes.reserve(items.size());
 		std::vector<bool> done(items.size(), false);
 		const Rect screen = { { 0.0f, 0.0f }, { rootWidth, kReferenceHeight } };
-		auto visit = [&](auto&& self, size_t index, const Rect& parentRect, bool parentVisible, int depth) -> void {
+		// 子は、親の拡大を当てる前の四角（layout）の中で解き、親から子へ掛け合わせた拡大で画面へ移す（Unity の localScale と同じ）
+		auto visit = [&](auto&& self, size_t index, const Rect& parentLayout, const Transform2& parentTransform, bool parentVisible, float parentOpacity, int depth) -> void {
 			if (done[index]) { return; }
 			done[index] = true;
 			Node node;
 			node.entity = items[index].entity;
 			node.rect = items[index].rect;
-			node.resolved = ResolveIn(parentRect, *node.rect);
-			node.visible = parentVisible && node.rect->visible;
+			const UIRectComponent& rect = *node.rect;
+			Placement p = { rect.position, rect.size, rect.pivot, rect.scale, rect.opacity, rect.visible };
+			if (shown) {
+				if (const UIShown* s = UIStates::ShownOf(*node.entity)) { p = { s->position, s->size, s->pivot, s->scale, s->opacity, s->visible }; }
+			}
+			node.layout = ResolveWith(parentLayout, rect, p.position, p.size, p.pivot);
+			const Vector2 pivotPoint = { node.layout.min.x + p.pivot.x * node.layout.size.x, node.layout.min.y + p.pivot.y * node.layout.size.y };
+			// 自分の拡大（基準点が中心）を親の拡大の内側に掛ける
+			const Transform2 own = { { pivotPoint.x - pivotPoint.x * p.scale.x, pivotPoint.y - pivotPoint.y * p.scale.y }, p.scale };
+			const Vector2 ownOffset = parentTransform.Apply(own.offset);
+			const Transform2 transform = { ownOffset, { parentTransform.scale.x * own.scale.x, parentTransform.scale.y * own.scale.y } };
+			Vector2 min = transform.Apply(node.layout.min);
+			Vector2 size = { node.layout.size.x * transform.scale.x, node.layout.size.y * transform.scale.y };
+			// 裏返し（負の拡大）でも、左上の角と正の大きさにする
+			if (size.x < 0.0f) { min.x += size.x; size.x = -size.x; }
+			if (size.y < 0.0f) { min.y += size.y; size.y = -size.y; }
+			node.resolved = { min, size };
+			node.pivot = p.pivot;
+			node.scale = transform.scale;
+			node.opacity = parentOpacity * (std::clamp)(p.opacity, 0.0f, 1.0f);
+			node.visible = parentVisible && p.visible;
 			node.parentMissing = missing[index];
 			node.depth = depth;
 			nodes.push_back(node);
-			const Rect mine = node.resolved;
+			const Rect mine = node.layout;
 			const bool visible = node.visible;
-			for (size_t child : children[index]) { self(self, child, mine, visible, depth + 1); }
+			const float opacity = node.opacity;
+			for (size_t child : children[index]) { self(self, child, mine, transform, visible, opacity, depth + 1); }
 		};
-		for (size_t root : roots) { visit(visit, root, screen, true, 0); }
+		const Transform2 identity;
+		for (size_t root : roots) { visit(visit, root, screen, identity, true, 1.0f, 0); }
 		for (size_t i = 0; i < items.size(); ++i) {
 			if (!done[i]) {
 				missing[i] = true;
-				visit(visit, i, screen, true, 0);
+				visit(visit, i, screen, identity, true, 1.0f, 0);
 			}
 		}
 		return nodes;

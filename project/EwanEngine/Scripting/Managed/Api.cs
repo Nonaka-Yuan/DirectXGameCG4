@@ -544,6 +544,44 @@ public readonly unsafe struct Entity
     public bool SetFill(float amount) =>
         SetComponentJson("Image", "{\"fill\":{\"amount\":" + Math.Clamp(amount, 0.0f, 1.0f).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}");
 
+    /// <summary>
+    /// UI の状態を決めます（UIStates に書いた名前。"open" など）。UIStates が無ければ false。
+    /// "" で、Button の状態（normal / hover / pressed / disabled）に戻ります。子の UIStates もこの状態になります（子が自分で決めていなければ）。
+    /// </summary>
+    /// <remarks>見た目だけです（保存してある値は変わりません）。状態が変わると、UIStates の seconds 秒でなめらかに移ります。中身は SetComponentJson</remarks>
+    public bool SetUIState(string state) =>
+        SetComponentJson("UIStates", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["state"] = state ?? "" }));
+
+    /// <summary>
+    /// UI の動き（resources/ui/motions/ の名前.uimotion.json）を流します。restart なら流れていても頭から。無い動き・UI でなければ false。
+    /// </summary>
+    /// <remarks>見た目だけです（保存してある値は変わりません）。長さや終わったかは読めません（ゲームの流れは JSON の秒で決めます）</remarks>
+    public unsafe bool PlayUIMotion(string name, bool restart = true)
+    {
+        fixed (byte* n = Utf8.Z(name)) { return Host.Api->UICommand(World.Ptr, Id, 0, n, restart ? 1 : 0) != 0; }
+    }
+
+    /// <summary>流している動きをやめます（保存してある値に戻ります）。流れていなければ false</summary>
+    public unsafe bool StopUIMotion(string name)
+    {
+        fixed (byte* n = Utf8.Z(name)) { return Host.Api->UICommand(World.Ptr, Id, 1, n, 0) != 0; }
+    }
+
+    /// <summary>UI を出します（visible を true に）。UIMotion の show があれば、それが流れます</summary>
+    public unsafe bool ShowUI() => Host.Api->UICommand(World.Ptr, Id, 2, null, 0) != 0;
+
+    /// <summary>UI を消します。UIMotion の hide があれば、流し終えてから消します</summary>
+    public unsafe bool HideUI() => Host.Api->UICommand(World.Ptr, Id, 3, null, 0) != 0;
+
+    /// <summary>
+    /// このボタンを、パッド・キーで選んでいる物にします（メニューを開いたときに最初の物を選ぶ）。押せない・ボタンでなければ false。
+    /// 選んでいる物は UIStates の selected の見た目になり、十字キー・矢印で隣のボタンへ、A・Enter で押せます
+    /// </summary>
+    public unsafe bool FocusUI() => Host.Api->UICommand(World.Ptr, Id, 4, null, 0) != 0;
+
+    /// <summary>パッド・キーで選んでいる物を無くします（メニューを閉じたとき）。これが選ばれていなくても無くします</summary>
+    public unsafe bool ClearUIFocus() => Host.Api->UICommand(World.Ptr, Id, 5, null, 0) != 0;
+
     /// <summary>Exit も含めた全部</summary>
     internal Hit[] ReadHits()
     {

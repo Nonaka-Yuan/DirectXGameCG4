@@ -152,6 +152,8 @@ namespace EwanEngine::ScriptInterop {
 
 		/// <summary>このエンティティに届いたボタンの控え（押した物と、その親・祖先に届く）を最大 max 個書き、全部の数を返す。out が null なら数だけ</summary>
 		int32_t (*GetUIActions)(void* world, uint64_t id, UIActionData* out, int32_t max);
+		/// <summary>UI への頼み。command: 0 動きを流す（flag 1 で頭から）・1 動きをやめる・2 ShowUI・3 HideUI・4 FocusUI（パッド・キーで選ぶ）・5 選ぶのをやめる。name は 0 と 1 だけ使う。できなければ 0</summary>
+		int32_t (*UICommand)(void* world, uint64_t id, int32_t command, const char* name, int32_t flag);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

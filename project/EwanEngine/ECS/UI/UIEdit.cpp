@@ -1,5 +1,6 @@
 #include "UIEdit.h"
 #include "UIComponents.h"
+#include "UIStates.h"
 #include "ECS/Prefab.h"
 #include "ECS/World.h"
 #include <algorithm>
@@ -269,6 +270,14 @@ namespace EwanEngine::UIEdit {
 			e.Add<UIRectComponent>() = makeRect(parentName, { 280.0f, 72.0f });
 			e.Add<ImageComponent>().color = { 0.25f, 0.55f, 1.0f, 1.0f };
 			e.Add<ButtonComponent>().action = "button";
+			// 状態の見た目は UIStates（乗ると少し膨らんで明るく・押すと沈んで暗く）。Button の色は UIStates の付いた物には掛からない
+			UIStatesComponent& states = e.Add<UIStatesComponent>();
+			states.states["hover"].values = { { "UIRect.scale", { 1.05f, 1.05f } }, { "Image.color", { 0.38f, 0.66f, 1.0f, 1.0f } } };
+			states.states["pressed"].values = { { "UIRect.scale", { 0.95f, 0.95f } }, { "Image.color", { 0.18f, 0.42f, 0.82f, 1.0f } } };
+			states.states["pressed"].seconds = 0.04f;
+			// パッド・キーで選んでいる間も、乗ったときと同じ見た目
+			states.states["selected"] = states.states["hover"];
+			states.states["disabled"].values = { { "UIRect.opacity", 0.5f } };
 			// 文字は子（親いっぱい・真ん中寄せ）
 			Entity& label = create("ButtonLabel");
 			label.Add<UIRectComponent>() = fillParent(e.GetName(), { 0.0f, 0.0f });

@@ -1,0 +1,70 @@
+{
+  "description": "状態ごとの見た目（UIStates）: 乗る・押すとボタンが膨らむ・沈む（子の文字も一緒）・当たりと保存してある値は変わらない・押せないボタンは薄い・C# の SetUIState と同じ ui.state・UI パネルの状態のプレビュー",
+  "scene": "ui_demo",
+  "steps": [
+    { "wait": 0.5 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "normal" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1, 1] },
+
+    { "log": "hover: grows to 1.06 and gets lighter within 0.08 s; the label (a child) grows with it" },
+    { "do": "ui.hover", "args": { "name": "DamageButton" } },
+    { "wait": 0.2 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "hover" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1.06, 1.06] },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "imageColor", "near": [1, 0.575, 0.525, 1] },
+    { "expect": "ui.rect", "args": { "name": "DamageButtonLabel", "shown": true }, "at": "scale", "near": [1.06, 1.06] },
+
+    { "log": "what is hit and what is saved do not change" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton" }, "at": "scale", "near": [1, 1] },
+    { "expect": "entity.get", "args": { "name": "DamageButton" }, "at": "components.Image.color", "near": [1, 0.42, 0.38, 1] },
+
+    { "log": "press: sinks to 0.94 (0.04 s); release over it: a click (HP 100 -> 80)" },
+    { "do": "ui.press", "args": { "name": "DamageButton" } },
+    { "wait": 0.5 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "pressed" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [0.94, 0.94] },
+    { "do": "ui.hover", "args": { "name": "DamageButton" } },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "HpText" }, "at": "components.Label.text", "equals": "HP 80 / 100" },
+
+    { "log": "pointer away: back to normal" },
+    { "do": "ui.hover", "args": {} },
+    { "wait": 0.2 },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "normal" },
+    { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1, 1] },
+
+    { "log": "a button that cannot be pressed is drawn faded" },
+    { "expect": "ui.rect", "args": { "name": "LockedButton", "shown": true }, "at": "state", "equals": "disabled" },
+    { "expect": "ui.rect", "args": { "name": "LockedButton", "shown": true }, "at": "opacity", "near": 0.45 },
+    { "expect": "ui.rect", "args": { "name": "LockedButtonLabel", "shown": true }, "at": "opacity", "near": 0.45 },
+
+    { "log": "a state set from outside (like C# SetUIState) wins over the Button; \"\" gives it back" },
+    { "do": "ui.state", "args": { "name": "HealButton", "state": "pressed" } },
+    { "wait": 0.5 },
+    { "expect": "ui.rect", "args": { "name": "HealButton", "shown": true }, "at": "scale", "near": [0.94, 0.94] },
+    { "do": "ui.state", "args": { "name": "HealButton", "state": "" } },
+    { "wait": 0.15 },
+    { "expect": "ui.rect", "args": { "name": "HealButton", "shown": true }, "at": "scale", "near": [1, 1] },
+    { "expect": "ui.state", "args": { "name": "Panel", "state": "x" }, "error": "has no UIStates" },
+
+    { "log": "the UI panel preview: the chosen entity and its children are drawn in that state" },
+    { "do": "ui.state", "args": { "name": "Panel", "state": "hover", "preview": true } },
+    { "wait": 0.15 },
+    { "expect": "ui.rect", "args": { "name": "SpellButton", "shown": true }, "at": "state", "equals": "hover" },
+    { "expect": "ui.rect", "args": { "name": "SpellButton", "shown": true }, "at": "scale", "near": [1.06, 1.06] },
+    { "screenshot": "logs/tests/ui_states.png" },
+
+    { "log": "editing in a state (UI panel / ui.drag): the move goes into UIStates.hover, the saved position stays; undo takes it back" },
+    { "do": "ui.state", "args": { "name": "SpellButton", "state": "hover", "preview": true } },
+    { "expect": "entity.get", "args": { "name": "SpellButton" }, "at": "components.UIRect.position", "near": [0, 100] },
+    { "do": "ui.drag", "args": { "name": "SpellButton", "handle": "move", "dx": 30, "dy": 0, "guides": false } },
+    { "expect": "entity.get", "args": { "name": "SpellButton" }, "at": "components.UIRect.position", "near": [0, 100] },
+    { "expect": "entity.get", "args": { "name": "SpellButton" }, "at": "components.UIStates.hover.UIRect\\.position", "near": [30, 100] },
+    { "do": "editor.undo", "args": {} },
+    { "expect": "entity.get", "args": { "name": "SpellButton" }, "at": "components.UIStates.hover.UIRect\\.scale", "near": [1.06, 1.06] },
+    { "expect": "entity.get", "args": { "name": "SpellButton" }, "at": "components.UIStates.hover.UIRect\\.position", "missing": true },
+    { "do": "ui.state", "args": { "name": "Panel", "state": "normal", "preview": true } },
+    { "wait": 0.15 },
+    { "expect": "ui.rect", "args": { "name": "SpellButton", "shown": true }, "at": "state", "equals": "normal" }
+  ]
+}

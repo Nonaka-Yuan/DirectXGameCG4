@@ -1,0 +1,59 @@
+{
+  "description": "UI パネルのタイムライン（UIMotionEditor）: 新しい動きを開く・録画中の ui.drag が今の時刻のキーになる（保存してある値からのずれ）・保存してある値は変わらない・止めた時刻の見た目・キーの時刻と緩急・元に戻す",
+  "scene": "ui_demo",
+  "steps": [
+    { "wait": 0.5 },
+    { "expect": "ui.rect", "args": { "name": "Title" }, "at": "y", "near": 302 },
+
+    { "log": "open a new motion on Title (not saved: no file)" },
+    { "do": "uimotion.open", "args": { "motion": "test_timeline_slide", "name": "Title" } },
+    { "expect": "uimotion.state", "args": {}, "at": "dirty", "equals": true },
+    { "expect": "uimotion.state", "args": {}, "at": "root", "equals": "Title" },
+
+    { "log": "record: at 0 s drag up 50, at 0.4 s drag back down -> two keys of position (add): [0,-50] and [0,0]" },
+    { "do": "uimotion.set", "args": { "record": true, "time": 0 } },
+    { "do": "ui.drag", "args": { "name": "Title", "handle": "move", "dx": 0, "dy": -50, "guides": false } },
+    { "expect": "entity.get", "args": { "name": "Title" }, "at": "components.UIRect.position", "near": [0, 22] },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.value", "equals": "UIRect.position" },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.0.value", "near": [0, -50] },
+    { "do": "uimotion.set", "args": { "time": 0.4 } },
+    { "do": "ui.drag", "args": { "name": "Title", "handle": "move", "dx": 0, "dy": 50, "guides": false } },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.1.seconds", "near": 0.4 },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.1.value", "near": [0, 0] },
+    { "expect": "entity.get", "args": { "name": "Title" }, "at": "components.UIRect.position", "near": [0, 22] },
+
+    { "log": "the timeline shows the motion stopped at its time (0 s: 50 px higher than saved)" },
+    { "do": "uimotion.set", "args": { "record": false, "time": 0 } },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "y", "near": 252 },
+
+    { "log": "move the second key to 0.3 s and give the first key an ease; undo puts the key back at 0.4 s" },
+    { "do": "uimotion.key", "args": { "track": 0, "key": 0, "ease": "outBack" } },
+    { "do": "uimotion.key", "args": { "track": 0, "key": 1, "seconds": 0.3 } },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.1.seconds", "near": 0.3 },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.0.ease", "equals": "outBack" },
+    { "do": "uimotion.undo", "args": {} },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.1.seconds", "near": 0.4 },
+
+    { "log": "curve: change a key's value (like dragging the point up); add a key in the middle keeps the shape (its value is the curve there)" },
+    { "do": "uimotion.set", "args": { "curve": true, "track": 0, "key": 0 } },
+    { "do": "uimotion.key", "args": { "track": 0, "key": 0, "ease": "linear" } },
+    { "do": "uimotion.key", "args": { "track": 0, "key": 0, "value": [0, -80] } },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.0.value", "near": [0, -80] },
+    { "expect": "uimotion.addkey", "args": { "track": 0, "seconds": 0.2 }, "at": "key", "equals": 1 },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.1.value", "near": [0, -40] },
+    { "expect": "uimotion.state", "args": {}, "at": "motion.tracks.0.keys.2.seconds", "near": 0.4 },
+    { "expect": "uimotion.key", "args": { "track": 0, "key": 1, "value": "wrong" }, "error": "wrong value" },
+
+    { "log": "play, then stop: back to 0 s and not playing (like the Game view's stop)" },
+    { "do": "uimotion.set", "args": { "time": 0.3 } },
+    { "expect": "uimotion.set", "args": { "play": true }, "at": "playing", "equals": true },
+    { "expect": "uimotion.set", "args": { "stop": true }, "at": "time", "near": 0 },
+    { "expect": "uimotion.state", "args": {}, "at": "playing", "equals": false },
+
+    { "log": "close without saving: nothing is shown and no file is written" },
+    { "do": "uimotion.close", "args": {} },
+    { "wait": 0.05 },
+    { "expect": "ui.rect", "args": { "name": "Title", "shown": true }, "at": "y", "near": 302 }
+  ]
+}

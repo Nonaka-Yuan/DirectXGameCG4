@@ -1,0 +1,9 @@
+{
+  "lengthFrames": 15,
+  "tracks": [
+    { "value": "UIRect.position", "keys": [
+      { "frames": 0, "value": [0, 0] }, { "frames": 3, "value": [-8, 0] }, { "frames": 6, "value": [8, 0] },
+      { "frames": 9, "value": [-5, 0] }, { "frames": 12, "value": [3, 0] }, { "frames": 15, "value": [0, 0] } ] }
+  ],
+  "sounds": [ { "frames": 0, "sound": "hit", "volume": 0.5 } ]
+}

@@ -21,6 +21,8 @@
 #include "ECS/Effects/EffectComponent.h"
 #include "ECS/Effects/EffectSystem.h"
 #include "ECS/UI/UIEvents.h"
+#include "ECS/UI/UIMotion.h"
+#include "ECS/UI/UISystem.h"
 #include <Windows.h>
 #include <cmath>
 #include <cstring>
@@ -360,6 +362,19 @@ namespace EwanEngine {
 					strncpy_s(out[i].action, (*actions)[i].action.c_str(), _TRUNCATE);
 				}
 				return count;
+			},
+			.UICommand = [](void* world, uint64_t id, int32_t command, const char* name, int32_t flag) -> int32_t {
+				Entity* entity = FindEntity(world, id);
+				if (!entity || !entity->Has<UIRectComponent>()) { return 0; }
+				switch (command) {
+				case 0: return name && UIMotions::Play(AsWorld(world), *entity, name, flag != 0) ? 1 : 0;
+				case 1: return name && UIMotions::Stop(*entity, name) ? 1 : 0;
+				case 2: UIMotions::Show(*entity); return 1;
+				case 3: UIMotions::Hide(AsWorld(world), *entity); return 1;
+				case 4: return UISystem::SetFocus(AsWorld(world), entity->GetId()) ? 1 : 0;
+				case 5: UISystem::focus = kInvalidEntity; return 1;
+				default: return 0;
+				}
 			},
 		};
 

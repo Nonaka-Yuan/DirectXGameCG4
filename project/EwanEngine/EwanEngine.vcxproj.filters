@@ -385,6 +385,15 @@
     <ClCompile Include="ECS\UI\UIComponents.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\UI\UIMotionEditor.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\UI\UIMotion.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\UI\UIStates.cpp">
+      <Filter>ECS\UI</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\UI\UIEdit.cpp">
       <Filter>ECS\UI</Filter>
     </ClCompile>
@@ -779,6 +788,15 @@
       <Filter>ECS\Collision</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIComponents.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIMotionEditor.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIMotion.h">
+      <Filter>ECS\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\UI\UIStates.h">
       <Filter>ECS\UI</Filter>
     </ClInclude>
     <ClInclude Include="ECS\UI\UIEdit.h">

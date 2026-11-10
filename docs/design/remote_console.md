@@ -57,12 +57,26 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `game.new` | `{name, open?}` | `Games/<name>/` をひな形で作る（`open` で開く。`docs/design/games.md`） |
 | `gamestate.get` / `gamestate.set` / `gamestate.clear` | `{key?}` / `{key, value}` | シーンをまたぐ値（`docs/design/scenes.md`） |
 | `editor.select` / `editor.focus` | `{name}` / `{panel}` | エディタで選ぶ・パネルのタブを前に出す（閉じていれば開く。`screenshot {editor:true}` と組み合わせる） |
-| `ui.rect` | `{name}` か `{id}`、`aspect?` | UI の解いた四角（基準の画素。縦 1080・左上が原点）と、見えているか・親が見つからないか・深さ。Image があれば塗りを当てた四角（`fill`）、Button があれば状態（`button`: normal / hover / pressed / disabled）。`aspect` を渡すと、その縦横比の画面での答え |
+| `ui.rect` | `{name}` か `{id}`、`aspect?`、`shown?` | UI の解いた四角（基準の画素。縦 1080・左上が原点）と、見えているか・親が見つからないか・深さ・掛け合わせた拡大（`scale`）と不透明度（`opacity`）。Image があれば塗りを当てた四角（`fill`）、Button があれば状態（`button`: normal / hover / pressed / disabled / selected）、流れている動きがあれば名前（`motions`）、UIStates があれば今の状態（`state`）。`aspect` を渡すと、その縦横比の画面での答え。`shown: true` で、状態を重ねた見た目の値で解く（描く四角。`imageColor` / `labelColor` も） |
 | `ui.pick` | `{x, y, again?, aspect?}` | UI パネルでクリックしたのと同じに選ぶ（基準の画素。`again` で同じ点の奥の物） |
 | `ui.drag` | `{name, handle, dx, dy, grid?, guides?, keepAspect?, aspect?}` | UI パネルでつかんで動かした / 伸ばしたのと同じ（handle は move / left / right / top / bottom / top-left など。元に戻せる）。新しい四角と吸い付いた線を返す |
 | `ui.anchor` | `{name, x, y, match?, aspect?}` | アンカーのプリセット（x は left / center / right / stretch、y は top / middle / bottom / stretch） |
 | `ui.create` | `{kind, parent?}` | UI のひな形を作る（panel / image / text / button / gauge） |
 | `ui.view` | `{aspect?, zoom?, pan?, background?, color?, snapGrid?, grid?}` | UI パネルの見え方（縦横比の番号・拡大・背景）。`drawn` は前のフレームに絵を描いたか |
+| `ui.hover` | `{name}` か `{id}`、`{}` で外す | マウスの代わりの指をその UI の上に置く（再生中だけ。OS の入力を通さない）。押していた同じボタンの上で離すと押したことになる |
+| `ui.press` | `{name}` か `{id}` | 指をその UI の上に置いて押したままにする（あとで同じ物に `ui.hover` で離す） |
+| `ui.play` | `{name, motion, restart?, stop?}` | C# の `PlayUIMotion` と同じに動き（`resources/ui/motions/<motion>.uimotion.json`）を流す。`stop: true` でやめる |
+| `ui.show` / `ui.hide` | `{name}` | C# の `ShowUI` / `HideUI` と同じ（hide は UIMotion の hide を流し終えてから消える） |
+| `ui.motion` | `{name, motion, seconds}`、`{}` で終わる | その動きをその時刻で止めて見せる（タイムラインと同じ。見た目だけ） |
+| `ui.focus` | `{name}`、`{}` で無くす | パッド・キーで選ぶボタンを決める（C# の `FocusUI`）。見えていて押せるボタンだけ |
+| `ui.nav` | `{move?: up / down / left / right}` か `{submit: true}` | 十字キー・矢印と決定の代わり（OS を通さない）。何も選んでいなければ `selectFirst` の物を選ぶ |
+| `uimotion.open` | `{motion, name?}` | UI パネルのタイムラインで動きを開く（無ければ新しい空の動き。保存するまでファイルはできない）。`name`（無ければ選んでいる物）が対象 |
+| `uimotion.state` | `{}` | 開いている動き（名前・対象・時刻・録画・保存していないか・JSON） |
+| `uimotion.set` | `{time?, record?, length?, loop?, hold?, gameTime?, curve?, track?, key?}` | 時刻（その時刻で止めて見せる）・録画（入れている間の `ui.drag` と Inspector の変更は、その時刻のキーになる）・長さなど・カーブの表示・選ぶトラックとキー |
+| `uimotion.key` | `{track, key, seconds?, value?, ease?, delete?}` | キーの時刻・値（カーブで点を動かす・下の欄と同じ）・緩急を変える・消す |
+| `uimotion.addkey` | `{track, seconds}` | カーブのダブルクリックと同じにキーを足す（値はその時刻のカーブの値。形は変わらない）。足したキーの番号（`key`） |
+| `uimotion.save` / `uimotion.undo` / `uimotion.redo` / `uimotion.close` | `{}` | 保存（`resources/ui/motions/`）・タイムラインの元に戻す / やり直す・閉じる（保存していない変更は捨てる） |
+| `ui.state` | `{name, state, preview?}` | C# の `SetUIState` と同じに状態を決める（`""` で Button の状態へ）。`preview: true` なら UI パネルの「状態」の欄と同じ（その物を選び、子と一緒にその状態で見せる。この間の `ui.drag` は UIStates のその状態へ入る。`"normal"` で終わる） |
 | `ui.click` | `{name}` か `{id}` | ボタンを押したことにする（次の Behaviours で、押した物と親・祖先の `OnUIAction` が呼ばれる）。押せない・隠れているなら失敗 |
 | `editor.layout` | `{save?, restore?}` | パネルの配置のテンプレ（エンジンの `resources/templates/editor_layout.ini`）に今の配置を書く・テンプレに戻す。省けば場所とあるかを返す（Debug） |
 | `editor.panel` | `{name?, open?}` | パネルの一覧（名前・開いているか・閉じられるか）。`name` と `open` で開く・閉じる（Debug） |

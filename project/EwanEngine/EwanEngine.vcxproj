@@ -175,6 +175,9 @@
     <ClCompile Include="ECS\Collision\PhysicsQuery.cpp" />
     <ClCompile Include="ECS\Collision\CharacterBody.cpp" />
     <ClCompile Include="ECS\UI\UIComponents.cpp" />
+    <ClCompile Include="ECS\UI\UIMotionEditor.cpp" />
+    <ClCompile Include="ECS\UI\UIMotion.cpp" />
+    <ClCompile Include="ECS\UI\UIStates.cpp" />
     <ClCompile Include="ECS\UI\UIEdit.cpp" />
     <ClCompile Include="ECS\UI\UIPreview.cpp" />
     <ClCompile Include="ECS\UI\UIEvents.cpp" />
@@ -335,6 +338,9 @@
     <ClInclude Include="ECS\Collision\PhysicsQuery.h" />
     <ClInclude Include="ECS\Collision\CharacterBody.h" />
     <ClInclude Include="ECS\UI\UIComponents.h" />
+    <ClInclude Include="ECS\UI\UIMotionEditor.h" />
+    <ClInclude Include="ECS\UI\UIMotion.h" />
+    <ClInclude Include="ECS\UI\UIStates.h" />
     <ClInclude Include="ECS\UI\UIEdit.h" />
     <ClInclude Include="ECS\UI\UIPreview.h" />
     <ClInclude Include="ECS\UI\UIEvents.h" />

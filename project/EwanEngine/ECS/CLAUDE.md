@@ -7,7 +7,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - **部品は C++ の型ではなく `ComponentRegistry` の番号で見分ける**（C# の部品も同じ表）。C++ からは `entity.Get<T>()` でよい。
 - 新しい部品・システムは `Register` を1回呼ぶ（エンジンの分は `BuiltinEcs.cpp`）。**static 初期化の自動登録はしない**（静的ライブラリでは使われない .obj がリンカに捨てられる）。
 - 部品は **保存する値** と **`runtime`（実行時だけ・GPU の物）** を分ける。`runtime` はシステムが初めて触ったときに作る。
-- `Inspect()` を書かなければ、`Save()` の JSON から編集欄が自動で出る（`JsonInspector`）。
+- `Inspect()` を書かなければ、`Save()` の JSON から編集欄が自動で出る（`JsonInspector`）。キーの名前が `color` / `...Color` の 3〜4 個の数は、色の欄（MeshRenderer と同じ `ColorEdit`）になる。色のキーはこの名前にする。
 - **エディタで止めている間は `RunsWhileStopped` のシステムだけ回る**（既定は false）。値から結果を計算するだけのシステム（行列・描画の準備・UI）は true にし、その中でゲームを進める処理は `World::IsSimulating` で分ける（`docs/design/editor.md` の再生・停止）。
 - **時間は `world.Clock()`。** 動く物は毎秒の値 × `DeltaTime()`、フレームで数える物は `FrameDelta()` を足す（`docs/design/time.md`）。
 - **システムの順番はシーンの JSON の `"systems"` に書く。** 動かすものは Transform より前（後だと1フレーム遅れる）。
@@ -62,6 +62,9 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
 - 置き方は Unity の RectTransform と同じ（anchorMin / anchorMax・親子）。四角を解くのは `UILayout`（描画に依存しない。窓口・Hierarchy・UISystem が同じ関数を使う）。
 - UI パネル（Debug）は、ゲームと同じ `UISystem::DrawTo` で自分の描き先（`UIPreview`）に描く。**UI の描き方を変えるときは `DrawTo` を直す**（ゲームの絵とパネルが同じ見た目のまま）。パネルの操作の中身は `UIEdit`（ImGui に依存しない。窓口 `ui.drag` などと同じ）。
+- **状態ごとの見た目（`UIStates`）は保存してある値を書き換えない。** 重ねた値は `runtime.shown` に持ち、描くとき（`Resolve(..., shown = true)`）だけ使う。当たり・エディタの操作は保存してある値。状態と動きを重ねた値は UIRect の `runtime.shown`（`UIMotions::Compose`）。**UI の編集の入口を足すときは `SceneEditor::BeginUIEdit` で包む**（録画中は動きのキーへ・状態を直している間は UIStates へ入れ替わる）。詳しくは `docs/design/ui_editor.md` の ③。
+- 動きのファイルは `resources/ui/motions/*.uimotion.json`（`UIMotionLibrary`。書き換えで読み直す）。知らないキーは問題として報告するので、キーを足したら `UIMotionAsset::Parse` の表にも足す。
+- ButtonComponent::State を足したら、窓口の `ui.rect` の名前の表（`kStates`）と `UIStates.cpp` の `ButtonStateName` も（2026-11-10 に足し忘れて表の外を読んで落ちた）。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
 
 ## 当たり判定（`Collision/`）
