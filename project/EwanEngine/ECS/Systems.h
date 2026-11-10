@@ -73,6 +73,8 @@ namespace EwanEngine {
 		/// <summary>前の描画で描いた数と、パイプラインを設定し直した回数（窓口の render.stats 用）</summary>
 		int GetLastDrawn() const { return lastDrawn_; }
 		int GetLastPipelineBinds() const { return lastPipelineChanges_; }
+		/// <summary>前の描画で、視錐台の外だったので描かなかった数（Game ビューだけ。Debug ビューはいつも 0）</summary>
+		int GetLastCulled() const { return lastCulled_; }
 
 		struct PickHit {
 			EntityId entity = kInvalidEntity;
@@ -119,5 +121,6 @@ namespace EwanEngine {
 		std::unordered_map<const void*, uint32_t> meshIds_;
 		int lastDrawn_ = -1;
 		int lastPipelineChanges_ = -1;
+		int lastCulled_ = 0;
 	};
 }

@@ -91,6 +91,39 @@ namespace EwanEngine {
 
 	// ---------------- Render ----------------
 
+	namespace {
+		/// <summary>
+		/// 視錐台カリング: モデルを囲む箱（ローカル）の 8 つの角を「ワールド × ビュー × 射影」で同次座標へ送り、
+		/// 8 つとも同じ面の外にあれば画面に映らない（true）。
+		/// </summary>
+		/// <remarks>
+		/// 面の判定（x &lt; -w など）は同次座標のままの1次式なので、カメラの後ろ（w が負）の角が混ざっても正しく判定できる。
+		/// 面ごとに「全部が外」しか見ないので、角をまたいで外にある大きな物は残ることがある（描きすぎるだけで、消えはしない）。
+		/// </remarks>
+		bool OutsideFrustum(const MyMath::AABB& box, const MyMath::Matrix4x4& worldViewProjection) {
+			const auto& m = worldViewProjection.m;
+			// 6 つの面それぞれで、外にある角の数（D3D の射影: -w <= x, y <= w、0 <= z <= w）
+			int outside[6] = {};
+			for (int i = 0; i < 8; ++i) {
+				const float x = (i & 1) ? box.max.x : box.min.x;
+				const float y = (i & 2) ? box.max.y : box.min.y;
+				const float z = (i & 4) ? box.max.z : box.min.z;
+				float c[4];
+				for (int j = 0; j < 4; ++j) { c[j] = x * m[0][j] + y * m[1][j] + z * m[2][j] + m[3][j]; }
+				if (c[0] < -c[3]) { ++outside[0]; }
+				if (c[0] > c[3]) { ++outside[1]; }
+				if (c[1] < -c[3]) { ++outside[2]; }
+				if (c[1] > c[3]) { ++outside[3]; }
+				if (c[2] < 0.0f) { ++outside[4]; }
+				if (c[2] > c[3]) { ++outside[5]; }
+			}
+			for (int count : outside) {
+				if (count == 8) { return true; }
+			}
+			return false;
+		}
+	}
+
 	/// <summary>エンティティ1つぶんの描画用の分身。描画側の持ち物</summary>
 	struct RenderSystem::Proxy {
 		std::unique_ptr<Model> model;
@@ -565,7 +598,13 @@ namespace EwanEngine {
 			const MeshRendererComponent* mesh;
 			/// <summary>無ければ nullptr（モデルのファイルの値で描く）</summary>
 			const MaterialComponent* material;
+			/// <summary>カメラの視錐台の中か（外なら画面には描かない。影の木には入れる）</summary>
+			bool visible;
 		};
+		// --- 視錐台カリング: Game ビューではいつも、ゲームのカメラの視錐台の外の物を描かない ---
+		// Debug ビューはカリングしない（自由なカメラでどこから見ても全部描く。描いた数が「シーンの全部」になり、見比べられる）
+		const bool cull = !debugView;
+		const MyMath::Matrix4x4 viewProjection = MyMath::Multiply(cam.matView, cam.matProjection);
 		RenderQueue<Item> queue;
 		world.ForEach<TransformComponent, MeshRendererComponent>(
 			[&](Entity& entity, TransformComponent& transform, MeshRendererComponent& mesh) {
@@ -584,28 +623,50 @@ namespace EwanEngine {
 				const auto& v = cam.matView.m;
 				const float viewZ = p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2];
 
+				// 囲む箱はモデルの読んだときの形。骨で動く物は手足が箱の外へ出るので、いちばん長い辺の半分ずつ広げる。
+				// 布は頂点を毎フレーム動かすので箱が当てにならず、いつも描く。箱が作れない物もいつも描く
+				bool visible = true;
+				MyMath::AABB bounds{};
+				if (cull && proxy.model->GetPipelineType() == PipelineType::kObject3d && GetLocalBounds(entity.GetId(), bounds)) {
+					if (proxy.model->HasSkeleton()) {
+						const Vector3 size = bounds.max - bounds.min;
+						const float pad = (std::max)({ size.x, size.y, size.z }) * 0.5f;
+						bounds.min = bounds.min - Vector3{ pad, pad, pad };
+						bounds.max = bounds.max + Vector3{ pad, pad, pad };
+					}
+					visible = !OutsideFrustum(bounds, MyMath::Multiply(transform.runtime.world, viewProjection));
+				}
+
 				queue.Push(RenderQueue<Item>::MakeKey(transparent, pipeline, meshIt->second, viewZ, cam.farZ),
-					Item{ &proxy, &transform.runtime.world, &mesh, entity.Get<MaterialComponent>() });
+					Item{ &proxy, &transform.runtime.world, &mesh, entity.Get<MaterialComponent>(), visible });
 			});
 		queue.Sort();
 
+		// 影の木（レイトレの影・AO）を作るか。作るなら、画面の外の物も木に入れる（画面の外の物の影が画面に落ちるため）
+		const bool wantShadows = lightComponent && lightComponent->shadows;
+		const bool buildShadowTree = wantShadows && dx->IsRaytracingSupported();
+		auto inShadowTree = [&](const RenderQueue<Item>::Item& entry) {
+			return buildShadowTree && !RenderQueue<Item>::IsTransparent(entry.key);
+		};
+
 		// --- 描く前の準備をまとめて。行列を GPU へ送り、スキニングならコンピュートで頂点を変形する ---
 		// コンピュートは PSO を差し替えるので、描き始める前に全部済ませる（途中に挟むと、まとめた PSO の設定が崩れる）
+		// 画面の外の物は、影の木に入れるときだけ準備する（骨の姿勢はアニメーションを進めたときに出来ているので、飛ばしても次に困らない）
 		for (const auto& entry : queue.Items()) {
+			if (!entry.payload.visible && !inShadowTree(entry)) { continue; }
 			Proxy& proxy = *entry.payload.proxy;
 			proxy.transform.matWorld_ = *entry.payload.world;
 			proxy.model->PrepareDraw(proxy.transform);
 		}
 
 		// --- 影: 不透明な物だけで光線を当てる木を作る（半透明の物は影を落とさない） ---
-		// スキニングの頂点は上の PrepareDraw で作り終えているので、その形で作れる
+		// スキニングの頂点は上の PrepareDraw で作り終えているので、その形で作れる。カリングで外した物も入れる
 		D3D12_GPU_VIRTUAL_ADDRESS tlas = 0;
-		const bool wantShadows = lightComponent && lightComponent->shadows;
-		if (wantShadows && dx->IsRaytracingSupported()) {
+		if (buildShadowTree) {
 			std::vector<RaytracingScene::Instance> instances;
 			instances.reserve(queue.Items().size());
 			for (const auto& entry : queue.Items()) {
-				if (RenderQueue<Item>::IsTransparent(entry.key)) { continue; }
+				if (!inShadowTree(entry)) { continue; }
 				instances.push_back({ entry.payload.proxy->model.get(), entry.payload.world });
 			}
 			tlas = gpu_->raytracing.Build(instances);
@@ -709,7 +770,10 @@ namespace EwanEngine {
 		Model::PreDraw();
 		uint32_t boundPipeline = UINT32_MAX;
 		int pipelineChanges = 0;
+		int drawn = 0;
 		for (const auto& entry : queue.Items()) {
+			if (!entry.payload.visible) { continue; }
+			++drawn;
 			Proxy& proxy = *entry.payload.proxy;
 			const MeshRendererComponent& mesh = *entry.payload.mesh;
 			const uint32_t pipeline = RenderQueue<Item>::PipelineOf(entry.key);
@@ -793,7 +857,8 @@ namespace EwanEngine {
 		Model::SetRaytracingScene(0);
 
 		// 描いた数とパイプラインの設定し直しの回数が変わったときだけログに出す（画面を見ずに描けているか確かめる手がかり）
-		const int drawn = static_cast<int>(queue.Items().size());
+		// カリングで外した数は毎フレーム動くので、ログには出さず窓口（render.stats）で読む
+		lastCulled_ = static_cast<int>(queue.Items().size()) - drawn;
 		if (drawn != lastDrawn_ || pipelineChanges != lastPipelineChanges_) {
 			lastDrawn_ = drawn;
 			lastPipelineChanges_ = pipelineChanges;

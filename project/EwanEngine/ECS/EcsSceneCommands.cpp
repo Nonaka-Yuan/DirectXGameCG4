@@ -575,10 +575,11 @@ namespace EwanEngine {
 			throw std::runtime_error("no Render system in this scene");
 		});
 
-		RemoteConsole::Register("render.stats", "meshes drawn and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {
+		RemoteConsole::Register("render.stats", "meshes drawn, culled (outside the camera's frustum) and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {
 			for (const auto& system : scene_.systems) {
 				if (const auto* render = dynamic_cast<const RenderSystem*>(system.get())) {
-					return json{ { "drawn", render->GetLastDrawn() }, { "pipelineBinds", render->GetLastPipelineBinds() } };
+					return json{ { "drawn", render->GetLastDrawn() }, { "culled", render->GetLastCulled() },
+						{ "pipelineBinds", render->GetLastPipelineBinds() } };
 				}
 			}
 			throw std::runtime_error("no Render system in this scene");
