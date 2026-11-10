@@ -251,14 +251,16 @@ namespace EwanEngine {
 	void SceneFlow::RegisterRemoteCommands() {
 		using Result = std::optional<json>;
 
-		RemoteConsole::Register("scene.list", "scenes under resources/scenes (name, path, group, current, startup, duplicate)", [this](const json&, uint64_t) -> Result {
+		RemoteConsole::Register("scene.list", "scenes under resources/scenes (name, path, group, current, startup, duplicate) and names (just the names, to check that one exists)", [this](const json&, uint64_t) -> Result {
 			const std::string startup = StartupScene();
 			json list = json::array();
+			json names = json::array();
 			for (const SceneCatalog::Entry& e : SceneCatalog::List()) {
+				names.push_back(e.name);
 				list.push_back({ { "name", e.name }, { "path", e.path }, { "group", e.group },
 					{ "current", e.path == currentPath_ }, { "startup", e.name == startup }, { "duplicate", e.duplicate } });
 			}
-			return json{ { "current", CurrentName() }, { "scenes", list }, { "recent", recent_ } };
+			return json{ { "current", CurrentName() }, { "scenes", list }, { "names", names }, { "recent", recent_ } };
 		});
 		RemoteConsole::Register("scene.new",
 			"create a scene from the basic template and open it. args: {name: \"stage1\" or \"stages/stage1\"}. Unsaved changes in the open scene are discarded",

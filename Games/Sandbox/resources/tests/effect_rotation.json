@@ -1,0 +1,15 @@
+{
+  "description": "エフェクトの向き: velocity（と GPU の風・渦）はエフェクトの向きで書いた値。回して出すと流れる向きも回る（重力はワールドのまま）",
+  "steps": [
+    { "log": "not rotated: the dot drifts along +X (1 m in 0.5 s)" },
+    { "do": "effect.play", "args": { "effect": "test_drift", "position": [ 0, 1, 0 ] } },
+    { "wait": 0.5 },
+    { "expect": "effect.state", "args": { "name": "test_drift", "particles": 1 }, "at": "list.0.position", "near": [ 0.967, 1, 0 ], "tolerance": 0.05 },
+    { "wait": 0.7 },
+
+    { "log": "turned 90 degrees about Y: the dot drifts the way the effect's X axis now points (-Z)" },
+    { "do": "effect.play", "args": { "effect": "test_drift", "position": [ 0, 1, 0 ], "rotation": [ 0, 90, 0 ] } },
+    { "wait": 0.5 },
+    { "expect": "effect.state", "args": { "name": "test_drift", "particles": 1 }, "at": "list.0.position", "near": [ 0, 1, -0.967 ], "tolerance": 0.05 }
+  ]
+}

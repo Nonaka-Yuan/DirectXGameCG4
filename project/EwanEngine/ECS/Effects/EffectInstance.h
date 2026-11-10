@@ -49,6 +49,12 @@ namespace EwanEngine {
 			float LifeRatio() const { return life > 0.0f ? (std::min)(age / life, 1.0f) : 1.0f; }
 		};
 
+		/// <summary>
+		/// その粒の velocity（毎秒）。エフェクトの向きで書いた値なので、follow "spawn" なら出た時の親の向き（axisX/Y/Z）で回してワールドへ。
+		/// "always" は親のローカルのまま（UpdateWorld が枠で回す）。GPU の粒も同じ（frameRotation）
+		/// </summary>
+		static MyMath::Vector3 VelocityOf(const Particle& p, const EffectNode& node, float t);
+
 		struct Emitter {
 			uint32_t node = 0;
 			/// <summary>親の粒の番号と世代。根なら -1</summary>

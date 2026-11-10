@@ -149,12 +149,14 @@ void main(uint3 id : SV_DispatchThreadID)
     p.direction = SafeNormalize(worldDirection, direction);
     p.position = world;
     p.origin = record.frame3.xyz;
+    p.frameRotation = FrameToQuaternion(record.frame0.xyz, record.frame2.xyz);
 
     // 刻みの途中で出た粒は、その分だけ進めておく
     p.age = record.overshootFrames;
     float t = saturate(p.age / p.life);
     float speed = EvaluateValue(node.speed, t, seed, node.curveBase, gCurves).x;
-    float3 velocity = EvaluateValue(node.velocity, t, seed, node.curveBase, gCurves).xyz;
+    // velocity はエフェクトの向き（親の向きで回す）
+    float3 velocity = RotateByQuaternion(p.frameRotation, EvaluateValue(node.velocity, t, seed, node.curveBase, gCurves).xyz);
     p.worldVelocity = p.direction * speed + velocity;
     p.position += p.worldVelocity * (record.overshootFrames / 60.0f);
 

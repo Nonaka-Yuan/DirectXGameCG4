@@ -50,7 +50,7 @@ void main(uint3 id : SV_DispatchThreadID)
         {
             float t = saturate(p.age / p.life);
 
-            // 力（m/秒²）。速度に積む
+            // 力（m/秒²）。速度に積む。風と渦の向きはエフェクトの向き（出た時の親の向きで回す）、重力・床・カールノイズはワールド
             float3 force = p.force;
             force += node.gravity * seconds;
             if (node.drag > 0.0f)
@@ -59,17 +59,18 @@ void main(uint3 id : SV_DispatchThreadID)
             }
             if (node.windStrength > 0.0f)
             {
-                force += (node.windVelocity - force) * saturate(node.windStrength * seconds);
+                force += (RotateByQuaternion(p.frameRotation, node.windVelocity) - force) * saturate(node.windStrength * seconds);
             }
             if (node.vortexStrength != 0.0f || node.vortexPull != 0.0f)
             {
-                float3 fromCenter = p.position - (p.origin + node.vortexCenter);
-                fromCenter -= node.vortexAxis * dot(fromCenter, node.vortexAxis);
+                float3 axis = RotateByQuaternion(p.frameRotation, node.vortexAxis);
+                float3 fromCenter = p.position - (p.origin + RotateByQuaternion(p.frameRotation, node.vortexCenter));
+                fromCenter -= axis * dot(fromCenter, axis);
                 float distance = length(fromCenter);
                 if (distance > 1e-4f)
                 {
                     float3 outward = fromCenter / distance;
-                    force += (cross(node.vortexAxis, outward) * node.vortexStrength - outward * node.vortexPull) * seconds;
+                    force += (cross(axis, outward) * node.vortexStrength - outward * node.vortexPull) * seconds;
                 }
             }
             if (node.curlStrength != 0.0f)
@@ -79,7 +80,7 @@ void main(uint3 id : SV_DispatchThreadID)
             }
 
             float speed = EvaluateValue(node.speed, t, p.seed, node.curveBase, gCurves).x;
-            float3 velocity = EvaluateValue(node.velocity, t, p.seed, node.curveBase, gCurves).xyz;
+            float3 velocity = RotateByQuaternion(p.frameRotation, EvaluateValue(node.velocity, t, p.seed, node.curveBase, gCurves).xyz);
             float3 motion = p.direction * speed + velocity;
             float3 total = motion + force;
             p.position += total * seconds;

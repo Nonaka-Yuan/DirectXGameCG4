@@ -31,8 +31,10 @@ namespace EwanEngine {
 			Vector3 origin; float size;
 			Vector4 color;
 			float rotation; float dissolve; float pad[2];
+			/// <summary>出た時の親の向き（クォータニオン。velocity・風・渦を回す）</summary>
+			Vector4 frameRotation;
 		};
-		static_assert(sizeof(ParticleGpu) == 112, "EffectParticle.hlsli の Particle と大きさが違います");
+		static_assert(sizeof(ParticleGpu) == 128, "EffectParticle.hlsli の Particle と大きさが違います");
 
 		struct ValueGpu {
 			Vector4 a, b, c, d;

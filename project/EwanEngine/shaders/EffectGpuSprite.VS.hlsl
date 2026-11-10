@@ -19,6 +19,7 @@ struct Particle
     float rotation;
     float dissolve;
     float2 pad;
+    float4 frameRotation; // EffectParticle.hlsli と同じ並び（ここでは使わないが、大きさをそろえる）
 };
 
 // ノードの見た目の項目（ECS/Effects/EffectGpuParticles.cpp の DrawParamsGpu と同じ並び）

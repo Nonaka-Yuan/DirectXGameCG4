@@ -1,0 +1,13 @@
+{
+  "description": "台本 effect_rotation.json 用。粒1つが velocity [2, 0, 0]（毎秒 2 m）で 1 秒動いて消える。エフェクトを回すと流れる向きも回る",
+  "nodes": [
+    {
+      "name": "Dot",
+      "spawn": { "count": 1 },
+      "lifeFrames": 60,
+      "speed": 0,
+      "velocity": [ 2, 0, 0 ],
+      "size": 0.3
+    }
+  ]
+}

@@ -128,11 +128,22 @@ namespace EwanEngine {
 		return true;
 	}
 
+	Vector3 EffectInstance::VelocityOf(const Particle& p, const EffectNode& node, float t) {
+		const Vector3 v = node.velocity.Evaluate(t, p.seed);
+		if (node.followAlways) { return v; }
+		// エフェクトの向きで書いた値を、出た時の親の向きでワールドへ（エフェクトを回すと一緒に回る）
+		return {
+			v.x * p.axisX.x + v.y * p.axisY.x + v.z * p.axisZ.x,
+			v.x * p.axisX.y + v.y * p.axisY.y + v.z * p.axisZ.y,
+			v.x * p.axisX.z + v.y * p.axisY.z + v.z * p.axisZ.z,
+		};
+	}
+
 	void EffectInstance::UpdateWorld(Particle& p) {
 		const EffectNode& node = asset_->nodes[p.node];
 		const Emitter& e = emitters_[p.emitter];
 		const float t = p.LifeRatio();
-		const Vector3 velocity = p.direction * node.speed.Evaluate(t, p.seed) + node.velocity.Evaluate(t, p.seed) + p.fall;
+		const Vector3 velocity = p.direction * node.speed.Evaluate(t, p.seed) + VelocityOf(p, node, t) + p.fall;
 		if (node.followAlways) {
 			p.worldPosition = TransformPoint(p.position, e.frame);
 			p.worldVelocity = MyMath::TransformNormal(velocity, e.frame);
@@ -216,7 +227,7 @@ namespace EwanEngine {
 			p.age = overshootFrames;
 			const float seconds = overshootFrames / kFramesPerSecond;
 			const float t = p.LifeRatio();
-			p.position += (p.direction * node.speed.Evaluate(t, p.seed) + node.velocity.Evaluate(t, p.seed)) * seconds;
+			p.position += (p.direction * node.speed.Evaluate(t, p.seed) + VelocityOf(p, node, t)) * seconds;
 		}
 		UpdateWorld(p);
 
@@ -250,7 +261,7 @@ namespace EwanEngine {
 				const EffectNode& node = asset_->nodes[p.node];
 				const float t = p.LifeRatio();
 				p.fall += node.gravity * seconds;
-				p.position += (p.direction * node.speed.Evaluate(t, p.seed) + node.velocity.Evaluate(t, p.seed) + p.fall) * seconds;
+				p.position += (p.direction * node.speed.Evaluate(t, p.seed) + VelocityOf(p, node, t) + p.fall) * seconds;
 			}
 		}
 

@@ -73,7 +73,7 @@ C#: Effect.Play("hit_spark", 位置, 向き) → 終わったら消えるエン�
 | `shape` | `type`（point / sphere / circle（XZ の円）/ box）・`radius`・`surface`・`size`（箱）・`offset`・`direction`・`spreadDegrees`（円すいの開き。180 で全方向）・`radial`（中心から外へ） |
 | `follow` | `"spawn"`（出た所から親と離れて動く。軌跡が残る）/ `"always"`（親に付いて動く。場所・速度は親のローカル） |
 | `speed` | `direction` に沿った速さ（m/秒） |
-| `velocity` / `gravity` | 足す速度（m/秒）・重力（m/秒²） |
+| `velocity` / `gravity` | 足す速度（m/秒。**エフェクトの向き**で書く）・重力（m/秒²。ワールド） |
 | `size` / `rotation` / `color` / `intensity` | 大きさ（板の一辺・モデルの倍率・帯の幅。m）・板の画面の中の回転（度）・色（sRGB と不透明度）・明るさの倍率（1 を超えるとブルームでにじむ） |
 | `angles` / `scale` | 輪・モデル・帯（local）の向き（度のオイラー角 X→Y→Z。親の向きに重ねる。寿命で変えると回る）・伸び（輪とモデルに掛ける） |
 | `dissolve` | 溶けて消える割合（0〜1）。寿命で 0 → 1 にすると模様に沿って崩れる |
@@ -146,6 +146,9 @@ C#: Effect.Play("hit_spark", 位置, 向き) → 終わったら消えるエン�
 | `curl` `{strength, scale, speed}` | カールノイズ（湧き出しの無い渦の流れ）。`scale` は細かさ、`speed` は形の変わる速さ。`drag` と一緒に使うと速くなりすぎない。`scale` が小さいと粒が全体に一方へ流される |
 | `floor` `{height, bounce, friction, kill}` | ワールドの高さの床で跳ね返る（`kill` で消える）。**見た目だけで、ゲームの当たり判定とは関係ない** |
 
+- **向き**（2026-11-10。ユーザーが CG3_ET1 で gpu_model を回しても動きが変わらないと気づいた）: `velocity`・`wind` の `velocity`・`vortex` の `axis` と `center` は**エフェクトの向き**（出た時の親の向きで回す。Unity の Velocity / Force over Lifetime の既定と同じ）。`gravity`・`floor`・`curl` はワールド（重力と床は下が下、カールノイズは場所で決まる流れ）。前は全部ワールドで、回して変わるのは出る形と飛ぶ向きだけだった（球から出して風に流す gpu_model は、回しても何も変わらなかった）。
+  - GPU の粒は出た時の親の向きをクォータニオン（`Particle.frameRotation`。親の枠の X と Z の軸から作るので、scale が 0 の軸があっても壊れない）で持つ。CPU の粒（follow "spawn"）は前からある `axisX/Y/Z` で回す（`EffectInstance::VelocityOf`）。"always" は親のローカルのまま。
+  - 決めたとき、回して置いたエミッタと、向きを渡す `Effect.Play` は無かった（見た目は変わらない）。台本 `effect_rotation`（CPU の粒。GPU は絵で確かめた）。
 - `shape` の `"type": "model"`（GPU だけ）: `"model"` の表面から出す。`"size"` が倍率、`"radial": true` で面の向きへ飛ぶ。表面に 4096 個の点を撒いた表から選ぶ（面積に比例）。
 
 ### 流れ（なぜこの形か）
@@ -157,7 +160,8 @@ EffectGpuParticles::Draw（描画の頭）
    描画1回ごとに  Cull.CS（画面に入る粒を集める）→ Scatter.CS（半透明を奥から並べる）→ ExecuteIndirect で描く
 ```
 - **更新は GPU に触らない**（MVC）。更新が 1 回の描画に 0 回でも 2 回でも、同じ刻みで計算が流れる。ヒットストップなら進む秒が 0 で、粒は止まる（`time` の決まりも CPU と同じ）。
-- **プールは1つ**（`kMaxParticles` = 262144。エフェクトごとに作らない）。出すたびに GPU のバッファを作ると重いから。粒はノードの表の番号（`slot`）を持ち、値は毎回の描画でリングへ写す。超えた分は出ない（ログに1回）。バッファは初めて GPU のノードを見たときに作る（ゲームの絵とプレビューで別。合わせて約 36 MB ずつ）。
+- **プールは1つ**（`kMaxParticles` = 262144。エフェクトごとに作らない）。出すたびに GPU のバッファを作ると重いから。粒はノードの表の番号（`slot`）を持ち、値は毎回の描画でリングへ写す。超えた分は出ない（ログに1回）。バッファは初めて GPU のノードを見たときに作る（ゲームの絵とプレビューで別。合わせて約 40 MB ずつ。粒1つ 128 バイト）。
+- **粒の並び（`Particle`）は `EffectParticle.hlsli`・`EffectGpuSprite.VS.hlsl`（VS は自分で同じ並びを持つ）・`EffectGpuParticles.cpp` の `ParticleGpu` の3か所。** 1つでも違うと、VS が違う刻みで読んで描画が壊れ、落ちる（2026-11-10 に VS を直し忘れて落ちた）。
 - **描く数は GPU が決める**（生きている一覧・描く一覧を GPU で作って `ExecuteIndirect`）。CPU は粒の数を知らない。
 - **半透明の並べ替えは距離の箱**（16384 個。距離の対数で割る。100 m 先で 5 cm くらいの細かさ）。箱の中の順番は気にしない。比較の並べ替えより軽く、並列に書ける。加算は並べない。
 - **絵は SRV のヒープの番号で引く**（`EffectGpuSprite.PS` がヒープ全体を配列として読む）。絵ごとに描く回を分けると、奥からの順番が守れないから。

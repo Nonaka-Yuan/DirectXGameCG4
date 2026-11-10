@@ -18,7 +18,52 @@ struct Particle
     float rotation;      // ラジアン
     float dissolve;
     float2 pad;
+    float4 frameRotation; // 出た時の親の向き（クォータニオン）。velocity・風・渦の向きを回す（エフェクトを回すと一緒に回る）
 };
+
+// クォータニオンで回す
+float3 RotateByQuaternion(float4 q, float3 v)
+{
+    float3 t = 2.0f * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
+// 親の枠（行ベクトルの流儀の行列の行。伸び・縮みが入っている）から、向きだけのクォータニオン。
+// 軸の伸びが 0（scale の 0）でも壊れないよう、X と Z から作り直す（Y = Z × X。左手系）
+float4 FrameToQuaternion(float3 row0, float3 row2)
+{
+    float3 x = length(row0) > 1e-6f ? normalize(row0) : float3(1.0f, 0.0f, 0.0f);
+    float3 z = row2 - x * dot(row2, x);
+    z = length(z) > 1e-6f ? normalize(z) : (abs(x.y) < 0.99f ? normalize(cross(x, float3(0.0f, 1.0f, 0.0f))) : float3(0.0f, 0.0f, 1.0f));
+    float3 y = cross(z, x);
+    // 列が x, y, z の回転行列 R（R v = v.x x + v.y y + v.z z）
+    float r00 = x.x, r01 = y.x, r02 = z.x;
+    float r10 = x.y, r11 = y.y, r12 = z.y;
+    float r20 = x.z, r21 = y.z, r22 = z.z;
+    float trace = r00 + r11 + r22;
+    float4 q;
+    if (trace > 0.0f)
+    {
+        float s = sqrt(trace + 1.0f) * 2.0f;
+        q = float4((r21 - r12) / s, (r02 - r20) / s, (r10 - r01) / s, 0.25f * s);
+    }
+    else if (r00 > r11 && r00 > r22)
+    {
+        float s = sqrt(1.0f + r00 - r11 - r22) * 2.0f;
+        q = float4(0.25f * s, (r01 + r10) / s, (r02 + r20) / s, (r21 - r12) / s);
+    }
+    else if (r11 > r22)
+    {
+        float s = sqrt(1.0f + r11 - r00 - r22) * 2.0f;
+        q = float4((r01 + r10) / s, 0.25f * s, (r12 + r21) / s, (r02 - r20) / s);
+    }
+    else
+    {
+        float s = sqrt(1.0f + r22 - r00 - r11) * 2.0f;
+        q = float4((r02 + r20) / s, (r12 + r21) / s, 0.25f * s, (r10 - r01) / s);
+    }
+    return normalize(q);
+}
 
 // 値の4つの形（EffectValue と同じ意味）
 struct Value
