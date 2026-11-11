@@ -76,6 +76,8 @@ namespace EwanEngine {
 		/// <summary>前の描画で、視錐台の外だったので描かなかった数（Game ビューだけ。Debug ビューはいつも 0）</summary>
 		int GetLastCulled() const { return lastCulled_; }
 
+		int64_t GetLastTriangles() const { return lastTriangles_; }
+
 		struct PickHit {
 			EntityId entity = kInvalidEntity;
 			/// <summary>光線の始まりからの距離（ワールド）</summary>
@@ -122,5 +124,6 @@ namespace EwanEngine {
 		int lastDrawn_ = -1;
 		int lastPipelineChanges_ = -1;
 		int lastCulled_ = 0;
+		int64_t lastTriangles_ = 0;
 	};
 }

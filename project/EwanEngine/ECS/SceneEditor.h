@@ -76,7 +76,7 @@ namespace EwanEngine {
 		void DrawGameViewOverlay(World& world, RenderSystem* render, float left, float top, float width, float height);
 
 		/// <summary>「Game」パネルの絵の上の帯: 真ん中に 再生・停止・持ち帰り・一時停止・コマ送り のアイコン、右にゲームのフレーム数</summary>
-		void DrawGameViewToolbar(World& world);
+		void DrawGameViewToolbar(World& world, RenderSystem* render);
 
 		/// <summary>
 		/// 画面の点（0〜1。左上が (0,0)）で選ぶ（クリックと同じ）。同じ点をもう一度選ぶと、奥の物へ移る。当たらなければ選びを外して nullptr
@@ -155,9 +155,12 @@ namespace EwanEngine {
 		void FocusSelected(World& world, RenderSystem* render);
 		/// <summary>選んだ物を囲む黄色の箱（モデルの箱をワールドへ）</summary>
 		void DrawSelectionBox(World& world, RenderSystem* render);
+		/// <summary>Debug ビューで、ゲームのカメラの視錐台を線で見せるか </summary>
+		void DrawGameCameraFrustum(World& world);
 
 		GizmoTool tool_ = GizmoTool::Translate;
 		bool localSpace_ = false;
+		bool showGameFrustum_ = false;
 		/// <summary>同じ点をもう一度クリックしたら奥の物へ（前に選んだ点）</summary>
 		float lastPickU_ = -1.0f;
 		float lastPickV_ = -1.0f;

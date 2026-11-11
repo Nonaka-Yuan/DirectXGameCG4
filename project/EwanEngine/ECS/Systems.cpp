@@ -805,6 +805,7 @@ namespace EwanEngine {
 		uint32_t boundPipeline = UINT32_MAX;
 		int pipelineChanges = 0;
 		int drawn = 0;
+		int64_t triangles = 0;
 		for (const auto& entry : queue.Items()) {
 			if (!entry.payload.visible) { continue; }
 			++drawn;
@@ -885,6 +886,8 @@ namespace EwanEngine {
 				} else {
 					commandList->DrawInstanced(part.count, 1, 0, 0);
 				}
+				// 描いた三角形の数を数える
+				triangles += part.count / 3;
 			});
 		}
 		Model::PostDraw();
@@ -893,6 +896,7 @@ namespace EwanEngine {
 		// 描いた数とパイプラインの設定し直しの回数が変わったときだけログに出す（画面を見ずに描けているか確かめる手がかり）
 		// カリングで外した数は毎フレーム動くので、ログには出さず窓口（render.stats）で読む
 		lastCulled_ = static_cast<int>(queue.Items().size()) - drawn;
+		lastTriangles_ = triangles;
 		if (drawn != lastDrawn_ || pipelineChanges != lastPipelineChanges_) {
 			lastDrawn_ = drawn;
 			lastPipelineChanges_ = pipelineChanges;

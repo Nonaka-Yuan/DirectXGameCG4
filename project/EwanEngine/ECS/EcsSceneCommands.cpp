@@ -606,6 +606,7 @@ namespace EwanEngine {
 			for (const auto& system : scene_.systems) {
 				if (const auto* render = dynamic_cast<const RenderSystem*>(system.get())) {
 					return json{ { "drawn", render->GetLastDrawn() }, { "culled", render->GetLastCulled() },
+						{ "triangles", render->GetLastTriangles() },
 						{ "pipelineBinds", render->GetLastPipelineBinds() } };
 				}
 			}

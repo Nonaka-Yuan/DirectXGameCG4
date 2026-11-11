@@ -5,6 +5,8 @@
 #include "Hierarchy.h"
 #include "Systems.h"
 #include "3D/PrimitiveDrawer.h"
+#include "Base/DirectXCommon.h"
+#include <numbers>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -134,6 +136,40 @@ namespace EwanEngine {
 		}
 	}
 
+	void SceneEditor::DrawGameCameraFrustum(World& world) {
+		// ゲームのカメラ：RenderSystem::Drawと同じく最初のactiveなもの
+		const CameraComponent* camera = nullptr;
+		world.ForEach<CameraComponent>([&](Entity&, CameraComponent& c) {
+			if (!camera && c.active && c.runtime.valid) { camera = &c; }
+			});
+		if (!camera) { return; }
+		
+		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+		constexpr float kShowFar = 30.0f;
+		DirectXCommon* dx = DirectXCommon::GetInstance();
+		const float aspect = dx->GetHeight() > 0 ? static_cast<float>(dx->GetWidth()) / static_cast<float>(dx->GetHeight()) : 16.0f / 9.0f;
+		const float farZ = (std::min)(camera->farZ, kShowFar);
+		const Matrix4x4 projection = MyMath::MakePerspectiveFovMatrix(camera->fovDegrees * kDegToRad, aspect, camera->nearZ, farZ);
+		const Matrix4x4 inverse = MyMath::Inverse(MyMath::Multiply(camera->runtime.view, projection));
+		Vector3 corners[8];
+		for (int i = 0; i < 8; ++i) {
+			const Vector3 ndc = { (i & 1) ? 1.0f : -1.0f, (i & 2) ? 1.0f : -1.0f, (i & 4) ? 1.0f : 0.0f }; // D3D の z は 0（近い面）〜1（遠い面）
+			corners[i] = MyMath::TransformVectorByMatrix(ndc, inverse);
+		}
+		PrimitiveDrawer* lines = PrimitiveDrawer::GetInstance();
+		constexpr MyMath::Vector4 kColor = { 0.3f, 0.9f, 1.0f, 1.0f };
+		for (int i = 0; i < 8; ++i) {
+			for (int bit : {1, 2, 4}) {
+				if (!(i & bit)) { lines->DrawLine3d(corners[i], corners[i | bit], kColor); }
+			}
+		}
+
+		constexpr MyMath::Vector4 kEyeColor = { 0.3f, 0.9f, 1.0f, 0.5f };
+		for (int i = 0; i < 4; ++i) {
+			lines->DrawLine3d(camera->runtime.position, corners[i], kEyeColor);
+		}
+	}
+
 	namespace {
 #ifdef USE_IMGUI
 		/// <summary>帯のボタンの絵（ImGui のフォントにアイコンが無いので、三角・四角・棒で描く）</summary>
@@ -192,7 +228,7 @@ namespace EwanEngine {
 #endif
 	}
 
-	void SceneEditor::DrawGameViewToolbar(World& world) {
+	void SceneEditor::DrawGameViewToolbar(World& world, RenderSystem* render) {
 #ifdef USE_IMGUI
 		if (!playMode_) { return; }
 		const PlayMode::State state = playMode_->GetState();
@@ -236,18 +272,35 @@ namespace EwanEngine {
 		}
 
 		// 右: 描画の速さ（1秒に何回描いているか。ImGui が均して数えている）
-		char fps[32];
-		std::snprintf(fps, sizeof(fps), "%.0f FPS", ImGui::GetIO().Framerate);
-		const float fpsWidth = ImGui::CalcTextSize(fps).x;
+		// ポリゴンはGameビューならカリングの後の数、Debugビューなら全部の数。
+		char stats[64];
+		if (render) {
+			const double tris = static_cast<double>(render->GetLastTriangles());
+			// 桁が多いと読みにくいので、1000で割って kM 単位にする
+			if (tris >= 1'000'000.0) {
+				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.2fM tris", ImGui::GetIO().Framerate, tris / 1'000'000.0);
+			} else if (tris >= 1'000.0){
+				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.1fk tris", ImGui::GetIO().Framerate, tris / 1'000.0);
+			} else {
+				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.0f tris", ImGui::GetIO().Framerate, tris);
+			}
+		} else {
+			std::snprintf(stats, sizeof(stats), "%.0f FPS", ImGui::GetIO().Framerate);
+		}
+		const float statsWidth = ImGui::CalcTextSize(stats).x;
 		ImGui::SameLine(0.0f, 0.0f);
-		ImGui::SetCursorScreenPos({ rowMin.x + rowWidth - fpsWidth, rowMin.y + (size - ImGui::GetTextLineHeight()) * 0.5f });
-		ImGui::TextDisabled("%s", fps);
+		ImGui::SetCursorScreenPos({ rowMin.x + rowWidth - statsWidth, rowMin.y + (size - ImGui::GetTextLineHeight()) * 0.5f });
+		ImGui::TextDisabled("%s", stats);
+		if (render) {
+			ImGui::SetItemTooltip("描いたポリゴンの数。ゲームビューはカメラに映るものだけ（視錐台カリング）、Debugビューは全部");
+		}
 
 		// 帯の下から絵が始まるように
 		ImGui::SetCursorScreenPos({ rowMin.x, rowMin.y + size + style.ItemSpacing.y + 2.0f });
 		ImGui::Dummy({ 0.0f, 0.0f });
 #else
 		(void)world;
+		(void)render;
 #endif
 	}
 
@@ -306,6 +359,14 @@ namespace EwanEngine {
 		ImGui::EndDisabled();
 		ImGui::SetItemTooltip("選んでいる物の手前へカメラを動かす（向きはそのまま）");
 		ImGui::SameLine();
+		{
+			const bool on = showGameFrustum_;
+			if (on) { ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)); }
+			if (ImGui::SmallButton("視錐台")) { showGameFrustum_ = !showGameFrustum_; }
+			if (on) { ImGui::PopStyleColor(); }
+			ImGui::SetItemTooltip("ゲームのカメラの視錐台を表示する（Game　ビューでは、この外の物を描かない）"); 
+			ImGui::SameLine();
+		}
 		ImGui::TextColored({ 1.0f, 0.85f, 0.3f, 1.0f }, "Debug ビュー  [Tab] でゲームビュー");
 		ImGui::EndGroup();
 		const bool overToolbar = ImGui::IsItemHovered();
@@ -316,6 +377,7 @@ namespace EwanEngine {
 			"RMB: look + WASDQE fly (wheel: speed)  MMB: pan  Wheel: dolly  Click: select (again: next behind)  Ctrl: snap  /  other keys go to the game");
 
 		DrawSelectionBox(world, render);
+		if (showGameFrustum_) { DrawGameCameraFrustum(world); }
 
 		if (!EditorView::HasLastMatrices()) { return; }
 		ImGuizmo::BeginFrame();
