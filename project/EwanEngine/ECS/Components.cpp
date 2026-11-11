@@ -1,6 +1,7 @@
 #include "Components.h"
 #include "EditorDragDrop.h"
 #include "EditorLabels.h"
+#include "UI/UIStates.h"
 #include "Math/JsonConverter.h"
 #include <cmath>
 #include <numbers>
@@ -233,10 +234,22 @@ namespace EwanEngine {
 		nearZ = j.value("near", nearZ);
 		farZ = j.value("far", farZ);
 		active = j.value("active", active);
+		priority = j.value("priority", priority);
+		blendSeconds = (std::max)(0.0f, j.value("blendSeconds", blendSeconds));
+		blendEase = j.value("blendEase", blendEase);
+		shakeMaxOffset = (std::max)(0.0f, j.value("shakeMaxOffset", shakeMaxOffset));
+		shakeMaxDegrees = (std::max)(0.0f, j.value("shakeMaxDegrees", shakeMaxDegrees));
 	}
 
 	json CameraComponent::Save() const {
-		return { { "fov", fovDegrees }, { "near", nearZ }, { "far", farZ }, { "active", active } };
+		json j = { { "fov", fovDegrees }, { "near", nearZ }, { "far", farZ }, { "active", active } };
+		// 切り替えと揺れのキーは、既定のままなら書かない（今のシーンのファイルを変えないように）
+		if (priority != 0) { j["priority"] = priority; }
+		if (blendSeconds != 0.0f) { j["blendSeconds"] = blendSeconds; }
+		if (blendEase != "inOut") { j["blendEase"] = blendEase; }
+		if (shakeMaxOffset != 0.25f) { j["shakeMaxOffset"] = shakeMaxOffset; }
+		if (shakeMaxDegrees != 2.5f) { j["shakeMaxDegrees"] = shakeMaxDegrees; }
+		return j;
 	}
 
 	void CameraComponent::Inspect() {
@@ -249,6 +262,22 @@ namespace EwanEngine {
 		EditorLabels::Help("far");
 		ImGui::Checkbox(EditorLabels::Label("active"), &active);
 		EditorLabels::Help("active");
+		ImGui::DragInt(EditorLabels::Label("priority"), &priority);
+		EditorLabels::Help("priority");
+		ImGui::DragFloat(EditorLabels::Label("blendSeconds"), &blendSeconds, 0.01f, 0.0f, 10.0f, "%.2f");
+		EditorLabels::Help("blendSeconds");
+		if (ImGui::BeginCombo(EditorLabels::Label("blendEase"), blendEase.c_str())) {
+			for (const char* name : UIEase::Names()) {
+				if (ImGui::Selectable(name, blendEase == name)) { blendEase = name; }
+			}
+			ImGui::EndCombo();
+		}
+		EditorLabels::Help("blendEase");
+		ImGui::DragFloat(EditorLabels::Label("shakeMaxOffset"), &shakeMaxOffset, 0.01f, 0.0f, 5.0f, "%.2f");
+		EditorLabels::Help("shakeMaxOffset");
+		ImGui::DragFloat(EditorLabels::Label("shakeMaxDegrees"), &shakeMaxDegrees, 0.1f, 0.0f, 45.0f, "%.1f");
+		EditorLabels::Help("shakeMaxDegrees");
+		if (runtime.used) { ImGui::TextDisabled("このカメラで描いている（優先度 %d）", runtime.effectivePriority); }
 #endif
 	}
 

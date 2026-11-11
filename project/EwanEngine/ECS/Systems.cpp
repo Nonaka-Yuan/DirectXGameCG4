@@ -4,6 +4,7 @@
 #include "Effects/EffectSystem.h"
 #include "SkyComponent.h"
 #include "World.h"
+#include "UI/UIStates.h"
 #include "3D/Camera.h"
 #include "3D/DirectionalLight.h"
 #include "3D/Model.h"
@@ -78,15 +79,93 @@ namespace EwanEngine {
 
 	// ---------------- Camera ----------------
 
+	CameraSystem::CameraSystem() {
+		// 揺れとブレンドの様子は、シーンをまたいで残さない
+		CameraRig::ClearShake();
+		blendState_ = {};
+	}
+
 	void CameraSystem::Update(World& world) {
+		const bool simulating = world.IsSimulating();
+		// 追従はゲームの時間（スローで遅く・ヒットストップで止まる）、ブレンドと揺れは本当の時間（1 刻み）
+		const float gameDt = world.Clock().DeltaTime();
+		const float realDt = kFixedDeltaTime;
+		const std::unordered_map<std::string, int> zones = CameraRig::ZonePriorities(world);
+
+		// 1. 各カメラのなりたい姿勢（Transform か CameraFollow）。保存してある Transform は書き換えない
+		struct Candidate {
+			Entity* entity;
+			CameraComponent* camera;
+			CameraPose pose;
+		};
+		std::vector<Candidate> candidates;
 		world.ForEach<TransformComponent, CameraComponent>(
-			[&](Entity&, TransformComponent& transform, CameraComponent& camera) {
+			[&](Entity& entity, TransformComponent& transform, CameraComponent& camera) {
+				camera.runtime.used = false;
 				if (!transform.runtime.computed) { camera.runtime.valid = false; return; }
-				// 親に付いたカメラ（追いかけるカメラ）も動くよう、ワールド行列の逆をそのままビューにする
-				camera.runtime.view = MyMath::Inverse(transform.runtime.world);
-				camera.runtime.position = transform.GetWorldPosition();
+				// 親に付いたカメラも動くよう、ワールド行列から（伸び縮みは外す）
+				CameraPose pose = CameraPose::FromWorld(transform.runtime.world, camera.fovDegrees);
+				if (CameraFollowComponent* follow = entity.Get<CameraFollowComponent>()) {
+					CameraPose followed;
+					if (CameraRig::EvaluateFollow(world, entity, *follow, camera.fovDegrees, gameDt, simulating, followed)) { pose = followed; }
+				}
+				camera.runtime.view = MyMath::Inverse(pose.World());
+				camera.runtime.position = pose.position;
+				camera.runtime.fovDegrees = pose.fovDegrees;
 				camera.runtime.valid = true;
+				// 2. ゾーンに相手が入っていれば、そのゾーンの priority
+				auto zone = zones.find(entity.GetName());
+				camera.runtime.effectivePriority = zone != zones.end() ? zone->second : camera.priority;
+				if (camera.active) { candidates.push_back({ &entity, &camera, pose }); }
 			});
+
+		// 3. 使うカメラ: priority のいちばん大きい物（同じなら先に並んでいる物）
+		Candidate* winner = nullptr;
+		for (Candidate& c : candidates) {
+			if (!winner || c.camera->runtime.effectivePriority > winner->camera->runtime.effectivePriority) { winner = &c; }
+		}
+		if (!winner) {
+			blendState_.used = kInvalidEntity;
+			hasShown_ = false;
+			return;
+		}
+		// 替わった: 替わった瞬間の見せる姿勢（写し）から、新しいカメラの今の姿勢へ（相手が動いていても崩れない）。
+		// ブレンドの途中でまた替わっても、そのときの見せる姿勢から続ける
+		if (winner->entity->GetId() != blendState_.used) {
+			const bool canBlend = hasShown_ && blendState_.used != kInvalidEntity && winner->camera->blendSeconds > 0.0f;
+			from_ = shown_;
+			blendState_.used = winner->entity->GetId();
+			blendState_.elapsed = 0.0f;
+			blendState_.duration = canBlend ? winner->camera->blendSeconds : 0.0f;
+			ease_ = winner->camera->blendEase;
+		}
+		CameraPose pose = winner->pose;
+		if (blendState_.duration > 0.0f && blendState_.elapsed < blendState_.duration) {
+			blendState_.elapsed = (std::min)(blendState_.elapsed + realDt, blendState_.duration);
+			pose = CameraPose::Blend(from_, winner->pose, UIEase::Evaluate(ease_, blendState_.elapsed / blendState_.duration));
+		}
+		shown_ = pose;
+		hasShown_ = true;
+
+		// 4. 揺れ（いちばん最後。どのカメラにも乗る）。カメラから見た向きでずらして回す
+		MyMath::Vector3 offset, degrees;
+		CameraRig::AdvanceShake(realDt, winner->camera->shakeMaxOffset, winner->camera->shakeMaxDegrees, offset, degrees);
+		MyMath::Matrix4x4 shownWorld = pose.World();
+		if (CameraRig::ShakeAmount() > 0.0f) {
+			constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+			const MyMath::Matrix4x4 local = MyMath::Multiply(MyMath::Multiply(MyMath::MakeRotateZMatrix(degrees.z * kDegToRad), MyMath::MakeRotateXMatrix(degrees.x * kDegToRad)), MyMath::MakeRotateYMatrix(degrees.y * kDegToRad));
+			shownWorld = MyMath::Multiply(local, shownWorld);
+			shownWorld.m[3][0] += pose.right.x * offset.x + pose.up.x * offset.y + pose.forward.x * offset.z;
+			shownWorld.m[3][1] += pose.right.y * offset.x + pose.up.y * offset.y + pose.forward.y * offset.z;
+			shownWorld.m[3][2] += pose.right.z * offset.x + pose.up.z * offset.y + pose.forward.z * offset.z;
+		}
+
+		// 5. 使うカメラに、見せる姿勢を書く（描画・カメラ基準の移動・C# が読む）
+		CameraComponent& used = *winner->camera;
+		used.runtime.view = MyMath::Inverse(shownWorld);
+		used.runtime.position = { shownWorld.m[3][0], shownWorld.m[3][1], shownWorld.m[3][2] };
+		used.runtime.fovDegrees = pose.fovDegrees;
+		used.runtime.used = true;
 	}
 
 	// ---------------- Render ----------------
@@ -484,23 +563,20 @@ namespace EwanEngine {
 	void RenderSystem::Draw(World& world) {
 		if (!gpu_) { return; } // まだ一度も Update が回っていない（起動直後の1回目の描画）
 
-		// --- カメラ: 最初の active なもの。射影は今の画面の縦横比で作る ---
+		// --- カメラ: CameraSystem が決めた使うカメラ（優先度・ブレンド・揺れを重ねた見せる姿勢）。射影は今の画面の縦横比で作る ---
 		// エディタの Debug ビューなら、ゲームのカメラではなくエディタの自由なカメラで見る（部品の値は変えない）
-		const CameraComponent* camera = nullptr;
-		world.ForEach<CameraComponent>([&](Entity&, CameraComponent& c) {
-			if (!camera && c.active && c.runtime.valid) { camera = &c; }
-		});
+		const CameraComponent* camera = CameraRig::Used(world);
 		const bool debugView = EditorView::IsDebug();
 		if (!camera && !debugView) { return; }
 		EditorView::FreeCamera& free = EditorView::GetCamera();
 		if (debugView && !free.initialized && camera) {
 			// 初めて Debug ビューにしたときは、ゲームのカメラの所から始める
-			EditorView::CopyFromWorld(MyMath::Inverse(camera->runtime.view), camera->fovDegrees);
+			EditorView::CopyFromWorld(MyMath::Inverse(camera->runtime.view), camera->runtime.fovDegrees);
 		}
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		Camera& cam = gpu_->camera;
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
-		cam.fovAngleY = (debugView ? free.fovDegrees : camera->fovDegrees) * kDegToRad;
+		cam.fovAngleY = (debugView ? free.fovDegrees : camera->runtime.fovDegrees) * kDegToRad;
 		cam.nearZ = debugView ? free.nearZ : camera->nearZ;
 		cam.farZ = debugView ? free.farZ : camera->farZ;
 		cam.aspectRatio = dx->GetHeight() > 0 ? static_cast<float>(dx->GetWidth()) / static_cast<float>(dx->GetHeight()) : 16.0f / 9.0f;

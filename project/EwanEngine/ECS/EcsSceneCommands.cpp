@@ -20,6 +20,7 @@
 #include "Effects/EffectInstance.h"
 #include "Effects/EffectSystem.h"
 #include "UI/UIComponents.h"
+#include "CameraRig.h"
 #include "UI/UILayout.h"
 #include "UI/UIEvents.h"
 #include "UI/UIEdit.h"
@@ -44,7 +45,7 @@ namespace EwanEngine {
 			"editor.view", "editor.camera", "editor.pick", "editor.tool", "editor.undo", "editor.redo", "editor.history",
 			"play.start", "play.stop", "play.pause", "play.step", "play.keep", "play.state",
 			"time.state", "time.scale", "time.hitstop", "post.kick", "post.state", "effect.list", "effect.play", "effect.stop", "effect.state", "effect.stats", "animation.state", "animation.preview", "editor.new_script",
-			"physics.raycast", "physics.overlap", "character.state", "ui.rect", "ui.click", "ui.hover", "ui.press", "ui.state", "ui.play", "ui.show", "ui.hide", "ui.motion", "ui.focus", "ui.nav", "uimotion.open", "uimotion.state", "uimotion.set", "uimotion.key", "uimotion.addkey", "uimotion.save", "uimotion.undo", "uimotion.redo", "uimotion.close", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
+			"physics.raycast", "physics.overlap", "character.state", "camera.state", "camera.shake", "ui.rect", "ui.click", "ui.hover", "ui.press", "ui.state", "ui.play", "ui.show", "ui.hide", "ui.motion", "ui.focus", "ui.nav", "uimotion.open", "uimotion.state", "uimotion.set", "uimotion.key", "uimotion.addkey", "uimotion.save", "uimotion.undo", "uimotion.redo", "uimotion.close", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
 		};
 
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
@@ -1035,6 +1036,39 @@ namespace EwanEngine {
 				return json{ { "aspect", SceneEditor::UIAspects()[view.aspect].first }, { "rootWidth", editor_.UIRootWidth() }, { "zoom", view.zoom },
 					{ "pan", { view.pan.x, view.pan.y } }, { "background", view.gameBackground ? "game" : "color" }, { "snapGrid", view.snapGrid }, { "grid", view.grid },
 					{ "drawn", editor_.UIPreviewDrawn() } };
+			});
+		// ---- カメラ（docs/design/camera.md） ----
+		RemoteConsole::Register("camera.state",
+			"the game camera being used (chosen by priority; with CameraZone overrides), its shown pose (blend and shake applied), the blend progress, the shake amount, and each camera's priority / CameraFollow state (yaw, pitch, distance, hitWall)",
+			[this](const json&, uint64_t) -> Result {
+				const Entity* usedEntity = nullptr;
+				const CameraComponent* used = CameraRig::Used(world_, &usedEntity);
+				json result = { { "used", usedEntity ? json(usedEntity->GetName()) : json(nullptr) }, { "shake", CameraRig::ShakeAmount() } };
+				if (used) {
+					const MyMath::Matrix4x4 w = MyMath::Inverse(used->runtime.view);
+					result["position"] = { w.m[3][0], w.m[3][1], w.m[3][2] };
+					result["forward"] = { w.m[2][0], w.m[2][1], w.m[2][2] };
+					result["fov"] = used->runtime.fovDegrees;
+				}
+				const CameraSystem::BlendState& blend = CameraSystem::GetBlendState();
+				result["blend"] = { { "elapsed", blend.elapsed }, { "duration", blend.duration } };
+				json cameras = json::object();
+				world_.ForEach<CameraComponent>([&](Entity& e, CameraComponent& c) {
+					json item = { { "active", c.active }, { "priority", c.runtime.effectivePriority }, { "used", c.runtime.used } };
+					if (const CameraFollowComponent* f = e.Get<CameraFollowComponent>()) {
+						item["follow"] = { { "yaw", f->runtime.yaw }, { "pitch", f->runtime.pitch }, { "distance", f->runtime.distance }, { "hitWall", f->runtime.hitWall },
+							{ "pivot", { f->runtime.pivot.x, f->runtime.pivot.y, f->runtime.pivot.z } } };
+					}
+					cameras[e.GetName()] = item;
+				});
+				result["cameras"] = cameras;
+				return result;
+			});
+		RemoteConsole::Register("camera.shake",
+			"shake the game camera like C# Camera.Shake (strength 0..1, added up to 1; fades over seconds on real time, so it shakes during hit stop too). args: {strength, seconds}",
+			[](const json& args, uint64_t) -> Result {
+				CameraRig::Shake(args.at("strength").get<float>(), args.value("seconds", 0.3f));
+				return json{ { "shake", CameraRig::ShakeAmount() } };
 			});
 		RemoteConsole::Register("character.state",
 			"runtime state of a CharacterBody (not saved) and setup mistakes the Inspector warns about (check: noCollider, notSolid, noSolidObstacle, footBelowOrigin). args: {name} or {id}",

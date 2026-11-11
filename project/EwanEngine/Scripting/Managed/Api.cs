@@ -232,6 +232,37 @@ public static class Music
     public static unsafe void Stop(float fadeSeconds = 1.0f) => Host.Api->StopMusic(fadeSeconds);
 }
 
+/// <summary>
+/// ゲームのカメラ（使っているカメラ。優先度・ブレンド・揺れを重ねた見せる姿勢）。docs/design/camera.md
+/// </summary>
+/// <remarks>追う・回す・切り替えるは部品（CameraFollow・Camera の priority・CameraZone）で書く。ここは揺らすのと、向きを読むだけ</remarks>
+public static class Camera
+{
+    /// <summary>
+    /// 使っているカメラを揺らします。strength は 0〜1 の目安（足し合わせて 1 で止まる）。本当の時間で seconds 秒かけて消えます（ヒットストップの間も揺れる）
+    /// </summary>
+    public static unsafe void Shake(float strength, float seconds = 0.3f) => Host.Api->CameraShake(strength, seconds);
+
+    /// <summary>使っているカメラの場所（前の更新の見せる姿勢）。カメラが無ければ (0,0,0)</summary>
+    public static Vector3 Position => Read(out Vector3 position, out _, out _) ? position : Vector3.Zero;
+
+    /// <summary>使っているカメラの前の向き（長さ1。照準などに）。カメラが無ければ +Z</summary>
+    public static Vector3 Forward => Read(out _, out Vector3 forward, out _) ? forward : Vector3.UnitZ;
+
+    /// <summary>使っているカメラの視野角（度。ブレンドの途中は混ぜた値）</summary>
+    public static float FovDegrees => Read(out _, out _, out float fov) ? fov : 45.0f;
+
+    static unsafe bool Read(out Vector3 position, out Vector3 forward, out float fov)
+    {
+        float* v = stackalloc float[7];
+        bool ok = Host.Api->GetCamera(Time.CurrentWorld, v) != 0;
+        position = new Vector3(v[0], v[1], v[2]);
+        forward = new Vector3(v[3], v[4], v[5]);
+        fov = v[6];
+        return ok;
+    }
+}
+
 public static class Effect
 {
     /// <summary>名前のエフェクトを位置に出します。見つからなければ null（問題として報告されます）</summary>
@@ -578,6 +609,12 @@ public readonly unsafe struct Entity
     /// </summary>
     public bool SetFill(float amount) =>
         SetComponentJson("Image", "{\"fill\":{\"amount\":" + Math.Clamp(amount, 0.0f, 1.0f).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}");
+
+    /// <summary>
+    /// カメラの優先度を変えます（Camera の priority）。使うカメラは active のうち優先度のいちばん大きい物で、切り替わるときは新しいカメラの blendSeconds でなめらかに移ります。Camera が無ければ false
+    /// </summary>
+    public bool SetCameraPriority(int priority) =>
+        SetComponentJson("Camera", "{\"priority\":" + priority.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
 
     /// <summary>
     /// UI の状態を決めます（UIStates に書いた名前。"open" など）。UIStates が無ければ false。

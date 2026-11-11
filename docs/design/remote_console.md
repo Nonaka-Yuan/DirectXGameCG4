@@ -81,6 +81,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `editor.layout` | `{save?, restore?}` | パネルの配置のテンプレ（エンジンの `resources/templates/editor_layout.ini`）に今の配置を書く・テンプレに戻す。省けば場所とあるかを返す（Debug） |
 | `editor.panel` | `{name?, open?}` | パネルの一覧（名前・開いているか・閉じられるか）。`name` と `open` で開く・閉じる（Debug） |
 | `palette.list` / `palette.run` / `palette.show` | `{query?}` / `{id}` / `{visible?, query?}` | コマンドパレットの命令の一覧（パレットと同じ絞り方と並び）・実行・開く（`docs/design/editor.md` の「コマンドパレット」） |
+| `camera.state` | | ゲームのカメラ: 使っている物（`used`）・見せる姿勢（`position` / `forward` / `fov`）・ブレンドの進み・揺れの強さ・各カメラの優先度（ゾーンの後）と CameraFollow の yaw / pitch / 距離 / 壁（`docs/design/camera.md`） |
+| `camera.shake` | `{strength, seconds}` | C# の `Camera.Shake` と同じ（本当の時間で消える） |
 | `editor.view` / `editor.camera` | `{mode}` / `{position, yaw, pitch, fov}` | Game / Debug ビュー（Tab と同じ）・Debug ビューの自由なカメラ |
 | `editor.pick` / `editor.tool` | `{x, y}`（0〜1） / `{tool, local}` | 画面の点で選ぶ（クリックと同じ。もう一度で奥へ）・ギズモの道具 |
 | `editor.undo` / `editor.redo` / `editor.history` | | 元に戻す・やり直す（Ctrl+Z / Ctrl+Y と同じ）・手順の一覧。編集の命令（`entity.set` など）も履歴に残る |

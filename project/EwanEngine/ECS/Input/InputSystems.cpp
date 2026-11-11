@@ -2,6 +2,7 @@
 #include "InputComponents.h"
 #include "ECS/Collision/CharacterBody.h"
 #include "ECS/Components.h"
+#include "ECS/CameraRig.h"
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
 #include <cmath>
@@ -156,17 +157,15 @@ namespace EwanEngine {
 	// ---------------- CommandMove ----------------
 
 	namespace {
-		/// <summary>active なカメラの右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
+		/// <summary>使っているカメラ（見せる姿勢。CameraFollow で回した向きも）の右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
 		void GetCameraBasis(World& world, Vector2& right, Vector2& forward) {
 			right = { 1.0f, 0.0f };
 			forward = { 0.0f, 1.0f };
-			bool found = false;
-			world.ForEach<TransformComponent, CameraComponent>(
-				[&](Entity&, TransformComponent& transform, CameraComponent& camera) {
-					if (found || !camera.active || !transform.runtime.computed) { return; }
-					found = true;
-					// 行ベクトルの流儀なので、ワールド行列の1行目が右、3行目が前
-					const auto& m = transform.runtime.world.m;
+			if (const CameraComponent* camera = CameraRig::Used(world)) {
+				{
+					// 行ベクトルの流儀なので、ワールド行列（ビューの逆）の1行目が右、3行目が前。前の更新の見せる姿勢
+					const MyMath::Matrix4x4 world = MyMath::Inverse(camera->runtime.view);
+					const auto& m = world.m;
 					Vector2 r = { m[0][0], m[0][2] };
 					Vector2 f = { m[2][0], m[2][2] };
 					const float rl = std::sqrt(r.x * r.x + r.y * r.y);
@@ -176,7 +175,8 @@ namespace EwanEngine {
 						right = { r.x / rl, r.y / rl };
 						forward = { f.x / fl, f.y / fl };
 					}
-				});
+				}
+			}
 		}
 	}
 

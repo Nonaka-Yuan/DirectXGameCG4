@@ -157,6 +157,8 @@ namespace EwanEngine {
 		void DrawSelectionBox(World& world, RenderSystem* render);
 		/// <summary>Debug ビューで、ゲームのカメラの視錐台を線で見せるか </summary>
 		void DrawGameCameraFrustum(World& world);
+		/// <summary>Debug ビュー: CameraFollow の見る点・カメラへの線・壁に当たった所と、CameraZone の箱（選んだ物・入っている物は濃く）</summary>
+		void DrawCameraRigs(World& world);
 
 		GizmoTool tool_ = GizmoTool::Translate;
 		bool localSpace_ = false;

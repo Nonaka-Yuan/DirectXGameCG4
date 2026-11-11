@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カメラを動かす（CameraFollow・切り替え・揺れ） - EwanEngine ゲームの作り方</title><style>
+:root { --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#5b636e; --line:#d9dce1; --accent:#2f6fde; --code-bg:#eef1f5; --side:#eceef1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181c; --panel:#1d2026; --text:#e6e8eb; --muted:#9aa3ae; --line:#30353d; --accent:#6ea2ff; --code-bg:#262a31; --side:#1a1d22; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.75 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif; }
+.layout { display:flex; min-height:100vh; }
+nav { width:260px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; overflow:auto; }
+nav .title { font-weight:700; margin:0 0 12px 6px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--text); text-decoration:none; font-size:14px; }
+nav a:hover { background:var(--panel); }
+nav a.current { background:var(--accent); color:#fff; }
+main { flex:1; min-width:0; padding:32px 40px 80px; max-width:980px; }
+h1 { font-size:28px; margin:0 0 18px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+h2 { font-size:21px; margin:34px 0 12px; }
+h3 { font-size:17px; margin:24px 0 8px; }
+a { color:var(--accent); }
+code { font-family:"Cascadia Code","Consolas",monospace; font-size:13px; background:var(--code-bg); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; line-height:1.5; }
+pre code { background:none; padding:0; }
+.table { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; background:var(--panel); }
+th, td { border:1px solid var(--line); padding:6px 10px; vertical-align:top; text-align:left; }
+th { background:var(--code-bg); }
+blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--panel); color:var(--muted); }
+.toc { font-size:13px; color:var(--muted); margin:-6px 0 20px; }
+.toc a { margin-right:12px; }
+.pager { display:flex; justify-content:space-between; margin-top:48px; border-top:1px solid var(--line); padding-top:14px; }
+@media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
+</style></head>
+<body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a><a href="20_camera.html" class="current">カメラを動かす（CameraFollow・切り替え・揺れ）</a></nav>
+<main><h1 id="h0">カメラを動かす（CameraFollow・切り替え・揺れ）</h1><div class="toc"><a href="#h1">追うカメラ（CameraFollow）</a><a href="#h2">カメラを切り替える（priority・CameraZone）</a><a href="#h3">揺らす</a><a href="#h4">向きを読む（照準など）</a><a href="#h5">確かめる</a><a href="#h6">まだ無いもの</a></div>
+<p>（2026-11-11 時点）</p>
+<p>プレイヤーを追う・スティックで回す・壁にめり込まない・場所でカメラを切り替える・揺らす、はスクリプト無しで JSON に書ける。見本は Sandbox の <strong>Scene → camera</strong>。</p>
+<h2 id="h1">追うカメラ（CameraFollow）</h2>
+<p>Camera のエンティティに <code>CameraFollow</code> を足し、追う相手を名前で書く。</p>
+<pre><code class="lang-json">{ "name": "Camera", "components": {
+    "Transform": { "position": [0, 3, -9] },
+    "Camera": { "fov": 50 },
+    "CameraFollow": { "target": "Player", "pivot": [0, 2, 0], "distance": 8, "pitchDegrees": 15,
+                      "look": "Look", "followSeconds": 0.12, "wallLayers": ["Ground"] } } }</code></pre>
+<div class="table"><table><thead><tr><th>キー</th><th>中身</th></tr></thead><tbody><tr><td><code>target</code> / <code>pivot</code></td><td>追う相手の名前と、その中の見る点（相手の向きで。頭のあたり）</td></tr><tr><td><code>distance</code> / <code>minDistance</code></td><td>見る点からの距離（m）。壁で寄っても <code>minDistance</code> より近くならない</td></tr><tr><td><code>yawDegrees</code> / <code>pitchDegrees</code></td><td>水平・上下の角度。<code>startBehind</code> なら水平は相手の真後ろからのずれ。上下は正で見下ろす</td></tr><tr><td><code>pitchMinDegrees</code> / <code>pitchMaxDegrees</code></td><td>上下に回せる範囲</td></tr><tr><td><code>look</code> / <code>yawSpeedDegrees</code> / <code>pitchSpeedDegrees</code> / <code>invertY</code></td><td>回す操作の名前（相手の InputCommand の2軸）と、倒し切ったときの1秒の角度</td></tr><tr><td><code>followSeconds</code></td><td>見る点が遅れて付いてくる時定数（0 でぴったり）</td></tr><tr><td><code>avoidWalls</code> / <code>wallLayers</code> / <code>wallMargin</code> / <code>wallReturnSeconds</code></td><td>壁で寄る。光線が当たるレイヤー（空なら全部・相手自身は除く）・隙間・離れたら戻る秒</td></tr><tr><td><code>startBehind</code></td><td>再生を始めたとき、相手の真後ろから</td></tr></tbody></table></div>
+<ul><li><strong>回す操作は入力の JSON に足す</strong>（Sandbox の <code>resources/input/default.json</code> の <code>Look</code>: 右スティックと矢印キー）。相手に <code>InputCommand</code> が要る。AI や台本（<code>input.press</code>）でも同じに回る。</li><li>動きを決めるのは Camera システム（相手が動いた<strong>後</strong>に回るので遅れない）。<code>"systems"</code> は今までどおり Camera が Transform と Collision の後。</li><li><strong>カメラの Transform は書き換えない。</strong> 追った姿勢は見せるだけ。止めている間も追った位置で Game ビューに見せるので、距離などを Inspector で動かすと、その場で見た目が変わる（Transform のギズモは置いた場所に出る）。</li><li>「カメラ基準」の <code>CommandMove</code> は、追って回した向きで前を決める。</li><li>Debug ビューで、見る点（黄）・カメラへの線・壁に当たった所（赤）が線で見える。</li></ul>
+<h2 id="h2">カメラを切り替える（priority・CameraZone）</h2>
+<ul><li>使うカメラは、<code>active</code> のうち <code>Camera</code> の <strong><code>priority</code> がいちばん大きい物</strong>（同じなら先に並んでいる物）。</li><li>切り替わるとき、<strong>新しいカメラの <code>blendSeconds</code> / <code>blendEase</code></strong> で、前の見え方からなめらかに移る（0 ならすぐ）。</li><li>場所で切り替えるのは <code>CameraZone</code>（箱）。自分の Transform の箱（大きさは scale）に <code>target</code> が入っている間、<code>camera</code> の priority を <code>priority</code> にする。出るときは <code>exitMargin</code> だけ離れてから（境目で行ったり来たりしない）。</li></ul>
+<pre><code class="lang-json">{ "name": "SideCam", "components": { "Transform": { "position": [18, 4, 0], "rotation": [15, -90, 0] },
+                                     "Camera": { "fov": 50, "blendSeconds": 0.6 } } },
+{ "name": "SideZone", "components": { "Transform": { "position": [12, 1.5, 0], "scale": [6, 3, 8] },
+                                      "CameraZone": { "target": "Player", "camera": "SideCam", "priority": 10 } } }</code></pre>
+<ul><li>C# から: <code>entity.SetCameraPriority(20)</code>（イベントで見せたいカメラに切り替える）。</li></ul>
+<h2 id="h3">揺らす</h2>
+<pre><code class="lang-csharp">Camera.Shake(0.4f, 0.3f);   // 強さ 0〜1 の目安（足して 1 で止まる）、0.3 秒で消える</code></pre>
+<ul><li>本当の時間で消える（ヒットストップの間も揺れる）。使っているカメラに乗る。大きさは <code>Camera</code> の <code>shakeMaxOffset</code>（m）・<code>shakeMaxDegrees</code>（度）。</li><li>Sandbox の弾（<code>Shot.cs</code>）は、当たると少しだけ揺らす。</li></ul>
+<h2 id="h4">向きを読む（照準など）</h2>
+<p><code>Camera.Position</code>・<code>Camera.Forward</code>・<code>Camera.FovDegrees</code>（使っているカメラの見せる姿勢。前の更新の値）。</p>
+<h2 id="h5">確かめる</h2>
+<ul><li>窓口: <code>camera.state</code>（使っているカメラ・見せる姿勢・ブレンドの進み・揺れ・各カメラの優先度と追従の yaw / pitch / 距離）、<code>camera.shake</code>。</li><li>台本の見本: <code>resources/tests/camera_follow.json</code>。</li></ul>
+<h2 id="h6">まだ無いもの</h2>
+<p>進む向きへ自動で回り込む・マウスで回す・壁の手前の物を透かす・ロックオン（<code>docs/design/camera.md</code> の「その後」）。</p><div class="pager"><span><a href="19_character.html">← キャラを歩かせる（CharacterBody）</a></span><span></span></div></main></div></body></html>

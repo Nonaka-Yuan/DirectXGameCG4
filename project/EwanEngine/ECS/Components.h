@@ -147,19 +147,38 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
-	/// <summary>カメラ。同じエンティティの Transform の位置と向きから見ます。`active` の最初の1つが使われます</summary>
+	/// <summary>
+	/// カメラ。同じエンティティの Transform の位置と向き（CameraFollow があれば、追った姿勢）から見ます。
+	/// `active` のうち `priority` がいちばん大きい物が使われます（同じなら先に並んでいる物）。docs/design/camera.md
+	/// </summary>
+	/// <remarks>
+	/// - 使うカメラが替わると、新しいカメラの `blendSeconds` / `blendEase` で、前の見せる姿勢からなめらかに移る（0 ならすぐ）。
+	/// - 揺れ（C# の Camera.Shake）は使っているカメラに乗る。大きさは強さ 1 で `shakeMaxOffset`（m）・`shakeMaxDegrees`（度）。
+	/// - **保存してある Transform は書き換えない。** 見せる姿勢は runtime（CameraSystem）。描画・カメラ基準の移動・C# の読み取りは runtime を使う。
+	/// </remarks>
 	class CameraComponent : public IComponent {
 	public:
 		float fovDegrees = 45.0f;
 		float nearZ = 0.1f;
 		float farZ = 1000.0f;
 		bool active = true;
+		int priority = 0;
+		float blendSeconds = 0.0f;
+		std::string blendEase = "inOut";
+		float shakeMaxOffset = 0.25f;
+		float shakeMaxDegrees = 2.5f;
 
 		struct Runtime {
-			/// <summary>ビュー行列とカメラの位置（CameraSystem が計算する）。射影は画面の縦横比を知る描画側が作る</summary>
+			/// <summary>ビュー行列とカメラの位置（CameraSystem が計算する）。使っているカメラなら、ブレンドと揺れを重ねた見せる姿勢。射影は画面の縦横比を知る描画側が作る</summary>
 			MyMath::Matrix4x4 view = MyMath::MakeIdentity4x4();
 			MyMath::Vector3 position = { 0.0f, 0.0f, 0.0f };
+			/// <summary>見せる視野角（ブレンドの途中は混ぜた値）</summary>
+			float fovDegrees = 45.0f;
 			bool valid = false;
+			/// <summary>このカメラで描いている（CameraSystem が1つだけ立てる）</summary>
+			bool used = false;
+			/// <summary>ゾーンで上書きした後の優先度</summary>
+			int effectivePriority = 0;
 		} runtime;
 
 		void Load(const nlohmann::json& json) override;

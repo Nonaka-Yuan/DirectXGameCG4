@@ -17,6 +17,13 @@
     "Fire": {
       "type": "button",
       "bindings": [ "Key.J", "Pad.X" ]
+    },
+    "Look": {
+      "type": "axis2",
+      "bindings": [
+        "Pad.RightStick",
+        { "up": "Key.Up", "down": "Key.Down", "left": "Key.Left", "right": "Key.Right" }
+      ]
     }
   }
 }

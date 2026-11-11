@@ -1,6 +1,7 @@
 // SceneEditor の「Game」パネルの上の操作: Game / Debug ビューの切り替え・自由なカメラ・クリックで選ぶ・ギズモ
 #include "SceneEditor.h"
 #include "Components.h"
+#include "CameraRig.h"
 #include "EditorView.h"
 #include "Hierarchy.h"
 #include "Systems.h"
@@ -136,12 +137,45 @@ namespace EwanEngine {
 		}
 	}
 
+	void SceneEditor::DrawCameraRigs(World& world) {
+		PrimitiveDrawer* lines = PrimitiveDrawer::GetInstance();
+		auto cross = [&](const Vector3& p, float size, const MyMath::Vector4& color) {
+			lines->DrawLine3d({ p.x - size, p.y, p.z }, { p.x + size, p.y, p.z }, color);
+			lines->DrawLine3d({ p.x, p.y - size, p.z }, { p.x, p.y + size, p.z }, color);
+			lines->DrawLine3d({ p.x, p.y, p.z - size }, { p.x, p.y, p.z + size }, color);
+		};
+		// 追うカメラ: 見る点（黄）・なりたい場所への線（薄い）・今のカメラへの線・壁に当たった所（赤）
+		world.ForEach<CameraComponent, CameraFollowComponent>([&](Entity& entity, CameraComponent& camera, CameraFollowComponent& follow) {
+			if (!camera.runtime.valid) { return; }
+			const bool chosen = entity.GetId() == selected_;
+			const auto& rt = follow.runtime;
+			cross(rt.pivot, 0.15f, { 1.0f, 0.85f, 0.2f, 1.0f });
+			lines->DrawLine3d(rt.pivot, rt.wanted, { 1.0f, 0.85f, 0.2f, chosen ? 0.6f : 0.3f });
+			const MyMath::Matrix4x4 cameraWorld = MyMath::Inverse(camera.runtime.view);
+			lines->DrawLine3d(rt.pivot, { cameraWorld.m[3][0], cameraWorld.m[3][1], cameraWorld.m[3][2] }, { 0.3f, 0.9f, 1.0f, chosen ? 1.0f : 0.6f });
+			if (rt.hitWall) { cross(rt.wallPoint, 0.12f, { 1.0f, 0.3f, 0.25f, 1.0f }); }
+		});
+		// ゾーン: 箱の 12 本（入っている・選んでいると濃く）
+		world.ForEach<TransformComponent, CameraZoneComponent>([&](Entity& entity, TransformComponent& transform, CameraZoneComponent& zone) {
+			if (!transform.runtime.computed) { return; }
+			const bool strong = zone.runtime.inside || entity.GetId() == selected_;
+			const MyMath::Vector4 color = zone.runtime.inside ? MyMath::Vector4{ 0.4f, 1.0f, 0.5f, 1.0f } : MyMath::Vector4{ 1.0f, 0.6f, 0.2f, strong ? 1.0f : 0.5f };
+			Vector3 corners[8];
+			for (int i = 0; i < 8; ++i) {
+				const Vector3 local = { (i & 1) ? 0.5f : -0.5f, (i & 2) ? 0.5f : -0.5f, (i & 4) ? 0.5f : -0.5f };
+				corners[i] = MyMath::TransformVectorByMatrix(local, transform.runtime.world);
+			}
+			for (int i = 0; i < 8; ++i) {
+				for (int bit : { 1, 2, 4 }) {
+					if (!(i & bit)) { lines->DrawLine3d(corners[i], corners[i | bit], color); }
+				}
+			}
+		});
+	}
+
 	void SceneEditor::DrawGameCameraFrustum(World& world) {
-		// ゲームのカメラ：RenderSystem::Drawと同じく最初のactiveなもの
-		const CameraComponent* camera = nullptr;
-		world.ForEach<CameraComponent>([&](Entity&, CameraComponent& c) {
-			if (!camera && c.active && c.runtime.valid) { camera = &c; }
-			});
+		// ゲームのカメラ：RenderSystem::Draw と同じく、CameraSystem が決めた使うカメラ（見せる姿勢）
+		const CameraComponent* camera = CameraRig::Used(world);
 		if (!camera) { return; }
 		
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
@@ -149,7 +183,7 @@ namespace EwanEngine {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		const float aspect = dx->GetHeight() > 0 ? static_cast<float>(dx->GetWidth()) / static_cast<float>(dx->GetHeight()) : 16.0f / 9.0f;
 		const float farZ = (std::min)(camera->farZ, kShowFar);
-		const Matrix4x4 projection = MyMath::MakePerspectiveFovMatrix(camera->fovDegrees * kDegToRad, aspect, camera->nearZ, farZ);
+		const Matrix4x4 projection = MyMath::MakePerspectiveFovMatrix(camera->runtime.fovDegrees * kDegToRad, aspect, camera->nearZ, farZ);
 		const Matrix4x4 inverse = MyMath::Inverse(MyMath::Multiply(camera->runtime.view, projection));
 		Vector3 corners[8];
 		for (int i = 0; i < 8; ++i) {
@@ -378,6 +412,7 @@ namespace EwanEngine {
 
 		DrawSelectionBox(world, render);
 		if (showGameFrustum_) { DrawGameCameraFrustum(world); }
+		DrawCameraRigs(world);
 
 		if (!EditorView::HasLastMatrices()) { return; }
 		ImGuizmo::BeginFrame();

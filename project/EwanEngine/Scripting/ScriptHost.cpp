@@ -22,6 +22,7 @@
 #include "ECS/Effects/EffectSystem.h"
 #include "ECS/UI/UIEvents.h"
 #include "ECS/UI/UIMotion.h"
+#include "ECS/CameraRig.h"
 #include "ECS/UI/UISystem.h"
 #include <Windows.h>
 #include <cmath>
@@ -389,6 +390,17 @@ namespace EwanEngine {
 			},
 			.ClearPostKicks = [](void* world) {
 				if (world) { AsWorld(world).PostEffectKicks().Clear(); }
+			},
+			.CameraShake = [](float strength, float seconds) { CameraRig::Shake(strength, seconds); },
+			.GetCamera = [](void* world, float* out) -> int32_t {
+				if (!world || !out) { return 0; }
+				const CameraComponent* camera = CameraRig::Used(AsWorld(world));
+				if (!camera) { return 0; }
+				const MyMath::Matrix4x4 w = MyMath::Inverse(camera->runtime.view);
+				out[0] = w.m[3][0]; out[1] = w.m[3][1]; out[2] = w.m[3][2];
+				out[3] = w.m[2][0]; out[4] = w.m[2][1]; out[5] = w.m[2][2];
+				out[6] = camera->runtime.fovDegrees;
+				return 1;
 			},
 		};
 

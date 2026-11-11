@@ -113,6 +113,7 @@
     <ClCompile Include="ECS\World.cpp" />
     <ClCompile Include="ECS\PostKicks.cpp" />
     <ClCompile Include="ECS\Registry.cpp" />
+    <ClCompile Include="ECS\CameraRig.cpp" />
     <ClCompile Include="ECS\Components.cpp" />
     <ClCompile Include="ECS\Systems.cpp" />
     <ClCompile Include="ECS\AnimationEvents.cpp" />
@@ -280,6 +281,7 @@
     <ClInclude Include="ECS\PostKicks.h" />
     <ClInclude Include="ECS\ISystem.h" />
     <ClInclude Include="ECS\Registry.h" />
+    <ClInclude Include="ECS\CameraRig.h" />
     <ClInclude Include="ECS\Components.h" />
     <ClInclude Include="ECS\Systems.h" />
     <ClInclude Include="ECS\AnimationEvents.h" />

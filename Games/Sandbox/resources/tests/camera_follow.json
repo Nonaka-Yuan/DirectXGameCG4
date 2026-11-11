@@ -1,0 +1,73 @@
+{
+  "description": "カメラ（docs/design/camera.md）: 相手の真後ろから追う・保存してある Transform は変わらない・壁で寄って戻る・遅れて付いてくる・Look で回る・上下は範囲で止まる・ゾーンで横のカメラへブレンド・出るとすぐ戻る・優先度で切り替える・揺れは本当の時間で消える",
+  "scene": "camera",
+  "steps": [
+    { "wait": 0.3 },
+
+    { "log": "starts behind the player: 8 m from the look point (0, 2, -3), 15 degrees down" },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "Camera" },
+    { "expect": "camera.state", "args": {}, "at": "position", "near": [ 0, 4.071, -10.727 ], "tolerance": 0.05 },
+    { "screenshot": "logs/tests/camera_follow.png" },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.hitWall", "equals": false },
+    { "expect": "entity.get", "args": { "name": "Camera" }, "at": "components.Transform.position", "near": [ 0, 3, -9 ] },
+
+    { "log": "a wall behind: the camera comes closer at once, and goes back slowly when the wall is gone" },
+    { "do": "entity.set", "args": { "name": "Player", "component": "Transform", "value": { "position": [ 0, 0, -16 ] } } },
+    { "wait": 0.5 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.hitWall", "equals": true },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.distance", "less": 4.0 },
+    { "do": "entity.set", "args": { "name": "Player", "component": "Transform", "value": { "position": [ 0, 0, -3 ] } } },
+    { "wait": 1.5 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.distance", "near": 8, "tolerance": 0.05 },
+
+    { "log": "the look point follows a little behind (followSeconds 0.12)" },
+    { "do": "entity.set", "args": { "name": "Player", "component": "Transform", "value": { "position": [ 2, 0, -3 ] } } },
+    { "wait": 0.034 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.pivot.0", "less": 1.6 },
+    { "wait": 1.0 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.pivot.0", "near": 2, "tolerance": 0.05 },
+
+    { "log": "Look right for 0.5 s: yaw turns about 90 degrees (180 per second)" },
+    { "do": "input.press", "args": { "action": "Look", "axis": [ 1, 0 ], "seconds": 0.5 } },
+    { "wait": 0.6 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.yaw", "near": 90, "tolerance": 4 },
+
+    { "log": "Look down long: pitch stops at the limit (70)" },
+    { "do": "input.press", "args": { "action": "Look", "axis": [ 0, -1 ], "seconds": 1.0 } },
+    { "wait": 1.1 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.pitch", "near": 70, "tolerance": 0.01 },
+
+    { "log": "enter the zone: blend to the side camera (0.6 s); halfway it is between, then at SideCam" },
+    { "do": "entity.set", "args": { "name": "Player", "component": "Transform", "value": { "position": [ 12, 0, 0 ] } } },
+    { "wait": 0.2 },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "SideCam" },
+    { "expect": "camera.state", "args": {}, "at": "blend.duration", "near": 0.6 },
+    { "expect": "camera.state", "args": {}, "at": "blend.elapsed", "less": 0.55 },
+    { "wait": 0.6 },
+    { "expect": "camera.state", "args": {}, "at": "position", "near": [ 18, 4, 0 ], "tolerance": 0.05 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.SideCam.priority", "equals": 10 },
+
+    { "log": "leave the zone: back to the follow camera at once (its blendSeconds is 0)" },
+    { "do": "entity.set", "args": { "name": "Player", "component": "Transform", "value": { "position": [ 0, 0, -3 ] } } },
+    { "wait": 0.1 },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "Camera" },
+    { "expect": "camera.state", "args": {}, "at": "blend.duration", "equals": 0 },
+
+    { "log": "priority from data (like C# SetCameraPriority): the side camera wins" },
+    { "do": "entity.set", "args": { "name": "SideCam", "component": "Camera", "value": { "priority": 20 } } },
+    { "wait": 0.05 },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "SideCam" },
+    { "do": "entity.set", "args": { "name": "SideCam", "component": "Camera", "value": { "priority": 0 } } },
+    { "wait": 0.05 },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "Camera" },
+
+    { "log": "shake fades on real time, even while the game time is stopped" },
+    { "do": "time.scale", "args": { "value": 0 } },
+    { "expect": "camera.shake", "args": { "strength": 1, "seconds": 0.5 }, "at": "shake", "near": 1 },
+    { "wait": 0.25 },
+    { "expect": "camera.state", "args": {}, "at": "shake", "near": 0.5, "tolerance": 0.1 },
+    { "wait": 0.35 },
+    { "expect": "camera.state", "args": {}, "at": "shake", "equals": 0 },
+    { "do": "time.scale", "args": { "value": 1 } }
+  ]
+}

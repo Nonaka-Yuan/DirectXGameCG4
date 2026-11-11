@@ -2,6 +2,7 @@
 #include "AnimationEvents.h"
 #include <unordered_set>
 #include "ISystem.h"
+#include "CameraRig.h"
 #include "World.h"
 #include "Math/MyMath.h"
 #include <memory>
@@ -42,11 +43,34 @@ namespace EwanEngine {
 		bool RunsWhileStopped() const override { return true; }
 	};
 
-	/// <summary>active なカメラのビュー行列を Transform から作ります（CPU だけ）。Transform の後に回してください</summary>
+	/// <summary>
+	/// カメラの見せる姿勢を作ります（CPU だけ）。Transform と Collision の後に回してください（docs/design/camera.md）。
+	/// </summary>
+	/// <remarks>
+	/// 順は固定: 各カメラのなりたい姿勢（Transform か CameraFollow）→ ゾーンで優先度を上書き → 使うカメラを決めてブレンド → 揺れ → ビュー行列。
+	/// 止めている間も回す（追った位置を見せる。保存してある Transform は書き換えない）。
+	/// </remarks>
 	class CameraSystem : public ISystem {
 	public:
+		CameraSystem();
 		void Update(World& world) override;
 		bool RunsWhileStopped() const override { return true; }
+
+		/// <summary>ブレンドの様子（窓口の camera.state）</summary>
+		struct BlendState {
+			EntityId used = kInvalidEntity;
+			float elapsed = 0.0f;
+			float duration = 0.0f;
+		};
+		static const BlendState& GetBlendState() { return blendState_; }
+
+	private:
+		/// <summary>ブレンドの起点（切り替わった瞬間の見せる姿勢）と、前の更新の見せる姿勢（揺れの前）</summary>
+		CameraPose from_;
+		CameraPose shown_;
+		bool hasShown_ = false;
+		std::string ease_ = "inOut";
+		static inline BlendState blendState_;
 	};
 
 	/// <summary>

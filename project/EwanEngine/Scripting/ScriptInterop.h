@@ -160,6 +160,13 @@ namespace EwanEngine::ScriptInterop {
 		/// <summary>effect の強さを strength 足し、ゲームの時間で seconds 秒かけて消す。color（3つの float・sRGB）は flash だけ。知らない名前なら 0（問題として報告）</summary>
 		int32_t (*PostKick)(void* world, const char* effect, float strength, float seconds, const float* color);
 		void (*ClearPostKicks)(void* world);
+
+		// ---- カメラ（docs/design/camera.md） ----
+
+		/// <summary>使っているカメラを揺らす（strength 0〜1 の目安。足して 1 で止める。本当の時間で seconds 秒かけて消える）</summary>
+		void (*CameraShake)(float strength, float seconds);
+		/// <summary>使っているカメラの見せる姿勢（前の更新の値）を out[0..2] 場所・out[3..5] 前・out[6] 視野角（度）に書く。カメラが無ければ 0</summary>
+		int32_t (*GetCamera)(void* world, float* out);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

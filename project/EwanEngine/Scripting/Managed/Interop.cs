@@ -71,6 +71,10 @@ internal unsafe struct NativeApi
     // ---- ポストエフェクトの上乗せ ----
     public delegate* unmanaged<nint, byte*, float, float, float*, int> PostKick;
     public delegate* unmanaged<nint, void> ClearPostKicks;
+
+    // ---- カメラ ----
+    public delegate* unmanaged<float, float, void> CameraShake;
+    public delegate* unmanaged<nint, float*, int> GetCamera;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

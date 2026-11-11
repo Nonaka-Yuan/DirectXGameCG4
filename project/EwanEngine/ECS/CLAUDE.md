@@ -67,6 +67,10 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - ButtonComponent::State を足したら、窓口の `ui.rect` の名前の表（`kStates`）と `UIStates.cpp` の `ButtonStateName` も（2026-11-10 に足し忘れて表の外を読んで落ちた）。
 - Sprite・Text・Font は UISystem が持つ（作る・捨てるのは Update、捨てるのは DeferDelete）。フォントは実際の字の大きさごとに作って覚える。詳しくは `docs/design/ui.md`。
 
+## カメラ（`CameraRig`）
+- 使うカメラは CameraSystem が決める（priority・CameraZone・ブレンド・揺れ）。**カメラを読むコードは `CameraRig::Used` で取り、`runtime.view` / `fovDegrees` を使う**（「最初の active」を自分で探さない。優先度とブレンドで違うカメラを見ることになる）。
+- **カメラの Transform は書き換えない。** 追従・ブレンド・揺れは runtime の見せる姿勢だけ。詳しくは `docs/design/camera.md`。
+
 ## 当たり判定（`Collision/`）
 - `Collider` 部品と `Collision` システム。**`"systems"` では Transform の後・Camera の前**（ワールドの位置で判定し、押し離したら行列を作り直す）。
 - 当たりを知らされるのは、相手の `layer` を自分の `hits` に書いた側だけ。結果は `runtime.hits`（Enter / Stay / Exit）で、読むのは次の更新の Behaviours。

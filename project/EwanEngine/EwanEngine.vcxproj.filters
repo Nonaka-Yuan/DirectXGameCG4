@@ -196,6 +196,9 @@
     <ClCompile Include="ECS\Registry.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\CameraRig.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
     <ClCompile Include="ECS\Components.cpp">
       <Filter>ECS</Filter>
     </ClCompile>
@@ -611,6 +614,9 @@
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Registry.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\CameraRig.h">
       <Filter>ECS</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Components.h">

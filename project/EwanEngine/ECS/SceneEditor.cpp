@@ -3,6 +3,7 @@
 #include "Scripting/ScriptFiles.h"
 #include "Scripting/ScriptHost.h"
 #include "Components.h"
+#include "CameraRig.h"
 #include "Hierarchy.h"
 #include "UI/UIComponents.h"
 #include "UI/UIStates.h"
@@ -46,17 +47,16 @@ namespace EwanEngine {
 		/// <summary>active なカメラが見ている地面（y = 0）の点。地面を見ていなければ 10 先の真下。カメラが無ければ原点</summary>
 		Vector3 LookPoint(World& world) {
 			Vector3 point = { 0.0f, 0.0f, 0.0f };
-			bool found = false;
-			world.ForEach<CameraComponent, TransformComponent>([&](Entity&, CameraComponent& camera, TransformComponent& transform) {
-				if (found || !camera.active || !camera.runtime.valid) { return; }
-				found = true;
-				const auto& m = transform.runtime.world.m;
+			if (const CameraComponent* used = CameraRig::Used(world)) {
+				const CameraComponent& camera = *used;
+				const MyMath::Matrix4x4 cameraWorld = MyMath::Inverse(camera.runtime.view);
+				const auto& m = cameraWorld.m;
 				const Vector3 forward = MyMath::Normalize(Vector3{ m[2][0], m[2][1], m[2][2] }); // ローカルの +Z（行ベクトルの流儀で3行目）
 				const Vector3 eye = camera.runtime.position;
 				const float distance = forward.y < -0.05f ? (std::min)(-eye.y / forward.y, 50.0f) : 10.0f;
 				point = eye + forward * distance;
 				point.y = 0.0f;
-			});
+			}
 			return point;
 		}
 	}

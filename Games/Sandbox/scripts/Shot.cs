@@ -29,6 +29,8 @@ public sealed class Shot : Behaviour
     {
         if (hitEffect.Length > 0) { Effect.Play(hitEffect, hit.Point); }
         if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
+        // 当たった手応え: カメラを少しだけ揺らす（見た目だけ。本当の時間で消える）
+        Camera.Shake(0.25f, 0.2f);
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");
