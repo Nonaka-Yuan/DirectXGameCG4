@@ -1,78 +1,34 @@
 {
-  "systems": [
-    "PlayerInput",
-    "InputCommand",
-    "CommandMove",
-    "Behaviours",
-    "CharacterBody",
-    "Transform",
-    "Collision",
-    "Camera",
-    "Render",
-    "UI",
-    "ColliderGizmo"
-  ],
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render", "UI", "ColliderGizmo" ],
   "entities": [
     {
       "name": "Light",
       "components": {
         "DirectionalLight": {
-          "color": [
-            1,
-            1,
-            1,
-            1
-          ],
-          "direction": [
-            0.3,
-            -1,
-            0.5
-          ],
-          "intensity": 1,
-          "shadowSoftness": 0,
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "direction": [ 0.3, -1.0, 0.5 ],
+          "intensity": 1.0,
+          "shadowSoftness": 0.0,
           "shadows": true
         },
         "Sky": {
-          "ambientIntensity": 1,
-          "cloudColor": [
-            1,
-            1,
-            1
-          ],
+          "ambientIntensity": 1.0,
+          "cloudColor": [ 1.0, 1.0, 1.0 ],
           "cloudCoverage": 0.45,
           "cloudDensity": 0.9,
-          "cloudHeight": 800,
-          "cloudScale": 1,
-          "cloudWind": [
-            0.024,
-            0.009
-          ],
+          "cloudHeight": 800.0,
+          "cloudScale": 1.0,
+          "cloudWind": [ 0.024, 0.009 ],
           "clouds": true,
           "exposure": 1.6,
-          "groundColor": [
-            0.25,
-            0.24,
-            0.22
-          ],
-          "horizonColor": [
-            0.62,
-            0.76,
-            0.9
-          ],
+          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "horizonColor": [ 0.62, 0.76, 0.9 ],
           "mode": "gradient",
-          "sunColor": [
-            1,
-            0.95,
-            0.85
-          ],
-          "sunIntensity": 20,
+          "sunColor": [ 1.0, 0.95, 0.85 ],
+          "sunIntensity": 20.0,
           "sunSizeDegrees": 0.6,
           "tintSunLight": true,
-          "zenithColor": [
-            0.18,
-            0.38,
-            0.72
-          ]
+          "zenithColor": [ 0.18, 0.38, 0.72 ]
         }
       }
     },
@@ -80,53 +36,35 @@
       "name": "Camera",
       "components": {
         "Transform": {
-          "position": [
-            0,
-            3,
-            -9
-          ],
-          "rotation": [
-            15,
-            0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ]
+          "position": [ 0.0, 3.0, -9.0 ],
+          "rotation": [ 15.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
         },
         "Camera": {
           "active": true,
-          "far": 1000,
-          "fov": 50,
+          "far": 1000.0,
+          "fov": 50.0,
           "near": 0.1
         },
         "CameraFollow": {
-          "target": "Player",
-          "pivot": [
-            0,
-            2,
-            0
-          ],
-          "distance": 8,
-          "minDistance": 0.6,
-          "yawDegrees": 0,
-          "pitchDegrees": 15,
-          "pitchMinDegrees": -30,
-          "pitchMaxDegrees": 70,
-          "look": "Look",
-          "yawSpeedDegrees": 180,
-          "pitchSpeedDegrees": 120,
-          "invertY": false,
-          "followSeconds": 0.12,
           "avoidWalls": true,
-          "wallLayers": [
-            "Ground"
-          ],
+          "distance": 8.0,
+          "followSeconds": 0.12,
+          "invertY": false,
+          "look": "Look",
+          "minDistance": 0.6,
+          "pitchDegrees": 15.0,
+          "pitchMaxDegrees": 70.0,
+          "pitchMinDegrees": -30.0,
+          "pitchSpeedDegrees": 120.0,
+          "pivot": [ 0.0, 2.0, 0.0 ],
+          "startBehind": true,
+          "target": "Player",
+          "wallLayers": [ "Ground" ],
           "wallMargin": 0.25,
           "wallReturnSeconds": 0.3,
-          "startBehind": true
+          "yawDegrees": 0.0,
+          "yawSpeedDegrees": 180.0
         }
       }
     },
@@ -134,28 +72,16 @@
       "name": "SideCam",
       "components": {
         "Transform": {
-          "position": [
-            18,
-            4,
-            0
-          ],
-          "rotation": [
-            15,
-            -90,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ]
+          "position": [ 18.0, 4.0, 0.0 ],
+          "rotation": [ 15.0, -90.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
         },
         "Camera": {
           "active": true,
-          "far": 1000,
-          "fov": 50,
-          "near": 0.1,
-          "blendSeconds": 0.6
+          "blendSeconds": 0.6,
+          "far": 1000.0,
+          "fov": 50.0,
+          "near": 0.1
         }
       }
     },
@@ -163,48 +89,23 @@
       "name": "Ground",
       "components": {
         "Transform": {
-          "position": [
-            0,
-            -0.5,
-            0
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            100,
-            1,
-            100
-          ]
+          "position": [ 0.0, -0.5, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 100.0, 1.0, 100.0 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [
-            0.35,
-            0.4,
-            0.45,
-            1
-          ],
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
-          "center": [
-            0,
-            0,
-            0
-          ],
+          "center": [ 0.0, 0.0, 0.0 ],
           "enabled": true,
           "hits": [],
           "layer": "Ground",
           "movable": false,
           "shape": "obb",
-          "size": [
-            1,
-            1,
-            1
-          ],
+          "size": [ 1.0, 1.0, 1.0 ],
           "solid": true
         }
       }
@@ -213,48 +114,23 @@
       "name": "Wall",
       "components": {
         "Transform": {
-          "position": [
-            0,
-            2,
-            5.5
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            6,
-            4,
-            1
-          ]
+          "position": [ 0.0, 2.0, 5.5 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 6.0, 4.0, 1.0 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [
-            0.7,
-            0.5,
-            0.4,
-            1
-          ],
+          "color": [ 0.7, 0.5, 0.4, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
-          "center": [
-            0,
-            0,
-            0
-          ],
+          "center": [ 0.0, 0.0, 0.0 ],
           "enabled": true,
           "hits": [],
           "layer": "Ground",
           "movable": false,
           "shape": "obb",
-          "size": [
-            1,
-            1,
-            1
-          ],
+          "size": [ 1.0, 1.0, 1.0 ],
           "solid": true
         }
       }
@@ -263,48 +139,23 @@
       "name": "BackWall",
       "components": {
         "Transform": {
-          "position": [
-            0,
-            2,
-            -20
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            6,
-            4,
-            1
-          ]
+          "position": [ 0.0, 2.0, -20.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 6.0, 4.0, 1.0 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [
-            0.45,
-            0.55,
-            0.7,
-            1
-          ],
+          "color": [ 0.45, 0.55, 0.7, 1.0 ],
           "model": "engine:cube"
         },
         "Collider": {
-          "center": [
-            0,
-            0,
-            0
-          ],
+          "center": [ 0.0, 0.0, 0.0 ],
           "enabled": true,
           "hits": [],
           "layer": "Ground",
           "movable": false,
           "shape": "obb",
-          "size": [
-            1,
-            1,
-            1
-          ],
+          "size": [ 1.0, 1.0, 1.0 ],
           "solid": true
         }
       }
@@ -313,30 +164,13 @@
       "name": "ZoneFloor",
       "components": {
         "Transform": {
-          "position": [
-            12,
-            0.01,
-            0
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            6,
-            0.02,
-            8
-          ]
+          "position": [ 12.0, 0.01, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 6.0, 0.02, 8.0 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [
-            0.4,
-            0.8,
-            0.5,
-            1
-          ],
+          "color": [ 0.4, 0.8, 0.5, 1.0 ],
           "model": "engine:cube"
         }
       }
@@ -345,27 +179,15 @@
       "name": "SideZone",
       "components": {
         "Transform": {
-          "position": [
-            12,
-            1.5,
-            0
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            6,
-            3,
-            8
-          ]
+          "position": [ 12.0, 1.5, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 6.0, 3.0, 8.0 ]
         },
         "CameraZone": {
-          "target": "Player",
           "camera": "SideCam",
+          "exitMargin": 0.5,
           "priority": 10,
-          "exitMargin": 0.5
+          "target": "Player"
         }
       }
     },
@@ -373,31 +195,9 @@
       "name": "Player",
       "components": {
         "Transform": {
-          "position": [
-            0,
-            0,
-            -3
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ]
-        },
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [
-            1,
-            0.8,
-            0.3,
-            1
-          ],
-          "model": "godzilla"
+          "position": [ 0.0, 0.0, -3.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
         },
         "InputCommand": {
           "map": "resources/input/default.json"
@@ -407,19 +207,13 @@
           "cameraRelative": true,
           "enabled": true,
           "faceMove": true,
-          "speed": 5
+          "speed": 5.0
         },
         "Collider": {
-          "center": [
-            0,
-            1,
-            0
-          ],
+          "center": [ 0.0, 1.0, 0.0 ],
           "enabled": true,
-          "height": 2,
-          "hits": [
-            "Ground"
-          ],
+          "height": 2.0,
+          "hits": [ "Ground" ],
           "layer": "Character",
           "movable": true,
           "radius": 0.4,
@@ -427,10 +221,10 @@
           "solid": true
         },
         "CharacterBody": {
-          "drag": 6,
-          "gravity": 30,
-          "maxFallSpeed": 40,
-          "maxSlopeDegrees": 45,
+          "drag": 6.0,
+          "gravity": 30.0,
+          "maxFallSpeed": 40.0,
+          "maxSlopeDegrees": 45.0,
           "snapDistance": 0.2,
           "stepHeight": 0.3
         },
@@ -439,10 +233,7 @@
           "jumpAction": "Jump",
           "jumpSpeed": 9,
           "moveAction": "Move",
-          "walk": [
-            0,
-            0
-          ]
+          "walk": [ 0, 0 ]
         },
         "PlayerInput": {
           "enabled": true,

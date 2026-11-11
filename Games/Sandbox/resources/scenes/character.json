@@ -206,11 +206,6 @@
           "rotation": [ 0.0, 0.0, 0.0 ],
           "scale": [ 1.0, 1.0, 1.0 ]
         },
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [ 1.0, 0.8, 0.3, 1.0 ],
-          "model": "godzilla"
-        },
         "InputCommand": {
           "map": "resources/input/default.json"
         },
