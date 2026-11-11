@@ -9,6 +9,7 @@
 #include "Framework/LaunchOptions.h"
 #include "Framework/TestRunner.h"
 #include "Debug/HelpMenu.h"
+#include "Debug/PackageWindow.h"
 #include "Debug/CommandPalette.h"
 #include "Debug/EditorPanels.h"
 #include <fstream>
@@ -184,6 +185,7 @@ namespace EwanEngine {
 #endif
 
 		DirectXCommon::UseWarpAdapter(options.warp);
+		DirectXCommon::UseGpuValidation(options.gpuValidation);
 		// WARP（ソフトウェアの GPU）は描く画素の数でほぼ時間が決まる。CI の自動テストが時間内に終わるよう、縦横半分（画素は 1/4）で描く。
 		// UI は画面の高さに合わせて伸縮し、クリックで選ぶのも 0〜1 の位置なので、結果は変わらない
 		const int32_t clientDivisor = options.warp ? 2 : 1;
@@ -206,6 +208,8 @@ namespace EwanEngine {
 		EngineCommands::RegisterAll(game->GetTitle());
 		// コマンドパレットの命令の表と、その窓口の命令（palette.* / editor.panel）
 		CommandPalette::Initialize();
+		// 配布物を作る窓（File →「配布物を作る...」）の命令
+		PackageWindow::Initialize();
 		if (options.smoke) {
 			Log("[Smoke] running " + std::to_string(options.smokeFrames) + " frames\n");
 		}
@@ -406,6 +410,9 @@ namespace EwanEngine {
 			g_gameViewRect.isHovered = IsCursorInside(g_gameViewRect);
 			winApp->SetCursorVisible(g_isGameViewCursorVisible);
 #endif
+
+			// 配布物を作る窓（閉じていても、走っている node の出力はここで受け取る）
+			PackageWindow::Draw();
 
 			// コマンドパレットはどのパネルよりも上に（最後に描く）
 			CommandPalette::Draw();

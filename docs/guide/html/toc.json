@@ -83,6 +83,10 @@
     {
       "title": "カメラを動かす（CameraFollow・切り替え・揺れ）",
       "file": "20_camera.html"
+    },
+    {
+      "title": "ゲームを配る（exe/ と project/）",
+      "file": "21_release.html"
     }
   ]
 }

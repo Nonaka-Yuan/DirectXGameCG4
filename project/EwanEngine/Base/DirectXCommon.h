@@ -50,6 +50,8 @@ namespace EwanEngine {
 		/// </summary>
 		/// <remarks>遅い（Sandbox で数十 fps）が、描く結果は同じ。呼ばなくても、ハードウェアの GPU が見つからなければ WARP にする</remarks>
 		static void UseWarpAdapter(bool use) { useWarp_ = use; }
+		/// <summary>D3D12 の GPU 側の検査を入れる（Debug だけ・とても重い。起動の引数 -gpuvalidation）。**初期化より前に呼ぶ**</summary>
+		static void UseGpuValidation(bool use) { gpuValidation_ = use; }
 
 		/// <summary>
 		/// 各種DXGIデバイスの初期化、標準描画ターゲット、深度ステンシル、Fence、
@@ -378,6 +380,7 @@ namespace EwanEngine {
 		bool raytracingSupported_ = false;
 		Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory_;
 		static inline bool useWarp_ = false;
+		static inline bool gpuValidation_ = false;
 
 		// コマンドオブジェクト
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;

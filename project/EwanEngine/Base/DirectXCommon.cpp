@@ -231,11 +231,12 @@ namespace EwanEngine {
 	void DirectXCommon::InitializeDXGIDevice() {
 		HRESULT hr = S_FALSE;
 #ifdef _DEBUG
-		// デバッグビルド時、バリデーションレイヤーとGPUベースの不整合チェックを強力に有効化
+		// デバッグビルド時、バリデーションレイヤー（CPU 側の検査）を有効化。グラフィックス ツールが入っていない PC では何もしない
 		Microsoft::WRL::ComPtr<ID3D12Debug1> debugController;
 		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debugController)))) {
 			debugController->EnableDebugLayer();
-			debugController->SetEnableGPUBasedValidation(TRUE);
+			// GPU 側の検査はとても重い（-gpuvalidation のときだけ）。CPU 側の検査（デバッグレイヤー）はいつも
+			debugController->SetEnableGPUBasedValidation(gpuValidation_ ? TRUE : FALSE);
 		}
 #endif
 #ifndef NDEBUG
@@ -293,9 +294,12 @@ namespace EwanEngine {
 		// 警告や危険なAPI発行、破損エラーが起きたタイミングで即座にブレークポイントを発生させるランタイム設定
 		Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
 		if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
-			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
-			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
-			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, true);
+			// **止めるのはデバッガが付いているときだけ。** デバッガの無い PC（配った先）で止めると、止まる先が無くて落ちる。
+			// グラフィックス ツールを入れた PC では、GPU やドライバが違うと、こちらで出ない警告が出ることがある（メッセージは出力に残る）
+			const BOOL debugger = IsDebuggerPresent();
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, debugger);
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, debugger);
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, debugger);
 		}
 #endif
 	}

@@ -90,6 +90,18 @@ namespace EwanEngine::GameCatalog {
 			for (const auto& f : fs::directory_iterator(dir.path() / L"scripts", ec)) {
 				if (f.path().extension() == L".csproj") { entry.scriptProject = ToUtf8(f.path().stem()); break; }
 			}
+			// csproj が無い（配ったフォルダ）: game.json の "scripts"、無ければ exe の隣に作ってある <名前>.Scripts.dll
+			if (entry.scriptProject.empty()) {
+				if (config.is_object() && config.contains("scripts") && config["scripts"].is_string()) {
+					entry.scriptProject = config["scripts"].get<std::string>();
+				} else {
+					const std::wstring assembly = dir.path().filename().wstring() + L".Scripts";
+					const fs::path exe = GetExecutableDirectory();
+					if (fs::exists(exe / L"scripts" / (assembly + L".dll"), ec) || fs::exists(exe / L"game_scripts" / dir.path().filename() / (assembly + L".dll"), ec)) {
+						entry.scriptProject = ToUtf8(fs::path(assembly));
+					}
+				}
+			}
 			entries.push_back(std::move(entry));
 		}
 		std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.name < b.name; });

@@ -1,6 +1,7 @@
 #include "SceneMenu.h"
 #include "SceneFlow.h"
 #include "Effects/EffectEditor.h"
+#include "Debug/PackageWindow.h"
 #include "Base/Logger.h"
 #include <algorithm>
 #include <cstring>
@@ -64,6 +65,9 @@ namespace EwanEngine {
 			}
 			ImGui::Separator();
 			if (ImGui::MenuItem("読み直す（変更を捨てる）") && context.reload) { context.reload(); }
+			ImGui::Separator();
+			if (ImGui::MenuItem("配布物を作る...")) { PackageWindow::Open(); }
+			ImGui::SetItemTooltip("exe/（そのまま動く・.NET 同梱）と project/（ソース）を generated/package に作ります");
 			if (context.inPlay) { ImGui::TextDisabled("シーンを作る・保存するには再生を止めてください"); }
 			ImGui::EndMenu();
 		}

@@ -39,6 +39,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `Games/<名前>/` | ゲーム。中身は `game.json`・`resources/` の JSON・`scripts/` の C# だけ。`Games/Sandbox` が試し場 | `docs/design/games.md` |
 | `docs/guide/` | ゲームの作り方の手引き（Markdown が正。`html/` は `project/tools/guide/build.mjs` で作る） | 上の「文書の置き方」 |
 | `project/tools/gen/` | Sandbox の仮の素材を計算で作る（人形 `gen_robot.mjs`・音 `gen_sounds.mjs`） | |
+| `project/tools/package/` | 配る形を作る（`package.mjs`。exe/ と project/・.NET 同梱・起動テスト。手引き 21 章） | `docs/design/games.md` の「配る」 |
 | `project/tools/ewan/` | 窓口のクライアント（`ewanctl.mjs`）と MCP サーバー（`mcp.mjs`。直下の `.mcp.json` で登録） | |
 | `project/ThrustLimit/`, `project/Convoy/` | 旧 API（WorldTransform / Model を直接使う）のゲーム。**Sandbox で固めてから移す。今は触らない**。ThrustLimit は 2026-10-30 にソリューションから外した（ファイルは残してある。エンジンの API 変更でビルドが通らないため） | |
 | `project/Common.props` | エンジンとゲームで揃える設定（/MT と USE_IMGUI など。食い違うと原因の見えないクラッシュ） | |
@@ -119,6 +120,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-09: UI エディタを設計した（`docs/design/ui_editor.md`。TomoEngine と見比べてユーザーと決めた）。UI はエンティティのまま・編集は専用の UI パネル・置き方は Unity と同じ（伸びる・親子）・最初は「置き方と部品（ゲージ・9 スライス・ボタン）→ UI パネル」まで。動きと状態ごとの見た目はその後。同日 ①a（伸びる置き方と UI の親子。`ECS/UI/UILayout`）と ①b（ゲージの塗り・9 スライス・ボタンと C# の `OnUIAction`・四角の中の文字）を作った。同日 ②（UI パネル: UI だけを描いた絵の上で選ぶ・動かす・伸ばす・吸い付き・アンカーのプリセット・+ UI。`UIPreview`・`UIEdit`）も作った。残りは ③（状態ごとの見た目・タイムライン・値をつなぐ など）。
 - 2026-11-10: UI エディタの ③（状態ごとの見た目と動き）を設計した（`docs/design/ui_editor.md` の「③」。TomoEngine と見比べてユーザーと決めた）。状態は違う値だけ書いて自動で補間・動きは `.uimotion.json` を名前で呼ぶ・C# と show / hide / 状態で自動で流す・UI パネルの下のタイムライン＋録画。保存してある値は書き換えず「見た目の上書き」に重ねる。同日 ③a（`UIStates`・`UIRect.scale` / `opacity`・UI パネルの「状態」の欄・C# の `SetUIState`）を作った。同日 ③b（`.uimotion.json`・`UIMotion`・C# の `PlayUIMotion` / `ShowUI` / `HideUI`）・③c（UI パネルの下のタイムライン＋録画。`UIMotionEditor`）・③d（パッド・キーで選ぶ。`UISystem::focus`・`selectFirst`・C# の `FocusUI`）も作った。台本の間は UI が OS のマウス・キーを読まない。残りは「その後」（値をつなぐ・3D の上の UI など）。
 - 2026-11-11: カメラを設計した（`docs/design/camera.md`。TomoEngine と見比べてユーザーと決めた）。カメラに `CameraFollow` を付けて相手を名前で追う・回すのは相手の `InputCommand` の `Look`・最初は追従＋回す＋壁で寄る・揺れ・切り替え＋ブレンド・止めている間も追った位置を見せる。同日、全部作った（`ECS/CameraRig`。見本のシーン `camera`・台本 `camera_follow`・手引き 20 章）。
+- 2026-11-11: Debug 版を配る形にした（`project/tools/package/package.mjs`。exe/ にそのまま動く物と .NET を同梱・project/ に git に入っているソース）。C# は csproj が無くても作ってある dll を読み、dotnet の無い PC では作り直さない・D3D12 の検査で止めるのはデバッガのときだけ・GPU 側の検査は `-gpuvalidation`（ユーザーと決めた）。同日、エディタの File →「配布物を作る...」の窓（`Debug/PackageWindow`。中身は package.mjs を呼ぶだけ）。
 - 2026-11-08: コライダーを分かりやすくした（ユーザーが練習で気づいた3つ）。選んだ物の形はいつも線で出る・止めている間も形を作る・隠れた所は薄く透ける／レイヤーと当たる相手はシーンとプレハブにある名前から選ぶ（表のファイルは作らない）／エディタで付けた Collider は押し離す形で始め、CharacterBody は床にならない相手と足元のずれを Inspector で知らせる（ユーザーと決めた。`docs/design/collision.md`・`character.md`）。
 - 2026-11-06: アニメーション（`docs/design/animation.md`）。C# が名前で言う（状態の表は作らない）・なめらかな切り替え・上半身・骨に物を付ける・イベントは見た目と音だけで C# へ知らせない・Inspector で止めたまま姿勢を見る（ユーザーと決めた）。
 - 2026-11-04: 音（`docs/design/audio.md`）。ファイルの名前で呼び、必要な音だけ設定を書く・距離と左右まで（ドップラーと反響は無し）・既定はゲームの時間に従わない・BGM はシーンをまたぐ・グループ・エディタの試聴（ユーザーと決めた）。

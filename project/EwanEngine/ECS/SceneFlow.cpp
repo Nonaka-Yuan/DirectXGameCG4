@@ -179,7 +179,7 @@ namespace EwanEngine {
 		}
 		// キーの打ち間違いは黙って既定値になるので知らせる
 		for (const auto& [key, value] : config.items()) {
-			if (key != "startScene" && key != "title" && key != "description" && key != "audio") { problem("unknown key \"" + key + "\""); }
+			if (key != "startScene" && key != "title" && key != "description" && key != "audio" && key != "scripts") { problem("unknown key \"" + key + "\""); }
 		}
 		if (!config.contains("startScene")) { return {}; }
 		if (!config["startScene"].is_string()) {

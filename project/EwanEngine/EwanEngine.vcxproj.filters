@@ -286,6 +286,9 @@
     <ClCompile Include="Debug\HelpMenu.cpp">
       <Filter>Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Debug\PackageWindow.cpp">
+      <Filter>Debug</Filter>
+    </ClCompile>
     <ClCompile Include="Framework\LaunchOptions.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
@@ -725,6 +728,9 @@
       <Filter>Debug</Filter>
     </ClInclude>
     <ClInclude Include="Debug\HelpMenu.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\PackageWindow.h">
       <Filter>Debug</Filter>
     </ClInclude>
     <ClInclude Include="Framework\LaunchOptions.h">

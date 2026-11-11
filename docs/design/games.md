@@ -46,6 +46,27 @@ node project/tools/ewan/ewanctl.mjs game.open '{"name":"Sandbox"}'
 ..\..\generated\outputs\EwanEditor\Debug\EwanEditor.exe -game Sandbox -test resources/tests
 ```
 
+## 配る（2026-11-11）
+ほかの人の PC で動かしてもらう形（`exe/` と `project/`）を `project/tools/package/package.mjs` が作る。使い方は手引きの 21 章。
+- **`exe/` は exe の隣に `EwanEngine/`（shaders・resources）と `Games/<ゲーム>/` を置いた形。** exe は自分の隣から上へ辿って探すので、この形なら `exe/` の中だけで揃う。
+- **ゲームの C# の読み方**（`ScriptHost::LoadGame`・`GameCatalog`）:
+  - どの dll を読むか: ゲームの `scripts/<名前>.csproj` → 無ければ game.json の `"scripts"` → 無ければ exe の隣に `<ゲーム>.Scripts.dll` があればそれ。前は csproj からしか知れず、csproj を入れないと C# を1つも読まなかった（設計に書いた「配ったときの形」に入れなかった。2026-11-11 に気づいた）。
+  - csproj が無ければ、exe の隣の `scripts/<名前>.dll` か `game_scripts/<ゲーム>/<名前>.dll`。
+  - csproj があって作り直しが要るとき: その PC に `dotnet`（.NET SDK）が無ければ作り直さずに、作ってある dll を使う（問題にしない）。作り直しが失敗した（書き間違い）なら問題として出し、作ってある dll があればそれで動かし続ける。前は失敗すると C# を1つも読まなかった。
+  - 比べる時刻に `scripts` フォルダ自身の時刻も入るので、zip を展開するとフォルダの時刻が新しくなり、作り直しが走る。配る形では csproj を入れないので起きない。
+- **.NET の同梱**: exe の隣に `dotnet/`（`host/fxr/<版>/hostfxr.dll` と `shared/Microsoft.NETCore.App/<版>/`）があれば、エンジンはそこを .NET の場所として `get_hostfxr_path` と `hostfxr_initialize_for_runtime_config` に渡す（PC に入っている .NET より先）。どちらを使ったかと hostfxr の場所はログの `[Script] .NET:`。約 77 MB。ライセンスの文（`LICENSE.txt`・`ThirdPartyNotices.txt`）も一緒に写す。
+- `package.mjs` は、素材とソースを git に入っている物だけ写し（`git ls-files` と `git archive`）、ゲームの C# をそのソースから作り直して入れ、最後に PATH から dotnet を外し DOTNET_ROOT を消して `exe/` を起動テストする（同梱の .NET を使ったか・C# を読めたか・問題が 0 か）。
+- 作業フォルダで消してある（コミットしていない削除の）ファイルは入れず、注意を出す。思わぬ失敗も `[package] ERROR:` の1行で出す。
+- `--build` で、先にその構成の EwanEditor をビルドする（MSBuild は vswhere で探す。出力は英語 `VSLANG=1033`）。
+- **エディタの窓（File →「配布物を作る...」。`Debug/PackageWindow`）**: 作る仕組みは package.mjs の1か所に置き、窓は「選ぶ・押す・流れを見る・できた物を開く」だけ（同じ物を C++ に2つ書かない）。node を裏で走らせ、出力を窓に流す。
+  - node は子ごとジョブ（`KILL_ON_JOB_CLOSE`）に入れる。「やめる」とエディタを閉じると、ビルドと起動テストの子まで止まる。
+  - 動いているエディタと同じ構成は「先にビルドする」を選べない（exe を使っているのでリンクできない）。
+  - コミットしていない変更の数を、作る前に見せる（`git status --porcelain`。入らない物があると知らせる）。
+  - 起動テストは窓口の名前を `ewanengine_package_smoke` にする（エディタの窓口とぶつからないように）。
+  - リポジトリの中の exe（package.mjs と node がある）でだけ使える。配った exe では「使えません」と出す。
+  - 窓口の命令 `package.show` / `package.run` / `package.status` / `package.cancel`（`docs/design/remote_console.md`）。
+- 確かめたのは Debug だけ（2026-11-11）。Release も `--config Release` で作れる形にしてあるが、Release の exe/ で起動テストを通したことはまだ無い。
+
 ## 気をつけること
 - 初めて開くゲームは `dotnet build`（NuGet の復元も）で数十秒待つ。失敗したら `[Problem]` と `game_scripts/<ゲーム>/build.log`。
 - エンジンの C#（`EwanEngine.Scripting`）を変えたら、各ゲームの C# は次に開くときにビルドし直される（dll の時刻で比べる）。

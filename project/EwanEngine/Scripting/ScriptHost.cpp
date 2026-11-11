@@ -435,11 +435,23 @@ namespace EwanEngine {
 			wchar_t hostfxrPath[MAX_PATH] = {};
 			size_t size = MAX_PATH;
 			const std::wstring assemblyPath = engineDll.wstring();
-			get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), assemblyPath.c_str(), nullptr };
+			// exe の隣に dotnet/（host/fxr と shared/Microsoft.NETCore.App）があれば、それを先に使う（配ったフォルダ。遊ぶ人は .NET を入れなくてよい）。
+			// 無ければ PC に入っている .NET（DOTNET_ROOT か Program Files の dotnet）
+			const std::filesystem::path bundled = dir / L"dotnet";
+			std::error_code bundledError;
+			const bool useBundled = std::filesystem::is_directory(bundled / L"host" / L"fxr", bundledError);
+			const std::wstring dotnetRoot = bundled.wstring();
+			get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), assemblyPath.c_str(), useBundled ? dotnetRoot.c_str() : nullptr };
 			if (!getHostfxrPath || getHostfxrPath(hostfxrPath, &size, &params) != 0) {
-				ReportProblem("[Script] .NET runtime not found (install the .NET 10 runtime)\n");
+				ReportProblem(useBundled
+					? "[Script] the bundled .NET (dotnet/ next to the exe) is broken\n"
+					: "[Script] .NET runtime not found (install the .NET 10 runtime, or put it in dotnet/ next to the exe)\n");
 				return false;
 			}
+			const std::filesystem::path hostfxrFile(hostfxrPath);
+			const std::u8string hostfxrUtf8 = hostfxrFile.u8string();
+			Log(std::string("[Script] .NET: ") + (useBundled ? "bundled (dotnet/ next to the exe)" : "installed on this PC")
+				+ " " + std::string(hostfxrUtf8.begin(), hostfxrUtf8.end()) + "\n");
 
 			HMODULE hostfxr = LoadLibraryW(hostfxrPath);
 			if (!hostfxr) {
@@ -458,7 +470,10 @@ namespace EwanEngine {
 
 			hostfxr_handle context = nullptr;
 			// 0 と 1（もう起動していた）と 2 は成功。失敗は負の値
-			const int rc = initialize(runtimeConfig.c_str(), nullptr, &context);
+			// 同梱の .NET なら、その場所を渡す（渡さないと PC に入っている .NET の中から、使う版を探してしまう）
+			const std::wstring hostPath = (dir / L"EwanEditor.exe").wstring();
+			hostfxr_initialize_parameters initParams{ sizeof(hostfxr_initialize_parameters), hostPath.c_str(), dotnetRoot.c_str() };
+			const int rc = initialize(runtimeConfig.c_str(), useBundled ? &initParams : nullptr, &context);
 			if (rc < 0 || !context) {
 				ReportProblem("[Script] cannot start .NET (hostfxr_initialize_for_runtime_config failed)\n");
 				if (context) { close(context); }
@@ -734,12 +749,28 @@ namespace EwanEngine {
 #else
 			const wchar_t* configuration = L"Development";
 #endif
+			const bool haveOld = std::filesystem::exists(dll, ec);
+			// dotnet が無い PC（.NET SDK を入れていない。配ったフォルダを開いた人など）では作り直せない。
+			// 作ってある dll があればそれを使う（問題にしない。この PC で直す物が無いので）
+			wchar_t dotnetPath[MAX_PATH] = {};
+			if (SearchPathW(nullptr, L"dotnet.exe", nullptr, MAX_PATH, dotnetPath, nullptr) == 0) {
+				if (haveOld) {
+					Log("[Script] the .NET SDK (dotnet) is not on this PC, so the game scripts are not rebuilt; using the ones built before\n");
+					return true;
+				}
+				ReportProblem("[Script] the game scripts are not built and the .NET 10 SDK (dotnet) is not on this PC\n");
+				return false;
+			}
 			std::wstring command = L"cmd.exe /c dotnet build \"" + project.wstring() + L"\" -c " + configuration
 				+ L" -o \"" + outputDir.wstring() + L"\" -nologo -v q > \"" + log.wstring() + L"\" 2>&1";
 			Log("[Script] building the game scripts (" + project.filename().string() + ")...\n");
 			STARTUPINFOW startup{ sizeof(STARTUPINFOW) };
 			PROCESS_INFORMATION info{};
 			if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info)) {
+				if (haveOld) {
+					Log("[Script] cannot start dotnet build; using the game scripts built before\n");
+					return true;
+				}
 				ReportProblem("[Script] cannot start dotnet build (is the .NET 10 SDK installed?)\n");
 				return false;
 			}
@@ -750,8 +781,9 @@ namespace EwanEngine {
 			GetExitCodeProcess(info.hProcess, &exitCode);
 			CloseHandle(info.hProcess);
 			if (exitCode != 0 || !std::filesystem::exists(dll, ec)) {
-				ReportProblem("[Script] the game scripts did not build: " + FirstErrorLine(log) + "\n");
-				return false;
+				// 書き間違いなど。直す物なので問題として出す。前に作った dll があれば、それで動かし続ける（ゲームが丸ごと止まらないように）
+				ReportProblem("[Script] the game scripts did not build: " + FirstErrorLine(log) + (haveOld ? " (running the scripts built before)" : "") + "\n");
+				return haveOld && std::filesystem::exists(dll, ec);
 			}
 			return true;
 		}
@@ -762,12 +794,14 @@ namespace EwanEngine {
 		UnloadGame();
 
 		// ゲームのフォルダの scripts/<名前>.csproj があれば、ここでビルドしてから読む（ゲームごとの C++ のプロジェクトは無い）。
-		// 無ければ exe の隣の scripts/<名前>.dll（配布したときなど、ビルド済みの物）
+		// 無ければ（配ったフォルダ）、exe の隣の scripts/<名前>.dll か game_scripts/<ゲーム>/<名前>.dll（ビルド済みの物）
 		const std::filesystem::path project = GetGameRoot() / L"scripts" / (assemblyName + L".csproj");
 		std::filesystem::path dll = ExeDirectory() / L"scripts" / (assemblyName + L".dll");
 		if (std::filesystem::exists(project)) {
 			dll = GameOutputDir() / (assemblyName + L".dll");
 			if (!BuildGameScripts(project, GameOutputDir(), dll)) { return false; }
+		} else if (!std::filesystem::exists(dll) && std::filesystem::exists(GameOutputDir() / (assemblyName + L".dll"))) {
+			dll = GameOutputDir() / (assemblyName + L".dll");
 		}
 		if (!std::filesystem::exists(dll)) {
 			ReportProblem("[Script] game scripts not found: " + dll.string() + "\n");

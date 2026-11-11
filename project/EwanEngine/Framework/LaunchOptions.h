@@ -20,6 +20,8 @@ namespace EwanEngine {
 	struct LaunchOptions {
 		/// <summary>-warp: ソフトウェアの GPU で描く（GPU の無い CI 用）。速さのため画面は縦横半分</summary>
 		bool warp = false;
+		/// <summary>-gpuvalidation: D3D12 の GPU 側の検査も入れる（Debug だけ。とても重い）</summary>
+		bool gpuValidation = false;
 		std::string test;
 		bool smoke = false;
 		int smokeFrames = 300;
