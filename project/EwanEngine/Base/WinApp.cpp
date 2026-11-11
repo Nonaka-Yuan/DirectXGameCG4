@@ -84,7 +84,7 @@ namespace EwanEngine {
 	}
 
 	// 初期化とウィンドウアロケーション
-	void WinApp::Initialize(const wchar_t* title, int32_t width, int32_t height) {
+	void WinApp::Initialize(const wchar_t* title, int32_t width, int32_t height, bool maximized) {
 		// 1. ウィンドウクラスの設定とOSへの登録
 		wc_.lpfnWndProc = WindowProc;
 		wc_.lpszClassName = L"CG2WindowClass";
@@ -108,8 +108,8 @@ namespace EwanEngine {
 		DragAcceptFiles(hWnd_, TRUE);
 #endif
 
-		// 画面上にウィンドウを表示
-		ShowWindow(hWnd_, SW_SHOW);
+		// 画面上にウィンドウを表示（最大化なら、元に戻したときの大きさは width x height のまま）
+		ShowWindow(hWnd_, maximized ? SW_MAXIMIZE : SW_SHOW);
 	}
 
 	// ボーダーレスフルスクリーンとウィンドウモードの動的トグル切り替え

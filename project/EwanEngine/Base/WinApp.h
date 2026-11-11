@@ -24,7 +24,8 @@ namespace EwanEngine {
 		/// <param name="title">ウィンドウのタイトルバーに表示される文字列</param>
 		/// <param name="width">生成するクライアント領域（描画画面）の横幅</param>
 		/// <param name="height">生成するクライアント領域（描画画面）の縦幅</param>
-		void Initialize(const wchar_t* title, int32_t width, int32_t height);
+		/// <param name="maximized">最大化して出す（右上の四角を押した状態。描く大きさはその後の WM_SIZE で合わせる）</param>
+		void Initialize(const wchar_t* title, int32_t width, int32_t height, bool maximized = false);
 
 		/// <summary>
 		/// Windows OS から送られてくるメッセージ（キー入力や終了要求など）をキューから抽出し、適切にディスパッチします。

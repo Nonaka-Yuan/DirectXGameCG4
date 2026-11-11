@@ -1,4 +1,5 @@
 #include "EngineContext.h"
+#include "LaunchOptions.h"
 #include "EwanEngine.h"
 #include "3D/Model.h"
 #include "Base/GpuCheck.h"
@@ -18,7 +19,12 @@ namespace EwanEngine {
 			[] { CoUninitialize(); } });
 		t.push_back({ "Logger", [] { InitializeLogger(); }, nullptr });
 		t.push_back({ "Window",
-			[title, width, height] { WinApp::GetInstance()->Initialize(title, width, height); },
+			[title, width, height] {
+				// 人が使うときは最大化して出す。台本（-test）と起動テスト（-smoke）は決まった大きさのまま（絵と UI の縦横比が変わらないように）
+				const LaunchOptions& options = GetLaunchOptions();
+				const bool maximized = options.test.empty() && !options.smoke;
+				WinApp::GetInstance()->Initialize(title, width, height, maximized);
+			},
 			[] { WinApp::GetInstance()->Finalize(); } });
 		t.push_back({ "DirectX",
 			[width, height] { DirectXCommon::GetInstance()->Initialize(width, height); },
