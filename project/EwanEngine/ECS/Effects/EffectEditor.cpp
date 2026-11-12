@@ -10,8 +10,10 @@
 #include "Framework/EngineCommands.h"
 #include "Base/DirectXCommon.h"
 #include "externals/imgui/imgui.h"
+#include "externals/imgui/imgui_internal.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <numbers>
@@ -77,6 +79,59 @@ namespace EwanEngine {
 			}
 		}
 
+		// ---- imgui.ini の [EwanEffectEditor][State]: 開いていたか・開いていたエフェクト・最近開いた物 ----
+		// 窓の場所とドックは ImGui が覚えるが、窓を出すかはこの窓が決めるので、別に覚える（配布物にパネルの配置を入れたときも同じ形で開くように）
+		struct SavedState {
+			bool loaded = false;
+			bool open = false;
+			std::string effect;
+			std::vector<std::string> recent;
+		};
+		SavedState g_saved;
+
+		void* ReadStateOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name) {
+			return std::strcmp(name, "State") == 0 ? reinterpret_cast<void*>(1) : nullptr;
+		}
+		void ReadStateLine(ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
+			const std::string text = line;
+			const size_t equal = text.find('=');
+			if (equal == std::string::npos) { return; }
+			const std::string key = text.substr(0, equal), value = text.substr(equal + 1);
+			g_saved.loaded = true;
+			if (key == "Open") { g_saved.open = value != "0"; }
+			else if (key == "Effect") { g_saved.effect = value; }
+			else if (key == "Recent") {
+				g_saved.recent.clear();
+				for (size_t start = 0; start < value.size();) {
+					const size_t bar = value.find('|', start);
+					const std::string name = value.substr(start, bar == std::string::npos ? std::string::npos : bar - start);
+					if (!name.empty()) { g_saved.recent.push_back(name); }
+					if (bar == std::string::npos) { break; }
+					start = bar + 1;
+				}
+			}
+		}
+		void WriteState(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out) {
+			out->appendf("[%s][State]\n", handler->TypeName);
+			out->appendf("Open=%d\n", g_saved.open ? 1 : 0);
+			out->appendf("Effect=%s\n", g_saved.effect.c_str());
+			std::string recent;
+			for (const std::string& name : g_saved.recent) { recent += (recent.empty() ? "" : "|") + name; }
+			out->appendf("Recent=%s\n\n", recent.c_str());
+		}
+		void InstallStateHandler() {
+			static bool installed = false;
+			if (installed || !ImGui::GetCurrentContext()) { return; }
+			installed = true;
+			ImGuiSettingsHandler handler;
+			handler.TypeName = "EwanEffectEditor";
+			handler.TypeHash = ImHashStr("EwanEffectEditor");
+			handler.ReadOpenFn = ReadStateOpen;
+			handler.ReadLineFn = ReadStateLine;
+			handler.WriteAllFn = WriteState;
+			ImGui::AddSettingsHandler(&handler);
+		}
+
 		/// <summary>寿命のいちばん長い値（フレーム）</summary>
 		float MaxLife(const EffectNode& node) {
 			const auto& v = node.lifeFrames;
@@ -90,6 +145,8 @@ namespace EwanEngine {
 	EffectEditor::EffectEditor() {
 		g_active = this;
 		RegisterRemoteCommands();
+		// imgui.ini を読むのは最初の NewFrame。ゲームを作るのはその前なので、ここで係を足せば読める
+		InstallStateHandler();
 	}
 
 	EffectEditor::~EffectEditor() {
@@ -579,6 +636,28 @@ namespace EwanEngine {
 	// ---------------- 窓 ----------------
 
 	void EffectEditor::DrawImGui() {
+		// 前に開いていた形に戻す（imgui.ini は今フレームの NewFrame で読んである）。ゲームを作り直したときは覚えている値から
+		if (!settingsApplied_) {
+			settingsApplied_ = true;
+			if (g_saved.loaded) {
+				recent_ = g_saved.recent;
+				if (g_saved.open && !g_saved.effect.empty()) {
+					std::string error;
+					if (!OpenNow(g_saved.effect, &error)) { Log("[EffectEditor] cannot reopen " + g_saved.effect + ": " + error + "\n"); }
+				} else {
+					visible_ = g_saved.open;
+				}
+			}
+		}
+		// 変わったら覚え直す（imgui.ini に書くのは ImGui が数秒おきに）
+		if (g_saved.open != visible_ || g_saved.effect != name_ || g_saved.recent != recent_) {
+			g_saved.loaded = true;
+			g_saved.open = visible_;
+			g_saved.effect = name_;
+			g_saved.recent = recent_;
+			ImGui::MarkIniSettingsDirty();
+		}
+
 		DrawPopups();
 		g_focused = false;
 		if (!visible_) { previewSize_ = 0; return; }

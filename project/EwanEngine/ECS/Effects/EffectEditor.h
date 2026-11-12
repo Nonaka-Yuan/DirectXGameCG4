@@ -161,6 +161,8 @@ namespace EwanEngine {
 
 		// ---- 窓 ----
 		bool visible_ = false;
+		/// <summary>imgui.ini に覚えた「開いていたか・開いていたエフェクト・最近開いた物」を、最初の DrawImGui で戻したか</summary>
+		bool settingsApplied_ = false;
 		bool wantClose_ = false;
 		std::string openRequest_;
 		std::function<void()> pending_;
