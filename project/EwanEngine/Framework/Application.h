@@ -1,5 +1,6 @@
 #pragma once
 #include "IGame.h"
+#include <string>
 
 namespace EwanEngine {
 
@@ -55,4 +56,10 @@ namespace EwanEngine {
 	/// </summary>
 	/// <remarks>カーソルを消したいゲーム（照準を自分で描く、など）は false にしてください</remarks>
 	void SetGameViewCursorVisible(bool visible);
+
+	/// <summary>
+	/// 窓のタイトルバーの文字を今すぐ変える（game.json の "title" を書き換えたとき。配布物を作る窓が呼ぶ）。
+	/// </summary>
+	/// <remarks>今のゲームの間だけ覚え、「ゲームを作り直す」でもこの文字のまま。別のゲームを開くと、そのゲームの title に戻る</remarks>
+	void SetWindowTitle(const std::wstring& title);
 }

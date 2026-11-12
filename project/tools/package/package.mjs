@@ -1,12 +1,13 @@
 // 配るフォルダを作る: <出力先>/exe（そのまま動く exe と素材と .NET）と <出力先>/project（ビルドできるソース）。docs/design/games.md の「配る」
 //
-//   node project/tools/package/package.mjs [--game Sandbox] [--config Debug] [--out <フォルダ>] [--pdb] [--no-project] [--no-smoke] [--build]
+//   node project/tools/package/package.mjs [--game Sandbox] [--config Debug] [--out <フォルダ>] [--pdb] [--no-project] [--no-smoke] [--build] [--layout]
 //
 // - exe/ は exe の隣に EwanEngine/（shaders・resources）と Games/<ゲーム>/（game.json・resources）を置いた形。exe は自分の隣から素材を見つける。
 // - ゲームの C# は作ってある dll（game_scripts/<ゲーム>/）を入れ、.cs と .csproj は入れない（遊ぶ PC で作り直そうとしない）。
 // - .NET の実行環境を exe/dotnet/ に入れる（遊ぶ PC に .NET が無くても動く。エンジンは dotnet/ があれば先に使う）。
 // - 素材とソースは git に入っている物だけ（ログ・パネルの配置・LivePP・generated/ は入らない）。**コミットしていない変更は入らない。**
 // - --build で、先にその構成の EwanEditor をビルドする（MSBuild は vswhere で探す。動いている exe と同じ構成は、exe を掴まれていて作れない）。
+// - --layout で、ゲームのフォルダの今の imgui.ini（パネルの配置・文字の大きさ）を exe/ に入れる（Debug だけ意味がある。無ければテンプレの配置で始まる）。
 // - エディタのメニューの File →「配布物を作る...」の窓も、この命令を呼ぶ（Debug/PackageWindow）。
 // - 最後に exe/ を、PC の .NET SDK を見えなくした状態で起動テストする（同梱の .NET で C# が読めるかまで）。
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -185,6 +186,19 @@ if (!flag('--no-smoke')) {
     fail(`起動テストに落ちました（終了コード ${smoke.status}・同梱の .NET ${bundled ? '使った' : '使っていない'}・C# ${scripts ? '読めた' : '読めない'}）\n${problems.slice(0, 10).join('\n')}`);
   }
   step(`起動テストに通った（同梱の .NET・C# を読めた・問題 0）。絵: ${path.join(out, 'package_smoke.png')}`);
+}
+
+// ---- パネルの配置（--layout）: 起動テストが imgui.ini を消した後に写す ----
+if (flag('--layout')) {
+  const ini = path.join(gameDir, 'imgui.ini');
+  if (config === 'Release') {
+    step('パネルの配置は入れない（Release はエディタが無い）');
+  } else if (fs.existsSync(ini)) {
+    copyFile(ini, path.join(gameOut, 'imgui.ini'));
+    step('パネルの配置（imgui.ini）を入れた');
+  } else {
+    console.warn(`[package] 注意: Games/${game}/imgui.ini がありません（配った先はエンジンのテンプレの配置で始まる）`);
+  }
 }
 
 step(`できた: ${out}`);

@@ -29,6 +29,9 @@ namespace EwanEngine {
 		/// 消したいゲーム（照準を自分で描くなど）は SetGameViewCursorVisible(false) を呼ぶ（Convoy はそうしている）
 		/// </summary>
 		bool g_isGameViewCursorVisible = true;
+		// SetWindowTitle で変えたタイトルと、そのときのゲームのフォルダ（別のゲームでは使わない）
+		std::wstring g_titleOverride;
+		std::filesystem::path g_titleOverrideRoot;
 
 		/// <summary>カーソルがメインウィンドウのクライアント領域の rect の中にあるか</summary>
 		bool IsCursorInside(const GameViewRect& rect) {
@@ -95,7 +98,8 @@ namespace EwanEngine {
 
 		void StartGame(IGame& game) {
 			SetGameRoot(game.GetAssetFolder());
-			SetWindowTextW(WinApp::GetInstance()->GetHwnd(), game.GetTitle());
+			const bool overridden = !g_titleOverride.empty() && g_titleOverrideRoot == GetGameRoot();
+			SetWindowTextW(WinApp::GetInstance()->GetHwnd(), overridden ? g_titleOverride.c_str() : game.GetTitle());
 			game.Initialize();
 			// 読み込みで積んだ転送を済ませてから始める
 			DirectXCommon::GetInstance()->WaitForGPU();
@@ -159,6 +163,12 @@ namespace EwanEngine {
 
 	void SetGameViewCursorVisible(bool visible) {
 		g_isGameViewCursorVisible = visible;
+	}
+
+	void SetWindowTitle(const std::wstring& title) {
+		g_titleOverride = title;
+		g_titleOverrideRoot = GetGameRoot();
+		SetWindowTextW(WinApp::GetInstance()->GetHwnd(), title.c_str());
 	}
 
 	int Run(const GameFactory& factory) {

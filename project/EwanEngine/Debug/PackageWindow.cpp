@@ -3,6 +3,7 @@
 #include "RemoteConsole.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
+#include "Framework/Application.h"
 #include "externals/nlohmann/json.hpp"
 #include <Windows.h>
 #include <shellapi.h>
@@ -10,6 +11,7 @@
 #include <chrono>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -138,6 +140,7 @@ namespace EwanEngine::PackageWindow {
 			bool smoke = true;
 			bool project = true;
 			bool pdb = false;
+			bool layout = true;
 		};
 
 		bool g_visible = false;
@@ -231,6 +234,40 @@ namespace EwanEngine::PackageWindow {
 			CheckGit();
 		}
 
+		// ---- タイトルバーの文字（game.json の "title"） ----
+		fs::path GameJson(const std::string& game) {
+			const fs::path folder = FindGamesFolder();
+			return folder.empty() ? fs::path() : folder / ConvertString(game) / L"game.json";
+		}
+
+		json ReadGameJson(const std::string& game) {
+			std::ifstream file(GameJson(game), std::ios::binary);
+			if (!file) { return json::object(); }
+			json config = json::parse(file, nullptr, false);
+			return config.is_object() ? config : json::object();
+		}
+
+		std::string ReadTitle(const std::string& game) {
+			const json config = ReadGameJson(game);
+			return config.contains("title") && config["title"].is_string() ? config["title"].get<std::string>() : game;
+		}
+
+		/// <summary>game.json の "title" を書き換える。今のゲームなら、タイトルバーへもすぐ映す</summary>
+		bool WriteTitle(const std::string& game, const std::string& title, std::string* error) {
+			if (title.empty()) { *error = "title is empty"; return false; }
+			const fs::path path = GameJson(game);
+			std::error_code ec;
+			if (path.empty() || !fs::exists(path, ec)) { *error = "no game.json for " + game; return false; }
+			json config = ReadGameJson(game);
+			config["title"] = title;
+			std::ofstream file(path, std::ios::binary | std::ios::trunc);
+			if (!file) { *error = "cannot write " + Utf8(path); return false; }
+			file << config.dump(2) << "\n";
+			if (game == Utf8(GetGameRoot().filename())) { SetWindowTitle(ConvertString(title)); }
+			Log("[Package] title of " + game + ": " + title + "\n");
+			return true;
+		}
+
 		bool StartPackage(const Options& options, std::string* error) {
 			if (g_child) { *error = "already running"; return false; }
 			if (const std::string why = Unavailable(); !why.empty()) { *error = why; return false; }
@@ -246,6 +283,13 @@ namespace EwanEngine::PackageWindow {
 			if (!options.smoke) { command += L" --no-smoke"; }
 			if (!options.project) { command += L" --no-project"; }
 			if (options.pdb) { command += L" --pdb"; }
+			if (options.layout) {
+				command += L" --layout";
+#ifdef USE_IMGUI
+				// 今のゲームなら、今の配置を書き出してから写す（ImGui は数秒おきにしか書かない）
+				if (options.game == Utf8(GetGameRoot().filename()) && ImGui::GetCurrentContext()) { ImGui::SaveIniSettingsToDisk("imgui.ini"); }
+#endif
+			}
 			std::shared_ptr<Child> child = StartChild(command, RepoRoot(), error);
 			if (!child) { return false; }
 			g_child = child;
@@ -308,7 +352,7 @@ namespace EwanEngine::PackageWindow {
 				{ "seconds", g_state == State::Idle ? 0.0 : Seconds() }, { "lines", lines },
 				{ "available", Unavailable().empty() }, { "unavailable", Unavailable() },
 				{ "options", { { "game", g_options.game }, { "config", g_options.config }, { "build", g_options.build },
-					{ "smoke", g_options.smoke }, { "project", g_options.project }, { "pdb", g_options.pdb } } },
+					{ "smoke", g_options.smoke }, { "project", g_options.project }, { "pdb", g_options.pdb }, { "layout", g_options.layout } } },
 			};
 			if (g_state != State::Idle && g_state != State::Running) { result["exitCode"] = g_exitCode; }
 			if (!g_ranGame.empty()) { result["out"] = Utf8(OutDir(g_ranGame, g_ranConfig)); }
@@ -370,7 +414,7 @@ namespace EwanEngine::PackageWindow {
 			});
 		RemoteConsole::Register("package.run",
 			"make the distributable with project/tools/package/package.mjs (runs in the background; read package.status). "
-			"args: {game?, config?: Debug|Development|Release, build?: bool, smoke?: bool, project?: bool, pdb?: bool} (omitted = the window's choice)",
+			"args: {game?, config?: Debug|Development|Release, build?: bool, smoke?: bool, project?: bool, pdb?: bool, layout?: bool} (omitted = the window's choice)",
 			[](const json& args, uint64_t) -> Result {
 				EnsureDefaults();
 				Options options = g_options;
@@ -380,10 +424,21 @@ namespace EwanEngine::PackageWindow {
 				options.smoke = args.value("smoke", options.smoke);
 				options.project = args.value("project", options.project);
 				options.pdb = args.value("pdb", options.pdb);
+				options.layout = args.value("layout", options.layout);
 				std::string error;
 				if (!StartPackage(options, &error)) { throw std::runtime_error(error); }
 				g_options = options;
 				return json{ { "started", true }, { "out", Utf8(OutDir(options.game, options.config)) } };
+			});
+		RemoteConsole::Register("package.title", "the window title bar text (game.json \"title\"; the current game's window changes at once). args: {game?, title?} (omit title to read)",
+			[](const json& args, uint64_t) -> Result {
+				EnsureDefaults();
+				const std::string game = args.value("game", Utf8(GetGameRoot().filename()));
+				if (args.contains("title")) {
+					std::string error;
+					if (!WriteTitle(game, args["title"].get<std::string>(), &error)) { throw std::runtime_error(error); }
+				}
+				return json{ { "game", game }, { "title", ReadTitle(game) } };
 			});
 		RemoteConsole::Register("package.status", "state of the distributable being made (idle / running / succeeded / failed / canceled), step, last lines. args: {lines?: 40}",
 			[](const json& args, uint64_t) -> Result { return Status(args.value("lines", 40)); });
@@ -434,6 +489,26 @@ namespace EwanEngine::PackageWindow {
 			ImGui::EndCombo();
 		}
 
+		// タイトルバーの文字（選んだゲームの game.json の "title"）。ゲームを変えたら読み直す
+		static std::string titleGame;
+		static char titleBuffer[256] = {};
+		static std::string savedTitle;
+		if (titleGame != g_options.game || ImGui::IsWindowAppearing()) {
+			titleGame = g_options.game;
+			savedTitle = ReadTitle(titleGame);
+			strncpy_s(titleBuffer, savedTitle.c_str(), _TRUNCATE);
+		}
+		ImGui::SetNextItemWidth(220.0f);
+		ImGui::InputText("タイトルバーの文字", titleBuffer, sizeof(titleBuffer));
+		ImGui::SetItemTooltip("窓の上に出る文字。game.json の \"title\" に書きます（配布物にもそのまま入ります）");
+		ImGui::SameLine();
+		ImGui::BeginDisabled(savedTitle == titleBuffer || titleBuffer[0] == '\0');
+		if (ImGui::Button("決める")) {
+			std::string error;
+			if (WriteTitle(titleGame, titleBuffer, &error)) { savedTitle = titleBuffer; } else { Log("[Package] " + error + "\n"); }
+		}
+		ImGui::EndDisabled();
+
 		const std::string runningConfig = RunningConfig();
 		ImGui::TextUnformatted("構成");
 		for (const char* config : kConfigs) {
@@ -470,6 +545,11 @@ namespace EwanEngine::PackageWindow {
 		ImGui::SetItemTooltip("git に入っている物だけ（git archive）。Live++・generated/・ログは入りません");
 		ImGui::Checkbox("pdb も入れる", &g_options.pdb);
 		ImGui::SetItemTooltip("落ちたときに調べる用。exe の pdb だけで約 180 MB 増えます");
+		ImGui::BeginDisabled(g_options.config == "Release");
+		ImGui::Checkbox("今のパネルの配置を入れる", &g_options.layout);
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("ゲームのフォルダの imgui.ini（パネルの並び・開いているか・文字の大きさ）を写します。\n"
+			"入れないと、配った先はエンジンのテンプレの配置で始まります。Release はエディタが無いので入れません");
 
 		ImGui::EndDisabled();
 

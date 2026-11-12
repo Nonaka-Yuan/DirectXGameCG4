@@ -104,7 +104,8 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `debug.colliders` | `{on?}` | 当たり判定の形を全部、線で見せる・隠す（シーンに `ColliderGizmo` が要る。エディタで選んでいる物は、これが無くても出る）。`on` を省くと今の状態を返す |
 | `physics.raycast` | `{origin, direction, maxDistance?, layers?, ignore?}` | 光線のいちばん近い当たり（`hit`・`entity`・`distance`・`point`・`normal`）。`layers` は `"Wall,Enemy"` |
 | `physics.overlap` | `{center, radius, layers?, ignore?}` | 球に重なる物（`entities`・`count`） |
-| `package.show` / `package.run` / `package.status` / `package.cancel` | `{visible?}` / `{game?, config?, build?, smoke?, project?, pdb?}` / `{lines?}` / | 配布物を作る窓（Debug だけ描く）・package.mjs を裏で走らせる（省いた値は窓の選び）・状態（`idle` / `running` / `succeeded` / `failed` / `canceled`・今の段・最後の行・コミットしていない変更の数）・やめる（子まで止める）。`docs/design/games.md` の「配る」 |
+| `package.title` | `{game?, title?}` | タイトルバーの文字（game.json の `"title"`）を読む・書く（今のゲームならすぐ窓に映す） |
+| `package.show` / `package.run` / `package.status` / `package.cancel` | `{visible?}` / `{game?, config?, build?, smoke?, project?, pdb?, layout?}` / `{lines?}` / | 配布物を作る窓（Debug だけ描く）・package.mjs を裏で走らせる（省いた値は窓の選び）・状態（`idle` / `running` / `succeeded` / `failed` / `canceled`・今の段・最後の行・コミットしていない変更の数）・やめる（子まで止める）。`docs/design/games.md` の「配る」 |
 | `character.state` | `{name}` か `{id}` | CharacterBody の保存しない値（`grounded`・`velocity`・`groundNormal`）と、作り方の間違い `check`（`noCollider`・`notSolid`・`noSolidObstacle`・`footBelowOrigin`・`suggestedCenterY`。`docs/design/character.md`） |
 
 ## 起動の引数（`Framework/LaunchOptions.h`）

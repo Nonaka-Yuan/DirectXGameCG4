@@ -62,6 +62,8 @@ node project/tools/ewan/ewanctl.mjs game.open '{"name":"Sandbox"}'
   - node は子ごとジョブ（`KILL_ON_JOB_CLOSE`）に入れる。「やめる」とエディタを閉じると、ビルドと起動テストの子まで止まる。
   - 動いているエディタと同じ構成は「先にビルドする」を選べない（exe を使っているのでリンクできない）。
   - コミットしていない変更の数を、作る前に見せる（`git status --porcelain`。入らない物があると知らせる）。
+  - **タイトルバーの文字**は game.json の `"title"`（前から起動時にこれを窓に出していた）。窓の欄で書き換えると、今のゲームなら `SetWindowTitle`（`Framework/Application.h`）ですぐ映す。「ゲームを作り直す」でも変えた文字のまま。窓口は `package.title`。
+  - **パネルの配置**: imgui.ini は git に入れない（人ごとの物）ので、そのままでは配布物に入らず、配った先はテンプレの配置で始まる。「今のパネルの配置を入れる」（`--layout`）で、作る直前に `ImGui::SaveIniSettingsToDisk` で今の配置を書き出し、package.mjs が起動テストの後（起動テストは自分の imgui.ini を消すので）に `exe/Games/<ゲーム>/imgui.ini` へ写す。imgui.ini を手で書き換える仕組みは作らない（エディタで並べたまま入れるのがいちばん確か）。
   - 起動テストは窓口の名前を `ewanengine_package_smoke` にする（エディタの窓口とぶつからないように）。
   - リポジトリの中の exe（package.mjs と node がある）でだけ使える。配った exe では「使えません」と出す。
   - 窓口の命令 `package.show` / `package.run` / `package.status` / `package.cancel`（`docs/design/remote_console.md`）。
