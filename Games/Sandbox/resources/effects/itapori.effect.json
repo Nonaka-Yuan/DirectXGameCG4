@@ -1,0 +1,185 @@
+{
+  "description": "uvChecker の板ポリ 10 枚。動かない（速さ 0・大きさと色は一定・1時間ずっと出たまま）。同じ絵とブレンドなので1回の DrawInstanced(6, 10) で描く",
+  "nodes": [
+    {
+      "name": "pori0",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ -5.4, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori1",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ -4.2, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori2",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ -3, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori3",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ -1.8, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori4",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ -0.6, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori5",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ 0.6, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori6",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ 1.8, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori7",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ 3, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori8",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ 4.2, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    },
+    {
+      "name": "pori9",
+      "spawn": {
+        "count": 1
+      },
+      "shape": {
+        "offset": [ 5.4, 0, 0 ]
+      },
+      "lifeSeconds": 3600,
+      "speed": 0,
+      "size": 1,
+      "color": [ 1, 1, 1, 1 ],
+      "intensity": 1,
+      "renderer": {
+        "texture": "engine:uvChecker.png",
+        "blend": "normal"
+      }
+    }
+  ]
+}

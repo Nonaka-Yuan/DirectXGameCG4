@@ -115,7 +115,7 @@
       }
     },
     {
-      "name": "Entity",
+      "name": "wind",
       "components": {
         "Transform": {
           "position": [ 0.729018, 0.0, 0.0 ],
@@ -128,6 +128,23 @@
           "loop": false,
           "playOnStart": true,
           "seed": 0
+        }
+      }
+    },
+    {
+      "name": "itapori",
+      "components": {
+        "EffectEmitter": {
+          "destroyWhenDone": false,
+          "effect": "itapori",
+          "loop": true,
+          "playOnStart": true,
+          "seed": 0
+        },
+        "Transform": {
+          "position": [ 1.01507, 0.35, 4.27085 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
         }
       }
     }
