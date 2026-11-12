@@ -55,6 +55,7 @@ node project/tools/ewan/ewanctl.mjs game.open '{"name":"Sandbox"}'
   - csproj があって作り直しが要るとき: その PC に `dotnet`（.NET SDK）が無ければ作り直さずに、作ってある dll を使う（問題にしない）。作り直しが失敗した（書き間違い）なら問題として出し、作ってある dll があればそれで動かし続ける。前は失敗すると C# を1つも読まなかった。
   - 比べる時刻に `scripts` フォルダ自身の時刻も入るので、zip を展開するとフォルダの時刻が新しくなり、作り直しが走る。配る形では csproj を入れないので起きない。
 - **.NET の同梱**: exe の隣に `dotnet/`（`host/fxr/<版>/hostfxr.dll` と `shared/Microsoft.NETCore.App/<版>/`）があれば、エンジンはそこを .NET の場所として `get_hostfxr_path` と `hostfxr_initialize_for_runtime_config` に渡す（PC に入っている .NET より先）。どちらを使ったかと hostfxr の場所はログの `[Script] .NET:`。約 77 MB。ライセンスの文（`LICENSE.txt`・`ThirdPartyNotices.txt`）も一緒に写す。
+- `project/` には旧 API のゲーム（`project/ThrustLimit`・`project/Convoy`）を入れず、`.slnx` から Convoy の行を消す（配る物には要らない。2026-11-12 にユーザーと決めた。外した project/ がソリューションごとビルドでき、できた exe が動くことを確かめた）。
 - `package.mjs` は、素材とソースを git に入っている物だけ写し（`git ls-files` と `git archive`）、ゲームの C# をそのソースから作り直して入れ、最後に PATH から dotnet を外し DOTNET_ROOT を消して `exe/` を起動テストする（同梱の .NET を使ったか・C# を読めたか・問題が 0 か）。
 - 作業フォルダで消してある（コミットしていない削除の）ファイルは入れず、注意を出す。思わぬ失敗も `[package] ERROR:` の1行で出す。
 - `--build` で、先にその構成の EwanEditor をビルドする（MSBuild は vswhere で探す。出力は英語 `VSLANG=1033`）。

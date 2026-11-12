@@ -31,7 +31,7 @@ exe/        そのまま動く（EwanEditor.exe を起動する）
 project/    ビルドできるソース（git に入っている物だけ）
 package_smoke.png   起動テストの絵
 ```
-- **素材とソースは git に入っている物だけ。** コミットしていない変更は入らない（命令が注意を出す）。ログ・パネルの配置（imgui.ini）・Live++・`generated/` は入らない。
+- **素材とソースは git に入っている物だけ。** コミットしていない変更は入らない（命令が注意を出す）。ログ・パネルの配置（imgui.ini）・Live++・`generated/` は入らない。旧いゲーム（ThrustLimit・Convoy）も入れず、ソリューションから Convoy の行を消す（約 250 MB → 約 135 MB）。
 - 最後に、**PC の .NET SDK を見えなくして** `exe/` を起動テストする（同梱の .NET で C# が読めるか・問題が 0 か）。落ちたら命令が失敗する。
 - `--layout` で今のパネルの配置（imgui.ini）を入れる。`--pdb` で pdb も入れる（落ちたときの調べ物用。exe の pdb は約 180 MB）。`--no-project` で exe/ だけ。`--out <フォルダ>` で出力先。
 

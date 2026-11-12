@@ -158,6 +158,15 @@ if (!flag('--no-project')) {
   const windowsTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
   execFileSync(fs.existsSync(windowsTar) ? windowsTar : 'tar', ['-xf', tar, '-C', projectDir]);
   fs.rmSync(tar);
+  // 旧 API のゲーム（ThrustLimit はソリューションの外・Convoy は中）は配る物に要らない。外し、ソリューションからも Convoy の行を消す
+  for (const old of ['ThrustLimit', 'Convoy']) { fs.rmSync(path.join(projectDir, 'project', old), { recursive: true, force: true }); }
+  const slnx = path.join(projectDir, 'project', 'DirectXGameCG.slnx');
+  if (fs.existsSync(slnx)) {
+    const text = fs.readFileSync(slnx, 'utf8');
+    const kept = text.split(/\r?\n/).filter((line) => !/Path="(Convoy|ThrustLimit)\//.test(line)).join(text.includes('\r\n') ? '\r\n' : '\n');
+    fs.writeFileSync(slnx, kept);
+  }
+  step('  旧いゲーム（ThrustLimit・Convoy）は入れない');
   step(`project/ ${mb(sizeOf(projectDir))}`);
 }
 
