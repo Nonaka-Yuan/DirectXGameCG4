@@ -83,13 +83,22 @@ Model の描く関数は旧 API のゲームの Phong のまま残すため。�
 - `pbr`（既定）・`toon`（セル。段の陰影・影の色・縁の光）・`phong`（Lambert ＋ Blinn-Phong）・`unlit`（光を受けない）。トゥーンと Phong の値は `Material`（付けていなければ部品の既定値）。
 - 描き方ごとに別のシェーダ（`Toon.PS.hlsl`・`Phong.PS.hlsl`・`Unlit.PS.hlsl`）とパイプライン（`Toon` / `ToonRT` …）。**ルートパラメータの並びは4つとも Pbr と同じ**なので、RenderSystem はパイプラインの名前を替えるだけ（影の木があり、`...RT` の版が作れていればそれ）。
 - 共通の構造体・レジスタ・下ごしらえ（色と法線を読む・点光源の弱まり・環境光・遮蔽・自分で光る色）は `Lighting.hlsli`。Pbr は構造体と小さい関数だけを使い、計算は自分で持つ。
-- 材質の定数（`PbrMaterial`、96 バイト）は4つで共有し、後ろにトゥーンと Phong の値（影の色・縁の光・段の数・ぼかし・鋭さ・強さ）。Pbr は後ろを読まない。
+- 材質の定数（`PbrMaterial`、144 バイト）は4つで共有し、後ろにトゥーンと Phong の値（影の色・縁の光・段の数・ぼかし・鋭さ・強さ）と網点・斜線の値。Pbr は後ろを読まない。
 - 並べ替えのキーのパイプラインの部分は「モデルの種類 × 描き方 × 合成」。同じ描き方が続いて並び、設定し直しは描き方が変わる所だけ（`render.stats` の `pipelineBinds`）。
 - 名前の表は `Components.h` の `kShadingNames` 1つ（`Systems.cpp` の `kShadingPipelines` と同じ順。数は `static_assert` で縛る）。知らない名前は問題として出し、pbr で描く。
 - トゥーンの段は `ToonRamp`（明るさ × 段の数 ＋ 0.5 を切り捨てて、いちばん近い段へ。境目だけ `toonSmoothness` の幅でなめらかに）。環境光は向きで変わると段がぼやけるので、上と下の平均の一色。
 - Phong の拡散は `色 × NdotL × 光`。強さ 1 の白い光で白い面の明るさが PBR と同じになる（描き方を替えても明るさが大きく変わらない）。
 - 旧 API の `Object3d.PS.hlsl` の Lambert / Half Lambert / Blinn-Phong とは別物（あちらは旧 API のゲームと布だけが使う）。
-- 輪郭線（裏返した形を黒で描く）はまだ無い。
+- 輪郭線と網点・ハッチングは次の節。
+
+## 輪郭線と網点・ハッチング（2026-11-14 にユーザーと決めた）
+- **輪郭線**（どの描き方でも。`Material.outlineWidth` が 0 なら無し）: インバーテッドハル。パイプライン `Outline`（`Outline.VS.hlsl` / `Outline.PS.hlsl`。`"cull": "front"`）で、頂点を外へ `outlineWidth` メートル押し出して裏だけを描く。不透明を描き終えて半透明の前に1回まとめて描く（物ごとに切り替えると設定し直しが増える。最初の半透明に当たった所で、`visible` の判定より前に呼ぶ。半透明が無ければループの後）。描いた後は `boundPipeline` を戻し、次の物にパイプラインを設定し直させる。
+- 角の尖った形は `outlineFromCenter`（物の中心から外へ押す。`engine:cube` は面ごとに法線が別なので、法線で押すと角で切れる）。凸な形向け。
+- 内側の角の線（立方体の手前の縦の辺など）は出ない。画面から線を引く方式は、法線を絵に書き出す仕組みが要るので後回し。
+- **網点・ハッチング**（toon だけ）: 段ごとに `toonBandFills`（solid / halftone / hatch。暗い段から。足りない段は solid）。模様は画面の位置で決め（画面に貼り付く。物を動かすと模様の上を物が滑って見える）、大きさは画面の高さ 1080 の画素（`SceneLighting.viewportHeight`。窓の大きさを変えても見た目の大きさがそろう）。
+- 模様の線は1つ暗い段の色、いちばん暗い段は `toonInkColor`。模様は太陽の陰影にだけ掛け、点光源・環境光・縁の光は今までどおり。
+- 塗り方は 2 ビットずつ `uint` 1つに詰めて送る（名前の表は `Components.h` の `kBandFillNames`。並びが番号で、`Toon.PS.hlsl` の `kFill*` と同じ）。
+- 輪郭線の値は材質とは別の `OutlineConstants`（32 バイト）。
 
 ## 空の映り込みと環境光（IBL・`Graphics/SkyEnvironment`）
 1. 空を 64×64 の立方体の絵に焼く（太陽の円盤は描かない。太陽は直接光で足すので）。
@@ -127,7 +136,7 @@ Model の描く関数は旧 API のゲームの Phong のまま残すため。�
 - **WARP（CI）ではとても重い。** Sandbox のシーンには入れていない（入れると `-warp -test` が約4分 → 約10分になった。2026-11-01）。
 
 ## 気をつけること
-- **C++ と HLSL で並びをそろえる構造体**: `SkyShaderParams`（`Graphics/SkyEnvironment.h`）、`PbrMaterialConstants` / `SceneLighting` / `LocalLight`（`ECS/Systems.cpp` と `shaders/Lighting.hlsli`）。大きさは `static_assert` で縛ってある。
+- **C++ と HLSL で並びをそろえる構造体**: `SkyShaderParams`（`Graphics/SkyEnvironment.h`）、`PbrMaterialConstants` / `SceneLighting` / `LocalLight`（`ECS/Systems.cpp` と `shaders/Lighting.hlsli`）、`OutlineConstants`（`ECS/Systems.cpp` と `Outline.VS.hlsl` / `Outline.PS.hlsl`）。大きさは `static_assert` で縛ってある。
 - **`Pbr` / `Toon` / `Phong` / `Unlit`（と `...RT`）のルートパラメータの番号は4つとも同じにし、 `RenderSystem::Draw` の `SetGraphicsRoot*` と一致させる**（材質 0・行列 1・カメラ 2・太陽 3・テクスチャ 4〜8・環境 9・光の設定 10・光の並び 11・TLAS 12）。
 - `engine:sphere`（直径1の UV 球）を足した。材質の見え方を確かめるのに使う。
 - 旧 API の Object3d は HDR の絵に描いても、素通しの仕上げで今までと同じ見た目になる（線形にも直していない）。

@@ -1,4 +1,4 @@
-﻿#include "Systems.h"
+#include "Systems.h"
 #include "Components.h"
 #include "Audio/GameAudio.h"
 #include "Effects/EffectSystem.h"
@@ -822,7 +822,7 @@ namespace EwanEngine {
 			float aoRadius;
 			int32_t aoSamples;
 			float aoStrength;
-			float pad;
+			float viewportHeight;
 		};
 
 		// --- 点光源・スポットライト: 全部を1つの並び（StructuredBuffer）にしてシェーダへ。そのフレームのリングに書く ---
@@ -876,7 +876,7 @@ namespace EwanEngine {
 		const bool useEnvironment = sky && gpu_->environment.IsReady();
 		*static_cast<SceneLighting*>(sceneLighting.cpu) = {
 			sky ? sky->ambientIntensity : 1.0f, gpu_->environment.GetMaxMip(), useEnvironment ? 1 : 0, static_cast<int32_t>(localLights.size()),
-			ao ? (std::max)(ao->radius, 0.0f) : 0.0f, ao ? (std::clamp)(ao->samples, 1, 32) : 0, ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f, 0.0f };
+			ao ? (std::max)(ao->radius, 0.0f) : 0.0f, ao ? (std::clamp)(ao->samples, 1, 32) : 0, ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f, static_cast<float>(dx->GetHeight()) };
 		const D3D12_GPU_DESCRIPTOR_HANDLE environmentSrv = useEnvironment ? gpu_->environment.GetSrv()
 			: TextureManager::GetInstance()->GetSrvHandleGPU(gpu_->environmentTexture);
 		/// PbrMaterial（Lighting.hlsli）と同じ並び。後ろの4行は Toon・Phong の値（Pbr は読まない）
@@ -894,8 +894,17 @@ namespace EwanEngine {
 			float toonSmoothness;
 			float shininess;
 			float specularStrength;
+			MyMath::Vector4 inkColor;
+			uint32_t bandFills;
+			float halftoneSize;
+			float halftoneAngle;
+			float halftoneDot;
+			float hatchSpacing;
+			float hatchWidth;
+			float hatchAngle;
+			float patternPad;
 		};
-		static_assert(sizeof(PbrMaterialConstants) == 96, "PbrMaterial の並びが HLSL とずれています");
+		static_assert(sizeof(PbrMaterialConstants) == 144, "PbrMaterial の並びが HLSL とずれています");
 		// Material を付けていない物の、トゥーンと Phong の値（部品の既定値）
 		static const MaterialComponent kDefaultLook;
 
@@ -904,7 +913,61 @@ namespace EwanEngine {
 		int pipelineChanges = 0;
 		int drawn = 0;
 		int64_t triangles = 0;
+
+		// --- 輪郭線（裏返した形を太らせて描く）。不透明を全部描いた後・半透明の前に1回まとめて描く ---
+		// 物ごとに本体と切り替えると、設定し直しが物の数だけ増えるため。半透明の前なのは、半透明の物の上に線が乗らないように
+		/// OutlineConstants（Outline.VS.hlsl / Outline.PS.hlsl）と同じ並び
+		struct OutlineConstants {
+			MyMath::Vector4 color;
+			float width;
+			float fromCenter;
+			float pad[2];
+		};
+		static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants の並びが HLSL とずれています");
+		bool outlinesDrawn = false;
+		auto drawOutlines = [&] {
+			outlinesDrawn = true;
+			GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
+			bool bound = false;
+			for (const auto& entry : queue.Items()) {
+				const MaterialComponent* material = entry.payload.material;
+				if (!entry.payload.visible || !material || material->outlineWidth <= 0.0f || RenderQueue<Item>::IsTransparent(entry.key)) { continue; }
+				Proxy& proxy = *entry.payload.proxy;
+				if (proxy.model->GetPipelineType() != PipelineType::kObject3d) { continue; }
+				if (!bound) {
+					commandList->SetGraphicsRootSignature(pipelines->GetRootSignature("Outline"));
+					commandList->SetPipelineState(pipelines->GetPipelineState("Outline", BlendMode::kNone));
+					commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+					commandList->SetGraphicsRootConstantBufferView(2, cam.GetGpuAddress());
+					bound = true;
+					++pipelineChanges;
+				}
+				if (!proxy.model->BindGeometry(commandList)) { continue; }
+				commandList->SetGraphicsRootConstantBufferView(1, proxy.transform.GetGpuAddress());
+				OutlineConstants outline{};
+				const Vector3& c = material->outlineColor;
+				outline.color = { srgbToLinear(c.x), srgbToLinear(c.y), srgbToLinear(c.z), 1.0f };
+				outline.width = material->outlineWidth;
+				outline.fromCenter = material->outlineFromCenter ? 1.0f : 0.0f;
+				const auto upload = dx->AllocateUpload(sizeof(outline));
+				std::memcpy(upload.cpu, &outline, sizeof(outline));
+				commandList->SetGraphicsRootConstantBufferView(0, upload.gpu);
+				proxy.model->ForEachVisibleSubMesh([&](const Model::PbrSubMesh& part) {
+					if (part.indexed) {
+						commandList->DrawIndexedInstanced(part.count, 1, part.indexOffset, 0, 0);
+					} else {
+						commandList->DrawInstanced(part.count, 1, 0, 0);
+					}
+					triangles += part.count / 3;
+				});
+			}
+			// 次に描く物は、パイプラインを必ず設定し直す（輪郭線のルートシグネチャに替えたため）
+			if (bound) { boundPipeline = UINT32_MAX; }
+		};
+
 		for (const auto& entry : queue.Items()) {
+			// 半透明に入る所で、不透明の輪郭線を描く（visible の判定より前。見えない半透明が先頭でも、ここで描く）
+			if (!outlinesDrawn && RenderQueue<Item>::IsTransparent(entry.key)) { drawOutlines(); }
 			if (!entry.payload.visible) { continue; }
 			++drawn;
 			Proxy& proxy = *entry.payload.proxy;
@@ -979,6 +1042,21 @@ namespace EwanEngine {
 				constants.toonSmoothness = look.toonSmoothness;
 				constants.shininess = look.shininess;
 				constants.specularStrength = look.specularStrength;
+				// 網点・斜線。段ごとの塗り方は 2 ビットずつ詰める（段 i は i * 2 ビット目から。名前の番号は kBandFillNames の並び）
+				const Vector3& ink = look.toonInkColor;
+				constants.inkColor = { srgbToLinear(ink.x), srgbToLinear(ink.y), srgbToLinear(ink.z), 1.0f };
+				constants.bandFills = 0;
+				for (size_t level = 0; level < look.toonBandFills.size() && level < 16; ++level) {
+					for (uint32_t code = 0; code < std::size(kBandFillNames); ++code) {
+						if (look.toonBandFills[level] == kBandFillNames[code]) { constants.bandFills |= code << (level * 2); }
+					}
+				}
+				constants.halftoneSize = look.halftoneSize;
+				constants.halftoneAngle = look.halftoneAngle;
+				constants.halftoneDot = look.halftoneDot;
+				constants.hatchSpacing = look.hatchSpacing;
+				constants.hatchWidth = look.hatchWidth;
+				constants.hatchAngle = look.hatchAngle;
 				auto textureOr = [&](uint32_t handle, uint32_t flag) {
 					if (handle == UINT32_MAX) { return textures->GetSrvHandleGPU(gpu_->whiteTexture); }
 					constants.textureFlags |= flag;
@@ -1002,6 +1080,8 @@ namespace EwanEngine {
 				triangles += part.count / 3;
 			});
 		}
+		// 半透明が1つも無かったときは、ここで描く
+		if (!outlinesDrawn) { drawOutlines(); }
 		Model::PostDraw();
 		Model::SetRaytracingScene(0);
 

@@ -383,6 +383,8 @@
     <None Include="shaders\Toon.PS.hlsl" />
     <None Include="shaders\Phong.PS.hlsl" />
     <None Include="shaders\Unlit.PS.hlsl" />
+    <None Include="shaders\Outline.VS.hlsl" />
+    <None Include="shaders\Outline.PS.hlsl" />
     <None Include="shaders\Tonemap.PS.hlsl" />
     <None Include="shaders\BloomUpsample.PS.hlsl" />
     <None Include="shaders\BloomDownsample.PS.hlsl" />

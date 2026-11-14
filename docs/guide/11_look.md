@@ -14,6 +14,10 @@
   "MeshRenderer": { "model": "engine:sphere", "color": [ 1, 0.6, 0.4, 1 ], "shading": "toon" },
   "Material": { "toonSteps": 2, "toonShadowColor": [ 0.55, 0.55, 0.7 ], "rimIntensity": 0.5 }
   ```
+- 輪郭線と網点（アニメ・マンガ風）: Material の `outlineWidth`（メートル。0 で無し。角の尖った形は `outlineFromCenter: true`）で輪郭線（どの描き方でも）。toon なら `toonBandFills` で段ごとに網点（halftone）・斜線（hatch）。並びは暗い段から。模様は画面に貼り付く。
+  ```json
+  "Material": { "toonSteps": 2, "toonBandFills": [ "hatch", "halftone", "solid" ], "outlineWidth": 0.03, "outlineFromCenter": true }
+  ```
 
 ## 光と空
 | 部品 | 中身 |

@@ -20,6 +20,16 @@ struct PbrMaterial
     float toonSmoothness;   // 段の境目のぼかし（段の幅に対する割合）
     float shininess;        // Phong のハイライトの鋭さ
     float specularStrength; // Phong のハイライトの強さ
+    // ---- ここから Toon の網点・斜線（Pbr・Phong・Unlit は読まない） ----
+    float4 inkColor; // いちばん暗い段に模様を付けたときの線の色（線形）。a は使わない
+    uint bandFills; // 段ごとの塗り方。段 i は (bandFills >> (i * 2)) & 3（0 = 塗りつぶし、1 = 網点、2 = 斜線）
+    float halftoneSize; // 網点の間隔（画面の高さ 1080 の画素）
+    float halftoneAngle; // 網点の向き（度）
+    float halftoneDot; // 点の直径（間隔に対する割合）
+    float hatchSpacing; // 斜線の間隔（画面の高さ 1080 の画素）
+    float hatchWidth; // 斜線の太さ（間隔に対する割合）
+    float hatchAngle; // 斜線の向き（度）
+    float patternPad;
 };
 
 struct SceneLighting
@@ -32,6 +42,7 @@ struct SceneLighting
     int aoSamples;              // AO の光線の本数
     float aoStrength;           // AO で暗くする強さ（0〜1）
     float pad;
+    float viewportHeight;
 };
 
 // 点光源とスポットライト（RenderSystem が毎フレーム並べる）

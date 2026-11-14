@@ -1058,5 +1058,11 @@
     <None Include="shaders\Unlit.PS.hlsl">
       <Filter>shaders</Filter>
     </None>
+    <None Include="shaders\Outline.VS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Outline.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
   </ItemGroup>
 </Project>

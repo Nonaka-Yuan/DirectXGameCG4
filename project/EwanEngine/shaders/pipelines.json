@@ -177,6 +177,18 @@
       "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
       "cull": "back", "depth": "readwrite", "blends": "all"
     },
+    "Outline": {
+      "_comment": "輪郭線（インバーテッドハル）。表を切って裏だけを描く。材質の定数の代わりに OutlineConstants（b0）。RenderSystem が不透明を描いた後にまとめて描く",
+      "vs": "Outline.VS.hlsl", "ps": "Outline.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "all", "_name": "OutlineConstants" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" }
+      ],
+      "samplers": [],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "front", "depth": "readwrite", "blends": [ "none" ]
+    },
     "Object3d": {
       "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
       "rootParameters": [

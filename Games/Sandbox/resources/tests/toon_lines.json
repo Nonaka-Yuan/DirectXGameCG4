@@ -1,0 +1,27 @@
+{
+  "description": "トゥーンの網点・斜線と輪郭線。値が読める・輪郭線のパイプラインを1回足して描く（設定し直しが増える）・輪郭線を消すと戻る",
+  "scene": "main",
+  "steps": [
+    { "do": "entity.create", "args": { "name": "LineCube", "components": {
+      "Transform": { "position": [ 0, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:cube", "color": [ 1, 0.6, 0.3, 1 ], "shading": "toon" },
+      "Material": { "toonSteps": 2, "toonBandFills": [ "hatch", "halftone", "solid" ], "outlineWidth": 0.03, "outlineFromCenter": true }
+    } } },
+    { "do": "entity.create", "args": { "name": "LineSphere", "components": {
+      "Transform": { "position": [ 1.5, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.3, 0.6, 1, 1 ], "shading": "toon" },
+      "Material": { "toonSteps": 3, "toonBandFills": [ "hatch", "halftone" ], "outlineWidth": 0.02 }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "LineCube" }, "at": "components.Material.toonBandFills.1", "equals": "halftone" },
+    { "expect": "entity.get", "args": { "name": "LineCube" }, "at": "components.Material.outlineWidth", "near": 0.03 },
+    { "expect": "entity.get", "args": { "name": "LineSphere" }, "at": "components.Material.outlineFromCenter", "equals": false },
+    { "expect": "render.stats", "args": {}, "at": "pipelineBinds", "greater": 2 },
+    { "screenshot": "logs/tests/toon_lines.png" },
+    { "log": "no outline: the outline pipeline is not bound" },
+    { "do": "entity.set", "args": { "name": "LineCube", "component": "Material", "value": { "outlineWidth": 0 } } },
+    { "do": "entity.set", "args": { "name": "LineSphere", "component": "Material", "value": { "outlineWidth": 0 } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "LineCube" }, "at": "components.Material.outlineWidth", "equals": 0 }
+  ]
+}

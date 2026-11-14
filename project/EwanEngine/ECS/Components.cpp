@@ -153,6 +153,27 @@ namespace EwanEngine {
 		rimPower = (std::max)(j.value("rimPower", rimPower), 0.1f);
 		shininess = (std::max)(j.value("shininess", shininess), 1.0f);
 		specularStrength = (std::max)(j.value("specularStrength", specularStrength), 0.0f);
+		if (j.contains("toonBandFills") && j["toonBandFills"].is_array()) {
+			toonBandFills.clear();
+			for (const json& fill : j["toonBandFills"]) {
+				std::string name = fill.is_string() ? fill.get<std::string>() : std::string();
+				if (std::find_if(std::begin(kBandFillNames), std::end(kBandFillNames), [&](const char* f) {return name == f; }) == std::end(kBandFillNames)) {
+					ReportProblem("[ECS] Material: unknown toonBandFill \"" + name + "\" (solid / halftone / hatch)\n");
+					name = "solid"; 
+				}
+				if (toonBandFills.size() < 9) { toonBandFills.push_back(name); }
+			}
+		}
+		toonInkColor = ReadVector3(j, "toonInkColor", toonInkColor);
+		halftoneSize = (std::clamp)(j.value("halftoneSize", halftoneSize), 2.0f, 64.0f);
+		halftoneAngle = j.value("halftoneAngle", halftoneAngle);
+		halftoneDot = (std::clamp)(j.value("halftoneDot", halftoneDot), 0.0f, 1.0f);
+		hatchSpacing = (std::clamp)(j.value("hatchSpacing", hatchSpacing), 2.0f, 64.0f);
+		hatchWidth = (std::clamp)(j.value("hatchWidth", hatchWidth), 0.0f, 1.0f);
+		hatchAngle = j.value("hatchAngle", hatchAngle);
+		outlineWidth = (std::max)(j.value("outlineWidth", outlineWidth), 0.0f);
+		outlineColor = ReadVector3(j, "outlineColor", outlineColor);
+		outlineFromCenter = j.value("outlineFromCenter", outlineFromCenter);
 	}
 
 	json MaterialComponent::Save() const {
@@ -162,6 +183,10 @@ namespace EwanEngine {
 			{ "toonSteps", toonSteps }, { "toonShadowColor", WriteVector3(toonShadowColor) }, { "toonSmoothness", toonSmoothness },
 			{ "rimColor", WriteVector3(rimColor) }, { "rimIntensity", rimIntensity }, { "rimPower", rimPower },
 			{ "shininess", shininess }, { "specularStrength", specularStrength },
+				{ "toonBandFills", toonBandFills }, { "toonInkColor", WriteVector3(toonInkColor) },
+			{ "halftoneSize", halftoneSize }, { "halftoneAngle", halftoneAngle }, { "halftoneDot", halftoneDot },
+			{ "hatchSpacing", hatchSpacing }, { "hatchWidth", hatchWidth }, { "hatchAngle", hatchAngle },
+			{ "outlineWidth", outlineWidth }, { "outlineColor", WriteVector3(outlineColor) }, { "outlineFromCenter", outlineFromCenter },
 		};
 	}
 
@@ -190,12 +215,48 @@ namespace EwanEngine {
 		EditorLabels::Help("rimIntensity");
 		ImGui::DragFloat(EditorLabels::Label("rimPower"), &rimPower, 0.05f, 0.1f, 16.0f);
 		EditorLabels::Help("rimPower");
+		ImGui::TextUnformatted(EditorLabels::Label("toonBandFills"));
+		EditorLabels::Help("toonBandFills"); 
+		for (int level = 0; level <= toonSteps; ++level) {
+			const std::string current = level < static_cast<int>(toonBandFills.size()) ? toonBandFills[level] : "solid";
+			const std::string label = "段 " + std::to_string(level) + (level == 0 ? "(いちばん暗い)" : level == toonSteps ? "(いちばん明るい)" : "") + "##fill" + std::to_string(level);
+			if (ImGui::BeginCombo(label.c_str(), current.c_str())) {
+				for (const char* f : kBandFillNames) {
+					if (ImGui::Selectable(f, current == f)) {
+						if (static_cast<int>(toonBandFills.size()) <= level) { toonBandFills.resize(level + 1, "solid"); }
+						toonBandFills[level] = f;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		}
+		ImGui::ColorEdit3(EditorLabels::Label("toonInkColor"), &toonInkColor.x);
+		EditorLabels::Help("toonInkColor");
+		ImGui::DragFloat(EditorLabels::Label("halftoneSize"), &halftoneSize, 0.1f, 2.0f, 64.0f);
+		EditorLabels::Help("halftoneSize");
+		ImGui::DragFloat(EditorLabels::Label("halftoneAngle"), &halftoneAngle, 0.5f, -180.0f, 180.0f);
+		EditorLabels::Help("halftoneAngle");
+		ImGui::SliderFloat(EditorLabels::Label("halftoneDot"), &halftoneDot, 0.0f, 1.0f);
+		EditorLabels::Help("halftoneDot");
+		ImGui::DragFloat(EditorLabels::Label("hatchSpacing"), &hatchSpacing, 0.1f, 2.0f, 64.0f);
+		EditorLabels::Help("hatchSpacing");
+		ImGui::SliderFloat(EditorLabels::Label("hatchWidth"), &hatchWidth, 0.0f, 1.0f);
+		EditorLabels::Help("hatchWidth");
+		ImGui::DragFloat(EditorLabels::Label("hatchAngle"), &hatchAngle, 0.5f, -180.0f, 180.0f);
+		EditorLabels::Help("hatchAngle");
 
 		ImGui::SeparatorText("Phong（shading: phong）");
 		ImGui::DragFloat(EditorLabels::Label("shininess"), &shininess, 0.5f, 1.0f, 512.0f);
 		EditorLabels::Help("shininess");
 		ImGui::DragFloat(EditorLabels::Label("specularStrength"), &specularStrength, 0.01f, 0.0f, 4.0f);
 		EditorLabels::Help("specularStrength");
+		ImGui::SeparatorText("輪郭線（どの描き方でも）");
+		ImGui::DragFloat(EditorLabels::Label("outlineWidth"), &outlineWidth, 0.001f, 0.0f, 1.0f, "%.3f");
+		EditorLabels::Help("outlineWidth");
+		ImGui::ColorEdit3(EditorLabels::Label("outlineColor"), &outlineColor.x);
+		EditorLabels::Help("outlineColor");
+		ImGui::Checkbox(EditorLabels::Label("outlineFromCenter"), &outlineFromCenter);
+		EditorLabels::Help("outlineFromCenter");
 #endif
 	}
 

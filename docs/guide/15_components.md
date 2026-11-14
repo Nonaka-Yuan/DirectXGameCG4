@@ -39,6 +39,17 @@
 | `rimPower` | 縁の光の細さ | 大きいほど輪郭の近くだけが光る |
 | `shininess` | ハイライトの鋭さ | Phong のハイライト。大きいほど小さく鋭い |
 | `specularStrength` | ハイライトの強さ | Phong のハイライトの明るさ（0 で無し） |
+| `toonBandFills` | 段ごとの塗り方 | トゥーンの段ごとに solid（塗りつぶし）/ halftone（網点）/ hatch（斜線）。暗い段から順に。模様の線は1つ暗い段の色 |
+| `toonInkColor` | インクの色 | いちばん暗い段に模様を付けたときの線の色（sRGB） |
+| `halftoneSize` | 網点の間隔 | 画面の高さ 1080 の画素。画面の大きさが変わっても見た目の大きさは同じ |
+| `halftoneAngle` | 網点の向き | 度。印刷の網点はふつう 15〜45 度傾ける |
+| `halftoneDot` | 点の大きさ | 間隔に対する点の直径（0〜1） |
+| `hatchSpacing` | 斜線の間隔 | 画面の高さ 1080 の画素 |
+| `hatchWidth` | 斜線の太さ | 間隔に対する線の太さ（0〜1） |
+| `hatchAngle` | 斜線の向き | 度 |
+| `outlineWidth` | 輪郭線の太さ | メートル（外へ押し出す量）。0 で輪郭線なし。どの描き方でも付く |
+| `outlineColor` | 輪郭線の色 | sRGB |
+| `outlineFromCenter` | 中心から押し出す | 角の尖った形（engine:cube など）は入れる。法線で押すと角で輪郭線が切れるため。凸な形向け |
 
 ## Animation
 

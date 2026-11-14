@@ -59,6 +59,13 @@ namespace EwanEngine {
 		"unlit",
 	};
 
+	/// <summary>Material の "toonBandFills" に書ける名前。並びが GPU へ送る番号（0 = solid, 1 = halftone, 2 = hatch。Toon.PS.hlsl の kFill*）</summary>
+	inline constexpr const char* kBandFillNames[] = {
+		"solid",
+		"halftone",
+		"hatch"
+	};
+
 	/// <summary>
 	/// モデルを描く。`model` は "engine:cube" でエンジンの素材、"Glaze" でゲームの resources/Glaze/
 	/// </summary>
@@ -93,6 +100,9 @@ namespace EwanEngine {
 	///   縁の光 `rimColor` / `rimIntensity` / `rimPower`（大きいほど細い）
 	/// - Phong（"phong"）: ハイライトの鋭さ `shininess`・強さ `specularStrength`
 	/// - 付けていない物も、トゥーンと Phong はここの既定値で描く
+	/// - トゥーンの段ごとの塗り方 `toonBandFills`（暗い段から順に "solid" / "halftone"（網点）/ "hatch"（斜線）。足りない段は solid）。
+	///   模様の線の色は1つ暗い段の色、いちばん暗い段は `toonInkColor`。網点 `halftone*`・斜線 `hatch*` の大きさは画面の高さ 1080 の画素で
+	/// - 輪郭線（どの shading でも）: `outlineWidth`（メートル。0 で無し）・`outlineColor`・`outlineFromCenter`（角の尖った形は true）
 	/// </remarks>
 	class MaterialComponent : public IComponent {
 	public:
@@ -112,6 +122,22 @@ namespace EwanEngine {
 		// Phong
 		float shininess = 32.0f;
 		float specularStrength = 0.5f;
+
+
+		// ---- 網点・ハッチング（shading が "toon" のときだけ使う） ----
+		std::vector<std::string> toonBandFills;
+		MyMath::Vector3 toonInkColor = { 0.17f, 0.1f, 0.22f };
+		float halftoneSize = 8.0f;
+		float halftoneAngle = 30.0f;
+		float halftoneDot = 0.6f;
+		float hatchSpacing = 8.0f;
+		float hatchWidth = 0.35f;
+		float hatchAngle = -35.0f;
+
+		// ---- 輪郭線（どの shading でも。outlineWidth が 0 なら無し） ----
+		float outlineWidth = 0.0f;
+		MyMath::Vector3 outlineColor = { 0.06f, 0.05f, 0.08f };
+		bool outlineFromCenter = false;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

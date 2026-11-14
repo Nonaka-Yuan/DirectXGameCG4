@@ -38,7 +38,8 @@
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.35, 0.4, 0.45, 1.0 ],
-          "model": "engine:cube"
+          "model": "engine:cube",
+          "shading": "pbr"
         },
         "Transform": {
           "position": [ 0.0, -0.05, 0.0 ],
@@ -60,19 +61,25 @@
         "CommandMove": {
           "action": "Move",
           "cameraRelative": true,
+          "enabled": true,
           "faceMove": true,
           "speed": 21.9
         },
         "BoxHop": {
+          "footOffset": 0.48,
           "gravity": 43.2,
           "jumpAction": "Jump",
+          "jumpSound": "jump",
           "jumpSpeed": 13.2,
+          "landEffect": "land_ring",
+          "landSound": "land",
           "spinFrames": 24
         },
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.95, 0.55, 0.2, 1.0 ],
-          "model": "engine:cube"
+          "model": "engine:cube",
+          "shading": "pbr"
         },
         "Collider": {
           "center": [ 0.0, 0.0, 0.0 ],
@@ -92,6 +99,7 @@
         "Shooter": {
           "cooldownFrames": 8,
           "fireAction": "Fire",
+          "fireSound": "shot",
           "muzzle": 0.8,
           "prefab": "Shot"
         },
@@ -108,7 +116,8 @@
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.2, 0.2, 0.25, 1.0 ],
-          "model": "engine:cube"
+          "model": "engine:cube",
+          "shading": "pbr"
         },
         "Transform": {
           "parent": "Box",
@@ -124,7 +133,8 @@
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.45, 0.5, 0.6, 1.0 ],
-          "model": "engine:cube"
+          "model": "engine:cube",
+          "shading": "pbr"
         },
         "Collider": {
           "center": [ 0.0, 0.0, 0.0 ],
@@ -149,7 +159,8 @@
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.6, 0.45, 0.3, 1.0 ],
-          "model": "engine:cube"
+          "model": "engine:sphere",
+          "shading": "toon"
         },
         "Collider": {
           "center": [ 0.0, 0.0, 0.0 ],
@@ -169,8 +180,27 @@
         "Material": {
           "emissive": [ 0.0565167, 0.720588, 0.193237 ],
           "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.474,
+          "halftoneSize": 19.4,
+          "hatchAngle": -27.0,
+          "hatchSpacing": 46.8,
+          "hatchWidth": 0.732,
           "metallic": 0.726,
-          "roughness": 0.5
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.015,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.15,
+          "rimPower": 3.5,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "halftone", "halftone", "halftone" ],
+          "toonInkColor": [ 0.14784, 0.729958, 0.516269 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.047,
+          "toonSteps": 2
         }
       }
     },
@@ -209,7 +239,8 @@
       "name": "ScorePanel",
       "components": {
         "UIRect": {
-          "anchor": [ 1.0, 0.0 ],
+          "anchorMax": [ 1.0, 0.0 ],
+          "anchorMin": [ 1.0, 0.0 ],
           "order": 0,
           "pivot": [ 1.0, 0.0 ],
           "position": [ -40.0, 40.0 ],
@@ -218,6 +249,17 @@
         },
         "Image": {
           "color": [ 0.0, 0.0, 0.0, 0.45 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
           "texture": "engine:white1x1.png"
         }
       }
@@ -226,7 +268,8 @@
       "name": "ScoreLabel",
       "components": {
         "UIRect": {
-          "anchor": [ 1.0, 0.0 ],
+          "anchorMax": [ 1.0, 0.0 ],
+          "anchorMin": [ 1.0, 0.0 ],
           "order": 1,
           "pivot": [ 1.0, 0.0 ],
           "position": [ -70.0, 58.0 ],
@@ -241,6 +284,7 @@
           "shadow": [ 2.0, 2.0 ],
           "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
           "text": "SCORE 0",
+          "verticalAlign": "middle",
           "weight": 700
         },
         "ScoreBoard": {
@@ -253,7 +297,8 @@
       "name": "ControlsHint",
       "components": {
         "UIRect": {
-          "anchor": [ 0.5, 1.0 ],
+          "anchorMax": [ 0.5, 1.0 ],
+          "anchorMin": [ 0.5, 1.0 ],
           "order": 1,
           "pivot": [ 0.5, 1.0 ],
           "position": [ 0.0, -40.0 ],
@@ -268,6 +313,7 @@
           "shadow": [ 3.0, 3.0 ],
           "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ],
           "text": "WASD 移動 / Space ジャンプ（2回で回転） / J 撃つ",
+          "verticalAlign": "middle",
           "weight": 500
         }
       }
@@ -299,13 +345,33 @@
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 1.0, 1.0, 1.0, 1.0 ],
-          "model": "engine:sphere"
+          "model": "engine:sphere",
+          "shading": "pbr"
         },
         "Material": {
           "emissive": [ 0.627451, 0.101499, 0.101499 ],
           "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
           "metallic": 0.849,
-          "roughness": 0.253
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.253,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
         }
       }
     },

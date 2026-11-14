@@ -93,6 +93,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `effect_gpu` | GPU の粒: 数が合う・ヒットストップの間は消えない・寿命で全部消えてエンティティも消える。絵を1枚撮る |
 | `effect_shapes` | 輪とパラパラ漫画と土ぼこりの数・モデルの球と輪が出てエンティティに付いて動く・弾の尾の帯・弾が消えても尾は寿命まで残る（`effect.stats` の orphans）・寿命で消える。絵を3枚撮る |
 | `shading` | MeshRenderer の shading（pbr / toon / phong / unlit）で描ける・描き方ごとにパイプラインを設定し直す・Material のトゥーンと Phong の値・再生中に描き方を替える |
+| `toon_lines` | トゥーンの段ごとの網点・斜線と輪郭線の値・輪郭線のパイプラインを足して描く・輪郭線を 0 にする |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
 - エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `EwanEditor.exe -game Sandbox -test resources/tests/editor`。
