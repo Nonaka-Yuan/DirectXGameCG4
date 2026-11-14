@@ -1,5 +1,6 @@
 {
   "description": "エフェクトエディタ（Debug だけ。CI の Development では流さないので、このフォルダは resources/tests の直下ではない）: 開く・プレビューが進む・値を変えると変更あり・元に戻す・ノードを足す・知らないキーは問題に出る・時刻へ飛ぶ・プレビューの絵を書き出す。保存はしない",
+  "scene": "main",
   "steps": [
     { "do": "effecteditor.open", "args": { "name": "hit_spark", "discard": true } },
     { "wait": 0.1 },

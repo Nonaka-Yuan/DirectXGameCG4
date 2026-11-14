@@ -1,5 +1,6 @@
 {
   "description": "エフェクトの向き: velocity（と GPU の風・渦）はエフェクトの向きで書いた値。回して出すと流れる向きも回る（重力はワールドのまま）",
+  "scene": "main",
   "steps": [
     { "log": "not rotated: the dot drifts along +X (1 m in 0.5 s)" },
     { "do": "effect.play", "args": { "effect": "test_drift", "position": [ 0, 1, 0 ] } },

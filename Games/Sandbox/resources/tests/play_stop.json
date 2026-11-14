@@ -1,5 +1,6 @@
 {
   "description": "エディタの再生・停止: 止めている間はゲームが進まない（当たりの押し離しも無い）／停止で再生する前に戻る／一時停止とコマ送り／持ち帰り（Keep）は残り、再生中に作った物は消える／再生中は保存しない",
+  "scene": "main",
   "steps": [
     { "expect": "play.state", "args": {}, "at": "state", "equals": "playing" },
     { "do": "play.stop", "args": {} },

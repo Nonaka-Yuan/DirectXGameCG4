@@ -1,5 +1,6 @@
 {
   "description": "Debug ビューの自由なカメラで木箱を正面に見て、画面の真ん中を選ぶと Crate。同じ点をもう一度選ぶと奥の Ground、空を選ぶと何も選ばない（三角形に当てる）",
+  "scene": "main",
   "steps": [
     { "do": "editor.view", "args": { "mode": "debug" } },
     { "do": "editor.camera", "args": { "position": [ 2, 2.4, -1.5 ], "yaw": 0, "pitch": 24 } },

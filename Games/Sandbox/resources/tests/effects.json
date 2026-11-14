@@ -1,5 +1,6 @@
 {
   "description": "エフェクト: 粒が毎秒の速さで動く・ヒットストップで止まる・寿命で消えると出したエンティティも消える・シーンのたき火が出続ける・知らない名前は失敗",
+  "scene": "main",
   "steps": [
     { "log": "test_rise: one dot goes up at 6 m/s (0.1 m per frame) for 60 frames" },
     { "do": "effect.play", "args": { "effect": "test_rise", "position": [ 0, 1, 0 ] } },

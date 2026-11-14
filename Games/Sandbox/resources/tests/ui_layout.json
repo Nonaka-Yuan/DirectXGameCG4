@@ -1,5 +1,6 @@
 {
   "description": "UIRect の置き方（Unity と同じ）: 伸びるアンカー・縦横比で幅が変わる・親の四角の中に子を置く・親を消すと子も消える・前の anchor のキーも読む・親を変えても四角はそのまま・改名で子の parent も変わる・UI と 3D は親子にできない",
+  "scene": "main",
   "steps": [
     { "log": "a bar stretched along the bottom: 20 px in from each side, 10 px above the bottom, 50 px tall" },
     { "do": "entity.create", "args": { "name": "Bar", "components": { "UIRect": { "anchorMin": [ 0, 1 ], "anchorMax": [ 1, 1 ], "pivot": [ 0.5, 1 ], "position": [ 0, -10 ], "size": [ -40, 50 ] } } } },

@@ -1,5 +1,6 @@
 {
   "description": "Move で右へ動き、Jump で跳んで、着地する（CommandMove と BoxHop）",
+  "scene": "main",
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
     { "wait": 0.0333 },

@@ -1,5 +1,6 @@
 {
   "description": "Game ビューでは、ゲームのカメラの視錐台の外の物を描かない（描いた数に入らず culled に入る）。前へ動かすと描く。Debug ビューはカリングしない",
+  "scene": "main",
   "steps": [
     { "do": "editor.view", "args": { "mode": "game" } },
     { "wait": 0.0333 },

@@ -1,5 +1,6 @@
 {
   "description": "音: シーンの BGM とたき火が鳴る・消すと繰り返しの音が止まる・左右と距離・長さで終わる・同時に鳴らす数・グループ・ゲームの時間に従う音・BGM のつなぎ",
+  "scene": "main",
   "allowProblems": true,
   "steps": [
     {

@@ -155,25 +155,25 @@ namespace EwanEngine::TestRunner {
 			Log("[Test] " + Current().name + ": start\n");
 			// 前は時間をフレーム数で書いていた。書いたままだと黙って既定の上限になるので知らせる
 			if (script.contains("maxFrames")) { Fail("\"maxFrames\" is now \"maxSeconds\" (seconds)"); }
-			if (script.contains("scene")) {
-				RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "path", script["scene"] } }));
-			} else {
-				// シーンを書いていない台本は起動シーンから始める（前の台本や、エディタで前回開いていたシーンに左右されない）。
-				// -scene で渡されたときはそのシーンで流す
-				std::string start;
-				if (GetLaunchOptions().scene.empty() && SceneFlow::Active()) { start = SceneFlow::Active()->StartupScene(); }
-				const auto state = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.state", json::object()));
-				const bool elsewhere = !start.empty() && state && state->ok && state->value.value("name", std::string()) != start;
-				const auto result = elsewhere
-					? RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "name", start } }))
-					: RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.reload", json::object()));
-				if (result && !result->ok) { Fail("open the start scene: " + result->error); }
-			}
+			// 流すシーン: 台本の "scene"。無ければ起動シーン（-scene で渡したならそのシーン。前の台本が開いたシーンに左右されない）
+			std::string target = script.contains("scene") && script["scene"].is_string() ? script["scene"].get<std::string>() : GetLaunchOptions().scene;
+			if (target.empty() && SceneFlow::Active()) { target = SceneFlow::Active()->StartupScene(); }
+			// 名前で比べる（"resources/scenes/main.json" と "main" を同じとみなす）
+			// （std::filesystem::path に UTF-8 の std::string を渡すと日本語の名前が化けるので、文字で切る）
+			std::string targetName = target.substr(target.find_last_of("/\\") == std::string::npos ? 0 : target.find_last_of("/\\") + 1);
+			if (targetName.ends_with(".json")) { targetName.resize(targetName.size() - 5); }
+			const auto state = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.state", json::object()));
+			const bool elsewhere = !target.empty() && state && state->ok && state->value.value("name", std::string()) != targetName;
+			// もうそのシーンなら読み直す（その場で済む）。別のシーンなら開き直す（次の更新の頭で入れ替わる）
+			const auto result = elsewhere
+				? RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.open", { { "path", target } }))
+				: RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.reload", json::object()));
+			if (result && !result->ok) { Fail("open the scene " + target + ": " + result->error); }
 			// 前の台本が途中で落ちても持ち越さないよう、エディタは Game ビューに戻す（命令が無いゲームなら何もしない）
 			RemoteConsole::TakeLocal(RemoteConsole::Invoke("editor.view", { { "mode", "game" } }));
 			// 読み直した直後は Transform がまだ一度も回っていない（ワールドの位置が無い）。1回回してから手順に入る
-			// （開くのは次の更新の頭。どちらも1回回せば済む。このすぐ後で1つ減るので 2）
-			g_waitFrames = 2;
+			// （このすぐ後で1つ減るので 2）。開き直したときは入れ替わる更新がもう1回要るので 3
+			g_waitFrames = elsewhere ? 3 : 2;
 			g_problemsAtStart = GetProblemCount();
 			g_started = true;
 		}

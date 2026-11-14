@@ -1,5 +1,6 @@
 {
   "description": "コマンドパレットの命令の表: 探すと見える名前・id で絞れる・選ぶと窓口の命令と同じことが起きる（再生・一時停止・表示）・無い命令は失敗",
+  "scene": "main",
   "steps": [
     { "log": "the list is filtered and ordered like the palette" },
     { "expect": "palette.list", "args": { "query": "保存" }, "at": "0.id", "equals": "file.save" },

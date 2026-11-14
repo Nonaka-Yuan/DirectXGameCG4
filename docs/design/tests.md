@@ -47,7 +47,8 @@ EwanEditor.exe -game Sandbox -test resources/tests
 ## 決まり
 - **テストの間は、1回の描画に更新をちょうど1回**にする（`Application` が FrameTimer の答えを使わない）。`wait` が機械の速さによらず決まった回数の更新になり、同じ台本はいつも同じ結果になる。
 - 台本は**フレームの頭**（窓口の命令と同じ所。ゲームの更新の前）で進める。待つ手順か、あとで答える命令（screenshot）に当たるまで、そのフレームで続けて進む。
-- 台本ごとに**シーンを読み直してから**始める（前の台本の変更を持ち越さない）。読み直したあと1回だけ更新を回してから手順に入る（Transform が一度も回っていないとワールドの位置が無いため）。
+- 台本ごとに**シーンを読み直してから**始める（前の台本の変更を持ち越さない）。読み直したあと1回だけ更新を回してから手順に入る（Transform が一度も回っていないとワールドの位置が無いため）。もうそのシーンなら読み直し（その場で済む）、別のシーンなら開き直して、入れ替わる分もう1回待つ。
+- **シーンの物を使う台本には `"scene"` を書く**（2026-11-14）。書かないと起動シーン（`game.json` の `startScene`）で流れ、起動シーンを変えると落ちる（起動シーンを `CG3_ET1` にしたら、`main` の Box や Crate を使う台本が 15 本落ちた）。今ある台本は全部書いてある。
 - 台本の間に「問題」（`ReportProblem`）が出たら、それも落ちた理由にする（`"allowProblems": true` で見逃す）。
 - 命令はパイプを通さず、その場で呼ぶ（`RemoteConsole::Invoke` / `TakeLocal`）。外から窓口で確かめるより、1フレームだけの出来事（当たりなど）を取りこぼさない。
 
@@ -91,6 +92,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `effect_rotation` | エフェクトの向き: 回して出すと velocity の向きも回る（CPU の粒の場所） |
 | `effect_gpu` | GPU の粒: 数が合う・ヒットストップの間は消えない・寿命で全部消えてエンティティも消える。絵を1枚撮る |
 | `effect_shapes` | 輪とパラパラ漫画と土ぼこりの数・モデルの球と輪が出てエンティティに付いて動く・弾の尾の帯・弾が消えても尾は寿命まで残る（`effect.stats` の orphans）・寿命で消える。絵を3枚撮る |
+| `shading` | MeshRenderer の shading（pbr / toon / phong / unlit）で描ける・描き方ごとにパイプラインを設定し直す・Material のトゥーンと Phong の値・再生中に描き方を替える |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
 - エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `EwanEditor.exe -game Sandbox -test resources/tests/editor`。

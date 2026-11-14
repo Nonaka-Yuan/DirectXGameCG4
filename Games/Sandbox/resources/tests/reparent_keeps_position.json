@@ -1,5 +1,6 @@
 {
   "description": "親を変えても画面の上の位置はそのまま。親を動かすと付いてくる。名前を変えると子の parent も変わる（Hierarchy）",
+  "scene": "main",
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 1, 0.5, 1 ], "rotation": [ 0, 40, 0 ] } } },
     { "wait": 0.0333 },

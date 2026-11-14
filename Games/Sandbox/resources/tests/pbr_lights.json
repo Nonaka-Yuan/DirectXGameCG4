@@ -1,5 +1,6 @@
 {
   "description": "PBR の材質（Material）の球・点光源・スポットライト・AO・仕上げ（PostProcess）を置いても描けて、値が読める。物が1つ増えると描く数も1つ増える",
+  "scene": "main",
   "steps": [
     { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 },
     { "do": "entity.create", "args": { "name": "TestSphere", "components": {

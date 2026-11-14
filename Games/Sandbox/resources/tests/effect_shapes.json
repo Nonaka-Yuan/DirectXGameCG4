@@ -1,5 +1,6 @@
 {
   "description": "エフェクトの描き方: 輪（ring）とパラパラ漫画・モデル（縁の光・ディゾルブ）と輪・弾の尾の帯（ribbon）が出て、寿命で消える",
+  "scene": "main",
   "steps": [
     { "log": "land_ring: a ring, a flipbook burst and 16 dust puffs" },
     { "do": "effect.play", "args": { "effect": "land_ring", "position": [ -2, 0.02, 1 ] } },

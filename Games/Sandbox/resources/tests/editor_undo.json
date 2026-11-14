@@ -1,5 +1,6 @@
 {
   "description": "元に戻す / やり直す: 値の変更・名前（子の parent も）・子ごと消す・プレハブを出す（EditorHistory）",
+  "scene": "main",
   "steps": [
     { "log": "value change" },
     { "do": "entity.set", "args": { "name": "Crate", "component": "Transform", "value": { "position": [ 5, 0.4, 5 ] } } },

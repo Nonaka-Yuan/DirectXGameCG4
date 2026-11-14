@@ -1,5 +1,6 @@
 {
   "description": "UI の部品: ボタンを押すと、押した物から親へ OnUIAction が届く・押せないボタンは押せない（色も disabled）・ゲージの塗りの四角（横は左 / 右から、縦は下から）",
+  "scene": "main",
   "steps": [
     { "log": "a button inside a menu: the click reaches the menu's script" },
     { "do": "entity.create", "args": { "name": "Menu", "components": { "UIRect": { "anchorMin": [ 0, 0 ], "anchorMax": [ 1, 1 ], "pivot": [ 0.5, 0.5 ], "size": [ 0, 0 ] }, "UIActionProbe": {} } } },

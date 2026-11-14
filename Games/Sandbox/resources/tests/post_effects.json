@@ -1,5 +1,6 @@
 {
   "description": "ポストエフェクト: PostProcess の効果ごとのまとまりが読める・旧い平らなキーも読める・上乗せ（post.kick ＝ C# の PostEffects.Kick）がゲームの時間で 2 乗で消える・ヒットストップの間は残る・重ねると強い方・flash の色・知らない名前は失敗。絵を1枚撮る",
+  "scene": "main",
   "steps": [
     { "do": "entity.create", "args": { "name": "TestPost", "components": {
       "PostProcess": {

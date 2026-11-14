@@ -1,5 +1,6 @@
 {
   "description": "ゲームの時間: 動く速さは毎秒（× DeltaTime）。スロー 0.5 なら同じ時間で半分しか進まない。ヒットストップの間は進まない",
+  "scene": "main",
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
     { "wait": 0.0333 },

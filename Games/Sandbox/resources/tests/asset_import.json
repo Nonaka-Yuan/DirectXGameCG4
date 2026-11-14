@@ -1,5 +1,6 @@
 {
   "description": "外のファイルの取り込み: 拡張子で振り分ける・.gltf の参照も写す・知らない種類は断る・同じ名前は飛ばす / 別の名前 / 上書き（logs/ の下で試す）",
+  "scene": "main",
   "steps": [
     { "log": "sorted by type into the folder that stands in for resources" },
     {

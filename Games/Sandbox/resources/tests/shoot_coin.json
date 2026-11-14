@@ -1,5 +1,6 @@
 {
   "description": "Fire で Shot を出し、コインに当たると両方消えて点数が増える（プレハブ・当たり判定・UI）",
+  "scene": "main",
   "steps": [
     { "expect": "entity.get", "args": { "name": "ScoreLabel" }, "at": "components.Label.text", "equals": "SCORE 0" },
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, 0 ], "rotation": [ 0, 0, 0 ] } } },

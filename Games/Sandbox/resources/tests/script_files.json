@@ -1,5 +1,6 @@
 {
   "description": "スクリプトのファイル: 一覧・部品からファイルを探す（名前で・中のクラスで）・新しいスクリプトの名前の確認",
+  "scene": "main",
   "steps": [
     { "expect": "script.list", "at": "files", "contains": "BoxHop" },
     { "expect": "script.list", "at": "components", "contains": "BoxHop" },

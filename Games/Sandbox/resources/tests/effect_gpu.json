@@ -1,5 +1,6 @@
 {
   "description": "GPU の粒: 出る・寿命で全部消える・ヒットストップで止まる・終わるとエンティティも消える",
+  "scene": "main",
   "steps": [
     {
       "log": "test_gpu: 500 particles at once"

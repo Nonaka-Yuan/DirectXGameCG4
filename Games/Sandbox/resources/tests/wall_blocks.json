@@ -1,5 +1,6 @@
 {
   "description": "回った壁（OBB・動かない）に正面から押し込むと、面から 0.75（箱の半分 0.5 ＋ 壁の半分 0.25）で止まり、当たり続ける",
+  "scene": "main",
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ -0.834936, 0.5, 0.75 ], "rotation": [ 0, 0, 0 ] } } },
     { "wait": 0.0333 },
