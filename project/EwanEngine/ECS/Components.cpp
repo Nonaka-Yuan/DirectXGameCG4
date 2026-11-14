@@ -3,6 +3,8 @@
 #include "EditorLabels.h"
 #include "UI/UIStates.h"
 #include "Math/JsonConverter.h"
+#include "Base/Logger.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -94,10 +96,15 @@ namespace EwanEngine {
 		model = j.value("model", model);
 		color = ReadVector4(j, "color", color);
 		blend = j.value("blend", blend);
+		shading = j.value("shading", shading);
+		if (std::find_if(std::begin(kShadingNames), std::end(kShadingNames), [&](const char* s) { return shading == s; }) == std::end(kShadingNames)) {
+			ReportProblem("[ECS] MeshRenderer: unknown shading \"" + shading + "\" (pbr / toon / phong / unlit)\n");
+			shading = "pbr";
+		}
 	}
 
 	json MeshRendererComponent::Save() const {
-		return { { "model", model }, { "color", WriteVector4(color) }, { "blend", blend } };
+		return { { "model", model }, { "color", WriteVector4(color) }, { "blend", blend }, { "shading", shading } };
 	}
 
 	void MeshRendererComponent::Inspect() {
@@ -120,6 +127,15 @@ namespace EwanEngine {
 			ImGui::EndCombo();
 		}
 		EditorLabels::Help("blend");
+		if (ImGui::BeginCombo(EditorLabels::Label("shading"), shading.c_str())) {
+			for (const char* s : kShadingNames) {
+				if(ImGui::Selectable(s, shading == s)) {
+					shading = s;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		EditorLabels::Help("shading");
 #endif
 	}
 	// ---------------- Material ----------------
@@ -129,17 +145,29 @@ namespace EwanEngine {
 		roughness = j.value("roughness", roughness);
 		emissive = ReadVector3(j, "emissive", emissive);
 		emissiveIntensity = j.value("emissiveIntensity", emissiveIntensity);
+		toonSteps = (std::clamp)(j.value("toonSteps", toonSteps), 1, 8);
+		toonShadowColor = ReadVector3(j, "toonShadowColor", toonShadowColor);
+		toonSmoothness = (std::clamp)(j.value("toonSmoothness", toonSmoothness), 0.0f, 0.5f);
+		rimColor = ReadVector3(j, "rimColor", rimColor);
+		rimIntensity = (std::max)(j.value("rimIntensity", rimIntensity), 0.0f);
+		rimPower = (std::max)(j.value("rimPower", rimPower), 0.1f);
+		shininess = (std::max)(j.value("shininess", shininess), 1.0f);
+		specularStrength = (std::max)(j.value("specularStrength", specularStrength), 0.0f);
 	}
 
 	json MaterialComponent::Save() const {
 		return {
 			{ "metallic", metallic }, { "roughness", roughness },
 			{ "emissive", WriteVector3(emissive) }, { "emissiveIntensity", emissiveIntensity },
+			{ "toonSteps", toonSteps }, { "toonShadowColor", WriteVector3(toonShadowColor) }, { "toonSmoothness", toonSmoothness },
+			{ "rimColor", WriteVector3(rimColor) }, { "rimIntensity", rimIntensity }, { "rimPower", rimPower },
+			{ "shininess", shininess }, { "specularStrength", specularStrength },
 		};
 	}
 
 	void MaterialComponent::Inspect() {
 #ifdef USE_IMGUI
+		ImGui::SeparatorText("PBR");
 		ImGui::SliderFloat(EditorLabels::Label("metallic"), &metallic, 0.0f, 1.0f);
 		EditorLabels::Help("metallic");
 		ImGui::SliderFloat(EditorLabels::Label("roughness"), &roughness, 0.0f, 1.0f);
@@ -148,6 +176,26 @@ namespace EwanEngine {
 		EditorLabels::Help("emissive");
 		ImGui::DragFloat(EditorLabels::Label("emissiveIntensity"), &emissiveIntensity, 0.05f, 0.0f, 100.0f);
 		EditorLabels::Help("emissiveIntensity");
+
+		ImGui::SeparatorText("トゥーン（shading: toon）");
+		ImGui::SliderInt(EditorLabels::Label("toonSteps"), &toonSteps, 1, 8);
+		EditorLabels::Help("toonSteps");
+		ImGui::ColorEdit3(EditorLabels::Label("toonShadowColor"), &toonShadowColor.x);
+		EditorLabels::Help("toonShadowColor");
+		ImGui::SliderFloat(EditorLabels::Label("toonSmoothness"), &toonSmoothness, 0.0f, 0.5f);
+		EditorLabels::Help("toonSmoothness");
+		ImGui::ColorEdit3(EditorLabels::Label("rimColor"), &rimColor.x);
+		EditorLabels::Help("rimColor");
+		ImGui::DragFloat(EditorLabels::Label("rimIntensity"), &rimIntensity, 0.01f, 0.0f, 10.0f);
+		EditorLabels::Help("rimIntensity");
+		ImGui::DragFloat(EditorLabels::Label("rimPower"), &rimPower, 0.05f, 0.1f, 16.0f);
+		EditorLabels::Help("rimPower");
+
+		ImGui::SeparatorText("Phong（shading: phong）");
+		ImGui::DragFloat(EditorLabels::Label("shininess"), &shininess, 0.5f, 1.0f, 512.0f);
+		EditorLabels::Help("shininess");
+		ImGui::DragFloat(EditorLabels::Label("specularStrength"), &specularStrength, 0.01f, 0.0f, 4.0f);
+		EditorLabels::Help("specularStrength");
 #endif
 	}
 

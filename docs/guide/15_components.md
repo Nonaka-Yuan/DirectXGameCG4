@@ -21,6 +21,7 @@
 | `model` | モデル | engine:cube = エンジンの素材 / 名前 = resources/名前/名前.(glb\|obj) Enter で読み直す。Assets からモデルを落とせる |
 | `color` | 色 | モデルの色に掛ける色（sRGB）。a が 1 未満なら半透明 |
 | `blend` | 合成 | none / normal（半透明）/ add（足して光る）/ subtract / multiply / screen |
+| `shading` | 描き方 | pbr = 金属っぽさ・ざらつき（既定）/ toon = セル（段の陰影・影の色・縁の光） phong = Lambert ＋ ハイライト / unlit = 光を受けない（色そのまま） トゥーンと Phong の値は Material に書く |
 
 ## Material
 
@@ -30,6 +31,14 @@
 | `roughness` | ざらつき | 0 = つるつる（くっきり映り込む）、1 = ざらざら |
 | `emissive` | 発光の色 | 自分で光る色（sRGB） |
 | `emissiveIntensity` | 発光の強さ | 1 より大きいと、ブルームで光がにじむ |
+| `toonSteps` | 段の数 | トゥーンの明るさの段（1 なら明・暗の2色） |
+| `toonShadowColor` | 影の色 | トゥーンの影の側に掛ける色（sRGB）。白に近いほど影が薄い |
+| `toonSmoothness` | 境目のぼかし | 段の境目をなめらかにする幅（0 でくっきり） |
+| `rimColor` | 縁の光の色 | トゥーンの輪郭に出る光の色（sRGB） |
+| `rimIntensity` | 縁の光の強さ | 0 で縁の光なし |
+| `rimPower` | 縁の光の細さ | 大きいほど輪郭の近くだけが光る |
+| `shininess` | ハイライトの鋭さ | Phong のハイライト。大きいほど小さく鋭い |
+| `specularStrength` | ハイライトの強さ | Phong のハイライトの明るさ（0 で無し） |
 
 ## Animation
 

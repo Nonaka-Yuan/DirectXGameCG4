@@ -311,6 +311,19 @@ namespace EwanEngine {
 			if (name == "screen") { return BlendMode::kScreen; }
 			return BlendMode::kNormal;
 		}
+
+		/// <summary>描き方（MeshRenderer の shading）ごとのパイプラインの名前。kShadingNames と同じ順。影ありの版は後ろに "RT"</summary>
+		constexpr const char* kShadingPipelines[] = { "Pbr", "Toon", "Phong", "Unlit" };
+		static_assert(std::size(kShadingPipelines) == std::size(kShadingNames), "kShadingNames と kShadingPipelines の数がずれています");
+		constexpr uint32_t kShadingCount = static_cast<uint32_t>(std::size(kShadingNames));
+
+		/// <summary>shading の名前 → 番号（知らない名前は 0 = pbr。打ち間違いは Load が問題として出している）</summary>
+		uint32_t ParseShading(const std::string& name) {
+			for (uint32_t i = 0; i < kShadingCount; ++i) {
+				if (name == kShadingNames[i]) { return i; }
+			}
+			return 0;
+		}
 	}
 
 	std::unique_ptr<Model> LoadEcsModel(const std::string& name) {
@@ -710,6 +723,8 @@ namespace EwanEngine {
 			const MaterialComponent* material;
 			/// <summary>カメラの視錐台の中か（外なら画面には描かない。影の木には入れる）</summary>
 			bool visible;
+			/// <summary>描き方の番号（kShadingPipelines の添え字）</summary>
+			uint32_t shading;
 		};
 		// --- 視錐台カリング: Game ビューではいつも、ゲームのカメラの視錐台の外の物を描かない ---
 		// Debug ビューはカリングしない（自由なカメラでどこから見ても全部描く。描いた数が「シーンの全部」になり、見比べられる）
@@ -725,8 +740,10 @@ namespace EwanEngine {
 				const BlendMode blend = ParseBlend(mesh.blend);
 				proxy.model->SetBlendMode(blend);
 				const bool transparent = mesh.color.w < 1.0f || (blend != BlendMode::kNone && blend != BlendMode::kNormal);
-				const uint32_t pipeline = static_cast<uint32_t>(proxy.model->GetPipelineType()) * static_cast<uint32_t>(BlendMode::kCount)
-					+ static_cast<uint32_t>(blend);
+				// キーのパイプラインの部分 = モデルの種類 × 描き方 × 合成（同じ描き方が続いて並び、設定し直しが減る）
+				const uint32_t shading = ParseShading(mesh.shading);
+				const uint32_t pipeline = (static_cast<uint32_t>(proxy.model->GetPipelineType()) * kShadingCount + shading)
+					* static_cast<uint32_t>(BlendMode::kCount) + static_cast<uint32_t>(blend);
 				auto [meshIt, added] = meshIds_.try_emplace(proxy.model->GetSharedResourceKey(), static_cast<uint32_t>(meshIds_.size()));
 				// ビュー空間の Z（カメラからの奥行き）
 				const Vector3 p = transform.GetWorldPosition();
@@ -748,7 +765,7 @@ namespace EwanEngine {
 				}
 
 				queue.Push(RenderQueue<Item>::MakeKey(transparent, pipeline, meshIt->second, viewZ, cam.farZ),
-					Item{ &proxy, &transform.runtime.world, &mesh, entity.Get<MaterialComponent>(), visible });
+					Item{ &proxy, &transform.runtime.world, &mesh, entity.Get<MaterialComponent>(), visible, shading });
 			});
 		queue.Sort();
 
@@ -788,8 +805,7 @@ namespace EwanEngine {
 		light.data->shadowMode = tlas ? 1 : 0;
 		Model::SetRaytracingScene(tlas);
 
-		// --- 描く。パイプラインが変わった所だけ設定し直す ---
-		// --- 描く。物は PBR（パイプライン "Pbr"、影があれば "PbrRT"）。パイプラインが変わった所だけ設定し直す ---
+		// --- 描く。物は MeshRenderer の shading のパイプライン（Pbr / Toon / Phong / Unlit。影があれば ...RT）。パイプラインが変わった所だけ設定し直す ---
 		// Model の描く関数は使わず、形（頂点・インデックス・サブメッシュ）とテクスチャだけを借りる。
 		// 布だけは形を描く直前に作るので、今までの Object3d の経路で描く
 		TextureManager* textures = TextureManager::GetInstance();
@@ -797,8 +813,6 @@ namespace EwanEngine {
 			gpu_->whiteTexture = textures->Load(EngineAsset("resources/white1x1.png"));
 			gpu_->environmentTexture = textures->Load(DefaultEnvironmentMapPath());
 		}
-		const bool pbrRaytraced = tlas && GraphicsPipeline::GetInstance()->GetRootSignature("PbrRT");
-		const char* pbrPipeline = pbrRaytraced ? "PbrRT" : "Pbr";
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		struct SceneLighting {
 			float environmentIntensity;
@@ -865,7 +879,7 @@ namespace EwanEngine {
 			ao ? (std::max)(ao->radius, 0.0f) : 0.0f, ao ? (std::clamp)(ao->samples, 1, 32) : 0, ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f, 0.0f };
 		const D3D12_GPU_DESCRIPTOR_HANDLE environmentSrv = useEnvironment ? gpu_->environment.GetSrv()
 			: TextureManager::GetInstance()->GetSrvHandleGPU(gpu_->environmentTexture);
-		/// PbrMaterial（Pbr.PS.hlsl）と同じ並び
+		/// PbrMaterial（Lighting.hlsli）と同じ並び。後ろの4行は Toon・Phong の値（Pbr は読まない）
 		struct PbrMaterialConstants {
 			MyMath::Vector4 baseColor;
 			Vector3 emissive;
@@ -874,8 +888,16 @@ namespace EwanEngine {
 			float normalScale;
 			float occlusionStrength;
 			uint32_t textureFlags;
+			MyMath::Vector4 shadeColor;
+			MyMath::Vector4 rimColor;
+			float toonSteps;
+			float toonSmoothness;
+			float shininess;
+			float specularStrength;
 		};
-		static_assert(sizeof(PbrMaterialConstants) == 48, "PbrMaterial の並びが HLSL とずれています");
+		static_assert(sizeof(PbrMaterialConstants) == 96, "PbrMaterial の並びが HLSL とずれています");
+		// Material を付けていない物の、トゥーンと Phong の値（部品の既定値）
+		static const MaterialComponent kDefaultLook;
 
 		Model::PreDraw();
 		uint32_t boundPipeline = UINT32_MAX;
@@ -894,16 +916,20 @@ namespace EwanEngine {
 					proxy.model->BindPipeline();
 				} else {
 					// ルートシグネチャを変えると前の設定は消えるので、物ごとに変わらない物もここで設定し直す
+					// 描き方のパイプラインの名前。影の木があり、影ありの版が作れていれば（DXR 1.1 の GPU）"RT" の版
 					GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
-					commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(pbrPipeline));
-					commandList->SetPipelineState(pipelines->GetPipelineState(pbrPipeline, ParseBlend(mesh.blend)));
+					const std::string base = kShadingPipelines[entry.payload.shading];
+					const bool raytraced = tlas != 0 && pipelines->GetRootSignature(base + "RT") != nullptr;
+					const std::string name = raytraced ? base + "RT" : base;
+					commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(name));
+					commandList->SetPipelineState(pipelines->GetPipelineState(name, ParseBlend(mesh.blend)));
 					commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 					commandList->SetGraphicsRootConstantBufferView(2, cam.GetGpuAddress());
 					commandList->SetGraphicsRootConstantBufferView(3, light.GetGPUVirtualAddress());
 					commandList->SetGraphicsRootDescriptorTable(9, environmentSrv);
 					commandList->SetGraphicsRootConstantBufferView(10, sceneLighting.gpu);
 					commandList->SetGraphicsRootShaderResourceView(11, lightUpload.gpu);
-					if (pbrRaytraced) { commandList->SetGraphicsRootShaderResourceView(12, tlas); }
+					if (raytraced) { commandList->SetGraphicsRootShaderResourceView(12, tlas); }
 				}
 				boundPipeline = pipeline;
 				++pipelineChanges;
@@ -943,6 +969,16 @@ namespace EwanEngine {
 				}
 				constants.normalScale = 1.0f;
 				constants.occlusionStrength = 1.0f;
+				// トゥーンと Phong の値（Material が無ければ既定値）。色は sRGB で書くので線形に直す
+				const MaterialComponent& look = material ? *material : kDefaultLook;
+				const Vector3& shade = look.toonShadowColor;
+				constants.shadeColor = { srgbToLinear(shade.x), srgbToLinear(shade.y), srgbToLinear(shade.z), 1.0f };
+				const Vector3 rim = Vector3{ srgbToLinear(look.rimColor.x), srgbToLinear(look.rimColor.y), srgbToLinear(look.rimColor.z) } * look.rimIntensity;
+				constants.rimColor = { rim.x, rim.y, rim.z, look.rimPower };
+				constants.toonSteps = static_cast<float>(look.toonSteps);
+				constants.toonSmoothness = look.toonSmoothness;
+				constants.shininess = look.shininess;
+				constants.specularStrength = look.specularStrength;
 				auto textureOr = [&](uint32_t handle, uint32_t flag) {
 					if (handle == UINT32_MAX) { return textures->GetSrvHandleGPU(gpu_->whiteTexture); }
 					constants.textureFlags |= flag;

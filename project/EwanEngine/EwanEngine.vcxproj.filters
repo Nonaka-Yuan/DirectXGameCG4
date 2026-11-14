@@ -1044,5 +1044,19 @@
     <None Include="shaders\WaveSprite.PS.hlsl">
       <Filter>shaders</Filter>
     </None>
+    <None Include="shaders\Lighting.hlsli">
+      <Filter>shaders</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shaders\Toon.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Phong.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Unlit.PS.hlsl">
+      <Filter>shaders</Filter>
+    </None>
   </ItemGroup>
 </Project>

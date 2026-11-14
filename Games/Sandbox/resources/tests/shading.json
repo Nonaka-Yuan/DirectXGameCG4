@@ -1,0 +1,34 @@
+{
+  "description": "MeshRenderer の shading（pbr / toon / phong / unlit）で描ける。描き方ごとにパイプラインを設定し直す（4 つあれば 4 回以上）。Material のトゥーンと Phong の値が読める",
+  "scene": "main",
+  "steps": [
+    { "do": "entity.create", "args": { "name": "ShadePbr", "components": {
+      "Transform": { "position": [ -1.5, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ], "shading": "pbr" }
+    } } },
+    { "do": "entity.create", "args": { "name": "ShadeToon", "components": {
+      "Transform": { "position": [ -0.5, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ], "shading": "toon" },
+      "Material": { "toonSteps": 3, "toonShadowColor": [ 0.5, 0.5, 0.8 ], "rimIntensity": 0.6 }
+    } } },
+    { "do": "entity.create", "args": { "name": "ShadePhong", "components": {
+      "Transform": { "position": [ 0.5, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ], "shading": "phong" },
+      "Material": { "shininess": 64, "specularStrength": 0.8 }
+    } } },
+    { "do": "entity.create", "args": { "name": "ShadeUnlit", "components": {
+      "Transform": { "position": [ 1.5, 1, -3 ] },
+      "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ], "shading": "unlit" }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "render.stats", "args": {}, "at": "pipelineBinds", "greater": 3 },
+    { "expect": "entity.get", "args": { "name": "ShadeToon" }, "at": "components.MeshRenderer.shading", "equals": "toon" },
+    { "expect": "entity.get", "args": { "name": "ShadeToon" }, "at": "components.Material.toonSteps", "equals": 3 },
+    { "expect": "entity.get", "args": { "name": "ShadePhong" }, "at": "components.Material.shininess", "near": 64 },
+    { "log": "switching shading at run time" },
+    { "do": "entity.set", "args": { "name": "ShadePbr", "component": "MeshRenderer", "value": { "shading": "toon" } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "ShadePbr" }, "at": "components.MeshRenderer.shading", "equals": "toon" },
+    { "expect": "render.stats", "args": {}, "at": "pipelineBinds", "greater": 2 }
+  ]
+}

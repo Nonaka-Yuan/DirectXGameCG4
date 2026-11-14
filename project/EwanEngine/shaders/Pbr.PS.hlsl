@@ -1,4 +1,4 @@
-#include "Object3d.hlsli"
+#include "Lighting.hlsli"
 
 // PBR（金属っぽさ・ざらつき方式。glTF と同じ）。光の計算はすべて線形の明るさで行い、丸めるのは最後のトーンマップ。
 //
@@ -9,81 +9,7 @@
 // - 法線マップ: 頂点に接線が無いので、画面上の位置と UV の変わり方から接線の向きを作る（Schüler の cotangent frame）。
 // - テクスチャの色（色・自分で光る色）は sRGB で保存されているので、線形に直してから使う。
 
-struct PbrMaterial
-{
-    float4 baseColor;       // 線形。テクスチャの色に掛ける
-    float3 emissive;        // 線形・強さ込み
-    float metallic;
-    float roughness;
-    float normalScale;
-    float occlusionStrength;
-    uint textureFlags;      // 1 = 金属/ざらつき、2 = 法線、4 = 自分で光る、8 = 遮蔽
-};
-
-struct SceneLighting
-{
-    float environmentIntensity; // 映り込みと環境光の強さ
-    float environmentMaxMip;    // 環境の立方体の絵のいちばん小さい段（ざらつき 1 で読む段）
-    int environmentMode;        // 0 = 空の2色だけ、1 = 環境の立方体の絵も使う
-    int lightCount;             // 点光源・スポットライトの数（gLights の長さ）
-    float aoRadius;             // AO の光線の長さ（0 で AO なし。レイトレの版だけ）
-    int aoSamples;              // AO の光線の本数
-    float aoStrength;           // AO で暗くする強さ（0〜1）
-    float pad;
-};
-
-// 点光源とスポットライト（RenderSystem が毎フレーム並べる）
-struct LocalLight
-{
-    float3 position;
-    float range;      // ここで明るさが 0 になる
-    float3 radiance;  // 色（線形）× 強さ
-    int type;         // 0 = 点光源、1 = スポットライト
-    float3 direction; // スポットライトが向く向き
-    float cosOuter;   // 円すいの外側（ここで 0）
-    float cosInner;   // 円すいの内側（ここまで同じ明るさ）
-    int shadows;
-    float2 pad;
-};
-
-ConstantBuffer<PbrMaterial> gMaterial : register(b0);
-ConstantBuffer<DirectionalLight> gDirectionalLight : register(b2);
-ConstantBuffer<SceneLighting> gSceneLighting : register(b3);
-
-Texture2D<float4> gBaseColorTexture : register(t0);
-Texture2D<float4> gMetallicRoughnessTexture : register(t3);
-Texture2D<float4> gNormalTexture : register(t4);
-Texture2D<float4> gEmissiveTexture : register(t5);
-Texture2D<float4> gOcclusionTexture : register(t6);
-TextureCube<float4> gEnvironment : register(t7);
-StructuredBuffer<LocalLight> gLights : register(t8);
-SamplerState gSampler : register(s0);
-
-#ifdef RT_SHADOWS
-#include "RayTracedShadow.hlsli"
-#endif
-
-static const float kPi = 3.14159265f;
-
-float3 SrgbToLinear(float3 c)
-{
-    return select(c <= 0.04045f, c / 12.92f, pow((max(c, 0.0f) + 0.055f) / 1.055f, 2.4f));
-}
-
-// 画面上の位置と UV の変わり方から、接線・従接線・法線の組を作る
-float3x3 CotangentFrame(float3 normal, float3 position, float2 uv)
-{
-    const float3 dp1 = ddx(position);
-    const float3 dp2 = ddy(position);
-    const float2 duv1 = ddx(uv);
-    const float2 duv2 = ddy(uv);
-    const float3 dp2perp = cross(dp2, normal);
-    const float3 dp1perp = cross(normal, dp1);
-    const float3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-    const float3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-    const float invMax = rsqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20f));
-    return float3x3(tangent * invMax, bitangent * invMax, normal);
-}
+// 共通の構造体・レジスタ・小さい関数（sRGB→線形・法線マップ・距離の弱まり）は Lighting.hlsli（Toon・Phong・Unlit と共有）
 
 // GGX（ハイライトの形）。ざらつきが大きいほど広く低い山
 float DistributionGgx(float NdotH, float alpha)
@@ -130,14 +56,6 @@ float3 DirectLight(float3 normal, float3 toCamera, float NdotV, float3 toLight, 
     const float3 diffuse = (1.0f - fresnel) * diffuseColor / kPi;
     // 光の強さ 1 の白い光で、白い面の拡散が NdotL になるよう π を掛ける（前の Lambert と明るさをそろえる）
     return (diffuse + specular) * radiance * kPi * NdotL;
-}
-
-// 点光源・スポットライトの弱まり方。距離の2乗で弱め、range の手前でなめらかに 0 にする（UE と同じ形）
-float DistanceFalloff(float distance, float range)
-{
-    const float ratio = distance / max(range, 1e-4f);
-    const float window = saturate(1.0f - ratio * ratio * ratio * ratio);
-    return window * window / (distance * distance + 1.0f);
 }
 
 float4 main(VertexShaderOutput input) : SV_TARGET0

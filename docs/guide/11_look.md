@@ -1,14 +1,19 @@
 # 11. 見た目
 
-（2026-11-10 時点）
+（2026-11-14 時点）
 
 ## 物の見た目
 | 部品 | 中身 |
 |---|---|
-| `MeshRenderer` | モデル（`engine:cube`・`engine:sphere`、ゲームの `resources/名前/名前.glb`）・色・合成（normal / add…） |
-| `Material` | 金属っぽさ・ざらつき・発光の色と強さ。付けなければモデルのファイル（glTF）の値 |
+| `MeshRenderer` | モデル（`engine:cube`・`engine:sphere`、ゲームの `resources/名前/名前.glb`）・色・合成（normal / add…）・描き方（`shading`: pbr / toon / phong / unlit） |
+| `Material` | 金属っぽさ・ざらつき・発光の色と強さ（pbr）、段の数・影の色・縁の光（toon）、ハイライトの鋭さと強さ（phong）。付けなければモデルのファイル（glTF）の値と既定値 |
 | `Animation` | モデルの中のアニメーションを流す（[アニメーション](17_animation.md)）（クリップ・速さ・繰り返す）。見た目だけ（長さを挙動の根拠にしない） |
 - 自分で光る物は、発光の強さを 1 より大きく（ブルームでにじむ）。
+- 描き方（`shading`）: `pbr` は金属っぽさ・ざらつきの写実的な見た目、`toon` はアニメ調（明るさが段になり、影の色を選べ、輪郭が光る）、`phong` は昔ながらのハイライト、`unlit` は光を受けず色そのまま（看板・光る物）。
+  ```json
+  "MeshRenderer": { "model": "engine:sphere", "color": [ 1, 0.6, 0.4, 1 ], "shading": "toon" },
+  "Material": { "toonSteps": 2, "toonShadowColor": [ 0.55, 0.55, 0.7 ], "rimIntensity": 0.5 }
+  ```
 
 ## 光と空
 | 部品 | 中身 |

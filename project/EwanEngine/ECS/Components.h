@@ -51,10 +51,20 @@ namespace EwanEngine {
 		MyMath::Vector3 eulerHintDegrees_ = { 0.0f, 0.0f, 0.0f };
 	};
 
+	/// <summary>MeshRendererの"shading"に書ける名前。並びはRenderSystemのパイプラインの表とおなじ</summary>
+	inline constexpr const char* kShadingNames[] = {
+		"pbr",
+		"toon",
+		"phong",
+		"unlit",
+	};
+
 	/// <summary>
 	/// モデルを描く。`model` は "engine:cube" でエンジンの素材、"Glaze" でゲームの resources/Glaze/
 	/// </summary>
 	/// <remarks>
+	/// `shading` は描き方。"pbr"（既定。金属っぽさ・ざらつき）/ "toon"（セル。段の陰影・影の色・縁の光）/
+	/// "phong"（Lambert ＋ Blinn-Phong のハイライト）/ "unlit"（光を受けない。色そのまま）。トゥーンと Phong の値は Material に書く。
 	/// `blend` は "none" / "normal" / "add" / "subtract" / "multiply" / "screen"。
 	/// 色の a が 1 未満か、blend が none / normal 以外なら半透明として奥から描かれます。
 	/// </remarks>
@@ -63,6 +73,7 @@ namespace EwanEngine {
 		std::string model = "engine:cube";
 		MyMath::Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		std::string blend = "normal";
+		std::string shading = "pbr";
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
@@ -78,6 +89,10 @@ namespace EwanEngine {
 	/// - `metallic`: 0 = 金属でない（プラスチック・木・石）、1 = 金属。間の値はふつう使わない
 	/// - `roughness`: 0 = つるつる（くっきり映り込む）、1 = ざらざら（映り込みがぼやける）
 	/// - `emissive`: 自分で光る色（sRGB）。`emissiveIntensity` を 1 より大きくすると、ブルームでにじむ
+	/// - トゥーン（MeshRenderer の shading が "toon"）: `toonSteps` 段・影の側の色 `toonShadowColor`・境目のぼかし `toonSmoothness`・
+	///   縁の光 `rimColor` / `rimIntensity` / `rimPower`（大きいほど細い）
+	/// - Phong（"phong"）: ハイライトの鋭さ `shininess`・強さ `specularStrength`
+	/// - 付けていない物も、トゥーンと Phong はここの既定値で描く
 	/// </remarks>
 	class MaterialComponent : public IComponent {
 	public:
@@ -85,6 +100,18 @@ namespace EwanEngine {
 		float roughness = 0.5f;
 		MyMath::Vector3 emissive = { 0.0f, 0.0f, 0.0f };
 		float emissiveIntensity = 1.0f;
+
+		// トゥーン
+		int toonSteps = 2;
+		MyMath::Vector3 toonShadowColor = { 0.55f,0.55f,0.7f };
+		float toonSmoothness = 0.05f;
+		MyMath::Vector3 rimColor = { 1.0f,1.0f,1.0f };
+		float rimIntensity = 0.3f;
+		float rimPower = 3.0f;
+
+		// Phong
+		float shininess = 32.0f;
+		float specularStrength = 0.5f;
 
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;

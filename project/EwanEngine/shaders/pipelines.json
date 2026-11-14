@@ -45,6 +45,138 @@
       "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
       "cull": "back", "depth": "readwrite", "blends": "all"
     },
+    "Toon": {
+      "_comment": "ECS の物の描き方 toon（セル）。ルートパラメータの並びは Pbr と同じ（RenderSystem が同じ手順で設定する）",
+      "vs": "Object3D.VS.hlsl", "ps": "Toon.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "ToonRT": {
+      "_comment": "Toon にレイトレの影を足した版。並びは Toon と同じで、最後に TLAS（13番目）",
+      "requires": "raytracing",
+      "vs": "Object3D.VS.hlsl", "ps": "Toon.PS.hlsl", "psProfile": "ps_6_5", "defines": [ "RT_SHADOWS" ],
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" },
+        { "type": "srvRoot", "register": 2, "visibility": "pixel", "_name": "Scene (TLAS)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "Phong": {
+      "_comment": "ECS の物の描き方 phong（Lambert ＋ Blinn-Phong）。ルートパラメータの並びは Pbr と同じ",
+      "vs": "Object3D.VS.hlsl", "ps": "Phong.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "PhongRT": {
+      "_comment": "Phong にレイトレの影を足した版。並びは Phong と同じで、最後に TLAS（13番目）",
+      "requires": "raytracing",
+      "vs": "Object3D.VS.hlsl", "ps": "Phong.PS.hlsl", "psProfile": "ps_6_5", "defines": [ "RT_SHADOWS" ],
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" },
+        { "type": "srvRoot", "register": 2, "visibility": "pixel", "_name": "Scene (TLAS)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "Unlit": {
+      "_comment": "ECS の物の描き方 unlit（光を受けない）。光は読まないが、ルートパラメータの並びは Pbr と同じ（RenderSystem の手順を1つにするため）",
+      "vs": "Object3D.VS.hlsl", "ps": "Unlit.PS.hlsl",
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
+    "UnlitRT": {
+      "_comment": "Unlit の影ありの版。影は読まないが、並びを PbrRT とそろえる（影の木があるときも、描く手順を1つにするため）",
+      "requires": "raytracing",
+      "vs": "Object3D.VS.hlsl", "ps": "Unlit.PS.hlsl", "psProfile": "ps_6_5", "defines": [ "RT_SHADOWS" ],
+      "rootParameters": [
+        { "type": "cbv", "register": 0, "visibility": "pixel", "_name": "PbrMaterial" },
+        { "type": "cbv", "register": 1, "visibility": "vertex", "_name": "WorldTransform" },
+        { "type": "cbv", "register": 2, "visibility": "vertex", "_name": "Camera" },
+        { "type": "cbv", "register": 2, "visibility": "pixel", "_name": "DirectionalLight" },
+        { "type": "srv", "register": 0, "visibility": "pixel", "_name": "BaseColor" },
+        { "type": "srv", "register": 3, "visibility": "pixel", "_name": "MetallicRoughness" },
+        { "type": "srv", "register": 4, "visibility": "pixel", "_name": "Normal" },
+        { "type": "srv", "register": 5, "visibility": "pixel", "_name": "Emissive" },
+        { "type": "srv", "register": 6, "visibility": "pixel", "_name": "Occlusion" },
+        { "type": "srv", "register": 7, "visibility": "pixel", "_name": "Environment" },
+        { "type": "cbv", "register": 3, "visibility": "pixel", "_name": "SceneLighting" },
+        { "type": "srvRoot", "register": 8, "visibility": "pixel", "_name": "LocalLights (StructuredBuffer)" },
+        { "type": "srvRoot", "register": 2, "visibility": "pixel", "_name": "Scene (TLAS)" }
+      ],
+      "samplers": [ { "filter": "anisotropic", "address": "wrap", "register": 0 } ],
+      "inputLayout": [ { "semantic": "POSITION", "format": "float4" }, { "semantic": "TEXCOORD", "format": "float2" }, { "semantic": "NORMAL", "format": "float3" } ],
+      "cull": "back", "depth": "readwrite", "blends": "all"
+    },
     "Object3d": {
       "vs": "Object3D.VS.hlsl", "ps": "Object3D.PS.hlsl",
       "rootParameters": [
