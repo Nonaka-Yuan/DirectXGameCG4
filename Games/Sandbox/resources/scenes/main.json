@@ -29,6 +29,16 @@
           "sunSizeDegrees": 0.6,
           "tintSunLight": true,
           "zenithColor": [ 0.18, 0.38, 0.72 ]
+        },
+        "Fog": {
+          "baseHeight": 0.97,
+          "color": [ 0.85, 0.822025, 0.72 ],
+          "density": 0.02,
+          "fromSky": false,
+          "heightFalloff": 1.27,
+          "intensity": 1.04,
+          "maxOpacity": 0.2,
+          "startDistance": 3.15
         }
       }
     },
