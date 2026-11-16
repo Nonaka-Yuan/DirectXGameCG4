@@ -307,6 +307,37 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 	};
 
+	/// <summary>霧。遠いほど・低い所ほど濃くなる。最初の1つが使われます</summary>
+	/// <remarks>
+	/// 濃さは高さ h で `density × exp(-heightFalloff × (h - baseHeight))`（baseHeight で density、上ほど薄い）。
+	/// カメラから物までに通った霧の量だけ、物の色を霧の色へ寄せる（Pbr / Toon / Phong / Unlit のシェーダの最後）。
+	/// `density` 0 で霧なし。`heightFalloff` 0 で高さに関係なく、距離だけで濃くなる。
+	/// 色は `color`（sRGB）か、`fromSky` でその向きの空の色（Sky が無ければ太陽の部品の空・地面の2色）。
+	/// 空そのもの・エフェクト・輪郭線・旧 API のモデルには掛からない。
+	/// </remarks>
+	class FogComponent : public IComponent {
+	public:
+		/// <summary>baseHeight の高さでの濃さ</summary>
+		float density = 0.02f;
+		/// <summary>上へいくほど薄くなる速さ</summary>
+		float heightFalloff = 0.2f;
+		/// <summary>濃さが density になる高さ</summary>
+		float baseHeight = 0.0f;
+		/// <summary>カメラからこの距離までは霧が無い</summary>
+		float startDistance = 0.0f;
+		/// <summary>いちばん濃くても、この割合までしか霧の色にしない</summary>
+		float maxOpacity = 1.0f;
+		/// <summary>霧の色（sRGB）</summary>
+		MyMath::Vector3 color = { 0.72f, 0.78f, 0.85f };
+		/// <summary>霧の色の明るさ</summary>
+		float intensity = 1.0f;
+		/// <summary>その向きの空の色を霧の色にする</summary>
+		bool fromSky = false;
+
+		void Load(const nlohmann::json& json) override;
+		nlohmann::json Save() const override;
+	};
+
 	/// <summary>
 	/// 画面に出す前の仕上げ（露出・トーンマップ・ブルームと、画面の効果）。最初の1つが使われます。
 	/// </summary>

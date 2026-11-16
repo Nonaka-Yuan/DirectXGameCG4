@@ -34,5 +34,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     color += s.baseColor.rgb * AmbientFrom(s.normal) * Occlusion(input, s.uv);
 
     color += Emissive(s.uv);
+    color = ApplyFog(color, input.worldPosition, input.cameraPos);
+    
     return float4(color, s.baseColor.a);
 }

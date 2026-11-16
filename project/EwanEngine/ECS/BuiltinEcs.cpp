@@ -35,6 +35,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<SkyComponent>("Sky", { "Render" });
 		ComponentRegistry::Register<PostProcessComponent>("PostProcess", { "Render" });
 		ComponentRegistry::Register<AmbientOcclusionComponent>("AmbientOcclusion", { "Render" });
+		ComponentRegistry::Register<FogComponent>("Fog", { "Render" });
 		ComponentRegistry::Register<InputCommandComponent>("InputCommand", { "InputCommand" });
 		ComponentRegistry::Register<PlayerInputComponent>("PlayerInput", { "PlayerInput", "InputCommand" });
 		ComponentRegistry::Register<CommandMoveComponent>("CommandMove", { "CommandMove" });

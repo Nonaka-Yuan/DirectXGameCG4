@@ -135,8 +135,17 @@ Model の描く関数は旧 API のゲームの Phong のまま残すため。�
 - DXR 1.1 が使えないと何もしない。
 - **WARP（CI）ではとても重い。** Sandbox のシーンには入れていない（入れると `-warp -test` が約4分 → 約10分になった。2026-11-01）。
 
+## 霧（`Fog` 部品。2026-11-16 にユーザーと決めた）
+遠いほど・低い所ほど濃くなる霧。値はシーンの最初の `Fog`（`density`・`heightFalloff`・`baseHeight`・`startDistance`・`maxOpacity`・`color`・`intensity`・`fromSky`）。
+- **物のシェーダの最後で掛ける**（`Lighting.hlsli` の `ApplyFog`。Pbr / Toon / Phong / Unlit）。後処理にしないのは、深度のバッファを読める形に作り替える要があり、半透明の物に後ろの物の距離で霧が掛かるため。
+- 値は `SceneLighting`（b3）の後ろ。ルートパラメータは変えていない。`density` 0 で `fogMode` 0（シェーダはすぐ戻る）。
+- 濃さは `density × exp(-heightFalloff × (h - baseHeight))`。光線に沿った平均の濃さを式1つで出し（指数の積分）、見えなくなる割合は `1 - exp(-通った量)`（Beer–Lambert）。UE の Exponential Height Fog と同じ考え方。`heightFalloff` 0 で距離だけの霧。
+- `fromSky`: カメラから点への向きで焼いた空（環境の立方体の絵の 1 の段）を読む。遠くの物が後ろの空に溶ける。Sky が無ければ太陽の部品の空・地面の2色。
+- 掛からない物: 空そのもの・エフェクト・輪郭線・旧 API のモデル。足すときは、それぞれのシェーダで同じ関数を呼ぶ（輪郭線は b3 をルートパラメータに足す）。
+- 足し算で描く半透明（`blend: add`）も霧の色に寄る（シェーダは合成のしかたを知らない）。気になったら、足し算の物は霧を「消える」方向に掛ける版を作る。
+
 ## 気をつけること
-- **C++ と HLSL で並びをそろえる構造体**: `SkyShaderParams`（`Graphics/SkyEnvironment.h`）、`PbrMaterialConstants` / `SceneLighting` / `LocalLight`（`ECS/Systems.cpp` と `shaders/Lighting.hlsli`）、`OutlineConstants`（`ECS/Systems.cpp` と `Outline.VS.hlsl` / `Outline.PS.hlsl`）。大きさは `static_assert` で縛ってある。
+- **C++ と HLSL で並びをそろえる構造体**: `SkyShaderParams`（`Graphics/SkyEnvironment.h`）、`PbrMaterialConstants` / `SceneLighting`（80 バイト。2026-11-16 まで HLSL だけ `pad` が残っていて `viewportHeight` がずれていた）/ `LocalLight`（`ECS/Systems.cpp` と `shaders/Lighting.hlsli`）、`OutlineConstants`（`ECS/Systems.cpp` と `Outline.VS.hlsl` / `Outline.PS.hlsl`）。大きさは `static_assert` で縛ってある。
 - **`Pbr` / `Toon` / `Phong` / `Unlit`（と `...RT`）のルートパラメータの番号は4つとも同じにし、 `RenderSystem::Draw` の `SetGraphicsRoot*` と一致させる**（材質 0・行列 1・カメラ 2・太陽 3・テクスチャ 4〜8・環境 9・光の設定 10・光の並び 11・TLAS 12）。
 - `engine:sphere`（直径1の UV 球）を足した。材質の見え方を確かめるのに使う。
 - 旧 API の Object3d は HDR の絵に描いても、素通しの仕上げで今までと同じ見た目になる（線形にも直していない）。

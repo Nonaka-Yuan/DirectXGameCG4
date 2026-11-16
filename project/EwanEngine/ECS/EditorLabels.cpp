@@ -115,6 +115,15 @@ namespace EwanEngine::EditorLabels {
 			{ "AmbientOcclusion", "samples", { "本数", "画素ごとの光線の数。少ないと粒が見える" } },
 			{ "AmbientOcclusion", "strength", { "強さ", "0〜1" } },
 
+			{ "Fog", "density", { "濃さ", "基準の高さでの濃さ（1 m あたり）。0 で霧なし。0.01 で薄く、0.1 で濃い" } },
+			{ "Fog", "heightFalloff", { "高さで薄くなる速さ", "上へ行くほど薄くなる。0 = 高さに関係なく、距離だけで濃くなる" } },
+			{ "Fog", "baseHeight", { "基準の高さ（m）", "濃さが「濃さ」の値になる高さ。これより低いと濃く、高いと薄い" } },
+			{ "Fog", "startDistance", { "始まる距離（m）", "カメラからこの距離までは霧が無い" } },
+			{ "Fog", "maxOpacity", { "いちばん濃いとき", "遠くても、この割合までしか霧の色にしない（0〜1）" } },
+			{ "Fog", "color", { "色", "霧の色（sRGB）。空の色を使うときは使わない" } },
+			{ "Fog", "intensity", { "明るさ", "霧の色に掛ける（HDR。空の色にも掛かる）" } },
+			{ "Fog", "fromSky", { "空の色を使う", "その向きの空の色を霧の色にする。遠くの物が空に溶ける" } },
+
 			{ "PostProcess", "exposure", { "露出", "丸める前に掛ける明るさ" } },
 			{ "PostProcess", "tonemap", { "トーンマップ", "aces / reinhard / none" } },
 			{ "PostProcess", "bloom", { "ブルーム", "明るい所をにじませる。intensity 0 で切れる" } },

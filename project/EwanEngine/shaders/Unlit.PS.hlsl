@@ -8,5 +8,6 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     const float2 uv = input.texcoord;
     const float4 baseSample = gBaseColorTexture.Sample(gSampler, uv);
     const float4 baseColor = gMaterial.baseColor * float4(SrgbToLinear(baseSample.rgb), baseSample.a);
-    return float4(baseColor.rgb + Emissive(uv), baseColor.a);
+    const float3 color = ApplyFog(baseColor.rgb + Emissive(uv),input.worldPosition,input.cameraPos);
+    return float4(color, baseColor.a);
 }

@@ -127,6 +127,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-11: カメラを設計した（`docs/design/camera.md`。TomoEngine と見比べてユーザーと決めた）。カメラに `CameraFollow` を付けて相手を名前で追う・回すのは相手の `InputCommand` の `Look`・最初は追従＋回す＋壁で寄る・揺れ・切り替え＋ブレンド・止めている間も追った位置を見せる。同日、全部作った（`ECS/CameraRig`。見本のシーン `camera`・台本 `camera_follow`・手引き 20 章）。
 - 2026-11-11: Debug 版を配る形にした（`project/tools/package/package.mjs`。exe/ にそのまま動く物と .NET を同梱・project/ に git に入っているソース）。C# は csproj が無くても作ってある dll を読み、dotnet の無い PC では作り直さない・D3D12 の検査で止めるのはデバッガのときだけ・GPU 側の検査は `-gpuvalidation`（ユーザーと決めた）。同日、エディタの File →「配布物を作る...」の窓（`Debug/PackageWindow`。中身は package.mjs を呼ぶだけ）。2026-11-12: その窓でタイトルバーの文字（game.json の `"title"`）を決める・今のパネルの配置（imgui.ini）を配布物に入れる（`--layout`）。
 - 2026-11-14: 台本は全部 `"scene"` を書く形にした（起動シーンに左右されない。`-scene` を付けたときもそのシーンへ戻す）。
+- 2026-11-16: 霧（`Fog` 部品。距離＋高さ・物のシェーダの最後で掛ける・色は決めた色か空の色。ユーザーと決めた。`docs/design/rendering.md`）。
 - 2026-11-14: 輪郭線（インバーテッドハル。パイプライン `Outline`・Material の `outlineWidth`）とトゥーンの網点・ハッチング（画面に貼り付く・段ごとに `toonBandFills`）。ユーザーと決めた。`docs/design/rendering.md`。
 - 2026-11-14: MeshRenderer の `shading` で描き方を選ぶ（pbr / toon / phong / unlit。値は Material・描き方ごとに別のシェーダとパイプライン・共通は `shaders/Lighting.hlsli`。ユーザーと決めた。`docs/design/rendering.md`）。
 - 2026-11-08: コライダーを分かりやすくした（ユーザーが練習で気づいた3つ）。選んだ物の形はいつも線で出る・止めている間も形を作る・隠れた所は薄く透ける／レイヤーと当たる相手はシーンとプレハブにある名前から選ぶ（表のファイルは作らない）／エディタで付けた Collider は押し離す形で始め、CharacterBody は床にならない相手と足元のずれを Inspector で知らせる（ユーザーと決めた。`docs/design/collision.md`・`character.md`）。

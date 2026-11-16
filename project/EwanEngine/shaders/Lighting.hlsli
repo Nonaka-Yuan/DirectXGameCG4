@@ -41,8 +41,14 @@ struct SceneLighting
     float aoRadius;             // AO の光線の長さ（0 で AO なし。レイトレの版だけ）
     int aoSamples;              // AO の光線の本数
     float aoStrength;           // AO で暗くする強さ（0〜1）
-    float pad;
-    float viewportHeight;
+    float viewportHeight;       // 描いている絵の高さ（画素）。網点・斜線の大きさを 1080 基準にそろえる
+    float4 fogColor;            // rgb = 霧の色（線形 × 明るさ。空の色を使うときは明るさだけ）、a = いちばん濃いときの割合
+    float fogDensity;           // 基準の高さでの濃さ（1 m あたり）
+    float fogHeightFalloff;     // 上へ行くほど薄くなる速さ（0 = 高さに関係なく同じ）
+    float fogBaseHeight;        // 濃さが fogDensity になる高さ
+    float fogStartDistance;     // カメラからこの距離までは霧なし
+    int fogMode;                // 0 = 霧なし、1 = 決めた色、2 = 空の色
+    float3 fogPad;
 };
 
 // 点光源とスポットライト（RenderSystem が毎フレーム並べる）
@@ -213,4 +219,58 @@ float3 Emissive(float2 uv)
         emissive *= SrgbToLinear(gEmissiveTexture.Sample(gSampler, uv).rgb);
     }
     return emissive;
+}
+
+// ===== 霧 (Fog 部品)。4つの描き方の最後に ApplyFog を掛ける =====
+
+// カメラからこの点までに通った霧で、霧の色になる割合
+float FogAmount(float3 worldPosition,float3 cameraPosition)
+{
+    if (gSceneLighting.fogMode == 0) { return 0.0f; }
+    const float3 ray = worldPosition - cameraPosition;
+    const float distance = length(ray);
+    const float inFog = distance - gSceneLighting.fogStartDistance;
+    if (inFog <= 0.0f) { return 0.0f; }
+    
+    // 霧の中を通った区間の、始めと終わりの高さ
+    const float startT = gSceneLighting.fogStartDistance / distance;
+    const float h0 = cameraPosition.y + ray.y * startT - gSceneLighting.fogBaseHeight;
+    const float h1 = worldPosition.y - gSceneLighting.fogBaseHeight;
+    
+    // 区間の平均の濃さ
+    const float falloff = gSceneLighting.fogHeightFalloff;
+    const float e0 = exp(min(-falloff * h0, 80.0f));
+    const float e1 = exp(min(-falloff * h1, 80.0f));
+    const float climb = falloff * (h1 - h0);
+    const float average = abs(climb) > 1e-4f ? (e0 - e1) / climb : e0;
+    
+    // 通った量　→　見えなくなる割合
+    const float opticalDepth = gSceneLighting.fogDensity * average * inFog;
+    return min(1.0f - exp(-opticalDepth), gSceneLighting.fogColor.a);
+}
+
+// 霧の色（線形）。
+float3 FogColor(float3 direction)
+{
+    if (gSceneLighting.fogMode == 2)
+    {
+        // 空の色: 焼いた空を、その向きで読む（細かい段を使い、後ろに見えている空と揃える）
+        if (gSceneLighting.environmentMode == 1)
+        {
+            return gEnvironment.SampleLevel(gSampler, direction, min(1.0f, gSceneLighting.environmentMaxMip)).rgb * gSceneLighting.fogColor.rgb;
+        }
+        // 空が無いシーン
+        return lerp(gDirectionalLight.ambientGround,gDirectionalLight.ambientSky,direction.y * 0.5f+0.5f) * gSceneLighting.fogColor.rgb;
+    }
+    return gSceneLighting.fogColor.rgb;
+
+}
+
+// 物の色に霧を掛ける
+float3 ApplyFog(float3 color,float3 worldPosition,float3 cameraPosition)
+{
+    const float amount = FogAmount(worldPosition, cameraPosition);
+    if (amount <= 0.0f) { return color; }
+    const float3 fogColor = FogColor(normalize(worldPosition - cameraPosition));
+    return lerp(color, fogColor, amount);
 }

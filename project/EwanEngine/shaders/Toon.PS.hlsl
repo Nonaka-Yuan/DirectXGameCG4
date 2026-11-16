@@ -109,5 +109,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     color += gMaterial.rimColor.rgb * smoothstep(0.5f - smoothness, 0.5f + smoothness, rim);
 
     color += Emissive(s.uv);
+    color = ApplyFog(color, input.worldPosition, input.cameraPos);
+    
     return float4(color, s.baseColor.a);
 }

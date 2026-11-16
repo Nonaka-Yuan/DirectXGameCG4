@@ -1,0 +1,26 @@
+{
+  "description": "霧（Fog 部品）。値が読める・範囲の外は寄せる・空の色に切り替えられる・消せる",
+  "scene": "main",
+  "steps": [
+    { "do": "entity.create", "args": { "name": "TestFog", "components": {
+      "Fog": { "density": 0.08, "heightFalloff": 0.3, "baseHeight": 0, "startDistance": 2, "color": [ 0.75, 0.8, 0.9 ] }
+    } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.density", "near": 0.08 },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.startDistance", "near": 2 },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.fromSky", "equals": false },
+    { "screenshot": "logs/tests/fog_color.png" },
+    { "log": "out of range values are pulled back: density -1 -> 0, maxOpacity 2 -> 1" },
+    { "do": "entity.set", "args": { "name": "TestFog", "component": "Fog", "value": { "density": -1, "maxOpacity": 2 } } },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.density", "equals": 0 },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.maxOpacity", "equals": 1 },
+    { "log": "fog from the sky" },
+    { "do": "entity.set", "args": { "name": "TestFog", "component": "Fog", "value": { "density": 0.08, "fromSky": true } } },
+    { "wait": 0.0333 },
+    { "expect": "entity.get", "args": { "name": "TestFog" }, "at": "components.Fog.fromSky", "equals": true },
+    { "screenshot": "logs/tests/fog_sky.png" },
+    { "log": "remove the fog" },
+    { "do": "entity.destroy", "args": { "name": "TestFog" } },
+    { "wait": 0.0333 }
+  ]
+}

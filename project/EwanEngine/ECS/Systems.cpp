@@ -823,7 +823,18 @@ namespace EwanEngine {
 			int32_t aoSamples;
 			float aoStrength;
 			float viewportHeight;
+			// ---- 霧（fogMode 0 なら無し） ----
+			/// rgb = 霧の色（線形 × 明るさ。空の色を使うときは明るさだけ）、a = いちばん濃いときの割合
+			MyMath::Vector4 fogColor;
+			float fogDensity;
+			float fogHeightFalloff;
+			float fogBaseHeight;
+			float fogStartDistance;
+			/// 0 = 霧なし、1 = 決めた色、2 = 空の色
+			int32_t fogMode;
+			float fogPad[3];
 		};
+		static_assert(sizeof(SceneLighting) == 80, "SceneLighting の並びが HLSL とずれています");
 
 		// --- 点光源・スポットライト: 全部を1つの並び（StructuredBuffer）にしてシェーダへ。そのフレームのリングに書く ---
 		/// LocalLight（Pbr.PS.hlsl）と同じ並び
@@ -871,12 +882,35 @@ namespace EwanEngine {
 		// AO（物の影になって暗くなる所）。部品があり、影の木を作ったときだけ
 		const AmbientOcclusionComponent* ao = nullptr;
 		world.ForEach<AmbientOcclusionComponent>([&](Entity&, AmbientOcclusionComponent& a) { if (!ao) { ao = &a; } });
+		// 霧（最初の1つ）
+		const FogComponent* fog = nullptr;
+		world.ForEach<FogComponent>([&](Entity&, FogComponent& f) { if (!fog) { fog = &f; } });
 		const auto sceneLighting = dx->AllocateUpload(sizeof(SceneLighting));
 		// 空があれば、焼いた空を映り込みと環境光に使う。無ければ光の部品の空・地面の2色だけ
 		const bool useEnvironment = sky && gpu_->environment.IsReady();
-		*static_cast<SceneLighting*>(sceneLighting.cpu) = {
-			sky ? sky->ambientIntensity : 1.0f, gpu_->environment.GetMaxMip(), useEnvironment ? 1 : 0, static_cast<int32_t>(localLights.size()),
-			ao ? (std::max)(ao->radius, 0.0f) : 0.0f, ao ? (std::clamp)(ao->samples, 1, 32) : 0, ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f, static_cast<float>(dx->GetHeight()) };
+		SceneLighting lighting{};
+		lighting.environmentIntensity = sky ? sky->ambientIntensity : 1.0f;
+		lighting.environmentMaxMip = gpu_->environment.GetMaxMip();
+		lighting.environmentMode = useEnvironment ? 1 : 0;
+		lighting.lightCount = static_cast<int32_t>(localLights.size());
+		lighting.aoRadius = ao ? (std::max)(ao->radius, 0.0f) : 0.0f;
+		lighting.aoSamples = ao ? (std::clamp)(ao->samples, 1, 32) : 0;
+		lighting.aoStrength = ao ? (std::clamp)(ao->strength, 0.0f, 1.0f) : 0.0f;
+		lighting.viewportHeight = static_cast<float>(dx->GetHeight());
+		if (fog && fog->density > 0.0f) {
+			// 決めた色は sRGB で書いてあるので線形に直し、明るさを掛ける。空の色のときは明るさだけ（シェーダで空の色に掛ける）
+			const float k = fog->intensity;
+			lighting.fogColor = fog->fromSky
+				? MyMath::Vector4{ k, k, k, fog->maxOpacity }
+			: MyMath::Vector4{ srgbToLinear(fog->color.x) * k, srgbToLinear(fog->color.y) * k, srgbToLinear(fog->color.z) * k, fog->maxOpacity };
+			lighting.fogDensity = fog->density;
+			lighting.fogHeightFalloff = fog->heightFalloff;
+			lighting.fogBaseHeight = fog->baseHeight;
+			lighting.fogStartDistance = fog->startDistance;
+			lighting.fogMode = fog->fromSky ? 2 : 1;
+		}
+		*static_cast<SceneLighting*>(sceneLighting.cpu) = lighting;
+
 		const D3D12_GPU_DESCRIPTOR_HANDLE environmentSrv = useEnvironment ? gpu_->environment.GetSrv()
 			: TextureManager::GetInstance()->GetSrvHandleGPU(gpu_->environmentTexture);
 		/// PbrMaterial（Lighting.hlsli）と同じ並び。後ろの4行は Toon・Phong の値（Pbr は読まない）

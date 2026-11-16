@@ -464,6 +464,27 @@ namespace EwanEngine {
 		return { { "radius", radius }, { "samples", samples }, { "strength", strength } };
 	}
 
+	// ---------------- Fog ----------------
+	void FogComponent::Load(const json& j) {
+		// 範囲外の外は寄せる
+		density = (std::max)(j.value("density", density), 0.0f);
+		heightFalloff = (std::clamp)(j.value("heightFalloff", heightFalloff), 0.0f, 10.0f);
+		baseHeight = j.value("baseHeight", baseHeight);
+		startDistance = (std::max)(j.value("startDistance", startDistance), 0.0f);
+		maxOpacity = (std::clamp)(j.value("maxOpacity", maxOpacity), 0.0f, 1.0f);
+		color = ReadVector3(j, "color", color);
+		intensity = (std::max)(j.value("intensity", intensity), 0.0f);
+		fromSky = j.value("fromSky", fromSky);
+	}
+
+	json FogComponent::Save() const {
+		return {
+			{ "density", density }, { "heightFalloff", heightFalloff }, { "baseHeight", baseHeight },
+			{ "startDistance", startDistance }, { "maxOpacity", maxOpacity },
+			{ "color", WriteVector3(color) }, { "intensity", intensity }, { "fromSky", fromSky },
+		};
+	}
+
 	// ---------------- PostProcess ----------------
 	// 編集欄は書かない（Save の JSON から自動で出る）
 
