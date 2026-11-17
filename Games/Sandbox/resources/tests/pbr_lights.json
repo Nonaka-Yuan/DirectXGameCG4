@@ -2,7 +2,7 @@
   "description": "PBR の材質（Material）の球・点光源・スポットライト・AO・仕上げ（PostProcess）を置いても描けて、値が読める。物が1つ増えると描く数も1つ増える",
   "scene": "main",
   "steps": [
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
     { "do": "entity.create", "args": { "name": "TestSphere", "components": {
       "Transform": { "position": [ 0, 1, -3 ] },
       "MeshRenderer": { "model": "engine:sphere", "color": [ 0.9, 0.5, 0.2, 1 ] },
@@ -21,7 +21,7 @@
       "PostProcess": { "tonemap": "reinhard", "exposure": 1.2 }
     } } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 12 },
     { "expect": "entity.get", "args": { "name": "TestSphere" }, "at": "components.Material.roughness", "near": 0.25 },
     { "expect": "entity.get", "args": { "name": "TestSpot" }, "at": "components.SpotLight.range", "equals": 15 },
     { "expect": "entity.get", "args": { "name": "TestLook" }, "at": "components.PostProcess.tonemap", "equals": "reinhard" },
@@ -31,6 +31,6 @@
     { "do": "entity.destroy", "args": { "name": "TestSpot" } },
     { "do": "entity.destroy", "args": { "name": "TestLook" } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 }
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 }
   ]
 }

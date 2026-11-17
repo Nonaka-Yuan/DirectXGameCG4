@@ -1,23 +1,34 @@
 {
   "nodes": [
     {
+      "scene": "title",
+      "position": [ -148.0, 34.0 ]
+    },
+    {
       "scene": "main",
       "position": [ 134.0, 54.0 ]
     },
     {
+      "scene": "result",
+      "position": [ 460.0, 54.0 ]
+    },
+    {
       "scene": "room2",
-      "position": [ 410.0, 54.0 ]
+      "position": [ 134.0, 320.0 ]
     },
     {
       "scene": "*",
-      "position": [ 157.0, 232.0 ]
-    },
-    {
-      "scene": "CG3_ET1",
-      "position": [ 667.0, 132.0 ]
+      "position": [ -148.0, 320.0 ]
     }
   ],
   "exits": [
+    {
+      "from": "title",
+      "exit": "start",
+      "to": "main",
+      "fadeFrames": 12,
+      "resetValues": true
+    },
     {
       "from": "main",
       "exit": "door",
@@ -25,9 +36,36 @@
       "fadeFrames": 12
     },
     {
+      "from": "main",
+      "exit": "clear",
+      "to": "result",
+      "fadeFrames": 30,
+      "fadeColor": [ 1.0, 1.0, 1.0 ]
+    },
+    {
+      "from": "main",
+      "exit": "dead",
+      "to": "result",
+      "fadeFrames": 30,
+      "fadeColor": [ 0.6000000238418579, 0.0, 0.0 ]
+    },
+    {
       "from": "room2",
       "exit": "door",
-      "to": "CG3_ET1",
+      "to": "main",
+      "fadeFrames": 12
+    },
+    {
+      "from": "result",
+      "exit": "retry",
+      "to": "main",
+      "fadeFrames": 12,
+      "resetValues": true
+    },
+    {
+      "from": "result",
+      "exit": "title",
+      "to": "title",
       "fadeFrames": 12
     },
     {
@@ -49,6 +87,16 @@
       "name": "doorsUsed",
       "type": "int",
       "default": 0
+    },
+    {
+      "name": "score",
+      "type": "int",
+      "default": 0
+    },
+    {
+      "name": "outcome",
+      "type": "string",
+      "default": ""
     }
   ]
 }

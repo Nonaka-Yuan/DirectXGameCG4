@@ -5,14 +5,14 @@
     { "do": "editor.view", "args": { "mode": "game" } },
     { "wait": 0.0333 },
     { "expect": "render.stats", "args": {}, "at": "culled", "equals": 0 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
     { "log": "a cube behind the game camera (camera is at z = -10 looking +z)" },
     { "do": "entity.create", "args": { "name": "BehindCube", "components": {
       "Transform": { "position": [ 0, 6, -30 ] },
       "MeshRenderer": { "model": "engine:cube" }
     } } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
     { "expect": "render.stats", "args": {}, "at": "culled", "equals": 1 },
     { "log": "far to the side (outside the left plane)" },
     { "do": "entity.set", "args": { "name": "BehindCube", "component": "Transform", "value": { "position": [ -200, 0, 10 ] } } },
@@ -21,17 +21,17 @@
     { "log": "in front of the camera: drawn again" },
     { "do": "entity.set", "args": { "name": "BehindCube", "component": "Transform", "value": { "position": [ 0, 1, 0 ] } } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 12 },
     { "expect": "render.stats", "args": {}, "at": "culled", "equals": 0 },
     { "log": "half inside the screen edge still counts as drawn (the box crosses the plane)" },
     { "do": "entity.set", "args": { "name": "BehindCube", "component": "Transform", "value": { "position": [ 0, 6, -9.4 ], "scale": [ 1, 1, 1 ] } } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 12 },
     { "log": "Debug view does not cull: everything is counted as drawn" },
     { "do": "entity.set", "args": { "name": "BehindCube", "component": "Transform", "value": { "position": [ 0, 6, -30 ] } } },
     { "do": "editor.view", "args": { "mode": "debug" } },
     { "wait": 0.0333 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 },
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 12 },
     { "expect": "render.stats", "args": {}, "at": "culled", "equals": 0 },
     { "do": "editor.view", "args": { "mode": "game" } },
     { "wait": 0.0333 },
@@ -39,6 +39,6 @@
     { "do": "entity.destroy", "args": { "name": "BehindCube" } },
     { "wait": 0.0333 },
     { "expect": "render.stats", "args": {}, "at": "culled", "equals": 0 },
-    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 10 }
+    { "expect": "render.stats", "args": {}, "at": "drawn", "equals": 11 }
   ]
 }

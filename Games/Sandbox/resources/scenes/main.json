@@ -73,7 +73,7 @@
           "cameraRelative": true,
           "enabled": true,
           "faceMove": true,
-          "speed": 21.9
+          "speed": 9.5
         },
         "BoxHop": {
           "footOffset": 0.48,
@@ -438,6 +438,40 @@
       "components": {
         "Transform": {
           "position": [ 7.0, 1.0, 7.0 ]
+        }
+      }
+    },
+    {
+      "name": "GameRule",
+      "components": {
+        "StageRule": {
+          "scoreBoard": "ScoreLabel"
+        }
+      }
+    },
+    {
+      "name": "Hazard",
+      "components": {
+        "Transform": {
+          "position": [ -6.0, 0.25, 5.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 2.0, 0.5, 2.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.9, 0.15, 0.1, 1.0 ]
+        },
+        "Material": {
+          "emissive": [ 1.0, 0.1, 0.05 ],
+          "emissiveIntensity": 1.5
+        },
+        "Collider": {
+          "shape": "obb",
+          "layer": "Hazard",
+          "hits": [ "Player" ]
+        },
+        "StageHazard": {
+          "rule": "GameRule"
         }
       }
     }
