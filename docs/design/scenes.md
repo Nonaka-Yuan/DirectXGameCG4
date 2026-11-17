@@ -2,6 +2,7 @@
 
 ゲームは複数のシーン（タイトル・ステージ・リザルト…）でできている。シーンは `resources/scenes/` の JSON 1本で、**名前（ファイル名）で呼ぶ**。
 C# から `Scene.Load("stage1")` で切り替え、シーンをまたいで残したい値は `GameState` に置く。エディタでは画面の上の **File / Scene** メニューから開く。
+行き先を C# に書かずに **出口の名前** で移るなら、ゲームの流れ（`Scene.Exit("clear")`・Game Flow Editor）を使う（`docs/design/game_flow.md`）。
 
 Unity・Unreal・TomoEngine と照らして決めた（2026-11-01、ユーザーと決めた）。
 
@@ -62,6 +63,7 @@ C# の Scene.Load("room2") ─┐
 - C# の static は、スクリプトの入れ替えで消える。GameState は消えない（消えるのはゲームの作り直しと `Clear` だけ）。
 - **エディタで再生を始めたときに写し、停止で戻す**（再生中に増えた点数が次の再生に持ち越されない）。
 - 中身は JSON の値。C# からは `GetInt` / `SetInt` / `GetFloat` / `GetString` / `GetBool` / `Has` / `Remove` / `Clear`。型が違えば既定値が返る。
+- 名前・型・初期値は Game Flow Editor で宣言できる（宣言すると書き間違いが問題になり、再生を始めると初期値が入る。`docs/design/game_flow.md`）。
 
 ## 再生したまま別のシーンへ
 
@@ -101,6 +103,7 @@ public override void OnHitEnter(Hit hit)
 ```
 - `Scene.Name`・`Scene.Load(name)`・`Scene.Reload()`。境目は `NativeApi.LoadScene` / `GetSceneName` / `GetGameState` / `SetGameState` / `ClearGameState`。
 - 見つからない名前は `false` を返し、問題として報告する（起動テストで数えられる）。
+- `Scene.Exit("出口")`: ゲームの流れの線を通って移る（行き先と暗転は `resources/game_flow.json`。`docs/design/game_flow.md`）。
 
 ## 窓口
 
@@ -117,7 +120,7 @@ public override void OnHitEnter(Hit hit)
 
 ## Sandbox
 
-- `main` の右奥に扉（`DoorToRoom2`）、`room2` の奥に扉（`DoorToMain`）。プレハブ `Door`（Collider の `hits` に `Player`、`SceneDoor` の `scene` に行き先）。
+- `main` の右奥に扉（`DoorToRoom2`）、`room2` の奥に扉（`DoorToMain`）。プレハブ `Door`（Collider の `hits` に `Player`、`SceneDoor` の `exit` に出口の名前。行き先は `resources/game_flow.json`）。
 - `room2` の左上に `SceneInfo`（今のシーンの名前・どこから来たか・扉を通った回数。GameState から読む）。
 - 台本 `scene_switch`: 扉で room2 へ（暗転の途中はまだ main・再生のまま・GameState が残る・表示）／再生中に main を開いても再生が続く／停止で再生を始めた main と、再生前の Box の位置・空の GameState へ／変更すると dirty・戻すと消える／無い名前は失敗。
 

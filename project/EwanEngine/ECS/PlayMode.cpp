@@ -1,6 +1,7 @@
-﻿#include "PlayMode.h"
+#include "PlayMode.h"
 #include "Base/Logger.h"
 #include "GameState.h"
+#include "GameFlow.h"
 #include "Audio/GameAudio.h"
 #include "Registry.h"
 #include <algorithm>
@@ -21,6 +22,7 @@ namespace EwanEngine {
 				for (const auto& entity : world.GetEntities()) { snapshot_.push_back(EditorHistory::Capture(*entity)); }
 				clock_ = world.Clock();
 				gameState_ = GameState::All();
+				GameFlow::ApplyDefaults(false);
 				history.BeginPlayMark();
 				state_ = State::kPlaying;
 				stepsPending_ = 0;

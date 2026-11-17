@@ -7,6 +7,7 @@
 namespace EwanEngine {
 
 	class IScene;
+	class ISceneTransition;
 	class SceneManager;
 
 	/// <summary>
@@ -42,6 +43,11 @@ namespace EwanEngine {
 		/// 再生中なら再生したまま移る
 		/// </summary>
 		bool Open(const std::string& nameOrPath, bool fade, std::string* error = nullptr);
+
+		/// <summary>
+		/// 遷移の演出を渡して切り替える予約（GameFlow の出口が暗転の長さ・色を選ぶため）
+		/// </summary>
+		bool OpenWith(const std::string& nameOrPath, std::unique_ptr<ISceneTransition> transition, std::string* error = nullptr);
 
 		/// <summary>停止の戻り先のシーンを開き直して、再生する前へ戻す（移った先で停止したとき）</summary>
 		void ReturnToOrigin(std::unique_ptr<PlayOrigin> origin);

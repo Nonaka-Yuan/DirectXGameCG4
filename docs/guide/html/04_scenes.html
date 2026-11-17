@@ -30,8 +30,8 @@ blockquote { margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent
 @media (max-width: 760px) { .layout { display:block; } nav { position:static; width:auto; height:auto; } main { padding:20px 16px 60px; } }
 </style></head>
 <body><div class="layout"><nav><div class="title">EwanEngine ゲームの作り方</div><a href="index.html">はじめに・目次</a><a href="01_overview.html">1. 考え方</a><a href="02_editor.html">2. エディタ</a><a href="03_tutorial.html">3. はじめてのゲーム</a><a href="04_scenes.html" class="current">4. シーンとエンティティ</a><a href="05_scripts.html">5. C# スクリプト</a><a href="06_input.html">6. 入力</a><a href="07_collision.html">7. 当たり判定</a><a href="08_prefabs.html">8. プレハブ</a><a href="09_ui.html">9. 画面の 2D（UI）</a><a href="10_effects.html">10. エフェクト</a><a href="11_look.html">11. 見た目</a><a href="12_time.html">12. 時間</a><a href="13_testing.html">13. 確かめる</a><a href="14_trouble.html">14. 困ったとき</a><a href="15_components.html">付録 部品の一覧</a><a href="16_audio.html">音</a><a href="17_animation.html">アニメーション</a><a href="18_action.html">攻撃を作る（アクションゲームの作り方の例）</a><a href="19_character.html">キャラを歩かせる（CharacterBody）</a><a href="20_camera.html">カメラを動かす（CameraFollow・切り替え・揺れ）</a><a href="21_release.html">ゲームを配る（exe/ と project/）</a></nav>
-<main><h1 id="h0">4. シーンとエンティティ</h1><div class="toc"><a href="#h1">シーンの JSON</a><a href="#h2">システムの順番（"systems"）</a><a href="#h3">シーンを切り替える（C#）</a><a href="#h4">シーンをまたぐ値（GameState）</a><a href="#h5">シーンのルールを書く場所</a><a href="#h6">例（Sandbox）</a><a href="#h7">くわしく</a></div>
-<p>（2026-11-07 時点）</p>
+<main><h1 id="h0">4. シーンとエンティティ</h1><div class="toc"><a href="#h1">シーンの JSON</a><a href="#h2">システムの順番（"systems"）</a><a href="#h3">シーンを切り替える（C#）</a><a href="#h4">ゲームの流れ（Game Flow Editor）</a><a href="#h5">シーンをまたぐ値（GameState）</a><a href="#h6">シーンのルールを書く場所</a><a href="#h7">例（Sandbox）</a><a href="#h8">くわしく</a></div>
+<p>（2026-11-16 時点）</p>
 <h2 id="h1">シーンの JSON</h2>
 <p>エディタで保存すると <code>resources/scenes/&lt;名前&gt;.json</code> になる。手で書いてもよい（同じ形）。</p>
 <pre><code class="lang-json">{
@@ -59,16 +59,19 @@ Scene.Load("stage2", false); // 暗転しない
 Scene.Reload();              // 今のシーンをやり直す
 string now = Scene.Name;     // 今のシーンの名前</code></pre>
 <ul><li>名前はファイル名（フォルダは含めない）。同じ名前のファイルが2つあると開けない。</li><li>切り替えると、前のシーンの物（エンティティ・C# のフィールド）は全部消える。</li></ul>
-<h2 id="h4">シーンをまたぐ値（<code>GameState</code>）</h2>
+<h2 id="h4">ゲームの流れ（Game Flow Editor）</h2>
+<p>メニューバーの <strong>Game → Game Flow Editor</strong> で、シーンを箱、シーンからシーンへの移り方を線で描く（<code>resources/game_flow.json</code> にすぐ保存される）。</p>
+<ul><li>線には <strong>出口の名前</strong> を付ける。C# は行き先を書かずに、出口の名前だけを言う。 ``<code>csharp Scene.Exit("clear");   // 今のシーンの "clear" の線の先へ（暗転の長さ・色も線が決める） </code>``</li><li>箱の右の点から別の箱へ引くと出口ができる。名前・行き先・暗転・「値を初期値に戻して入る」（ニューゲーム）は横の欄で。</li><li>「どこからでも」の箱から出る線は、どのシーンからでも使える（タイトルへ戻る・ゲームオーバー）。</li><li>横の欄の下で <strong>シーンをまたぐ値</strong> を宣言する（名前・型・初期値）。途中のシーンから再生しても初期値が入り、C# でキーを書き間違えると問題として出る。</li><li>再生中は、今のシーンが水色の枠、最後に通った線が太く出る。</li></ul>
+<h2 id="h5">シーンをまたぐ値（<code>GameState</code>）</h2>
 <p>点数・進み具合・選んだキャラなどは <code>GameState</code> に置く。シーンを替えても、C# を入れ替えても残る。</p>
 <pre><code class="lang-csharp">GameState.SetInt("coins", GameState.GetInt("coins") + 1);
 string from = GameState.GetString("cameFrom");
 if (GameState.Has("cleared")) { ... }
 GameState.Remove("cleared");</code></pre>
-<ul><li>消えるのは、ゲームを最初からやり直したときと <code>GameState.Clear()</code> だけ。</li><li>エディタでは、停止すると再生を始めたときの値へ戻る。</li><li><strong>static のフィールドに置かない</strong>（スクリプトの入れ替えで消える）。</li></ul>
-<h2 id="h5">シーンのルールを書く場所</h2>
+<ul><li>消えるのは、ゲームを最初からやり直したときと <code>GameState.Clear()</code> だけ。</li><li>エディタでは、停止すると再生を始めたときの値へ戻る。</li><li><strong>static のフィールドに置かない</strong>（スクリプトの入れ替えで消える）。</li><li>名前・型・初期値は Game Flow Editor で宣言しておく（上の節）。</li></ul>
+<h2 id="h6">シーンのルールを書く場所</h2>
 <p>「制限時間・勝ち負け」のようなシーン全体のルールは、<strong>空のエンティティに C# の Behaviour を付けて</strong>書く（専用の仕組みは無い）。例: <code>GameRule</code> エンティティに <code>StageTimer</code> を付ける。</p>
-<h2 id="h6">例（Sandbox）</h2>
-<ul><li>扉: プレハブ <code>Door</code> と <code>scripts/SceneDoor.cs</code>。プレイヤーが触れると <code>GameState</code> に来た所を書いて <code>Scene.Load</code>。</li><li><code>room2</code> の <code>SceneInfo</code> が、<code>GameState</code> の値を画面に出す。</li></ul>
-<h2 id="h7">くわしく</h2>
-<p><code>docs/design/scenes.md</code></p><div class="pager"><span><a href="03_tutorial.html">← 3. はじめてのゲーム</a></span><span><a href="05_scripts.html">5. C# スクリプト →</a></span></div></main></div></body></html>
+<h2 id="h7">例（Sandbox）</h2>
+<ul><li>扉: プレハブ <code>Door</code> と <code>scripts/SceneDoor.cs</code>。プレイヤーが触れると <code>GameState</code> に来た所を書いて <code>Scene.Exit("door")</code>。行き先は <code>resources/game_flow.json</code>（main ⇄ room2）。</li><li><code>room2</code> の <code>SceneInfo</code> が、<code>GameState</code> の値を画面に出す。</li></ul>
+<h2 id="h8">くわしく</h2>
+<p><code>docs/design/scenes.md</code>・<code>docs/design/game_flow.md</code></p><div class="pager"><span><a href="03_tutorial.html">← 3. はじめてのゲーム</a></span><span><a href="05_scripts.html">5. C# スクリプト →</a></span></div></main></div></body></html>

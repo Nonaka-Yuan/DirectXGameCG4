@@ -56,6 +56,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 再生中に移ると、停止の戻り先（`PlayOrigin`）を `Finalize` → `SceneFlow` → 次の `Initialize` へ渡す。EcsScene の初期化・後始末を変えるときはこの受け渡しを崩さない。
 - 窓口の命令はシーンが替わると載せ直す。外すのは1回だけ（`commandsRegistered_`。外したシーンは GPU を待ってから壊れ、そのときには次のシーンが同じ名前で載せている）。
 - 保存していない変更は `EditorHistory::IsDirty`。保存・読み直しで `MarkSaved`。詳しくは `docs/design/scenes.md`。
+- 出口の名前で移るのは `GameFlow`（ImGui に依存しない。表を読む・確かめる・`TakeExit`・初期値）。エディタは `GameFlowEditor`（DataDrivenGame が持つ）。**GameState のキーを C# から読み書きする所を足したら `GameFlow::CheckAccess` も通す**（`docs/design/game_flow.md`）。
 
 ## 画面の 2D（`UI/`）
 - 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。

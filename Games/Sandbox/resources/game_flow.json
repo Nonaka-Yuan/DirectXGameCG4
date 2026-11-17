@@ -1,0 +1,54 @@
+{
+  "nodes": [
+    {
+      "scene": "main",
+      "position": [ 134.0, 54.0 ]
+    },
+    {
+      "scene": "room2",
+      "position": [ 410.0, 54.0 ]
+    },
+    {
+      "scene": "*",
+      "position": [ 157.0, 232.0 ]
+    },
+    {
+      "scene": "CG3_ET1",
+      "position": [ 667.0, 132.0 ]
+    }
+  ],
+  "exits": [
+    {
+      "from": "main",
+      "exit": "door",
+      "to": "room2",
+      "fadeFrames": 12
+    },
+    {
+      "from": "room2",
+      "exit": "door",
+      "to": "CG3_ET1",
+      "fadeFrames": 12
+    },
+    {
+      "from": "*",
+      "exit": "restart",
+      "to": "main",
+      "fadeFrames": 20,
+      "fadeColor": [ 1.0, 1.0, 1.0 ],
+      "resetValues": true
+    }
+  ],
+  "values": [
+    {
+      "name": "cameFrom",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "name": "doorsUsed",
+      "type": "int",
+      "default": 0
+    }
+  ]
+}

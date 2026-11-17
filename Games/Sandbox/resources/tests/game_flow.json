@@ -1,0 +1,41 @@
+{
+  "description": "ゲームの流れ（resources/game_flow.json）: 再生を始めると宣言した値に初期値・出口の名前で移る・どこからでもの出口と値を戻す・無い出口は失敗・停止で戻る",
+  "scene": "main",
+  "steps": [
+    { "do": "play.stop", "args": {} },
+    { "do": "gamestate.clear", "args": {} },
+    { "do": "play.start", "args": {} },
+    { "wait": 0.05 },
+
+    { "log": "declared values get their defaults when play starts" },
+    { "expect": "gamestate.get", "args": { "key": "doorsUsed" }, "at": "value", "equals": 0 },
+    { "expect": "gamestate.get", "args": { "key": "cameFrom" }, "at": "value", "equals": "" },
+    { "expect": "flow.get", "args": {}, "at": "current", "equals": "main" },
+    { "expect": "flow.get", "args": {}, "at": "problems", "equals": [] },
+
+    { "log": "exit by name: main --door--> room2 (the scene does not know where the door goes)" },
+    { "do": "gamestate.set", "args": { "key": "doorsUsed", "value": 5 } },
+    { "do": "flow.exit", "args": { "exit": "door" } },
+    { "wait": 0.6 },
+    { "expect": "scene.state", "args": {}, "at": "name", "equals": "room2" },
+    { "expect": "scene.state", "args": {}, "at": "play", "equals": "playing" },
+    { "expect": "flow.get", "args": {}, "at": "lastExit.exit", "equals": "door" },
+    { "expect": "gamestate.get", "args": { "key": "doorsUsed" }, "at": "value", "equals": 5 },
+
+    { "log": "any-scene exit with resetValues: room2 --restart--> main, declared values back to defaults" },
+    { "do": "flow.exit", "args": { "exit": "restart" } },
+    { "wait": 0.8 },
+    { "expect": "scene.state", "args": {}, "at": "name", "equals": "main" },
+    { "expect": "flow.get", "args": {}, "at": "lastExit.from", "equals": "*" },
+    { "expect": "gamestate.get", "args": { "key": "doorsUsed" }, "at": "value", "equals": 0 },
+
+    { "log": "unknown exits fail" },
+    { "expect": "flow.exit", "args": { "exit": "no_such_exit" }, "error": "has no exit" },
+
+    { "log": "stop: back to main as it was before play" },
+    { "do": "play.stop", "args": {} },
+    { "wait": 0.05 },
+    { "expect": "scene.state", "args": {}, "at": "name", "equals": "main" },
+    { "expect": "scene.state", "args": {}, "at": "play", "equals": "editing" }
+  ]
+}

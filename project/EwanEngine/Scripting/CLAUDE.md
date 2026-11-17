@@ -16,7 +16,7 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 - 回転を組み合わせるときは `Rotations`（System.Numerics の掛け算は決まりが違う）。
 - 当たりは Behaviour の `OnHitEnter` / `OnHitStay` / `OnHitExit(Hit)`（Update の直前に呼ぶ）。書いていない型には当たりを聞きに行かない（`Host.ReceivesHits`。型を覚える表は Unload で空にする。空にしないと読み込み口が捨てられない）。
 - エンティティを出す・消すのは `World.Instantiate("プレハブ名", 位置, 回転)` と `entity.Destroy()`（境目は `NativeApi.Instantiate` / `Destroy`）。何を出すかは名前で選び、中身はプレハブの JSON に置く。
-- シーンの切り替えは `Scene.Load("名前")`（暗転あり。予約）・`Scene.Name`・`Scene.Reload()`。シーンをまたぐ値は `GameState`（static は入れ替えで消えるので使わない）。境目は `NativeApi.LoadScene` / `GetSceneName` / `GetGameState` / `SetGameState` / `ClearGameState`（`docs/design/scenes.md`）。
+- シーンの切り替えは `Scene.Load("名前")`（暗転あり。予約）・`Scene.Exit("出口")`（ゲームの流れの線の先へ）・`Scene.Name`・`Scene.Reload()`。シーンをまたぐ値は `GameState`（static は入れ替えで消えるので使わない）。境目は `NativeApi.LoadScene` / `ExitScene` / `GetSceneName` / `GetGameState` / `SetGameState` / `ClearGameState`（`docs/design/scenes.md`・`game_flow.md`）。
 - カメラは `Camera.Shake(強さ, 秒)`・`Camera.Position` / `Forward` / `FovDegrees`（読むだけ）・`entity.SetCameraPriority(n)`。境目は `NativeApi.CameraShake` / `GetCamera`（`docs/design/camera.md`）。
 - エフェクトは `Effect.Play("名前", 位置, 回転)`（終わったら消えるエンティティを作る）・`Effect.Stop(entity)`。境目は `NativeApi.PlayEffect` / `StopEffect`（`docs/design/effects.md`）。
 - 画面の効果の演出は `PostEffects.Kick("radialBlur", 強さ, 秒)`・`Flash(色, 強さ, 秒)`・`Clear()`（部品の値は書き換えない上乗せ。今の強さは読ませない）。境目は `NativeApi.PostKick` / `ClearPostKicks`（`docs/design/rendering.md`）。

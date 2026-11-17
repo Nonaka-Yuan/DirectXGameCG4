@@ -140,9 +140,6 @@
       "components": {
         "Transform": {
           "position": [ 0, 1, 6 ]
-        },
-        "SceneDoor": {
-          "scene": "main"
         }
       }
     },

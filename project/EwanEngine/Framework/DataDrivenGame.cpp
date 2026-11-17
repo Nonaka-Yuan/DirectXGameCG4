@@ -4,6 +4,7 @@
 #include "ECS/Registry.h"
 #include "ECS/SceneFlow.h"
 #include "ECS/Effects/EffectEditor.h"
+#include "ECS/GameFlowEditor.h"
 #include "ECS/EditorView.h"
 #include "ECS/SceneMenu.h"
 #include "ECS/Collision/ColliderGizmo.h"
@@ -44,6 +45,7 @@ namespace EwanEngine {
 		flow_->Start();
 #ifdef USE_IMGUI
 		effectEditor_ = std::make_unique<EffectEditor>();
+		flowEditor_ = std::make_unique<GameFlowEditor>();
 #endif
 		RegisterPaletteCommands();
 	}
@@ -79,6 +81,7 @@ namespace EwanEngine {
 			{ .id = "view.colliders", .label = "当たり判定を全部見せる / 隠す", .category = "表示",
 				.run = [] { ColliderGizmoSystem::visible = !ColliderGizmoSystem::visible; } },
 			{ .id = "effect.editor", .label = "エフェクトエディタを出す", .category = "エフェクト", .run = Remote("effecteditor.show", { { "visible", true } }) },
+			{ .id = "game.flow_editor", .label = "Game Flow Editor を出す", .category = "ゲーム", .run = Remote("flow.editor", { { "visible", true } }) },
 			// UI のひな形（画面の真ん中に作る。パネルの子に作るなら Hierarchy の「+ UI」）
 			{ .id = "ui.create.panel", .label = "UI: パネルを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "panel" } }) },
 			{ .id = "ui.create.image", .label = "UI: 絵を作る", .category = "UI", .run = Remote("ui.create", { { "kind", "image" } }) },
@@ -108,6 +111,8 @@ namespace EwanEngine {
 
 	void DataDrivenGame::DrawMainMenu() {
 		scenes_.DrawMainMenu();
+		// メニューバーは呼んだ順に並ぶ。File・Scene の隣に Game
+		if (flowEditor_) { flowEditor_->DrawMainMenu(); }
 		if (effectEditor_) { effectEditor_->DrawMainMenu(); }
 #ifdef USE_IMGUI
 		// 同じ名前の BeginMenu は ImGui がまとめるので、シーンの File の下に続けて出る
@@ -142,6 +147,7 @@ namespace EwanEngine {
 	void DataDrivenGame::DrawImGui() {
 		scenes_.DrawImGui();
 		if (effectEditor_) { effectEditor_->DrawImGui(); }
+		if (flowEditor_) { flowEditor_->DrawImGui(); }
 		ScriptHost::DrawImGui();
 		GameAudio::DrawImGui();
 #ifdef USE_IMGUI
@@ -215,6 +221,7 @@ namespace EwanEngine {
 	void DataDrivenGame::Finalize() {
 		CommandPalette::UnregisterOwner(this);
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
+		flowEditor_.reset();
 		effectEditor_.reset();
 		scenes_.Clear();
 		flow_.reset();

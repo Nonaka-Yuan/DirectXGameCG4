@@ -7,6 +7,7 @@
 #include "ECS/Collision/ColliderComponent.h"
 #include "ECS/Collision/PhysicsQuery.h"
 #include "ECS/Components.h"
+#include "ECS/GameFlow.h"
 #include "ECS/GameState.h"
 #include "ECS/Hierarchy.h"
 #include "ECS/ISystem.h"
@@ -215,6 +216,8 @@ namespace EwanEngine {
 			},
 			.GetGameState = [](const char* key, char* buffer, int32_t size) -> int32_t {
 				if (!key) { return -1; }
+				// 宣言に無いキー（書き間違い）を知らせる
+				GameFlow::CheckAccess(key, nullptr);
 				const json value = GameState::Get(key);
 				return value.is_null() ? -1 : CopyOut(value.dump(), buffer, size);
 			},
@@ -222,6 +225,7 @@ namespace EwanEngine {
 				if (!key || !text) { return 0; }
 				json value = json::parse(text, nullptr, false);
 				if (value.is_discarded()) { return 0; }
+				GameFlow::CheckAccess(key, &value);
 				GameState::Set(key, std::move(value));
 				return 1;
 			},
@@ -400,6 +404,15 @@ namespace EwanEngine {
 				out[0] = w.m[3][0]; out[1] = w.m[3][1]; out[2] = w.m[3][2];
 				out[3] = w.m[2][0]; out[4] = w.m[2][1]; out[5] = w.m[2][2];
 				out[6] = camera->runtime.fovDegrees;
+				return 1;
+			},
+			.ExitScene = [](const char* exit) -> int32_t {
+				if (!exit) { return 0; }
+				std::string error;
+				if (!GameFlow::TakeExit(exit, &error)) {
+					ReportProblem("[Script] Scene.Exit(\"" + std::string(exit) + "\"): " + error + "\n");
+					return 0;
+				}
 				return 1;
 			},
 		};

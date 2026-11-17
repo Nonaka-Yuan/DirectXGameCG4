@@ -22,7 +22,7 @@
           "hits": [ "Player" ]
         },
         "SceneDoor": {
-          "scene": ""
+          "exit": "door"
         }
       }
     }

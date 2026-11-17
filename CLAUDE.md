@@ -66,6 +66,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/audio.md` | 音（ファイルの名前で呼ぶ・`.sound.json`・距離と左右・時間は音ごとに選ぶ・`AudioSource` と C# の `Audio.Play`・`Music` は曲をつなぐ・音量のグループ・Audio パネル） |
 | `docs/design/games.md` | ゲームのフォルダ（1つの exe が `Games/<名前>/` を開く・`-game`・File の新しいゲーム／ゲームを開く・C# は開くときにビルド・`game.*`） |
 | `docs/design/scenes.md` | ゲームシーン（名前で開く・`Scene.Load` と暗転・シーンをまたぐ `GameState`・再生したまま移って停止で戻る・起動シーンの `game.json`・File / Scene メニューと保存の確認） |
+| `docs/design/game_flow.md` | ゲームの流れ（Game Flow Editor・シーンを箱・出口の名前の線・C# の `Scene.Exit`・どこからでも・値の宣言と初期値・すぐ保存） |
 
 ## ハマりどころ（どこでも）
 - Windows.h の `min` / `max` マクロ: `(std::min)(a, b)` と書く。
@@ -127,6 +128,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 2026-11-11: カメラを設計した（`docs/design/camera.md`。TomoEngine と見比べてユーザーと決めた）。カメラに `CameraFollow` を付けて相手を名前で追う・回すのは相手の `InputCommand` の `Look`・最初は追従＋回す＋壁で寄る・揺れ・切り替え＋ブレンド・止めている間も追った位置を見せる。同日、全部作った（`ECS/CameraRig`。見本のシーン `camera`・台本 `camera_follow`・手引き 20 章）。
 - 2026-11-11: Debug 版を配る形にした（`project/tools/package/package.mjs`。exe/ にそのまま動く物と .NET を同梱・project/ に git に入っているソース）。C# は csproj が無くても作ってある dll を読み、dotnet の無い PC では作り直さない・D3D12 の検査で止めるのはデバッガのときだけ・GPU 側の検査は `-gpuvalidation`（ユーザーと決めた）。同日、エディタの File →「配布物を作る...」の窓（`Debug/PackageWindow`。中身は package.mjs を呼ぶだけ）。2026-11-12: その窓でタイトルバーの文字（game.json の `"title"`）を決める・今のパネルの配置（imgui.ini）を配布物に入れる（`--layout`）。
 - 2026-11-14: 台本は全部 `"scene"` を書く形にした（起動シーンに左右されない。`-scene` を付けたときもそのシーンへ戻す）。
+- 2026-11-16: ゲームの流れ（Game Flow Editor。メニューバーの Game）。シーンを箱・出口の名前の線で描き、C# は `Scene.Exit("clear")` で行き先を知らない・シーンをまたぐ値を宣言する（初期値・書き間違いの報告）・ノードはシーンだけ・セーブは後で。サムザップの Spica.Navigation を参考にユーザーと決めた（`docs/design/game_flow.md`）。
 - 2026-11-16: 霧（`Fog` 部品。距離＋高さ・物のシェーダの最後で掛ける・色は決めた色か空の色。ユーザーと決めた。`docs/design/rendering.md`）。
 - 2026-11-14: 輪郭線（インバーテッドハル。パイプライン `Outline`・Material の `outlineWidth`）とトゥーンの網点・ハッチング（画面に貼り付く・段ごとに `toonBandFills`）。ユーザーと決めた。`docs/design/rendering.md`。
 - 2026-11-14: MeshRenderer の `shading` で描き方を選ぶ（pbr / toon / phong / unlit。値は Material・描き方ごとに別のシェーダとパイプライン・共通は `shaders/Lighting.hlsli`。ユーザーと決めた。`docs/design/rendering.md`）。

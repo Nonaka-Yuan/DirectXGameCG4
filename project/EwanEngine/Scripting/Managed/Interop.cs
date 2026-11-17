@@ -75,6 +75,9 @@ internal unsafe struct NativeApi
     // ---- カメラ ----
     public delegate* unmanaged<float, float, void> CameraShake;
     public delegate* unmanaged<nint, float*, int> GetCamera;
+
+    // ---- ゲームの流れ ----
+    public delegate* unmanaged<byte*, int> ExitScene;
 }
 
 /// <summary>C# → C++ に返す、C# の関数の表（Host.Initialize が埋める）</summary>

@@ -481,6 +481,12 @@
     <ClCompile Include="..\externals\ImGuizmo\ImGuizmo.cpp">
       <Filter>externals\ImGuizmo</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\GameFlow.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="ECS\GameFlowEditor.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ECS\GameClock.h">
@@ -897,6 +903,12 @@
     </ClInclude>
     <ClInclude Include="..\externals\imgui\imstb_truetype.h">
       <Filter>externals\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\GameFlow.h">
+      <Filter>ECS</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\GameFlowEditor.h">
+      <Filter>ECS</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

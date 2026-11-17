@@ -1,6 +1,7 @@
 #include "EcsScene.h"
 #include "Audio/GameAudio.h"
 #include "GameState.h"
+#include "GameFlow.h"
 #include "Prefab.h"
 #include "Registry.h"
 #include "SceneCatalog.h"
@@ -30,6 +31,7 @@ namespace EwanEngine {
 		editor_.SetPlayMode(&playMode_);
 		RegisterBuiltinEcs();
 		ScriptHost::AddReloadListener(this);
+		GameFlow::OnSceneEntered();
 		Reload();
 		if (flow_) {
 			// 停止で戻ってきた → 再生する前へ。再生したまま移ってきた → 再生中から

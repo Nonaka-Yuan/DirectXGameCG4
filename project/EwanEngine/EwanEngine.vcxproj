@@ -69,6 +69,8 @@
     <ClCompile Include="ECS\SceneCatalog.cpp" />
     <ClCompile Include="ECS\SceneFlow.cpp" />
     <ClCompile Include="ECS\SceneMenu.cpp" />
+    <ClCompile Include="ECS\GameFlow.cpp" />
+    <ClCompile Include="ECS\GameFlowEditor.cpp" />
     <ClCompile Include="Graphics\SkyEnvironment.cpp" />
     <ClCompile Include="Graphics\HdrPostProcess.cpp" />
     <ClCompile Include="2D\GPUParticle.cpp">
@@ -241,6 +243,8 @@
     <ClInclude Include="ECS\SceneCatalog.h" />
     <ClInclude Include="ECS\SceneFlow.h" />
     <ClInclude Include="ECS\SceneMenu.h" />
+    <ClInclude Include="ECS\GameFlow.h" />
+    <ClInclude Include="ECS\GameFlowEditor.h" />
     <ClInclude Include="Graphics\SkyEnvironment.h" />
     <ClInclude Include="Graphics\HdrPostProcess.h" />
     <ClInclude Include="2D\GPUParticle.h" />

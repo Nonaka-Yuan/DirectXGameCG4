@@ -91,6 +91,7 @@ public static class Time
 /// - 切り替えは予約です。今の更新の終わりに暗転を始め、覆い切ってから次のシーンを読みます（この更新は最後まで回ります）。
 /// - 次のシーンでは、このシーンの物（エンティティ・Behaviour のフィールド）は全部消えます。残したい値は <see cref="GameState"/> へ。
 /// - フォルダに分けても名前は変わりません（<c>stages/stage1.json</c> も <c>"stage1"</c>）。
+/// - 行き先を C# に書かずに、ゲームの流れの出口の名前で移るなら <see cref="Exit"/>（Game Flow Editor で線を引く）。
 /// </remarks>
 public static class Scene
 {
@@ -119,6 +120,16 @@ public static class Scene
 
     /// <summary>今のシーンをファイルから読み直します（やり直し）。GameState はそのまま</summary>
     public static bool Reload() => Load(Name);
+
+    /// <summary>
+    /// ゲームの流れ（Game Flow Editor・resources/game_flow.json）の出口を通って、次のシーンへ移ります（予約）。
+    /// 行き先と暗転は線が決めます（シーンは次のシーンの名前を知らなくてよい）。
+    /// 今のシーンにその出口が無ければ「どこからでも」の出口を探し、どちらにも無ければ false（問題として報告されます）。
+    /// </summary>
+    public static unsafe bool Exit(string exit)
+    {
+        fixed (byte* e = Utf8.Z(exit)) { return Host.Api->ExitScene(e) != 0; }
+    }
 }
 
 /// <summary>

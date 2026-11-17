@@ -167,6 +167,11 @@ namespace EwanEngine::ScriptInterop {
 		void (*CameraShake)(float strength, float seconds);
 		/// <summary>使っているカメラの見せる姿勢（前の更新の値）を out[0..2] 場所・out[3..5] 前・out[6] 視野角（度）に書く。カメラが無ければ 0</summary>
 		int32_t (*GetCamera)(void* world, float* out);
+
+		// ---- ゲームの流れ（GameFlow。docs/design/game_flow.md） ----
+
+		/// <summary>今のシーンの名前の出口を通って移る予約（行き先と暗転は resources/game_flow.json）。無ければ 0（理由は問題として報告）</summary>
+		int32_t (*ExitScene)(const char* exit);
 	};
 
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>

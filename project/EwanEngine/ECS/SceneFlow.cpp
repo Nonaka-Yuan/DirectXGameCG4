@@ -1,6 +1,7 @@
 #include "SceneFlow.h"
 #include "EcsScene.h"
 #include "GameState.h"
+#include "GameFlow.h"
 #include "SceneCatalog.h"
 #include "SceneSerializer.h"
 #include "Base/AssetPath.h"
@@ -29,6 +30,7 @@ namespace EwanEngine {
 
 		constexpr const char* kCommandNames[] = {
 			"scene.list", "scene.new", "scene.startup", "gamestate.get", "gamestate.set", "gamestate.clear",
+			"flow.get","flow.exit"
 		};
 
 		std::filesystem::path ToPath(const std::string& utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
@@ -51,6 +53,8 @@ namespace EwanEngine {
 		: scenes_(scenes), fallbackStartPath_(std::move(fallbackStartPath)) {
 		g_active = this;
 		LoadEditorState();
+		// ゲームの流れ
+		GameFlow::Load();
 		RegisterRemoteCommands();
 	}
 
@@ -97,6 +101,8 @@ namespace EwanEngine {
 		}
 		if (path.empty()) { path = fallbackStartPath_; }
 
+		// 宣言した値の初期値
+		GameFlow::ApplyDefaults(false);
 		Log("[Scene] start: " + path + "\n");
 		scenes_.Start(MakeScene(path));
 	}
@@ -106,6 +112,10 @@ namespace EwanEngine {
 	}
 
 	bool SceneFlow::Open(const std::string& nameOrPath, bool fade, std::string* error) {
+		return OpenWith(nameOrPath, fade ? std::make_unique<FadeTransition>() : nullptr, error);
+	}
+
+	bool SceneFlow::OpenWith(const std::string& nameOrPath, std::unique_ptr<ISceneTransition> transition, std::string* error) {
 		if (changing_ || scenes_.IsTransitioning()) {
 			if (error) { *error = "another scene change is in progress"; }
 			return false;
@@ -113,8 +123,8 @@ namespace EwanEngine {
 		const std::optional<std::string> path = SceneCatalog::Resolve(nameOrPath, error);
 		if (!path) { return false; }
 		changing_ = true;
-		Log("[Scene] open: " + *path + (fade ? " (fade)" : "") + "\n");
-		scenes_.Change(MakeScene(*path), fade ? std::make_unique<FadeTransition>() : nullptr);
+		Log("[Scene] open: " + *path + (transition ? " (fade)" : "") + "\n");
+		scenes_.Change(MakeScene(*path), std::move(transition));
 		return true;
 	}
 
@@ -290,6 +300,23 @@ namespace EwanEngine {
 		RemoteConsole::Register("gamestate.clear", "remove every value kept across scenes", [](const json&, uint64_t) -> Result {
 			GameState::Clear();
 			return GameState::All();
+		});
+		RemoteConsole::Register("flow.get", "the game flow (resources/game_flow.json): current scene, graph, values (GameState), last exit taken, problems", [this](const json&, uint64_t) -> Result {
+			json problems = json::array();
+			for (const std::string& p : GameFlow::Validate(GameFlow::Get())) { problems.push_back(p); }
+			const GameFlow::Exit* last = GameFlow::LastTaken();
+			return json{
+				{ "current", CurrentName() },
+				{ "graph", json::parse(GameFlow::ToJson(GameFlow::Get()).dump()) },
+				{ "values", GameState::All() },
+				{ "lastExit", last ? json{ { "from", last->from }, { "exit", last->name }, { "to", last->to } } : json() },
+				{ "problems", problems },
+			};
+		});
+		RemoteConsole::Register("flow.exit", "leave the current scene through a named exit of the game flow (same as C# Scene.Exit). args: {exit}", [](const json& args, uint64_t) -> Result {
+			std::string error;
+			if (!GameFlow::TakeExit(args.at("exit").get<std::string>(), &error)) { throw std::runtime_error(error); }
+			return json{ { "ok", true } };
 		});
 	}
 }
