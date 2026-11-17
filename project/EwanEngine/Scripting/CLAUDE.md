@@ -1,6 +1,6 @@
 # C# スクリプトの約束（`project/EwanEngine/Scripting/`）
 
-C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決まりはリポジトリ直下の CLAUDE.md。
+C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決まりはリポジトリ直下の CLAUDE.md、なぜこの形かは `docs/design/scripting.md`。
 
 - .NET 10 を **hostfxr** で起動する（1プロセスに1回）。`nethost.dll` はスクリプトを使うときだけ `LoadLibrary` する（C# を使わないゲームは dll 無しで動く）。
 - **C++ と C# の境目は関数の表2枚だけ。`ScriptInterop.h` と `Managed/Interop.cs` は1対1。片方だけ変えると壊れる。** 境目を渡るのは int / float / ポインタだけ。表に足すときは両方の末尾に同じ順で足す。

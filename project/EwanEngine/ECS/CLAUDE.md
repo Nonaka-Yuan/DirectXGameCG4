@@ -1,6 +1,6 @@
 # ECS の約束（`project/EwanEngine/ECS/`）
 
-ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ・入力。全体の決まりはリポジトリ直下の CLAUDE.md。
+ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ・入力。全体の決まりはリポジトリ直下の CLAUDE.md、なぜこの形かは `docs/design/ecs.md`。
 
 ## エンティティ・部品・システム
 - **エンティティ**は番号＋名前＋部品の入れ物。振る舞いは持たない。

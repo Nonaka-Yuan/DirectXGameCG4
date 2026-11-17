@@ -1,6 +1,6 @@
 # 描画の約束（`project/EwanEngine/Graphics/` と `Base/DirectXCommon`）
 
-全体の決まりはリポジトリ直下の CLAUDE.md。
+全体の決まりはリポジトリ直下の CLAUDE.md、なぜこの形かは `docs/design/graphics.md`。
 
 ## パイプライン・バリア・失敗
 - パイプラインは `EwanEngine/shaders/pipelines.json` の表から作る。**シェーダを足すときは C++ ではなく表に1つ足す。** PSO は「名前 × ブレンド × 描画先の形式」で初めて要るときに作る。
