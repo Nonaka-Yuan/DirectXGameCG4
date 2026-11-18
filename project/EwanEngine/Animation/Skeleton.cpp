@@ -1,10 +1,18 @@
 #include "Skeleton.h"
+
+#include <cassert>
+
 #include "3D/Model.h"
 #include "Animation/Animator.h" 
-#include <cassert>
 
 namespace EwanEngine {
 
+    //=============================================================================
+    // スケルトンを作る
+    //=============================================================================
+
+
+    // ===== ノードからジョイントを作る（再帰） =====
     /// <summary>
     /// モデルノードからジョイント構造を再帰的に抽出し、平坦なベクトル配列に登録していく内部ヘルパー関数。
     /// </summary>
@@ -33,7 +41,7 @@ namespace EwanEngine {
         return joint.index;
     }
 
-    // ノードツリーからスケルトンの初期構築
+    // ===== ノードツリーからスケルトンを作る =====
     Skeleton CreateSkeleton(const Node& rootNode) {
         Skeleton skeleton;
         // ルートノードから順に再帰探索を開始（ルートの親は存在しないため nullopt）
@@ -46,7 +54,12 @@ namespace EwanEngine {
         return skeleton;
     }
 
-    // スケルトンのトランスフォーム行列の一括更新
+    //=============================================================================
+    // 更新
+    //=============================================================================
+
+
+    // ===== スケルトンのトランスフォーム行列の一括更新 =====
     void Update(Skeleton& skelton) {
         // 1. 各ジョイントごとの現在のSRT（Quaternionベース）からローカルアフィン行列を計算
         for (Joint& joint : skelton.joints) {
@@ -66,7 +79,7 @@ namespace EwanEngine {
         }
     }
 
-    // スキニングパレット（GPU転送行列スタック）の更新
+    // ===== スキニングパレット（GPU転送行列スタック）の更新 =====
     void Update(SkinCluster& skinCluster, const Skeleton& skeleton) {
         for (size_t jointIndex = 0; jointIndex < skeleton.joints.size(); ++jointIndex) {
             // クラスター側のバッファサイズがスケルトンのボーン数に適合しているかを厳格にチェック
@@ -82,7 +95,12 @@ namespace EwanEngine {
         }
     }
 
-    // スケルトンへのアニメーションキーフレームの適用
+    //=============================================================================
+    // アニメーションを当てる
+    //=============================================================================
+
+
+    // ===== 全身にアニメーションを当てる =====
     void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animationTime) {
         for (Joint& joint : skeleton.joints) {
             // 現在のジョイント名に一致するアニメーショントラックが存在するか連想配列から検索
@@ -98,6 +116,7 @@ namespace EwanEngine {
         }
     }
 
+    // ===== 指定したジョイントから下にだけ当てる =====
     void ApplyAnimationSubtree(Skeleton& skeleton, const Animation& animation,
         float animationTime, const std::string& rootJointName) {
 
@@ -126,6 +145,4 @@ namespace EwanEngine {
             }
         }
     }
-
-
 }

@@ -1,8 +1,9 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
+
+#include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 
 namespace EwanEngine {
 	/// <summary>
@@ -29,7 +30,7 @@ namespace EwanEngine {
 		};
 
 		/// <summary>
-		/// 定数バッファのリソース生成、マッピング、および初期値（白色・真下向き・輝度1.0）の設定を行います。
+		/// 初期値（白色・真下向き・輝度1.0）の設定を行います（専用の定数バッファは持たず、描くときにフレームごとのリングへ写します）。
 		/// </summary>
 		/// <param name="device">DirectX12デバイス</param>
 		void Initialize(ID3D12Device* device);

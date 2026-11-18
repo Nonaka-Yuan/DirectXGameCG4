@@ -1,23 +1,35 @@
-#include "Base/GpuCheck.h"
 #include "Audio.h"
+
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <vector>
+
 #include <Windows.h>
+
+#include "Base/GpuCheck.h"
 #include "EwanEngine/Base/Logger.h"
 
 namespace EwanEngine {
 
-    // シングルトンインスタンスの取得
+    //=============================================================================
+    // 初期化・終了
+    //=============================================================================
+
+
+    // ===== シングルトンインスタンスの取得 =====
     Audio* Audio::GetInstance() {
         static Audio instance;
         return &instance;
     }
 
+    // ===== UTF-8 からワイド文字へ =====
     // 文字列変換（UTF-8 -> ワイド文字列）
     std::wstring Audio::ConvertString(const std::string& str) {
         if (str.empty()) {
@@ -35,6 +47,7 @@ namespace EwanEngine {
         return result;
     }
 
+    // ===== 初期化 =====
     // オーディオシステムの初期化
     void Audio::Initialize() {
         // 1. COMの初期化（マルチスレッドアパートメントとして初期化）
@@ -65,6 +78,7 @@ namespace EwanEngine {
         }
     }
 
+    // ===== 終了 =====
     // オーディオシステムの終了処理
     void Audio::Finalize() {
         // 再生中に終了を迎えた場合に備え、残っているソースボイスを強制的に破棄
@@ -88,6 +102,12 @@ namespace EwanEngine {
         CoUninitialize();
     }
 
+    //=============================================================================
+    // 音のデータの読み込み・解放
+    //=============================================================================
+
+
+    // ===== 音のファイルを読んで PCM にする =====
     // 各種音声ファイルの読み込みとPCMデコード
     Audio::SoundData Audio::SoundLoadWave(const char* filename) {
         // **失敗しても落とさない。** 読めなかったときは空のデータ（pBuffer が nullptr）を返し、ログに理由を残す。
@@ -96,12 +116,12 @@ namespace EwanEngine {
         using Microsoft::WRL::ComPtr;
 
         auto fail = [&](const char* step, HRESULT hr) {
-            char code[32] = {};
-            std::snprintf(code, sizeof(code), "0x%08lX", static_cast<unsigned long>(hr));
+            const std::string code = std::format("0x{:08X}", static_cast<unsigned long>(hr));
             Log(std::string("[Audio] 読み込みに失敗 (") + step + ", hr=" + code + "): " + filename);
             return SoundData{};
         };
 
+        // --- 読む準備（ソースリーダーと PCM の形） ---
         // ファイルパスをワイド文字列に変換 (MediaFoundationのURL指定関数がLPCWSTRを要求するため)
         const std::wstring filePath = ConvertString(filename);
 
@@ -131,6 +151,7 @@ namespace EwanEngine {
             return fail("decoder", hr);
         }
 
+        // --- 波形の形を取る ---
         // 3. リーダーによって実際に確定・適合された変換後のメディアタイプを取得
         ComPtr<IMFMediaType> actualType;
         hr = reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &actualType);
@@ -152,6 +173,7 @@ namespace EwanEngine {
             return fail("format too large", E_FAIL);
         }
 
+        // --- 終わりまで読む ---
         // 5. ストリームからサンプル（音声の断片バッファ）をファイルの終端までループ読み込みし、動的配列に蓄積
         std::vector<BYTE> mediaData;
         while (true) {
@@ -188,6 +210,7 @@ namespace EwanEngine {
             }
         }
 
+        // --- 返すデータを作る ---
         // 中身が空・大きすぎる（バッファサイズは unsigned int）ものは音として扱えない
         if (mediaData.empty() || mediaData.size() > (std::numeric_limits<unsigned int>::max)()) {
             return fail("size", E_FAIL);
@@ -204,6 +227,7 @@ namespace EwanEngine {
         return soundData;
     }
 
+    // ===== 音のデータを解放する =====
     // 音生バッファの明示的解放
     void Audio::SoundUnload(SoundData* soundData) {
         soundData->pBuffer.reset();
@@ -211,12 +235,19 @@ namespace EwanEngine {
         soundData->wfex = {};
     }
 
+    //=============================================================================
+    // 再生する
+    //=============================================================================
+
+
+    // ===== 鳴らしっぱなしで再生する =====
     // 音声の再生リクエスト
     void Audio::SoundPlayWave(const SoundData& soundData) {
         // 番号を配らない単発。今までどおりの投げっぱなし
         SoundPlayWave(soundData, 1.0f, false);
     }
 
+    // ===== 音量とループを決めて再生する =====
     Audio::VoiceHandle Audio::SoundPlayWave(const SoundData& soundData, float volume, bool loop) {
         PlayDesc desc;
         desc.volume = volume;
@@ -224,6 +255,7 @@ namespace EwanEngine {
         return Play(soundData, desc);
     }
 
+    // ===== 音量のグループを探す（無ければ作る） =====
     IXAudio2SubmixVoice* Audio::FindOrCreateGroup(const std::string& group) {
         if (!HasDevice()) {
             return nullptr;
@@ -242,6 +274,7 @@ namespace EwanEngine {
         return voice;
     }
 
+    // ===== グループを通して再生する =====
     Audio::VoiceHandle Audio::Play(const SoundData& soundData, const PlayDesc& desc) {
         const float volume = desc.volume;
         const bool loop = desc.loop;
@@ -249,6 +282,7 @@ namespace EwanEngine {
             return 0; // 読めていない音、または音を出せない環境。鳴らさずに黙って返す
         }
 
+        // --- ソースボイスを作る ---
         HRESULT hr;
         IXAudio2SourceVoice* pSourceVoice = nullptr;
 
@@ -270,6 +304,7 @@ namespace EwanEngine {
         callback->group = group;
         callback->sourceChannels = soundData.wfex.Format.nChannels;
 
+        // --- 音のデータを積んで鳴らす ---
         // XAudio2用バッファ送信構造体のセットアップ
         XAUDIO2_BUFFER buf = {};
         buf.pAudioData = soundData.pBuffer.get();
@@ -294,6 +329,7 @@ namespace EwanEngine {
             return 0; // 開始できなかった音は管理に載せない（鳴らない音を持ち続けない）
         }
 
+        // --- 番号を配って管理に載せる ---
         // 鳴らせることが決まってから、番号を配って管理に載せる
         const VoiceHandle handle = nextHandle_++;
         callback->handle = handle;
@@ -301,6 +337,12 @@ namespace EwanEngine {
         return handle;
     }
 
+    //=============================================================================
+    // 鳴っている音を止める・片付ける
+    //=============================================================================
+
+
+    // ===== 番号から鳴っている音を探す =====
     Audio::VoiceCallback* Audio::FindVoice(VoiceHandle handle) const {
         if (handle == 0) {
             return nullptr;
@@ -313,6 +355,7 @@ namespace EwanEngine {
         return nullptr;
     }
 
+    // ===== 音を止めて破棄する =====
     void Audio::StopVoice(VoiceHandle handle) {
         for (size_t i = 0; i < activeVoices_.size(); ++i) {
             if (activeVoices_[i]->handle != handle || handle == 0) {
@@ -328,11 +371,13 @@ namespace EwanEngine {
         // 見つからない＝もう鳴っていない。**番号を持ち続けても安全**
     }
 
+    // ===== 全部の音を止めて破棄する =====
     void Audio::StopAllVoices() {
         // 要素が消えるときに、それぞれのボイスも壊れる
         activeVoices_.clear();
     }
 
+    // ===== 一覧の index 番目を消す =====
     void Audio::RemoveVoiceAt(size_t index) {
         // 削除した要素を末尾と入れ替えて縮める（順序は問わないため高速なswap&pop）。
         // pop_back で unique_ptr が消え、デストラクタがボイスを壊す
@@ -340,6 +385,7 @@ namespace EwanEngine {
         activeVoices_.pop_back();
     }
 
+    // ===== ボイスを止めて壊す（コールバックが消えるとき） =====
     Audio::VoiceCallback::~VoiceCallback() {
         if (voice != nullptr) {
             voice->Stop(0);
@@ -350,6 +396,12 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 鳴っている音を変える
+    //=============================================================================
+
+
+    // ===== 音量を変える =====
     void Audio::SetVoiceVolume(VoiceHandle handle, float volume) {
         VoiceCallback* callback = FindVoice(handle);
         if (callback != nullptr) {
@@ -357,53 +409,67 @@ namespace EwanEngine {
         }
     }
 
+    // ===== 高さを変える =====
     void Audio::SetVoicePitch(VoiceHandle handle, float ratio) {
         if (VoiceCallback* callback = FindVoice(handle)) {
             callback->voice->SetFrequencyRatio((std::clamp)(ratio, 0.125f, 8.0f));
         }
     }
 
+    // ===== 左右を変える =====
     void Audio::SetVoicePan(VoiceHandle handle, float pan) {
         VoiceCallback* callback = FindVoice(handle);
         if (callback == nullptr || callback->group == nullptr) {
             return;
         }
         // 真ん中で 1 になるように、左右の振り分けを √2 倍して 1 で切る
-        const float angle = ((std::clamp)(pan, -1.0f, 1.0f) + 1.0f) * 0.785398163f;
-        const float left = (std::min)(std::cos(angle) * 1.41421356f, 1.0f);
-        const float right = (std::min)(std::sin(angle) * 1.41421356f, 1.0f);
+        // （pan の -1〜+1 を角度 0〜π/2 にして、cos が左・sin が右）
+        const float angle = ((std::clamp)(pan, -1.0f, 1.0f) + 1.0f) * (std::numbers::pi_v<float> / 4.0f);
+        const float left = (std::min)(std::cos(angle) * std::numbers::sqrt2_v<float>, 1.0f);
+        const float right = (std::min)(std::sin(angle) * std::numbers::sqrt2_v<float>, 1.0f);
+        // 出力の行列は「出力チャンネル × 入力チャンネル」の並び（行が出力の左・右）
         if (callback->sourceChannels == 1) {
-            const float matrix[2] = { left, right };
-            callback->voice->SetOutputMatrix(callback->group, 1, 2, matrix);
+            const std::array<float, 2> matrix = { left, right };
+            callback->voice->SetOutputMatrix(callback->group, 1, 2, matrix.data());
         } else if (callback->sourceChannels == 2) {
-            const float matrix[4] = { left, 0.0f, 0.0f, right };
-            callback->voice->SetOutputMatrix(callback->group, 2, 2, matrix);
+            const std::array<float, 4> matrix = { left, 0.0f, 0.0f, right };
+            callback->voice->SetOutputMatrix(callback->group, 2, 2, matrix.data());
         }
     }
 
+    // ===== 一時停止・再開 =====
     void Audio::SetVoicePaused(VoiceHandle handle, bool paused) {
         if (VoiceCallback* callback = FindVoice(handle)) {
             if (paused) { callback->voice->Stop(0); } else { callback->voice->Start(0); }
         }
     }
 
+    // ===== グループの音量を変える =====
     void Audio::SetGroupVolume(const std::string& group, float volume) {
         if (IXAudio2SubmixVoice* voice = FindOrCreateGroup(group)) {
             voice->SetVolume(volume);
         }
     }
 
+    // ===== 全体の音量を変える =====
     void Audio::SetMasterVolume(float volume) {
         if (masterVoice_) {
             masterVoice_->SetVolume(volume);
         }
     }
 
+    // ===== まだ鳴っているか =====
     bool Audio::IsVoicePlaying(VoiceHandle handle) const {
         VoiceCallback* callback = FindVoice(handle);
         return callback != nullptr && !callback->isFinished;
     }
 
+    //=============================================================================
+    // 更新
+    //=============================================================================
+
+
+    // ===== 鳴り終わった音を片付ける =====
     // 再生完了済みソースボイスの後始末（毎フレーム呼び出し）
     void Audio::Update() {
         for (size_t i = 0; i < activeVoices_.size(); ) {

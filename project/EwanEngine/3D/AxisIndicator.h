@@ -1,9 +1,11 @@
 #pragma once
+#include <memory>
+
+#include <d3d12.h>
+
 #include "Model.h"
 #include "Camera.h"
 #include "WorldTransform.h"
-#include <d3d12.h>
-#include <memory>
 
 namespace EwanEngine {
     /// <summary>

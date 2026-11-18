@@ -1,35 +1,48 @@
 ﻿#include "InputMap.h"
-#include "Base/Logger.h"
-#include "Input/Input.h"
-#include "externals/nlohmann/json.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <unordered_map>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "Base/Logger.h"
+#include "Input/Input.h"
 
 using nlohmann::json;
 using MyMath::Vector2;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
+		// ===== JSON の名前と読む物の表 =====
 		/// <summary>JSON に書く名前 → 読む物。**ここに足せば JSON に書けるようになります**</summary>
 		const std::unordered_map<std::string, InputControl>& ControlTable() {
 			static const std::unordered_map<std::string, InputControl> table = [] {
 				using K = InputControl::Kind;
 				std::unordered_map<std::string, InputControl> t;
-				const std::pair<char, int> letters[] = {
+				// --- 文字と数字のキー ---
+				// 大きさは 26 文字 + 10 数字。std::array の pair は外側の {} が要るので二重に括る
+				const std::array<std::pair<char, int>, 36> letters = { {
 					{'A', DIK_A}, {'B', DIK_B}, {'C', DIK_C}, {'D', DIK_D}, {'E', DIK_E}, {'F', DIK_F}, {'G', DIK_G},
 					{'H', DIK_H}, {'I', DIK_I}, {'J', DIK_J}, {'K', DIK_K}, {'L', DIK_L}, {'M', DIK_M}, {'N', DIK_N},
 					{'O', DIK_O}, {'P', DIK_P}, {'Q', DIK_Q}, {'R', DIK_R}, {'S', DIK_S}, {'T', DIK_T}, {'U', DIK_U},
 					{'V', DIK_V}, {'W', DIK_W}, {'X', DIK_X}, {'Y', DIK_Y}, {'Z', DIK_Z},
 					{'0', DIK_0}, {'1', DIK_1}, {'2', DIK_2}, {'3', DIK_3}, {'4', DIK_4},
 					{'5', DIK_5}, {'6', DIK_6}, {'7', DIK_7}, {'8', DIK_8}, {'9', DIK_9},
-				};
+				} };
 				for (const auto& [c, dik] : letters) {
 					t[std::string("Key.") + c] = { K::Key, dik };
 				}
-				const std::pair<const char*, int> keys[] = {
+				// --- 名前のあるキー ---
+				const std::array<std::pair<const char*, int>, 27> keys = { {
 					{"Key.Space", DIK_SPACE}, {"Key.Enter", DIK_RETURN}, {"Key.Escape", DIK_ESCAPE}, {"Key.Tab", DIK_TAB},
 					{"Key.Backspace", DIK_BACK},
 					{"Key.LeftShift", DIK_LSHIFT}, {"Key.RightShift", DIK_RSHIFT},
@@ -39,21 +52,23 @@ namespace EwanEngine {
 					{"Key.F1", DIK_F1}, {"Key.F2", DIK_F2}, {"Key.F3", DIK_F3}, {"Key.F4", DIK_F4},
 					{"Key.F5", DIK_F5}, {"Key.F6", DIK_F6}, {"Key.F7", DIK_F7}, {"Key.F8", DIK_F8},
 					{"Key.F9", DIK_F9}, {"Key.F10", DIK_F10}, {"Key.F11", DIK_F11}, {"Key.F12", DIK_F12},
-				};
+				} };
 				for (const auto& [name, dik] : keys) {
 					t[name] = { K::Key, dik };
 				}
-				const std::pair<const char*, int> pad[] = {
+				// --- パッドのボタン ---
+				const std::array<std::pair<const char*, int>, 14> pad = { {
 					{"Pad.A", XINPUT_GAMEPAD_A}, {"Pad.B", XINPUT_GAMEPAD_B}, {"Pad.X", XINPUT_GAMEPAD_X}, {"Pad.Y", XINPUT_GAMEPAD_Y},
 					{"Pad.LB", XINPUT_GAMEPAD_LEFT_SHOULDER}, {"Pad.RB", XINPUT_GAMEPAD_RIGHT_SHOULDER},
 					{"Pad.Back", XINPUT_GAMEPAD_BACK}, {"Pad.Start", XINPUT_GAMEPAD_START},
 					{"Pad.LS", XINPUT_GAMEPAD_LEFT_THUMB}, {"Pad.RS", XINPUT_GAMEPAD_RIGHT_THUMB},
 					{"Pad.DPadUp", XINPUT_GAMEPAD_DPAD_UP}, {"Pad.DPadDown", XINPUT_GAMEPAD_DPAD_DOWN},
 					{"Pad.DPadLeft", XINPUT_GAMEPAD_DPAD_LEFT}, {"Pad.DPadRight", XINPUT_GAMEPAD_DPAD_RIGHT},
-				};
+				} };
 				for (const auto& [name, bit] : pad) {
 					t[name] = { K::PadButton, bit };
 				}
+				// --- トリガーとスティック（code は 0 が左、1 が右） ---
 				t["Pad.LT"] = { K::PadTrigger, 0 };
 				t["Pad.RT"] = { K::PadTrigger, 1 };
 				t["Pad.LeftStick"] = { K::PadStick, 0 };
@@ -63,6 +78,7 @@ namespace EwanEngine {
 			return table;
 		}
 
+		// ===== JSON の名前を読む物に直す =====
 		InputControl ParseControl(const json& j, const std::string& actionName) {
 			if (!j.is_string()) { return {}; }
 			const std::string name = j.get<std::string>();
@@ -74,11 +90,13 @@ namespace EwanEngine {
 			return it->second;
 		}
 
+		// ===== パッドの状態を取る =====
 		/// <summary>パッドの今の状態。つながっていなければ false</summary>
 		bool GetPad(int padIndex, XINPUT_STATE& state) {
 			return Input::GetInstance()->GetJoystickState(padIndex, state);
 		}
 
+		// ===== スティックの値を丸める =====
 		/// <summary>スティックの値を -1〜1 に。デッドゾーンの内側は 0、外側は 0〜1 に引き伸ばす</summary>
 		Vector2 NormalizeStick(SHORT x, SHORT y, SHORT deadZone) {
 			const float fx = static_cast<float>(x);
@@ -90,6 +108,7 @@ namespace EwanEngine {
 			return { fx / length * scaled, fy / length * scaled };
 		}
 
+		// ===== 読む物1つをボタンとして読む =====
 		/// <summary>ボタンとして読む（トリガーは半分より押し込んだら）</summary>
 		bool ReadControlDown(const InputControl& control, int padIndex) {
 			using K = InputControl::Kind;
@@ -120,7 +139,14 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== JSON から割り当ての表を読む =====
 	std::shared_ptr<InputMap> InputMap::Load(const std::string& path) {
+		// --- ファイルを読む ---
 		std::ifstream file(path);
 		if (!file.is_open()) {
 			ReportProblem("[Input] map not found: " + path + "\n");
@@ -137,6 +163,7 @@ namespace EwanEngine {
 		const json actions = root.value("actions", json::object());
 		if (!actions.is_object()) { return map; }
 
+		// --- 操作ごとに定義を作る ---
 		for (const auto& [name, a] : actions.items()) {
 			if (!a.is_object()) { continue; }
 			InputActionDef def;
@@ -148,6 +175,7 @@ namespace EwanEngine {
 				ReportProblem("[Input] " + path + ": \"doubleTap\" (frames) is now \"doubleTapSeconds\" (seconds) in action " + name + "\n");
 			}
 
+			// --- 割り当てを読む ---
 			const json bindings = a.value("bindings", json::array());
 			for (const json& b : bindings) {
 				InputBinding binding;
@@ -169,6 +197,7 @@ namespace EwanEngine {
 		return map;
 	}
 
+	// ===== 操作の番号を名前で引く =====
 	int InputMap::FindIndex(const std::string& name) const {
 		for (size_t i = 0; i < actions_.size(); ++i) {
 			if (actions_[i].name == name) { return static_cast<int>(i); }
@@ -176,6 +205,12 @@ namespace EwanEngine {
 		return -1;
 	}
 
+	//=============================================================================
+	// デバイスから読む
+	//=============================================================================
+
+
+	// ===== 割り当て1つをボタンとして読む =====
 	bool ReadButton(const InputBinding& binding, int padIndex) {
 		if (binding.isComposite) {
 			return ReadControlDown(binding.up, padIndex) || ReadControlDown(binding.down, padIndex)
@@ -184,6 +219,7 @@ namespace EwanEngine {
 		return ReadControlDown(binding.control, padIndex);
 	}
 
+	// ===== 割り当て1つを2軸として読む =====
 	Vector2 ReadAxis2(const InputBinding& binding, int padIndex) {
 		Vector2 v = { 0.0f, 0.0f };
 		if (binding.isComposite) {

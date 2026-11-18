@@ -1,12 +1,14 @@
 #pragma once
-#include "ECS/IComponent.h"
-#include "ECS/Entity.h"
-#include "UIComponents.h"
-#include "UIStates.h"
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "ECS/IComponent.h"
+#include "ECS/Entity.h"
+#include "UIComponents.h"
+#include "UIStates.h"
 
 /// UI の動き（出入りの演出など。キーフレームの並び）。docs/design/ui_editor.md の「③」。
 ///
@@ -20,11 +22,16 @@ namespace EwanEngine {
 
 	class World;
 
+	//=============================================================================
+	// 動きのデータ（UIMotionAsset）
+	//=============================================================================
+
+
 	/// <summary>読んだ動き1つ</summary>
 	struct UIMotionAsset {
 		enum class Mode { Add, Multiply, Set };
 		struct Value {
-			float v[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			std::array<float, 4> v = { 0.0f, 0.0f, 0.0f, 0.0f };
 			std::string text;
 			bool flag = false;
 		};
@@ -57,15 +64,18 @@ namespace EwanEngine {
 		std::vector<Track> tracks;
 		std::vector<Sound> sounds;
 
+		// --- 重ね方 ---
 		/// <summary>チャンネルの既定の重ね方（位置・大きさ・基準点は足す、拡大・不透明度・色は掛ける、ほかはその値にする）</summary>
 		static Mode DefaultMode(UIChannel::Id channel);
 		static const char* ModeName(Mode mode);
 
+		// --- 保存・読み込み ---
 		/// <summary>JSON から読む。おかしな所は problems へ（読めた所だけで動く）</summary>
 		static std::shared_ptr<UIMotionAsset> Parse(const nlohmann::json& json, const std::string& name, std::vector<std::string>& problems);
 		/// <summary>JSON へ書く（エディタの保存）。時間は秒で書く</summary>
 		nlohmann::json ToJson() const;
 
+		// --- 値の計算 ---
 		/// <summary>トラックの t 秒の値</summary>
 		static Value Evaluate(const Track& track, float seconds);
 		/// <summary>値をチャンネルの重ね方で見た目の値へ重ねる</summary>
@@ -77,6 +87,11 @@ namespace EwanEngine {
 		/// <summary>この重ね方で「何もしない」値（足すなら 0、掛けるなら 1、その値にするなら保存してある値）</summary>
 		static Value Identity(UIChannel::Id channel, Mode mode, const UIShown& authored);
 	};
+
+	//=============================================================================
+	// 動きの表（UIMotionLibrary）
+	//=============================================================================
+
 
 	/// <summary>動きを名前で引く表（`resources/ui/motions/` の `名前.uimotion.json`）。書き換わったら読み直す</summary>
 	namespace UIMotionLibrary {
@@ -93,6 +108,11 @@ namespace EwanEngine {
 		/// <summary>その名前を忘れる（エディタで保存した後。次の Get で読み直す）</summary>
 		void Forget(const std::string& name);
 	}
+
+	//=============================================================================
+	// UIMotion 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 決まった時に動きを流す。`"show"`: 出たとき（シーンの始めに見えている物も）・`"hide"`: C# の HideUI で消すとき（流し終えてから消す）・
@@ -115,6 +135,11 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 		void Inspect() override;
 	};
+
+	//=============================================================================
+	// 流す（UIMotions）
+	//=============================================================================
+
 
 	namespace UIMotions {
 		/// <summary>流す。restart なら同じ動きを頭から（false なら流れていれば何もしない）。無い動きなら false</summary>

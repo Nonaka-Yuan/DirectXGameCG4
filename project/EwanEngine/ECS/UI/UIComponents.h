@@ -1,9 +1,10 @@
 #pragma once
-#include "ECS/IComponent.h"
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "ECS/IComponent.h"
+#include "Math/MyMath.h"
 #include "ECS/Entity.h"
 
 /// 画面の 2D（HUD・メニュー）の部品。**場所（UIRect）と中身（Image・Label）を分けます**（3D の Transform と MeshRenderer と同じ関係）。
@@ -14,6 +15,11 @@
 namespace EwanEngine {
 
 	struct UIMotionAsset;
+
+	//=============================================================================
+	// 見た目の値（UIShown）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 見た目の値（保存してある値に、状態（③b からは動きも）を重ねた後）。UIRect・Image・Label の動かせる値だけ
@@ -37,6 +43,11 @@ namespace EwanEngine {
 		static UIShown FromAuthored(const Entity& entity);  // UIStates.cpp
 	};
 
+	//=============================================================================
+	// 流れている動き（UIMotionPlaying）
+	//=============================================================================
+
+
 	/// <summary>流れている動き1つ（UIRect の runtime が持つ。保存しない）</summary>
 	struct UIMotionPlaying {
 		std::string name;
@@ -52,6 +63,12 @@ namespace EwanEngine {
 		/// <summary>トラックごとの対象（流した物から子の名前で探した物）</summary>
 		std::vector<EntityId> targets;
 	};
+
+	//=============================================================================
+	// UIRect 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// 画面の上の四角（Unity の RectTransform）。Image・Label はこれを見て描く場所を決めます。
 	/// </summary>
@@ -96,6 +113,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// Image 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// 四角に絵を貼る。`texture` は "engine:white1x1.png"（エンジンの素材）か、ゲームの resources からのパス。
 	/// </summary>
@@ -120,6 +142,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// Label 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 文字。UIRect の `pivot` の点に、文字列のその点を合わせて置きます（pivot (1,0) なら右上揃え）。
@@ -149,6 +176,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// Button 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// マウスで押せる四角。押して離すと、押した物から親へ順に、付いている C# の `OnUIAction(action, source)` が呼ばれます。

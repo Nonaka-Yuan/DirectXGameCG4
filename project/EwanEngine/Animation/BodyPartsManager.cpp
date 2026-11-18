@@ -1,20 +1,29 @@
 #include "BodyPartsManager.h"
+
+#include <fstream>
+#include <functional>
+
+#include "externals/nlohmann/json.hpp"
+
 #include "3D/Model.h"
 #include "3D/Camera.h"
 #include "3D/WorldTransform.h"
 #include "Debug/ImGuiManager.h"
 #include "Math/JsonConverter.h"
-#include <fstream>
-#include <functional>
-#include "externals/nlohmann/json.hpp"
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+    //=============================================================================
+    // 初期化
+    //=============================================================================
+
+
+    // ===== 作る =====
     BodyPartsManager::BodyPartsManager() {}
 
-    // 初期化
+    // ===== 初期化 =====
     void BodyPartsManager::Initialize(WorldTransform* rootTransform, const std::string& configPath) {
         rootTransform_ = rootTransform;
         configPath_ = configPath;
@@ -26,12 +35,13 @@ namespace EwanEngine {
         ResolveBodyPartParents();
     }
 
-    // デフォルトパーツの予備構築
+    // ===== デフォルトパーツの予備構築 =====
     void BodyPartsManager::BuildDefaultBodyParts() {
         bodyParts_.clear();
         // 必要に応じてプログラムコード側からの初期フォールバックを記述
     }
 
+    // ===== 親の名前から親子をつなぐ =====
     // 文字列リンクに基づき、ポインタの階層構造（ツリー）を解決
     void BodyPartsManager::ResolveBodyPartParents() {
         for (BodyPart& part : bodyParts_) {
@@ -52,6 +62,12 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 保存・読み込み
+    //=============================================================================
+
+
+    // ===== JSON から読む =====
     // JSONコンフィグファイルからのパーツ復元ロード
     void BodyPartsManager::LoadConfig() {
         bodyParts_.clear();
@@ -59,6 +75,7 @@ namespace EwanEngine {
         std::ifstream file(configPath_);
         if (!file.is_open()) return;
 
+        // --- 部位ごとに読む ---
         nlohmann::json root;
         try {
             file >> root;
@@ -93,6 +110,7 @@ namespace EwanEngine {
         }
     }
 
+    // ===== JSON に書く =====
     // 現在の状態をJSONへダンプ書き出し
     void BodyPartsManager::SaveConfig() const {
         nlohmann::json root;
@@ -118,6 +136,12 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 更新・描画
+    //=============================================================================
+
+
+    // ===== 更新 =====
     // 階層関係を考慮したトランスフォームマトリクス更新
     void BodyPartsManager::Update() {
         std::unordered_set<std::string> updated;  // 既に今フレーム計算済みのパーツを記録
@@ -149,7 +173,7 @@ namespace EwanEngine {
         }
     }
 
-    // 登録パーツの一括描画
+    // ===== 登録パーツの一括描画 =====
     void BodyPartsManager::Draw(const Camera& camera) {
         for (BodyPart& part : bodyParts_) {
             if (part.model && part.worldTransform) {
@@ -158,7 +182,7 @@ namespace EwanEngine {
         }
     }
 
-    // 全パーツへの一括カラー変更
+    // ===== 全パーツへの一括カラー変更 =====
     void BodyPartsManager::SetColor(const Vector4& color) {
         for (BodyPart& part : bodyParts_) {
             if (part.model) {
@@ -167,7 +191,12 @@ namespace EwanEngine {
         }
     }
 
-    // パーツの名称検索 (ノンコンスト版)
+    //=============================================================================
+    // 探す・取る
+    //=============================================================================
+
+
+    // ===== パーツの名称検索 (ノンコンスト版) =====
     BodyPartsManager::BodyPart* BodyPartsManager::FindBodyPart(const std::string& name) {
         for (BodyPart& part : bodyParts_) {
             if (part.name == name) return &part;
@@ -175,7 +204,7 @@ namespace EwanEngine {
         return nullptr;
     }
 
-    // パーツの名称検索 (コンスト版)
+    // ===== パーツの名称検索 (コンスト版) =====
     const BodyPartsManager::BodyPart* BodyPartsManager::FindBodyPart(const std::string& name) const {
         for (const BodyPart& part : bodyParts_) {
             if (part.name == name) return &part;
@@ -183,7 +212,7 @@ namespace EwanEngine {
         return nullptr;
     }
 
-    // パーツのワールド行列の抽出
+    // ===== パーツのワールド行列 =====
     Matrix4x4 BodyPartsManager::GetPartWorldMatrix(const std::string& partName) const {
         if (partName.empty() && rootTransform_) {
             return rootTransform_->matWorld_;
@@ -196,11 +225,18 @@ namespace EwanEngine {
         return rootTransform_ ? rootTransform_->matWorld_ : Matrix4x4{};
     }
 
+    //=============================================================================
+    // エディタ（ImGui）
+    //=============================================================================
+
+
+    // ===== パーツの編集の欄 =====
     // デバッグ用のImGuiインゲームエディタのUI展開
     void BodyPartsManager::DrawEditor() {
 #ifdef _DEBUG
         if (!ImGui::TreeNode("Body Parts Editor")) return;
 
+        // --- 保存・読み直し ---
         if (ImGui::Button("Save Body Parts JSON")) {
             SaveConfig();
         }
@@ -210,6 +246,7 @@ namespace EwanEngine {
             ResolveBodyPartParents();
         }
 
+        // --- パーツごとの欄 ---
         // 各パーツごとのコントロールUIを展開
         for (BodyPart& part : bodyParts_) {
             if (!part.worldTransform) continue;
@@ -237,7 +274,7 @@ namespace EwanEngine {
                     ImGui::EndCombo();
                 }
 
-                // SRTパラメータをスライダー操作で直感的に調整
+                // SRTパラメータをドラッグ操作で直感的に調整
                 std::string positionLabel = "Position##" + part.name;
                 std::string rotationLabel = "Rotation##" + part.name;
                 std::string scaleLabel = "Scale##" + part.name;

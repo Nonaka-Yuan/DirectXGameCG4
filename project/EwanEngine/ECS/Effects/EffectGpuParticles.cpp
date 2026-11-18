@@ -1,4 +1,10 @@
 #include "EffectGpuParticles.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
 #include "EffectAsset.h"
 #include "EffectDrawer.h"
 #include "3D/Model.h"
@@ -9,10 +15,6 @@
 #include "Base/Logger.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/ShaderCompiler.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <numbers>
 
 using MyMath::Matrix4x4;
 using MyMath::Vector2;
@@ -21,8 +23,13 @@ using MyMath::Vector4;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
-		// ---- GPU へ送る並び。shaders/EffectParticle.hlsli などと同じ（16 バイトずつ）。**片方を変えたらもう片方も** ----
+		// --- GPU へ送る並び。shaders/EffectParticle.hlsli などと同じ（16 バイトずつ）。**片方を変えたらもう片方も** ---
 		struct ParticleGpu {
 			Vector3 position; float age;
 			Vector3 direction; float life;
@@ -30,7 +37,7 @@ namespace EwanEngine {
 			Vector3 worldVelocity; uint32_t slot;
 			Vector3 origin; float size;
 			Vector4 color;
-			float rotation; float dissolve; float pad[2];
+			float rotation; float dissolve; std::array<float, 2> pad;
 			/// <summary>出た時の親の向き（クォータニオン。velocity・風・渦を回す）</summary>
 			Vector4 frameRotation;
 		};
@@ -48,7 +55,7 @@ namespace EwanEngine {
 			Vector3 cameraPosition; uint32_t maxParticles;
 			Vector4 seconds;
 			Vector4 times;
-			uint32_t emitTotal; uint32_t recordCount; float pad[2];
+			uint32_t emitTotal; uint32_t recordCount; std::array<float, 2> pad;
 		};
 		static_assert(sizeof(StepConstantsGpu) == 128, "EffectParticle.hlsli の StepConstants と大きさが違います");
 
@@ -84,12 +91,15 @@ namespace EwanEngine {
 			kRootCount,
 		};
 
+		// ===== 値を Vector4 に広げる（float・Vector3・Vector4 の3つ） =====
 		Vector4 ToVector4(float v) { return { v, 0.0f, 0.0f, 0.0f }; }
 		Vector4 ToVector4(const Vector3& v) { return { v.x, v.y, v.z, 0.0f }; }
 		Vector4 ToVector4(const Vector4& v) { return v; }
 
+		// ===== sRGB の色を線形に =====
 		float ToLinear(float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); }
 
+		// ===== エフェクトの値を GPU の形にする =====
 		/// <summary>値を GPU の形へ。曲線は決まった数の点の表にして curves に足す（種によらない）</summary>
 		template <class T>
 		ValueGpu MakeValue(const EffectValue<T>& value, std::vector<Vector4>& curves) {
@@ -114,11 +124,16 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// GPU へ送る並びと、中で使う型（宣言は .h）
+	//=============================================================================
+
+
 	struct EffectGpuParticles::EmitRecordGpu {
-		Vector4 frame[4];
+		std::array<Vector4, 4> frame;
 		uint32_t slot, seed, firstSpawn, count, first;
 		float overshootFrames;
-		float pad[2];
+		std::array<float, 2> pad;
 	};
 
 	struct EffectGpuParticles::NodeParamsGpu {
@@ -160,6 +175,12 @@ namespace EwanEngine {
 		std::vector<EmitRecordGpu> emits;
 	};
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る（GPU の入れ物とパイプライン） =====
 	EffectGpuParticles::EffectGpuParticles() {
 		static_assert(sizeof(EmitRecordGpu) == 96, "EffectParticleEmit.CS.hlsl の EmitRecord と大きさが違います");
 		static_assert(sizeof(NodeParamsGpu) == 96 * 8 + 16 * 11, "EffectParticle.hlsli の NodeParams と大きさが違います");
@@ -168,11 +189,14 @@ namespace EwanEngine {
 		CreatePipelines();
 	}
 
+	// ===== 壊す =====
 	EffectGpuParticles::~EffectGpuParticles() {
 		if (pointsBuffer_ && pointsMapped_) { pointsBuffer_->Unmap(0, nullptr); }
 	}
 
+	// ===== GPU の入れ物を作る =====
 	void EffectGpuParticles::CreateResources() {
+		// --- 粒のプールと一覧（コンピュートが読み書きする UAV） ---
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		auto create = [&](GpuResource& target, size_t size) {
 			target.Attach(dx->CreateUAVBufferResource(size), D3D12_RESOURCE_STATE_COMMON);
@@ -188,6 +212,7 @@ namespace EwanEngine {
 		create(histogram_, sizeof(uint32_t) * kSortBuckets);
 		create(args_, kArgsSize);
 
+		// --- 生きている数を CPU へ読む入れ物（フレームの枠ごと） ---
 		D3D12_HEAP_PROPERTIES heap{};
 		heap.Type = D3D12_HEAP_TYPE_READBACK;
 		D3D12_RESOURCE_DESC desc{};
@@ -203,10 +228,12 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== コンピュートのパイプラインを作る =====
 	void EffectGpuParticles::CreatePipelines() {
 		ID3D12Device* device = DirectXCommon::GetInstance()->GetDevice().Get();
 
-		D3D12_ROOT_PARAMETER parameters[kRootCount] = {};
+		// --- ルートシグネチャ（全部のコンピュートシェーダで同じ） ---
+		std::array<D3D12_ROOT_PARAMETER, kRootCount> parameters = {};
 		auto setRoot = [&](UINT index, D3D12_ROOT_PARAMETER_TYPE type, UINT reg) {
 			parameters[index].ParameterType = type;
 			parameters[index].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -222,13 +249,14 @@ namespace EwanEngine {
 
 		D3D12_ROOT_SIGNATURE_DESC rootDesc{};
 		rootDesc.NumParameters = kRootCount;
-		rootDesc.pParameters = parameters;
+		rootDesc.pParameters = parameters.data();
 		Microsoft::WRL::ComPtr<ID3DBlob> signature, error;
 		const HRESULT hr = D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signature, &error);
 		if (FAILED(hr) && error) { ReportProblem(std::string("[Effect] root signature: ") + static_cast<const char*>(error->GetBufferPointer()) + "\n"); }
 		EW_CHECK_HR(hr);
 		EW_CHECK_HR(device->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(&rootSignature_)));
 
+		// --- コンピュートのパイプライン ---
 		ShaderCompiler* compiler = ShaderCompiler::GetInstance();
 		auto makePipeline = [&](const wchar_t* file, Microsoft::WRL::ComPtr<ID3D12PipelineState>& out) {
 			auto blob = compiler->Compile(EngineAssetW(std::wstring(L"shaders/") + file), L"cs_6_0");
@@ -243,6 +271,8 @@ namespace EwanEngine {
 		makePipeline(L"EffectParticleCull.CS.hlsl", cull_);
 		makePipeline(L"EffectParticleScatter.CS.hlsl", scatter_);
 
+		// --- ExecuteIndirect の引数の形（Dispatch と Draw） ---
+		// 回す数・描く数を GPU が args_ に書き、CPU は数を知らないまま流せる
 		D3D12_INDIRECT_ARGUMENT_DESC argument{};
 		D3D12_COMMAND_SIGNATURE_DESC signatureDesc{};
 		signatureDesc.NumArgumentDescs = 1;
@@ -255,8 +285,15 @@ namespace EwanEngine {
 		EW_CHECK_HR(device->CreateCommandSignature(&signatureDesc, nullptr, IID_PPV_ARGS(&drawSignature_)));
 	}
 
+	//=============================================================================
+	// 更新の側（頼みを覚える）
+	//=============================================================================
+
+
+	// ===== モデルの表面に点を撒いて覚える =====
 	void EffectGpuParticles::AddModelPoints(const std::string& name, const ModelData& data) {
 		if (modelPoints_.contains(name)) { return; }
+		// --- 三角形の面積の累計 ---
 		// 三角形を面積に比例して選び、その中に一様に点を撒く（種は決まっているので毎回同じ）
 		std::vector<uint32_t> indices = data.indices;
 		if (indices.empty()) {
@@ -279,6 +316,7 @@ namespace EwanEngine {
 			modelPoints_[name] = { 0u, 0u };
 			return;
 		}
+		// --- 点を撒いて書き足す ---
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		if (!pointsBuffer_) {
 			pointsBuffer_ = dx->CreateBufferResource(sizeof(SurfacePointGpu) * kMaxPoints);
@@ -287,12 +325,14 @@ namespace EwanEngine {
 		SurfacePointGpu* out = static_cast<SurfacePointGpu*>(pointsMapped_) + pointsUsed_;
 		for (uint32_t i = 0; i < kPointsPerModel; ++i) {
 			const float pick = EffectRandom01(i, 11u) * total;
+			// std::lower_bound は並んだ表を二分探索して、pick 以上の最初の場所を返す（累計の表から三角形を選ぶ）
 			const size_t t = (std::min)(static_cast<size_t>(std::lower_bound(cumulative.begin(), cumulative.end(), pick) - cumulative.begin()), triangles - 1);
 			const ModelData::VertexData& v0 = data.vertices[indices[t * 3]];
 			const ModelData::VertexData& v1 = data.vertices[indices[t * 3 + 1]];
 			const ModelData::VertexData& v2 = data.vertices[indices[t * 3 + 2]];
 			float u = EffectRandom01(i, 12u);
 			float v = EffectRandom01(i, 13u);
+			// 平行四辺形の外側の半分に出た点は折り返すと、三角形の中で一様になる（重心座標 w・u・v）
 			if (u + v > 1.0f) { u = 1.0f - u; v = 1.0f - v; }
 			const float w = 1.0f - u - v;
 			const Vector3 p = position(indices[t * 3]) * w + position(indices[t * 3 + 1]) * u + position(indices[t * 3 + 2]) * v;
@@ -305,10 +345,12 @@ namespace EwanEngine {
 		pointsUsed_ += kPointsPerModel;
 	}
 
+	// ===== ノードの表の行を引く（無ければ作る） =====
 	uint32_t EffectGpuParticles::FindOrAddSlot(const std::shared_ptr<const EffectAsset>& asset, uint32_t nodeIndex, uint32_t textureIndex) {
 		const auto key = std::make_pair(asset.get(), nodeIndex);
 		if (auto it = slotIndex_.find(key); it != slotIndex_.end()) { return it->second; }
 
+		// --- 空いている行を探す ---
 		uint32_t index = UINT32_MAX;
 		for (uint32_t i = 0; i < slots_.size(); ++i) {
 			if (!slots_[i].used) { index = i; break; }
@@ -326,6 +368,7 @@ namespace EwanEngine {
 		slot.asset = asset;
 		slot.node = nodeIndex;
 
+		// --- 時間で変わる値 ---
 		NodeParamsGpu& p = slot.params;
 		p.lifeFrames = MakeValue(node.lifeFrames, slot.curves);
 		p.speed = MakeValue(node.speed, slot.curves);
@@ -336,6 +379,7 @@ namespace EwanEngine {
 		p.intensity = MakeValue(node.intensity, slot.curves);
 		p.dissolve = MakeValue(node.dissolve, slot.curves);
 
+		// --- 出る形 ---
 		const EffectShape& shape = node.shape;
 		p.shapeOffset = shape.offset;
 		p.shapeType = static_cast<uint32_t>(shape.type);
@@ -352,6 +396,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 力と時間の流れ ---
 		const EffectForces& f = node.forces;
 		p.gravity = node.gravity;
 		p.drag = f.drag;
@@ -370,6 +415,7 @@ namespace EwanEngine {
 		p.floorFriction = f.floorFriction;
 		p.clock = asset->time == "unscaled" ? 2u : asset->time == "ignoreHitStop" ? 1u : 0u;
 
+		// --- 描き方 ---
 		const EffectRenderer& rd = node.renderer;
 		uint32_t flags = 0u;
 		if (rd.texture.empty()) { flags |= kParamSoftCircle; }
@@ -396,6 +442,7 @@ namespace EwanEngine {
 		return index;
 	}
 
+	// ===== 出す頼みを受け取る =====
 	void EffectGpuParticles::AddEmit(const std::shared_ptr<const EffectAsset>& asset, const EffectInstance::GpuEmit& emit, uint32_t textureIndex) {
 		const uint32_t slot = FindOrAddSlot(asset, emit.node, textureIndex);
 		if (slot == UINT32_MAX) {
@@ -419,9 +466,11 @@ namespace EwanEngine {
 		pendingEmits_.push_back(record);
 	}
 
+	// ===== 更新1回ぶんの計算を覚える =====
 	void EffectGpuParticles::EndStep(float gameFrames, float ignoreHitStopFrames, float unscaledFrames) {
 		const std::array<float, 3> frames = { gameFrames, ignoreHitStopFrames, unscaledFrames };
 
+		// --- 行を手放す ---
 		// 粒が全部消えたノードの行を手放す
 		for (Slot& slot : slots_) {
 			if (!slot.used) { continue; }
@@ -433,6 +482,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 計算を1回ぶん覚える ---
 		const bool moving = gameFrames > 0.0f || ignoreHitStopFrames > 0.0f || unscaledFrames > 0.0f;
 		if (!moving && pendingEmits_.empty()) { return; }
 		Step step;
@@ -441,6 +491,7 @@ namespace EwanEngine {
 		pendingEmits_.clear();
 		steps_.push_back(std::move(step));
 
+		// --- たまりすぎたらまとめる ---
 		// たまりすぎたら、隣どうしを1つにまとめて回数を半分に（描かれていない間・エディタで遠くへ飛んだとき）
 		if (steps_.size() >= kMaxSteps) {
 			std::vector<Step> merged;
@@ -458,6 +509,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 全部消す（次の Draw で） =====
 	void EffectGpuParticles::Clear() {
 		// 何も無ければ何もしない（止めている間、毎回の更新で呼ばれる）
 		bool any = !steps_.empty() || !pendingEmits_.empty();
@@ -472,6 +524,7 @@ namespace EwanEngine {
 		reportedFull_ = false;
 	}
 
+	// ===== 隠すノードを決める（エディタの目のアイコン） =====
 	void EffectGpuParticles::SetHidden(const EffectAsset& asset, const std::vector<bool>* hiddenNodes) {
 		for (Slot& slot : slots_) {
 			if (!slot.used || slot.asset.get() != &asset) { continue; }
@@ -480,6 +533,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 生きている数を GPU から読む =====
 	void EffectGpuParticles::ReadCounters() {
 		const uint32_t frame = DirectXCommon::GetInstance()->GetFrameIndex();
 		if (!readbackUsed_[frame]) { return; }
@@ -487,8 +546,8 @@ namespace EwanEngine {
 		const D3D12_RANGE range{ 0, kCountersSize };
 		void* mapped = nullptr;
 		if (FAILED(readbacks_[frame]->Map(0, &range, &mapped))) { return; }
-		uint32_t values[6] = {};
-		std::memcpy(values, mapped, sizeof(values));
+		std::array<uint32_t, 6> values = {};
+		std::memcpy(values.data(), mapped, sizeof(values));
 		const D3D12_RANGE noWrite{ 0, 0 };
 		readbacks_[frame]->Unmap(0, &noWrite);
 		alive_ = values[1];
@@ -498,6 +557,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== たまった計算を流して描く =====
 	void EffectGpuParticles::Draw(const EffectCamera& camera) {
 		ReadCounters();
 		bool anyUsed = false;
@@ -632,6 +692,7 @@ namespace EwanEngine {
 				std::memcpy(recordsUpload.cpu, step.emits.data(), sizeof(EmitRecordGpu) * step.emits.size());
 				commandList->SetComputeRootShaderResourceView(kRootRecords, recordsUpload.gpu);
 				commandList->SetPipelineState(emit_.Get());
+				// 64 個ずつのグループで回す（切り上げ）
 				commandList->Dispatch((emitTotal + 63u) / 64u, 1, 1);
 				uavBarrier();
 			}
@@ -639,6 +700,7 @@ namespace EwanEngine {
 				housekeeping(kModeBeginSimulate);
 				dispatchIndirect(simulate_.Get(), kArgsPass);
 				housekeeping(kModeEndSimulate);
+				// 動かした結果は「次の一覧」に書いてあるので、2つの一覧の役を入れ替える
 				aliveFlip_ ^= 1u;
 				bindAlive();
 			}

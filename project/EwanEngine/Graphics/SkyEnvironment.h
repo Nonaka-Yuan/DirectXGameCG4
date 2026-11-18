@@ -1,11 +1,18 @@
 ﻿#pragma once
-#include "Graphics/GpuResource.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <cstdint>
 
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/GpuResource.h"
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// 空のシェーダに渡す値
+	//=============================================================================
+
 
 	/// <summary>ProceduralSky.PS.hlsl の SkyParams と同じ並び（16 バイトずつ）。**片方を変えたらもう片方も**</summary>
 	struct SkyShaderParams {
@@ -24,6 +31,11 @@ namespace EwanEngine {
 		static constexpr int32_t kModeNoSunDisk = 2;
 	};
 	static_assert(sizeof(SkyShaderParams) == 64 + 16 * 8, "SkyShaderParams の並びが HLSL とずれています");
+
+	//=============================================================================
+	// 空を焼いた立方体の絵
+	//=============================================================================
+
 
 	/// <summary>
 	/// 空を立方体の絵に焼き、ざらつきごとにぼかした段（ミップ）を作ります（PBR の映り込みと環境光）。

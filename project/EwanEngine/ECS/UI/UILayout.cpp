@@ -1,21 +1,31 @@
 #include "UILayout.h"
+
+#include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
+
 #include "UIComponents.h"
 #include "UIStates.h"
 #include "ECS/World.h"
 #include "Base/DirectXCommon.h"
-#include <algorithm>
-#include <unordered_map>
-#include <unordered_set>
 
 using MyMath::Vector2;
 
 namespace EwanEngine::UILayout {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		// ===== 向きごとの割合で混ぜる =====
 		Vector2 Lerp(const Vector2& a, const Vector2& b, const Vector2& t) {
 			return { a.x + (b.x - a.x) * t.x, a.y + (b.y - a.y) * t.y };
 		}
 
+		// ===== アンカーの2つの角 =====
 		/// <summary>親の四角の中の、アンカーの2つの角（anchorMin と anchorMax の点）</summary>
 		void AnchorCorners(const Rect& parent, const UIRectComponent& rect, Vector2& a0, Vector2& a1) {
 			a0 = { parent.min.x + rect.anchorMin.x * parent.size.x, parent.min.y + rect.anchorMin.y * parent.size.y };
@@ -31,6 +41,7 @@ namespace EwanEngine::UILayout {
 			bool visible;
 		};
 
+		// ===== 決めた値で四角を解く =====
 		Rect ResolveWith(const Rect& parent, const UIRectComponent& rect, const Vector2& position, const Vector2& sizeDelta, const Vector2& pivot) {
 			// Unity と同じ: 大きさ = アンカーの幅 + size、基準の点 = アンカーの2つの角を pivot の割合で分けた点 + position
 			Vector2 a0, a1;
@@ -45,14 +56,23 @@ namespace EwanEngine::UILayout {
 		struct Transform2 {
 			Vector2 offset = { 0.0f, 0.0f };
 			Vector2 scale = { 1.0f, 1.0f };
+
+			// ===== 点を移す =====
 			Vector2 Apply(const Vector2& p) const { return { offset.x + p.x * scale.x, offset.y + p.y * scale.y }; }
 		};
 	}
 
+	//=============================================================================
+	// 1つの四角
+	//=============================================================================
+
+
+	// ===== 親の中で四角を解く =====
 	Rect ResolveIn(const Rect& parent, const UIRectComponent& rect) {
 		return ResolveWith(parent, rect, rect.position, rect.size, rect.pivot);
 	}
 
+	// ===== 欲しい四角になる position と size を決める =====
 	void PlaceIn(const Rect& parent, const Rect& desired, UIRectComponent& rect) {
 		// ResolveIn の逆: size = 欲しい大きさ - アンカーの幅、position = 欲しい基準の点 - アンカーの点
 		Vector2 a0, a1;
@@ -63,6 +83,7 @@ namespace EwanEngine::UILayout {
 		rect.position = { pivotPoint.x - anchorPoint.x, pivotPoint.y - anchorPoint.y };
 	}
 
+	// ===== ゲージの塗りを当てる =====
 	bool ApplyFill(const Rect& rect, float amount, const std::string& method, const std::string& origin,
 		Rect& outRect, Vector2& uvBase, Vector2& uvSize) {
 		const float a = (std::clamp)(amount, 0.0f, 1.0f);
@@ -93,14 +114,26 @@ namespace EwanEngine::UILayout {
 		return false;
 	}
 
+	//=============================================================================
+	// 画面の幅
+	//=============================================================================
+
+
+	// ===== 今の画面での根の横幅 =====
 	float RootWidthForScreen() {
 		const DirectXCommon* dx = DirectXCommon::GetInstance();
 		const float height = static_cast<float>(dx->GetHeight());
 		return height > 0.0f ? static_cast<float>(dx->GetWidth()) * kReferenceHeight / height : kReferenceHeight * 16.0f / 9.0f;
 	}
 
+	//=============================================================================
+	// 全部の UI を解く・探す
+	//=============================================================================
+
+
+	// ===== 全部の UIRect を描く順に解く =====
 	std::vector<Node> Resolve(World& world, float rootWidth, bool shown) {
-		// UI だけを集める（World に入った順）
+		// --- UI だけを集める（World に入った順） ---
 		struct Item {
 			Entity* entity;
 			UIRectComponent* rect;
@@ -113,7 +146,7 @@ namespace EwanEngine::UILayout {
 			items.push_back({ &entity, &rect, items.size() });
 		});
 
-		// 親ごとの子（親が見つからない・自分を指す物は根）
+		// --- 親ごとの子（親が見つからない・自分を指す物は根） ---
 		constexpr size_t kRoot = static_cast<size_t>(-1);
 		std::vector<std::vector<size_t>> children(items.size());
 		std::vector<size_t> roots;
@@ -133,7 +166,7 @@ namespace EwanEngine::UILayout {
 		std::sort(roots.begin(), roots.end(), byOrder);
 		for (auto& list : children) { std::sort(list.begin(), list.end(), byOrder); }
 
-		// 親から子へ辿って解く（描く順）。輪になった物は、辿れずに残るので後で根として解く
+		// --- 親から子へ辿って解く（描く順）。輪になった物は、辿れずに残るので後で根として解く ---
 		std::vector<Node> nodes;
 		nodes.reserve(items.size());
 		std::vector<bool> done(items.size(), false);
@@ -153,6 +186,7 @@ namespace EwanEngine::UILayout {
 			node.layout = ResolveWith(parentLayout, rect, p.position, p.size, p.pivot);
 			const Vector2 pivotPoint = { node.layout.min.x + p.pivot.x * node.layout.size.x, node.layout.min.y + p.pivot.y * node.layout.size.y };
 			// 自分の拡大（基準点が中心）を親の拡大の内側に掛ける
+			// 基準点 c を中心に s 倍する移しは p → (c - c × s) + p × s。それを親の移しで画面へ送る
 			const Transform2 own = { { pivotPoint.x - pivotPoint.x * p.scale.x, pivotPoint.y - pivotPoint.y * p.scale.y }, p.scale };
 			const Vector2 ownOffset = parentTransform.Apply(own.offset);
 			const Transform2 transform = { ownOffset, { parentTransform.scale.x * own.scale.x, parentTransform.scale.y * own.scale.y } };
@@ -185,6 +219,7 @@ namespace EwanEngine::UILayout {
 		return nodes;
 	}
 
+	// ===== 1つの UI の今の四角を探す =====
 	bool Find(World& world, const Entity& entity, float rootWidth, Rect& out, Rect* parentOut) {
 		const std::vector<Node> nodes = Resolve(world, rootWidth);
 		const Rect screen = { { 0.0f, 0.0f }, { rootWidth, kReferenceHeight } };

@@ -1,5 +1,4 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -7,12 +6,19 @@
 #include <unordered_set>
 #include <vector>
 
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
 
 	class EffectGpuParticles;
 	struct EffectAsset;
 	class EffectInstance;
 	class Model;
+
+	//=============================================================================
+	// EffectCamera（エフェクトを描くカメラ）
+	//=============================================================================
+
 
 	/// <summary>エフェクトを描くカメラ（行ベクトルの流儀の「ビュー × 射影」と、カメラの右・上・場所）</summary>
 	struct EffectCamera {
@@ -25,6 +31,11 @@ namespace EwanEngine {
 		static EffectCamera FromMatrices(const MyMath::Matrix4x4& view, const MyMath::Matrix4x4& projection);
 	};
 
+	//=============================================================================
+	// EffectDrawer（エフェクトを描く役）
+	//=============================================================================
+
+
 	/// <summary>
 	/// 動いているエフェクト（EffectInstance）を読んで、描き方ごとにまとめて描く（MVC の View）。粒の値は書き換えない。
 	/// </summary>
@@ -35,14 +46,17 @@ namespace EwanEngine {
 	/// </remarks>
 	class EffectDrawer {
 	public:
+		// --- 作る・壊す ---
 		EffectDrawer();
 		~EffectDrawer();
 		EffectDrawer(const EffectDrawer&) = delete;
 		EffectDrawer& operator=(const EffectDrawer&) = delete;
 
+		// --- 更新の側（読み込み） ---
 		/// <summary>このエフェクトが使う絵とモデルを読んでおく（無ければ1回だけ問題として報告）</summary>
 		void Prepare(const EffectAsset& asset);
 
+		// --- GPU の粒 ---
 		/// <summary>このエフェクトの GPU の粒の頼みを受け取る（Advance のたびに。GPU には触らない）</summary>
 		void CollectGpu(EffectInstance& instance);
 		/// <summary>更新1回ぶんの区切り。時間の流れごと（game・ignoreHitStop・unscaled）の進んだフレームを渡す。計算は次の Draw で</summary>
@@ -52,6 +66,7 @@ namespace EwanEngine {
 		/// <summary>GPU で生きている粒の数（GPU から読むので少し遅れる）</summary>
 		uint32_t GetGpuAlive() const;
 
+		// --- 描画 ---
 		/// <summary>
 		/// 描く。描いた物の数（板・輪・モデルは1つずつ、帯は1本で1つ）を返す。
 		/// hiddenNodes があれば、その番号のノードは描かない（エディタの目のアイコン）
@@ -59,11 +74,13 @@ namespace EwanEngine {
 		int Draw(const std::vector<const EffectInstance*>& instances, const EffectCamera& camera, const std::vector<bool>* hiddenNodes = nullptr);
 
 	private:
+		// --- 絵とモデルを読む ---
 		/// <summary>"engine:..." か、ゲームのフォルダからのパス。空・読めなければ白（やわらかい形で描く）</summary>
 		uint32_t Texture(const std::string& name);
 		/// <summary>MeshRenderer と同じ名前で。読めなければ nullptr（1回だけ報告）</summary>
 		Model* LoadModel(const std::string& name);
 
+		// --- 持っている物 ---
 		std::unordered_map<std::string, uint32_t> textures_;
 		/// <summary>model の描き方で使う形（GPU の物）</summary>
 		std::unordered_map<std::string, std::unique_ptr<Model>> models_;

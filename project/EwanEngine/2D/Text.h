@@ -1,8 +1,9 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -29,11 +30,13 @@ namespace EwanEngine {
 			kRight,
 		};
 
+		// --- 作る・壊す ---
 		Text();
 		~Text();
 		Text(const Text&) = delete;
 		Text& operator=(const Text&) = delete;
 
+		// --- 中身と見た目の設定 ---
 		/// <summary>使うフォント。nullptr なら何も出しません</summary>
 		void SetFont(Font* font) { font_ = font; }
 		Font* GetFont() const { return font_; }
@@ -71,6 +74,7 @@ namespace EwanEngine {
 		/// <summary>文字列全体の大きさ（拡大後のピクセル）。Update の後で正しい値になります</summary>
 		const MyMath::Vector2& GetSize() const { return size_; }
 
+		// --- 更新・描画 ---
 		/// <summary>字を並べ直します。新しい字があればフォントに描かせて送ります（描画より前に呼んでください）</summary>
 		void Update();
 
@@ -92,6 +96,7 @@ namespace EwanEngine {
 		/// <summary>index 番目の Sprite（足りなければ作る）</summary>
 		Sprite* GetSprite(size_t index);
 
+		// --- 設定の値 ---
 		Font* font_ = nullptr;
 		std::string text_;
 		MyMath::Vector2 position_ = { 0.0f, 0.0f };
@@ -104,6 +109,7 @@ namespace EwanEngine {
 		MyMath::Vector2 shadowOffset_ = { 0.0f, 0.0f };
 		MyMath::Vector4 shadowColor_ = { 0.0f, 0.0f, 0.0f, 0.0f };
 
+		// --- 並べた結果 ---
 		std::vector<Placed> placed_;
 		MyMath::Vector2 size_ = { 0.0f, 0.0f };
 

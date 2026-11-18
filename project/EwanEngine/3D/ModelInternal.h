@@ -1,7 +1,8 @@
 ﻿#pragma once
-#include "Model.h"
 #include <string>
 #include <unordered_map>
+
+#include "Model.h"
 
 // Model を分けたファイルどうしで共有する、外には見せないもの
 

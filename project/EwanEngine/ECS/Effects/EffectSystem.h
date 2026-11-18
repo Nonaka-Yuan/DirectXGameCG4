@@ -1,13 +1,14 @@
 #pragma once
-#include "ECS/ISystem.h"
-#include "EffectDrawer.h"
-#include "ECS/Entity.h"
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+#include "ECS/ISystem.h"
+#include "EffectDrawer.h"
+#include "ECS/Entity.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -27,14 +28,17 @@ namespace EwanEngine {
 	/// </remarks>
 	class EffectSystem : public ISystem {
 	public:
+		// --- 作る・壊す ---
 		EffectSystem();
 		~EffectSystem() override;
 
+		// --- 更新と描画 ---
 		void Update(World& world) override;
 		void Draw(World& world) override;
 		/// <summary>止めている間も回す（ファイルの読み直しとやり直しのため）。粒は進めない</summary>
 		bool RunsWhileStopped() const override { return true; }
 
+		// --- 数を読む（窓口用） ---
 		/// <summary>前の描画で描いた物の数（板・輪・モデルは1つずつ、帯は1本で1つ）（窓口の effect.stats 用）</summary>
 		int GetLastDrawn() const { return lastDrawn_; }
 		/// <summary>エンティティが消えた後、粒が寿命を終えるのを待っているエフェクトの数</summary>
@@ -42,12 +46,15 @@ namespace EwanEngine {
 		/// <summary>GPU で生きている粒の数（GPU から読むので少し遅れる）</summary>
 		uint32_t GetGpuAlive() const { return drawer_.GetGpuAlive(); }
 
+		// --- C# と窓口から出す ---
 		/// <summary>名前のエフェクトを今すぐ出す（C# の Effect.Play・窓口の effect.play）。終わったら消えるエンティティを作り、その番号を返す</summary>
 		static EntityId Play(World& world, const std::string& effect, const MyMath::Vector3& position, const MyMath::Quaternion& rotation);
 
 	private:
+		// --- 内部の道具 ---
 		void Start(Entity& entity, EffectEmitterComponent& emitter);
 
+		// --- 持っている物 ---
 		/// <summary>動いているエフェクトと、そのエンティティの最後のワールド行列（次の更新で、エンティティが消えていたら残り物にする）</summary>
 		struct Tracked {
 			std::shared_ptr<EffectInstance> instance;

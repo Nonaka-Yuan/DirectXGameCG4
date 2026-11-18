@@ -1,16 +1,24 @@
 #include "EngineCommands.h"
+
+#include <array>
+#include <filesystem>
+#include <vector>
+
 #include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
 #include "Graphics/TextureManager.h"
-#include <filesystem>
-#include <vector>
 
 using nlohmann::json;
 
 namespace EwanEngine::EngineCommands {
 
 	namespace {
+		//=============================================================================
+		// 内部の状態
+		//=============================================================================
+
+
 		struct FrameWait {
 			uint64_t request;
 			int untilFrame;
@@ -29,9 +37,16 @@ namespace EwanEngine::EngineCommands {
 		std::vector<Capture> g_screenCaptures;
 		std::vector<std::function<void()>> g_afterFinalImage;
 
-		const char* kNames[] = { "ping", "stats", "log.tail", "problems", "screenshot", "frame.wait", "quit" };
+		// 載せた命令の名前（外すときに使う）
+		constexpr std::array kNames = { "ping", "stats", "log.tail", "problems", "screenshot", "frame.wait", "quit" };
 	}
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== エンジンの命令を載せる =====
 	void RegisterAll(const std::wstring& gameTitle) {
 		g_title = gameTitle;
 		using Result = std::optional<json>;
@@ -82,6 +97,7 @@ namespace EwanEngine::EngineCommands {
 		});
 	}
 
+	// ===== 命令を外し、待っている答えを断る =====
 	void UnregisterAll() {
 		for (const char* name : kNames) { RemoteConsole::Unregister(name); }
 		for (const FrameWait& w : g_waits) { RemoteConsole::Fail(w.request, "engine is shutting down"); }
@@ -92,6 +108,12 @@ namespace EwanEngine::EngineCommands {
 		g_screenCaptures.clear();
 	}
 
+	//=============================================================================
+	// フレームの節目で呼ぶ
+	//=============================================================================
+
+
+	// ===== フレームの頭（frame.wait の数え） =====
 	void BeginFrame() {
 		++g_frames;
 		for (auto it = g_waits.begin(); it != g_waits.end();) {
@@ -102,6 +124,7 @@ namespace EwanEngine::EngineCommands {
 	}
 
 	namespace {
+		// ===== 待っている取り込みを済ませて答える =====
 		template <class CaptureFn>
 		void RunCaptures(std::vector<Capture>& pending, CaptureFn capture) {
 			if (pending.empty()) { return; }
@@ -119,8 +142,10 @@ namespace EwanEngine::EngineCommands {
 		}
 	}
 
+	// ===== 最終の絵の後に1回だけ呼ぶ物を積む =====
 	void RunAfterFinalImage(std::function<void()> fn) { g_afterFinalImage.push_back(std::move(fn)); }
 
+	// ===== 最終の絵ができた所 =====
 	void AfterFinalImage() {
 		std::vector<std::function<void()>> calls;
 		calls.swap(g_afterFinalImage);
@@ -128,10 +153,19 @@ namespace EwanEngine::EngineCommands {
 		RunCaptures(g_captures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureFinalImage(path, error); });
 	}
 
+	// ===== 画面へ出す直前（エディタ込みの取り込み） =====
 	void BeforePresent() {
 		RunCaptures(g_screenCaptures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureScreen(path, error); });
 	}
 
+	//=============================================================================
+	// 状態を読む
+	//=============================================================================
+
+
+	// ===== quit を受けたか =====
 	bool QuitRequested() { return g_quit; }
+
+	// ===== 描いたフレームの数 =====
 	int GetRenderedFrames() { return g_frames; }
 }

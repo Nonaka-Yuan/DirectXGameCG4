@@ -1,11 +1,12 @@
 #pragma once
-#include "Entity.h"
-#include "GameClock.h"
-#include "PostKicks.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "Entity.h"
+#include "GameClock.h"
+#include "PostKicks.h"
 
 namespace EwanEngine {
 
@@ -22,11 +23,13 @@ namespace EwanEngine {
 		World(const World&) = delete;
 		World& operator=(const World&) = delete;
 
+		// --- 作る ---
 		Entity& Create(std::string name);
 
 		/// <summary>番号を決めて作る（再生を止めて、再生する前の写しへ戻すときだけ）。その番号が使われていたら止まる</summary>
 		Entity& CreateWithId(EntityId id, std::string name);
 
+		// --- 更新の状態・時間・ポストエフェクトの上乗せ ---
 		/// <summary>
 		/// ゲームを進めている更新か。エディタで止めている間（編集中・一時停止）は false で、
 		/// `ISystem::RunsWhileStopped` のシステムだけが回る。そのシステムの中で「ゲームを進める処理」（アニメーションなど）はこれで分ける
@@ -42,6 +45,7 @@ namespace EwanEngine {
 		PostKicks& PostEffectKicks() { return postKicks_; }
 		const PostKicks& PostEffectKicks() const { return postKicks_; }
 
+		// --- 消す ---
 		/// <summary>消す予約。同じ更新の中ではまだ見つかります</summary>
 		void Destroy(EntityId id);
 
@@ -50,6 +54,7 @@ namespace EwanEngine {
 		/// <summary>全部すぐ消します（シーンの読み直し用）。番号の振り出しは戻しません</summary>
 		void Clear();
 
+		// --- 探す・回す ---
 		Entity* Find(EntityId id) const;
 
 		/// <summary>名前で最初に見つかったもの。シーンの JSON で親を名前で指すのに使います</summary>
@@ -67,6 +72,7 @@ namespace EwanEngine {
 		/// </remarks>
 		template <class... Ts, class Fn>
 		void ForEach(Fn&& fn) {
+			// 回し始めたときの数で止める（途中で Create すると配列が伸び、作り直されることもあるので、範囲 for にしない）
 			const size_t count = entities_.size();
 			for (size_t i = 0; i < count; ++i) {
 				Entity& entity = *entities_[i];

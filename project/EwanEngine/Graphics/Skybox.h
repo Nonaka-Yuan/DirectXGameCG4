@@ -1,10 +1,12 @@
 ﻿#pragma once
-#include "Graphics/FrameConstant.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <string>
 #include <cstdint>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/FrameConstant.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 	class Camera;

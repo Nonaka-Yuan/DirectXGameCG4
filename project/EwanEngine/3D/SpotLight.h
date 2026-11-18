@@ -1,8 +1,9 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
+
+#include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 
 namespace EwanEngine {
 	/// <summary>
@@ -51,7 +52,7 @@ namespace EwanEngine {
 		}
 
 		/// <summary>
-		/// マッピング済みの定数バッファデータへのポインタ。
+		/// CPU 側に置いたライトの値へのポインタ（描くときにそのフレームのリングへ写す）。
 		/// 外部から直接ライトのパラメータ（色、位置、方向、角度など）を書き換えることが可能です。
 		/// </summary>
 		ConstBufferData* data = nullptr;

@@ -1,4 +1,5 @@
 #include "DataDrivenGame.h"
+
 #include "ECS/Audio/GameAudio.h"
 #include "ECS/GameState.h"
 #include "ECS/Registry.h"
@@ -20,11 +21,20 @@
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・初期化
+	//=============================================================================
+
+
+	// ===== 作る =====
 	DataDrivenGame::DataDrivenGame(Desc desc) : desc_(std::move(desc)) {}
 
+	// ===== 壊す =====
 	DataDrivenGame::~DataDrivenGame() = default;
 
+	// ===== 登録してから最初のシーンを開く =====
 	void DataDrivenGame::Initialize() {
+		// --- 部品・システムと C# の登録 ---
 		// 登録はシーンを読む前に全部済ませる（C++ のエンジン → ゲームの C++ → ゲームの C#）
 		RegisterBuiltinEcs();
 		if (desc_.registerGame) { desc_.registerGame(); }
@@ -33,6 +43,7 @@ namespace EwanEngine {
 			ScriptHost::LoadGame(desc_.scriptAssembly);
 		}
 
+		// --- シーンをまたぐ物と、最初のシーン ---
 		// 音はシーンをまたぐ（BGM）ので、シーンではなくゲームが持つ
 		GameAudio::Initialize();
 		GameAudio::RegisterRemoteCommands();
@@ -50,6 +61,7 @@ namespace EwanEngine {
 		RegisterPaletteCommands();
 	}
 
+	// ===== コマンドパレットの命令を足す =====
 	void DataDrivenGame::RegisterPaletteCommands() {
 		using CommandPalette::Command;
 		using CommandPalette::Remote;
@@ -59,7 +71,8 @@ namespace EwanEngine {
 			const std::optional<nlohmann::json> state = CommandPalette::Call("play.state");
 			return state && state->is_object() ? state->value("state", std::string()) : std::string();
 		};
-		const Command commands[] = {
+		// std::to_array は {...} の並びから std::array を作る（要素の数を数えて書かなくてよい）
+		const auto commands = std::to_array<Command>({
 			{ .id = "file.new_scene", .label = "新しいシーン...", .category = "ファイル", .shortcut = "Ctrl+N", .run = sceneMenu(SceneMenu::Request::NewScene) },
 			{ .id = "file.open_scene", .label = "シーンを開く...", .category = "ファイル", .shortcut = "Ctrl+O", .run = sceneMenu(SceneMenu::Request::OpenScene) },
 			{ .id = "file.save", .label = "シーンを保存", .category = "ファイル", .shortcut = "Ctrl+S", .run = sceneMenu(SceneMenu::Request::Save) },
@@ -88,10 +101,16 @@ namespace EwanEngine {
 			{ .id = "ui.create.text", .label = "UI: 文字を作る", .category = "UI", .run = Remote("ui.create", { { "kind", "text" } }) },
 			{ .id = "ui.create.button", .label = "UI: ボタンを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "button" } }) },
 			{ .id = "ui.create.gauge", .label = "UI: ゲージを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "gauge" } }) },
-		};
+		});
 		for (const Command& command : commands) { CommandPalette::Register(this, command); }
 	}
 
+	//=============================================================================
+	// 更新・描画
+	//=============================================================================
+
+
+	// ===== 更新 =====
 	void DataDrivenGame::Update() {
 		// 更新の頭で。スクリプトの入れ替えは物を捨てるので、シーンが回る前のここでやる
 		ScriptHost::Update();
@@ -100,6 +119,7 @@ namespace EwanEngine {
 		if (effectEditor_) { effectEditor_->Update(); }
 	}
 
+	// ===== 描画 =====
 	void DataDrivenGame::Draw() {
 		scenes_.Draw();
 		if (effectEditor_) {
@@ -109,6 +129,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== メニューバー =====
 	void DataDrivenGame::DrawMainMenu() {
 		scenes_.DrawMainMenu();
 		// メニューバーは呼んだ順に並ぶ。File・Scene の隣に Game
@@ -144,6 +170,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== パネルを出す =====
 	void DataDrivenGame::DrawImGui() {
 		scenes_.DrawImGui();
 		if (effectEditor_) { effectEditor_->DrawImGui(); }
@@ -156,6 +183,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== 別のゲームを開く =====
 	void DataDrivenGame::SwitchGame(const std::string& name) {
 		// エフェクトエディタ → シーンの順に保存の確認をしてから、選んで作り直す（作り直すのは Application が更新の頭で）
 		auto afterScene = [this, name] {
@@ -167,6 +195,7 @@ namespace EwanEngine {
 	}
 
 #ifdef USE_IMGUI
+	// ===== 新しいスクリプトの窓 =====
 	void DataDrivenGame::DrawNewScriptPopup() {
 		constexpr const char* kPopup = "新しいスクリプト";
 		if (openNewScript_) { ImGui::OpenPopup(kPopup); openNewScript_ = false; }
@@ -174,13 +203,13 @@ namespace EwanEngine {
 		if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 		ImGui::TextUnformatted("scripts/<名前>.cs を作って開きます。保存するとビルドされ、部品として足せるようになります。");
 		ImGui::SetNextItemWidth(320.0f);
-		const bool enter = ImGui::InputTextWithHint("##ScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptName_, sizeof(newScriptName_), ImGuiInputTextFlags_EnterReturnsTrue);
-		const std::string problem = ScriptFiles::ValidateNewName(newScriptName_);
+		const bool enter = ImGui::InputTextWithHint("##ScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptName_.data(), newScriptName_.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+		const std::string problem = ScriptFiles::ValidateNewName(newScriptName_.data());
 		if (!problem.empty() && newScriptName_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
 		if (!newScriptError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newScriptError_.c_str()); }
 		ImGui::BeginDisabled(!problem.empty());
 		if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
-			const std::string name = newScriptName_;
+			const std::string name = newScriptName_.data();
 			if (ScriptFiles::Create(name, &newScriptError_)) {
 				ScriptFiles::Open(name);
 				ImGui::CloseCurrentPopup();
@@ -192,6 +221,7 @@ namespace EwanEngine {
 		ImGui::EndPopup();
 	}
 
+	// ===== 新しいゲームの窓 =====
 	void DataDrivenGame::DrawNewGamePopup() {
 		constexpr const char* kPopup = "新しいゲーム";
 		if (openNewGame_) { ImGui::OpenPopup(kPopup); openNewGame_ = false; }
@@ -199,13 +229,13 @@ namespace EwanEngine {
 		if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 		ImGui::TextUnformatted("Games/<名前>/ に、光・空・地面・カメラのシーンと C# のひな形を作ります。");
 		ImGui::SetNextItemWidth(320.0f);
-		const bool enter = ImGui::InputTextWithHint("##GameName", "名前（英字で始まる A-Z a-z 0-9 _）", newGameName_, sizeof(newGameName_), ImGuiInputTextFlags_EnterReturnsTrue);
-		const std::string problem = GameCatalog::ValidateNewName(newGameName_);
+		const bool enter = ImGui::InputTextWithHint("##GameName", "名前（英字で始まる A-Z a-z 0-9 _）", newGameName_.data(), newGameName_.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+		const std::string problem = GameCatalog::ValidateNewName(newGameName_.data());
 		if (!problem.empty() && newGameName_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
 		if (!newGameError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newGameError_.c_str()); }
 		ImGui::BeginDisabled(!problem.empty());
 		if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
-			const std::string name = newGameName_;
+			const std::string name = newGameName_.data();
 			if (GameCatalog::Create(name, &newGameError_)) {
 				ImGui::CloseCurrentPopup();
 				SwitchGame(name);
@@ -218,6 +248,12 @@ namespace EwanEngine {
 	}
 #endif
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== 片付ける =====
 	void DataDrivenGame::Finalize() {
 		CommandPalette::UnregisterOwner(this);
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる

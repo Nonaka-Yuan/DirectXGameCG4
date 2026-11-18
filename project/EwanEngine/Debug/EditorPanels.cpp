@@ -1,12 +1,14 @@
 #include "EditorPanels.h"
-#include "CommandPalette.h"
-#include "Base/AssetPath.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+
+#include "CommandPalette.h"
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -27,6 +29,12 @@ namespace EwanEngine::EditorPanels {
 		};
 		std::vector<Panel> g_panels;
 
+		//=============================================================================
+		// 内部の道具（パネルの表）
+		//=============================================================================
+
+
+		// ===== 名前でパネルを探す（無ければ足す） =====
 		Panel& FindOrAdd(const std::string& name) {
 			auto it = std::find_if(g_panels.begin(), g_panels.end(), [&](const Panel& p) { return p.name == name; });
 			if (it != g_panels.end()) { return *it; }
@@ -34,10 +42,17 @@ namespace EwanEngine::EditorPanels {
 			return g_panels.back();
 		}
 
-		// ---- imgui.ini: [EwanPanels][Open] の下に「名前=0/1」 ----
+		//=============================================================================
+		// imgui.ini の読み書き（[EwanPanels][Open] の下に「名前=0/1」）
+		//=============================================================================
+
+
+		// ===== 節の始まりを読む =====
 		void* ReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name) {
 			return std::strcmp(name, "Open") == 0 ? reinterpret_cast<void*>(1) : nullptr;
 		}
+
+		// ===== 1行（名前=0/1）を読む =====
 		void ReadLine(ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
 			const char* equal = std::strrchr(line, '=');
 			if (!equal || equal == line) { return; }
@@ -45,6 +60,8 @@ namespace EwanEngine::EditorPanels {
 			panel.open = equal[1] != '0';
 			panel.onlyFromIni = true;
 		}
+
+		// ===== 開いているかを全部書く =====
 		void WriteAll(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out) {
 			out->appendf("[%s][Open]\n", handler->TypeName);
 			for (const Panel& panel : g_panels) {
@@ -55,6 +72,12 @@ namespace EwanEngine::EditorPanels {
 	}
 #endif
 
+	//=============================================================================
+	// パネルを開く・閉じる
+	//=============================================================================
+
+
+	// ===== パネルを始める（ImGui::Begin の代わり） =====
 	bool Begin(const char* name, int imguiWindowFlags, bool closable, bool* contentVisible) {
 #ifdef USE_IMGUI
 		Panel& panel = FindOrAdd(name);
@@ -86,6 +109,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== 開いて前に出す =====
 	void Open(const std::string& name) {
 #ifdef USE_IMGUI
 		Panel& panel = FindOrAdd(name);
@@ -97,6 +121,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== 閉じる =====
 	void Close(const std::string& name) {
 #ifdef USE_IMGUI
 		Panel& panel = FindOrAdd(name);
@@ -108,6 +133,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== 開いているか =====
 	bool IsOpen(const std::string& name) {
 #ifdef USE_IMGUI
 		auto it = std::find_if(g_panels.begin(), g_panels.end(), [&](const Panel& p) { return p.name == name; });
@@ -118,6 +144,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== 表に載っているパネルの一覧 =====
 	std::vector<Info> List() {
 		std::vector<Info> list;
 #ifdef USE_IMGUI
@@ -129,6 +156,7 @@ namespace EwanEngine::EditorPanels {
 		return list;
 	}
 
+	// ===== imgui.ini の読み書き手を足す =====
 	void InstallSettingsHandler() {
 #ifdef USE_IMGUI
 		ImGuiSettingsHandler handler;
@@ -141,6 +169,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== メニューバーの Window =====
 	void DrawWindowMenu() {
 #ifdef USE_IMGUI
 		if (!ImGui::BeginMenu("Window")) { return; }
@@ -161,13 +190,17 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
-	// ---- 配置のテンプレ ----
+	//=============================================================================
+	// 配置のテンプレ
+	//=============================================================================
+
 
 	namespace {
 		bool g_saveRequested = false;
 		bool g_restoreRequested = false;
 
 #ifdef USE_IMGUI
+		// ===== imgui.ini から配置の分だけを取る =====
 		/// <summary>imgui.ini の文から、配置の分（[Window]・[Docking]・[EwanPanels]）だけを残す</summary>
 		/// <remarks>
 		/// テンプレは git でチームが共有するので、**配置を変えたときだけ差分が出る**ようにする。
@@ -175,12 +208,15 @@ namespace EwanEngine::EditorPanels {
 		/// - 「最後に使った日」（LastUsed）の行は入れない（保存した日で変わる）
 		/// </remarks>
 		std::string LayoutSectionsOnly(const std::string& ini) {
+			// --- 残す窓の判定 ---
 			auto isPanel = [](const std::string& name) {
 				return std::any_of(g_panels.begin(), g_panels.end(), [&](const Panel& p) { return p.name == name && !p.onlyFromIni; });
 			};
 			auto isLayoutWindow = [&](const std::string& name) {
 				return name.starts_with("WindowOverViewport_") || name == "EffectEditor" || isPanel(name);
 			};
+
+			// --- 1行ずつ見て、配置の節だけ残す ---
 			std::string out;
 			bool keep = false;
 			bool inPanels = false;
@@ -208,6 +244,7 @@ namespace EwanEngine::EditorPanels {
 			return out;
 		}
 
+		// ===== ファイルを丸ごと読む =====
 		bool ReadFile(const std::filesystem::path& path, std::string& out) {
 			std::ifstream file(path, std::ios::binary);
 			if (!file) { return false; }
@@ -217,26 +254,34 @@ namespace EwanEngine::EditorPanels {
 
 #endif
 
+		// ===== テンプレのファイルの場所 =====
 		std::filesystem::path TemplateFile() {
 			return GetEngineRoot() / L"resources" / L"templates" / L"editor_layout.ini";
 		}
 	}
 
+	// ===== テンプレの場所（UTF-8） =====
 	std::string LayoutTemplatePath() {
 		const std::u8string u8 = TemplateFile().generic_u8string();
 		return std::string(u8.begin(), u8.end());
 	}
 
+	// ===== テンプレのファイルがあるか =====
 	bool HasLayoutTemplate() {
 		std::error_code ec;
 		return std::filesystem::is_regular_file(TemplateFile(), ec);
 	}
 
+	// ===== テンプレに書くのを頼む =====
 	void RequestSaveLayoutTemplate() { g_saveRequested = true; }
+
+	// ===== テンプレに戻すのを頼む =====
 	void RequestRestoreLayoutTemplate() { g_restoreRequested = true; }
 
+	// ===== 頼まれた保存・戻すをする =====
 	void ApplyLayoutRequests(std::string* error) {
 #ifdef USE_IMGUI
+		// --- 今の配置をテンプレに書く ---
 		if (g_saveRequested) {
 			g_saveRequested = false;
 			const std::string text = LayoutSectionsOnly(ImGui::SaveIniSettingsToMemory());
@@ -248,6 +293,7 @@ namespace EwanEngine::EditorPanels {
 				Log("[Editor] cannot write " + LayoutTemplatePath() + "\n");
 			}
 		}
+		// --- テンプレの配置に戻す ---
 		if (g_restoreRequested) {
 			g_restoreRequested = false;
 			std::string text;
@@ -266,6 +312,7 @@ namespace EwanEngine::EditorPanels {
 #endif
 	}
 
+	// ===== 起動時にテンプレを読む =====
 	bool LoadLayoutTemplateNow() {
 #ifdef USE_IMGUI
 		std::string text;

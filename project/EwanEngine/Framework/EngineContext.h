@@ -28,14 +28,17 @@ namespace EwanEngine {
 	/// </remarks>
 	class EngineContext {
 	public:
+		// --- 入口 ---
 		static EngineContext& Get();
 
+		// --- 初期化・終了 ---
 		/// <summary>表の上から順に作ります。各サブシステムの名前はログに出ます</summary>
 		void Initialize(const wchar_t* title, int32_t width, int32_t height);
 
 		/// <summary>作れた分だけを逆順に壊します。何回呼んでも1回ぶん</summary>
 		void Finalize();
 
+		// --- サブシステムを取る ---
 		WinApp& Window() const;
 		DirectXCommon& Gpu() const;
 		FrameTimer& Time() const;
@@ -47,15 +50,18 @@ namespace EwanEngine {
 		Audio& Sound() const;
 
 	private:
+		// --- 表の1行 ---
 		struct Subsystem {
 			const char* name;
 			std::function<void()> initialize;
 			std::function<void()> finalize;
 		};
 
+		// --- 内部の道具 ---
 		EngineContext() = default;
 		std::vector<Subsystem> BuildTable(const wchar_t* title, int32_t width, int32_t height);
 
+		// --- 持っている物 ---
 		std::vector<Subsystem> subsystems_;
 		/// <summary>作れた数（壊すときはこの数だけ逆順に）</summary>
 		size_t initializedCount_ = 0;

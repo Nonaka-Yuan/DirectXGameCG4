@@ -1,7 +1,8 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <string>
 #include <vector>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 	class World;
@@ -19,11 +20,21 @@ namespace EwanEngine::UILayout {
 	/// <summary>基準の高さ（縦はいつもこの高さとして書く）</summary>
 	constexpr float kReferenceHeight = 1080.0f;
 
+	//=============================================================================
+	// 基準の画素の四角（Rect）
+	//=============================================================================
+
+
 	/// <summary>基準の画素の四角（左上の角と大きさ）</summary>
 	struct Rect {
 		MyMath::Vector2 min = { 0.0f, 0.0f };
 		MyMath::Vector2 size = { 0.0f, 0.0f };
 	};
+
+	//=============================================================================
+	// 解いた UI（Node）
+	//=============================================================================
+
 
 	/// <summary>解いた UI 1つ</summary>
 	struct Node {
@@ -46,6 +57,11 @@ namespace EwanEngine::UILayout {
 		/// <summary>根からの深さ（根が 0）</summary>
 		int depth = 0;
 	};
+
+	//=============================================================================
+	// 四角を解く・置く
+	//=============================================================================
+
 
 	/// <summary>
 	/// 全部の UIRect を解く。並びは**描く順**（親の次にその子。兄弟は order の小さい順、同じなら World に入った順）。

@@ -1,4 +1,10 @@
 // SceneEditor の「Game」パネルの上の操作: Game / Debug ビューの切り替え・自由なカメラ・クリックで選ぶ・ギズモ
+#include <numbers>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+
 #include "SceneEditor.h"
 #include "Components.h"
 #include "CameraRig.h"
@@ -7,10 +13,6 @@
 #include "Systems.h"
 #include "3D/PrimitiveDrawer.h"
 #include "Base/DirectXCommon.h"
-#include <numbers>
-#include <algorithm>
-#include <cmath>
-#include <cstdio>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -27,10 +29,16 @@ namespace EwanEngine {
 		constexpr float kSamePickDistance = 0.004f;
 		/// <summary>見回す速さ（マウス1ピクセルあたりの度）</summary>
 		constexpr float kLookDegreesPerPixel = 0.2f;
-		/// <summary>F で寄るときの距離</summary>
+		/// <summary>「寄る」で寄るときの距離</summary>
 		constexpr float kFocusDistance = 6.0f;
 	}
 
+	//=============================================================================
+	// Debug ビューのカメラと選ぶ
+	//=============================================================================
+
+
+	// ===== 画面の点で選ぶ =====
 	Entity* SceneEditor::PickAt(World& world, RenderSystem* render, float u, float v) {
 		Vector3 origin, direction;
 		if (!render || !EditorView::ScreenRay(u, v, origin, direction)) { return nullptr; }
@@ -53,17 +61,20 @@ namespace EwanEngine {
 		return world.Find(selected_);
 	}
 
+	// ===== 自由なカメラをマウスとキーで動かす =====
 	void SceneEditor::UpdateFreeCamera(World& world, RenderSystem* render, bool hovered) {
 #ifdef USE_IMGUI
 		ImGuiIO& io = ImGui::GetIO();
 		EditorView::FreeCamera& camera = EditorView::GetCamera();
 
+		// --- 押し始め ---
 		// 右ボタン: 見回す＋WASDQE で飛ぶ（Unity と同じ）。絵の上で押し始めたときだけ
 		if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { looking_ = true; }
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Right)) { looking_ = false; }
 		if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) { panning_ = true; }
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle)) { panning_ = false; }
 
+		// --- 見回す・飛ぶ・寄る ---
 		if (looking_) {
 			camera.yawDegrees += io.MouseDelta.x * kLookDegreesPerPixel;
 			camera.pitchDegrees = (std::clamp)(camera.pitchDegrees + io.MouseDelta.y * kLookDegreesPerPixel, -89.0f, 89.0f);
@@ -83,6 +94,8 @@ namespace EwanEngine {
 			// ホイールだけなら前後に寄る
 			camera.position += EditorView::CameraForward() * (io.MouseWheel * 1.0f);
 		}
+
+		// --- 画面と平行に動かす ---
 		if (panning_) {
 			// 中ボタン: 画面と平行に動かす。マウスに絵が付いてくる向き
 			const float k = 0.02f * (std::max)(camera.speed / 0.15f, 0.2f);
@@ -95,6 +108,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== 選んでいる物の手前へ寄る =====
 	void SceneEditor::FocusSelected(World& world, RenderSystem* render) {
 #ifdef USE_IMGUI
 		EditorView::FreeCamera& camera = EditorView::GetCamera();
@@ -118,13 +132,19 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// Debug ビューの線
+	//=============================================================================
+
+
+	// ===== 選んだ物を囲む箱 =====
 	void SceneEditor::DrawSelectionBox(World& world, RenderSystem* render) {
 		Entity* entity = world.Find(selected_);
 		const TransformComponent* t = entity ? entity->Get<TransformComponent>() : nullptr;
 		MyMath::AABB bounds{};
 		if (!t || !t->runtime.computed || !render || !render->GetLocalBounds(selected_, bounds)) { return; }
 		// モデルの箱の8つの角をワールドへ。番号のビットが1つだけ違う角どうしが辺
-		Vector3 corners[8];
+		std::array<Vector3, 8> corners;
 		for (int i = 0; i < 8; ++i) {
 			const Vector3 local = { (i & 1) ? bounds.max.x : bounds.min.x, (i & 2) ? bounds.max.y : bounds.min.y, (i & 4) ? bounds.max.z : bounds.min.z };
 			corners[i] = MyMath::TransformVectorByMatrix(local, t->runtime.world);
@@ -137,6 +157,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 追うカメラとカメラのゾーンの線 =====
 	void SceneEditor::DrawCameraRigs(World& world) {
 		PrimitiveDrawer* lines = PrimitiveDrawer::GetInstance();
 		auto cross = [&](const Vector3& p, float size, const MyMath::Vector4& color) {
@@ -144,6 +165,8 @@ namespace EwanEngine {
 			lines->DrawLine3d({ p.x, p.y - size, p.z }, { p.x, p.y + size, p.z }, color);
 			lines->DrawLine3d({ p.x, p.y, p.z - size }, { p.x, p.y, p.z + size }, color);
 		};
+
+		// --- 追うカメラ ---
 		// 追うカメラ: 見る点（黄）・なりたい場所への線（薄い）・今のカメラへの線・壁に当たった所（赤）
 		world.ForEach<CameraComponent, CameraFollowComponent>([&](Entity& entity, CameraComponent& camera, CameraFollowComponent& follow) {
 			if (!camera.runtime.valid) { return; }
@@ -155,12 +178,14 @@ namespace EwanEngine {
 			lines->DrawLine3d(rt.pivot, { cameraWorld.m[3][0], cameraWorld.m[3][1], cameraWorld.m[3][2] }, { 0.3f, 0.9f, 1.0f, chosen ? 1.0f : 0.6f });
 			if (rt.hitWall) { cross(rt.wallPoint, 0.12f, { 1.0f, 0.3f, 0.25f, 1.0f }); }
 		});
+
+		// --- カメラのゾーン ---
 		// ゾーン: 箱の 12 本（入っている・選んでいると濃く）
 		world.ForEach<TransformComponent, CameraZoneComponent>([&](Entity& entity, TransformComponent& transform, CameraZoneComponent& zone) {
 			if (!transform.runtime.computed) { return; }
 			const bool strong = zone.runtime.inside || entity.GetId() == selected_;
 			const MyMath::Vector4 color = zone.runtime.inside ? MyMath::Vector4{ 0.4f, 1.0f, 0.5f, 1.0f } : MyMath::Vector4{ 1.0f, 0.6f, 0.2f, strong ? 1.0f : 0.5f };
-			Vector3 corners[8];
+			std::array<Vector3, 8> corners;
 			for (int i = 0; i < 8; ++i) {
 				const Vector3 local = { (i & 1) ? 0.5f : -0.5f, (i & 2) ? 0.5f : -0.5f, (i & 4) ? 0.5f : -0.5f };
 				corners[i] = MyMath::TransformVectorByMatrix(local, transform.runtime.world);
@@ -173,11 +198,14 @@ namespace EwanEngine {
 		});
 	}
 
+	// ===== ゲームのカメラの視錐台 =====
 	void SceneEditor::DrawGameCameraFrustum(World& world) {
 		// ゲームのカメラ：RenderSystem::Draw と同じく、CameraSystem が決めた使うカメラ（見せる姿勢）
 		const CameraComponent* camera = CameraRig::Used(world);
 		if (!camera) { return; }
-		
+
+		// --- 8つの角をワールドへ ---
+		// ビュー×射影の逆行列で、画面の箱（NDC）の角をワールドの位置に戻す
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 		constexpr float kShowFar = 30.0f;
 		DirectXCommon* dx = DirectXCommon::GetInstance();
@@ -185,11 +213,13 @@ namespace EwanEngine {
 		const float farZ = (std::min)(camera->farZ, kShowFar);
 		const Matrix4x4 projection = MyMath::MakePerspectiveFovMatrix(camera->runtime.fovDegrees * kDegToRad, aspect, camera->nearZ, farZ);
 		const Matrix4x4 inverse = MyMath::Inverse(MyMath::Multiply(camera->runtime.view, projection));
-		Vector3 corners[8];
+		std::array<Vector3, 8> corners;
 		for (int i = 0; i < 8; ++i) {
 			const Vector3 ndc = { (i & 1) ? 1.0f : -1.0f, (i & 2) ? 1.0f : -1.0f, (i & 4) ? 1.0f : 0.0f }; // D3D の z は 0（近い面）〜1（遠い面）
 			corners[i] = MyMath::TransformVectorByMatrix(ndc, inverse);
 		}
+
+		// --- 箱の辺と、目から近い面の角への線 ---
 		PrimitiveDrawer* lines = PrimitiveDrawer::GetInstance();
 		constexpr MyMath::Vector4 kColor = { 0.3f, 0.9f, 1.0f, 1.0f };
 		for (int i = 0; i < 8; ++i) {
@@ -204,11 +234,17 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 内部の道具（帯のボタン）
+	//=============================================================================
+
+
 	namespace {
 #ifdef USE_IMGUI
 		/// <summary>帯のボタンの絵（ImGui のフォントにアイコンが無いので、三角・四角・棒で描く）</summary>
 		enum class ToolbarIcon { Play, Stop, Keep, Pause, Step };
 
+		// ===== ボタンの絵を描く =====
 		void DrawToolbarIcon(ImDrawList* drawList, ToolbarIcon icon, ImVec2 min, float size, ImU32 color) {
 			// 0〜1 の位置をボタンの中の画面の位置に
 			auto at = [&](float x, float y) { return ImVec2(min.x + x * size, min.y + y * size); };
@@ -233,13 +269,14 @@ namespace EwanEngine {
 				const float thick = size * 0.08f;
 				drawList->AddLine(at(0.5f, 0.20f), at(0.5f, 0.52f), color, thick);
 				drawList->AddTriangleFilled(at(0.34f, 0.46f), at(0.66f, 0.46f), at(0.5f, 0.64f), color);
-				const ImVec2 tray[] = { at(0.24f, 0.58f), at(0.24f, 0.78f), at(0.76f, 0.78f), at(0.76f, 0.58f) };
-				drawList->AddPolyline(tray, 4, color, ImDrawFlags_None, thick);
+				const std::array<ImVec2, 4> tray = { at(0.24f, 0.58f), at(0.24f, 0.78f), at(0.76f, 0.78f), at(0.76f, 0.58f) };
+				drawList->AddPolyline(tray.data(), static_cast<int>(tray.size()), color, ImDrawFlags_None, thick);
 				break;
 			}
 			}
 		}
 
+		// ===== アイコンのボタン =====
 		/// <summary>四角いアイコンのボタン。`lit` なら青く光らせる（今の状態）。押されたら true</summary>
 		bool ToolbarButton(const char* id, ToolbarIcon icon, float size, bool enabled, bool lit, const char* tooltip) {
 			ImGui::BeginDisabled(!enabled);
@@ -262,6 +299,12 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// Game パネルの上（ImGui）
+	//=============================================================================
+
+
+	// ===== 再生の帯 =====
 	void SceneEditor::DrawGameViewToolbar(World& world, RenderSystem* render) {
 #ifdef USE_IMGUI
 		if (!playMode_) { return; }
@@ -273,13 +316,13 @@ namespace EwanEngine {
 		constexpr int kButtons = 5;
 		const float groupWidth = size * kButtons + spacing * (kButtons - 1);
 
-		// 帯の下地（パネルの幅いっぱい）
+		// --- 帯の下地（パネルの幅いっぱい） ---
 		const ImVec2 rowMin = ImGui::GetCursorScreenPos();
 		const float rowWidth = ImGui::GetContentRegionAvail().x;
 		ImGui::GetWindowDrawList()->AddRectFilled({ rowMin.x - style.WindowPadding.x, rowMin.y - 2.0f },
 			{ rowMin.x + rowWidth + style.WindowPadding.x, rowMin.y + size + 2.0f }, ImGui::GetColorU32(ImGuiCol_MenuBarBg));
 
-		// 真ん中: 再生・停止・持ち帰り・一時停止・コマ送り（Unity / TomoEngine と同じ並び）
+		// --- 真ん中: 再生・停止・持ち帰り・一時停止・コマ送り（Unity / TomoEngine と同じ並び） ---
 		ImGui::SetCursorScreenPos({ rowMin.x + (std::max)((rowWidth - groupWidth) * 0.5f, 0.0f), rowMin.y });
 		if (ToolbarButton("##play", ToolbarIcon::Play, size, state != PlayMode::State::kPlaying, inPlay,
 			"再生（Ctrl+P）\nシーンをメモリに写してから始める。停止で戻る。一時停止中なら続きから")) {
@@ -305,31 +348,31 @@ namespace EwanEngine {
 			playMode_->Step();
 		}
 
-		// 右: 描画の速さ（1秒に何回描いているか。ImGui が均して数えている）
+		// --- 右: 描画の速さ（1秒に何回描いているか。ImGui が均して数えている） ---
 		// ポリゴンはGameビューならカリングの後の数、Debugビューなら全部の数。
-		char stats[64];
+		std::array<char, 64> stats = {};
 		if (render) {
 			const double tris = static_cast<double>(render->GetLastTriangles());
 			// 桁が多いと読みにくいので、1000で割って kM 単位にする
 			if (tris >= 1'000'000.0) {
-				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.2fM tris", ImGui::GetIO().Framerate, tris / 1'000'000.0);
+				std::snprintf(stats.data(), stats.size(), "%.0f FPS  %.2fM tris", ImGui::GetIO().Framerate, tris / 1'000'000.0);
 			} else if (tris >= 1'000.0){
-				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.1fk tris", ImGui::GetIO().Framerate, tris / 1'000.0);
+				std::snprintf(stats.data(), stats.size(), "%.0f FPS  %.1fk tris", ImGui::GetIO().Framerate, tris / 1'000.0);
 			} else {
-				std::snprintf(stats, sizeof(stats), "%.0f FPS  %.0f tris", ImGui::GetIO().Framerate, tris);
+				std::snprintf(stats.data(), stats.size(), "%.0f FPS  %.0f tris", ImGui::GetIO().Framerate, tris);
 			}
 		} else {
-			std::snprintf(stats, sizeof(stats), "%.0f FPS", ImGui::GetIO().Framerate);
+			std::snprintf(stats.data(), stats.size(), "%.0f FPS", ImGui::GetIO().Framerate);
 		}
-		const float statsWidth = ImGui::CalcTextSize(stats).x;
+		const float statsWidth = ImGui::CalcTextSize(stats.data()).x;
 		ImGui::SameLine(0.0f, 0.0f);
 		ImGui::SetCursorScreenPos({ rowMin.x + rowWidth - statsWidth, rowMin.y + (size - ImGui::GetTextLineHeight()) * 0.5f });
-		ImGui::TextDisabled("%s", stats);
+		ImGui::TextDisabled("%s", stats.data());
 		if (render) {
 			ImGui::SetItemTooltip("描いたポリゴンの数。ゲームビューはカメラに映るものだけ（視錐台カリング）、Debugビューは全部");
 		}
 
-		// 帯の下から絵が始まるように
+		// --- 帯の下から絵が始まるように ---
 		ImGui::SetCursorScreenPos({ rowMin.x, rowMin.y + size + style.ItemSpacing.y + 2.0f });
 		ImGui::Dummy({ 0.0f, 0.0f });
 #else
@@ -338,6 +381,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== Game パネルの絵の上（ビューの切り替え・道具の帯・ギズモ・選ぶ） =====
 	void SceneEditor::DrawGameViewOverlay(World& world, RenderSystem* render, float left, float top, float width, float height) {
 #ifdef USE_IMGUI
 		ImGuiIO& io = ImGui::GetIO();
@@ -345,6 +389,7 @@ namespace EwanEngine {
 		const bool hovered = inside && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 		ImDrawList* drawList = ImGui::GetWindowDrawList();
 
+		// --- Game ビュー ⇔ Debug ビュー ---
 		// Tab: Game ビュー ⇔ Debug ビュー（絵の上にマウスがあるか、Game パネルを選んでいる間。文字を打っている間は効かない）
 		if ((hovered || ImGui::IsWindowFocused()) && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Tab, false)) {
 			EditorView::SetMode(EditorView::IsDebug() ? EditorView::Mode::Game : EditorView::Mode::Debug);
@@ -364,14 +409,14 @@ namespace EwanEngine {
 			return;
 		}
 
-		// ---- ここから Debug ビュー ----
+		// --- ここから Debug ビュー: 自由なカメラ ---
 		UpdateFreeCamera(world, render, hovered);
 		// 右ボタンで飛んでいる間だけ、キーはカメラの物（ゲームの PlayerInput は読まない）
 		EditorView::SetEditorUsingKeys(looking_);
 
 		// 道具・寄るはボタンだけ（W / E / R / F のキーはゲームに渡す。Debug ビューでも遊べるように）
 
-		// 道具の切り替えの帯（絵の左上）
+		// --- 道具の切り替えの帯（絵の左上） ---
 		const ImVec2 cursorBefore = ImGui::GetCursorScreenPos();
 		ImGui::SetCursorScreenPos({ left + 6.0f, top + 6.0f });
 		ImGui::BeginGroup();
@@ -410,6 +455,7 @@ namespace EwanEngine {
 		drawList->AddText({ left + 8.0f, top + height - 22.0f }, IM_COL32(255, 255, 255, 120),
 			"RMB: look + WASDQE fly (wheel: speed)  MMB: pan  Wheel: dolly  Click: select (again: next behind)  Ctrl: snap  /  other keys go to the game");
 
+		// --- 線（選んだ物の箱・視錐台・カメラ） ---
 		DrawSelectionBox(world, render);
 		if (showGameFrustum_) { DrawGameCameraFrustum(world); }
 		DrawCameraRigs(world);
@@ -422,6 +468,7 @@ namespace EwanEngine {
 		const Matrix4x4& view = EditorView::GetLastView();
 		const Matrix4x4& projection = EditorView::GetLastProjection();
 
+		// --- ギズモ ---
 		// ギズモ（選んでいる物に Transform があれば）。行列は、絵を描いたときと同じビュー・射影
 		bool gizmoOver = false;
 		Entity* entity = world.Find(selected_);
@@ -439,8 +486,8 @@ namespace EwanEngine {
 			const ImGuizmo::MODE mode = (localSpace_ || tool_ == GizmoTool::Scale) ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
 			// Ctrl でスナップ: 0.5 ずつ・15 度ずつ・0.1 倍ずつ
 			const float snapValue = tool_ == GizmoTool::Translate ? 0.5f : tool_ == GizmoTool::Rotate ? 15.0f : 0.1f;
-			const float snap[3] = { snapValue, snapValue, snapValue };
-			if (ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], operation, mode, &matrix.m[0][0], nullptr, io.KeyCtrl ? snap : nullptr)) {
+			const std::array<float, 3> snap = { snapValue, snapValue, snapValue };
+			if (ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], operation, mode, &matrix.m[0][0], nullptr, io.KeyCtrl ? snap.data() : nullptr)) {
 				Hierarchy::SetWorldMatrix(world, *entity, matrix);
 			}
 			gizmoOver = ImGuizmo::IsOver() || ImGuizmo::IsUsing();
@@ -452,14 +499,15 @@ namespace EwanEngine {
 				gizmoBefore_ = std::move(frameBefore);
 			} else if (!using_ && gizmoEditing_) {
 				gizmoEditing_ = false;
-				static constexpr const char* kVerb[] = { "Move ", "Rotate ", "Scale " };
-				history_.RecordModify(kVerb[static_cast<int>(tool_)] + entity->GetName(), std::move(gizmoBefore_), world);
+				static constexpr std::array<const char*, 3> kVerb = { "Move ", "Rotate ", "Scale " }; // GizmoTool の並びと同じ順
+				history_.RecordModify(kVerb[static_cast<size_t>(tool_)] + entity->GetName(), std::move(gizmoBefore_), world);
 				gizmoBefore_.clear();
 			}
 		} else {
 			gizmoEditing_ = false;
 		}
 
+		// --- 向きを示す立方体 ---
 		// 向きを示す立方体（右上）。面・角をクリックするとその向きへ、ドラッグで回す。回る中心は選んだ物（無ければ前方 8）
 		{
 			constexpr float kCubeSize = 110.0f;
@@ -487,6 +535,7 @@ namespace EwanEngine {
 			gizmoOver |= ImGuizmo::IsViewManipulateHovered() || ImGuizmo::IsUsingViewManipulate() || overViewCube_;
 		}
 
+		// --- クリックで選ぶ ---
 		// 次のフレームのエンジンへ: ギズモか立方体の上なら、絵の上のクリックを受け止める見えないボタンを置かない
 		// （ImGuizmo は「ImGui のほかの物の上ではない」ときだけ掴み始める。ボタンがあるといつも「上」になって掴めない）
 		gizmoWantsMouse_ = gizmoOver;

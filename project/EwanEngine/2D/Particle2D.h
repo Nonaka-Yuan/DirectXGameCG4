@@ -1,11 +1,13 @@
 ﻿#pragma once
-#include "Graphics/PerFrameBuffer.h"
-#include "Graphics/FrameConstant.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <memory>
 #include <vector>
 #include <random>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/PerFrameBuffer.h"
+#include "Graphics/FrameConstant.h"
 #include "3D/Camera.h"
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -20,6 +22,7 @@ namespace EwanEngine {
 	/// </summary>
 	class Particle2D {
 	public:
+		// --- GPU に送る形と粒のデータ ---
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
@@ -107,6 +110,7 @@ namespace EwanEngine {
 			MyMath::AABB area; // 効果範囲（AABB）
 		};
 
+		// --- 作る・更新・描画 ---
 		/// <summary>
 		/// パーティクルインスタンスを生成します。
 		/// </summary>
@@ -131,6 +135,7 @@ namespace EwanEngine {
 		/// <param name="camera">描画に使用するカメラ情報</param>
 		void Draw(const Camera& camera);
 
+		// --- 粒を出す・消す ---
 		/// <summary>
 		/// 詳細なパラメータを指定してパーティクルを単発発生させます。
 		/// </summary>
@@ -175,6 +180,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Clear();
 
+		// --- 描き方 ---
 		/// <summary>
 		/// 描画空間モード（2Dまたは3Dビルボード）を設定します。
 		/// </summary>
@@ -193,8 +199,7 @@ namespace EwanEngine {
 		/// <returns>現在のブレンドモード</returns>
 		BlendMode GetBlendMode() const { return blendMode_; }
 
-		// 設定
-
+		// --- 設定 ---
 		/// <summary>
 		/// パーティクル全体の色（マテリアルカラー）をObjectColor形式で設定します。
 		/// </summary>
@@ -240,7 +245,7 @@ namespace EwanEngine {
 		/// <param name="field">加速度と影響範囲を定義した構造体</param>
 		void ApplyAccelerationField(const AccelerationField& field);
 
-		// デバック
+		// --- デバッグの線 ---
 		/// <summary>
 		/// エミッターの発生位置をデバッグ用のライン（クロスヘア）で描画します。
 		/// </summary>
@@ -253,17 +258,20 @@ namespace EwanEngine {
 		/// <param name="field">対象の加速度フィールド</param>
 		static void DrawDebugAccelerationField(const AccelerationField& field);
 
+		// --- 作る・壊す ---
 		Particle2D() = default;
-		/// <summary>確保したインスタンシング用のSRV枠を返します</summary>
+		/// <summary>確保したインスタンシング用のSRV枠を返します（中身は instancing_ が壊れるときに返る）</summary>
 		~Particle2D();
 	private:
 
+		// --- GPU の入れ物を作る ---
 		void CreateVertexResource();
 		void CreateIndexResource();
 		void CreateMaterialResource();
 		void CreateInstancingResource();
 		void CreateInstancingSRV();
 
+		// --- 更新と行列 ---
 		void UpdateMaterialData();
 		void UpdateInstancingData(const Camera& camera);
 

@@ -1,21 +1,39 @@
 ﻿#include "Sprite.h"
+
 #include <cstring>
+#include <cassert>
+
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Math/MyMath.h"
-#include <cassert>
 
 using namespace MyMath;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具（描き先の大きさ）
+	//=============================================================================
+
+
 	namespace {
 		/// <summary>描き先の大きさ（0 なら画面。UI パネルのプレビューが自分の描き先へ描く間だけ入れる）</summary>
 		float g_targetWidth = 0.0f;
 		float g_targetHeight = 0.0f;
+
+		// ===== 描き先の幅 =====
 		float TargetWidth() { return g_targetWidth > 0.0f ? g_targetWidth : static_cast<float>(DirectXCommon::GetInstance()->GetWidth()); }
+
+		// ===== 描き先の高さ =====
 		float TargetHeight() { return g_targetHeight > 0.0f ? g_targetHeight : static_cast<float>(DirectXCommon::GetInstance()->GetHeight()); }
 	}
 
+	//=============================================================================
+	// 作る・初期化
+	//=============================================================================
+
+
+	// ===== 四角形のスプライトを作る =====
 	std::unique_ptr<Sprite> Sprite::Create(uint32_t textureHandle, MyMath::Vector2 position) {
 		// 1. メモリを確保
 		std::unique_ptr<Sprite> sprite = std::make_unique<Sprite>();
@@ -29,6 +47,7 @@ namespace EwanEngine {
 		return sprite;
 	}
 
+	// ===== 四角形の頂点・番号・見た目を用意する =====
 	void Sprite::Initialize(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 
@@ -80,6 +99,7 @@ namespace EwanEngine {
 		objectColor_->Initialize();
 	}
 
+	// ===== 三角形のスプライトを作る =====
 	std::unique_ptr<Sprite> Sprite::CreateTriangle(uint32_t textureHandle, MyMath::Vector2 position) {
 		std::unique_ptr<Sprite> sprite = std::make_unique<Sprite>();
 		sprite->InitializeTriangle(textureHandle);
@@ -87,6 +107,7 @@ namespace EwanEngine {
 		return sprite;
 	}
 
+	// ===== 三角形の頂点・番号・見た目を用意する =====
 	void Sprite::InitializeTriangle(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 		vertexCount_ = 3; // 三角形なので頂点は3つ
@@ -117,6 +138,12 @@ namespace EwanEngine {
 		materialData->uvTransform = MyMath::MakeIdentity4x4();
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== 画面の座標で行列を作る =====
 	void Sprite::Update() {
 		// 頂点はローカル座標のみにして、位置・回転・拡縮は行列側で表現する。
 		// 以前は position_ を頂点に焼き込んでいたため、rotation_ と scale_ を
@@ -135,6 +162,7 @@ namespace EwanEngine {
 		wvpData->WVP = MyMath::Multiply(screenTransform, projectionMatrix2D);
 	}
 
+	// ===== WorldTransform の行列で行列を作る =====
 	// ★追加：WorldTransform版
 	void Sprite::Update(const WorldTransform& transform) {
 		// 頂点はローカル座標のみ（position_は使わず、matWorld_側で平行移動する）
@@ -146,20 +174,29 @@ namespace EwanEngine {
 		wvpData->WVP = MyMath::Multiply(transform.matWorld_, projectionMatrix2D);
 	}
 
+	// ===== 描き先の大きさを決める =====
 	void Sprite::SetTargetSize(float width, float height) {
 		g_targetWidth = width;
 		g_targetHeight = height;
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 描く前の共通の設定 =====
 	void Sprite::PreDraw() {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	}
 
+	// ===== 描いた後の後始末（今は何もしない） =====
 	void Sprite::PostDraw() {
 		// 空でOK
 	}
 
+	// ===== テクスチャの番号で描く =====
 	void Sprite::Draw(uint32_t textureIndex) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
@@ -188,6 +225,7 @@ namespace EwanEngine {
 		commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 	}
 
+	// ===== SRV のハンドルで描く =====
 	void Sprite::DrawSrv(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
@@ -201,6 +239,7 @@ namespace EwanEngine {
 		commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 	}
 
+	// ===== テクスチャを2枚使って描く =====
 	void Sprite::DrawWithHandle(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle, uint32_t myTextureIndex) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
@@ -222,6 +261,12 @@ namespace EwanEngine {
 		commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 	}
 
+	//=============================================================================
+	// 色
+	//=============================================================================
+
+
+	// ===== 色を ObjectColor で決める =====
 	void Sprite::SetColor(const EwanEngine::ObjectColor& objectColor) {
 		if (!objectColor_) {
 			objectColor_ = std::make_unique<ObjectColor>();
@@ -230,6 +275,7 @@ namespace EwanEngine {
 		objectColor_->SetColor(objectColor.GetColor());
 	}
 
+	// ===== 色を RGBA で決める =====
 	void Sprite::SetColor(const MyMath::Vector4& color) {
 		if (!objectColor_) {
 			objectColor_ = std::make_unique<ObjectColor>();
@@ -238,10 +284,14 @@ namespace EwanEngine {
 		objectColor_->SetColor(color);
 	}
 
+	//=============================================================================
+	// 内部の道具（頂点と見た目）
+	//=============================================================================
+
+
+	// ===== 頂点と見た目の値を書き直す =====
 	void Sprite::UpdateVertexAndMaterial(bool useLocalOnlyPosition) {
-		// ==========================================
-		//  頂点データ（位置とUV）の書き換え
-		// ==========================================
+		// --- 頂点データ（位置とUV）の書き換え ---
 		VertexData* vertexData = vertices_.data();
 
 		float left = (0.0f - anchorPoint_.x) * size_.x;
@@ -272,9 +322,7 @@ namespace EwanEngine {
 			vertexData[2].texcoord = { texBase_.x + texSize_.x,  texBase_.y + texSize_.y };
 		}
 
-		// ==========================================
-		// マテリアル（色）の更新　※既存と同じ
-		// ==========================================
+		// --- マテリアル（色）の更新　※既存と同じ ---
 		Material* materialData = &material_.Value();
 		if (objectColor_) {
 			materialData->color = objectColor_->GetColor();
@@ -301,6 +349,8 @@ namespace EwanEngine {
 		}
 		materialData->isReflection = isReflection_;
 	}
+
+	// ===== 頂点をそのフレームのリングへ写す =====
 	D3D12_VERTEX_BUFFER_VIEW Sprite::UploadVertices() const {
 		// そのフレームのリングに写す。GPU が前のフレームの頂点を読んでいる間も、別の場所なので壊れない
 		const UINT bytes = static_cast<UINT>(sizeof(VertexData) * vertexCount_);

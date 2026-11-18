@@ -2,18 +2,26 @@
 // 点をドラッグするカーブ、色の帯（グラデーション）。JSON を直接書き換える（変えたら EffectEditor が読み直す）
 #include "EffectEditor.h"
 #ifdef USE_IMGUI
-#include "EffectAsset.h"
-#include "ECS/EditorDragDrop.h"
-#include "externals/imgui/imgui.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
 
+#include "externals/imgui/imgui.h"
+
+#include "EffectAsset.h"
+#include "ECS/EditorDragDrop.h"
+
 using nlohmann::ordered_json;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 欄の部品
+	//=============================================================================
+
 
 	namespace {
 		enum class VType { kFloat, kVec3, kColor };
@@ -21,10 +29,12 @@ namespace EwanEngine {
 		/// <summary>名前の欄の幅（値の欄をそろえる）</summary>
 		constexpr float kLabelWidth = 130.0f;
 
+		// ===== マウスを乗せたら説明を出す =====
 		void Help(const char* text) {
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) { ImGui::SetTooltip("%s", text); }
 		}
 
+		// ===== 欄の名前 =====
 		/// <summary>名前（無いキーは灰色＝既定値）と、値の欄を置く位置へ。マウスを乗せると説明と JSON のキー</summary>
 		void Label(const char* label, bool present, const char* help, const char* key) {
 			if (!present) { ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); }
@@ -37,6 +47,7 @@ namespace EwanEngine {
 			ImGui::SameLine(kLabelWidth);
 		}
 
+		// ===== 既定値に戻すボタン =====
 		/// <summary>書いてあるキーの右に [x]（消すと既定値に戻る）。押したら true</summary>
 		bool ResetButton(bool present) {
 			if (!present) { return false; }
@@ -46,22 +57,29 @@ namespace EwanEngine {
 			return pressed;
 		}
 
-		// ---- 1つの値（数・[x,y,z]・[r,g,b,a]） ----
+		//=============================================================================
+		// 1つの値（数・[x,y,z]・[r,g,b,a]）
+		//=============================================================================
 
+
+		// ===== 数として読む =====
 		float AsFloat(const ordered_json& j, float fallback = 0.0f) { return j.is_number() ? j.get<float>() : fallback; }
 
+		// ===== 数の並びとして読む（4つ目は無ければ 1） =====
 		void AsFloats(const ordered_json& j, float* out, int count, float fallback) {
 			for (int i = 0; i < count; ++i) {
 				out[i] = j.is_array() && static_cast<int>(j.size()) > i && j[i].is_number() ? j[i].get<float>() : (i == 3 ? 1.0f : fallback);
 			}
 		}
 
+		// ===== 数の並びを JSON の配列に =====
 		ordered_json Floats(const float* v, int count) {
 			ordered_json a = ordered_json::array();
 			for (int i = 0; i < count; ++i) { a.push_back(v[i]); }
 			return a;
 		}
 
+		// ===== 1つの値の欄 =====
 		bool ScalarEdit(const char* id, ordered_json& value, VType type, float speed) {
 			ImGui::SetNextItemWidth(-40.0f);
 			switch (type) {
@@ -71,23 +89,27 @@ namespace EwanEngine {
 				return false;
 			}
 			case VType::kVec3: {
-				float v[3];
-				AsFloats(value, v, 3, 0.0f);
-				if (ImGui::DragFloat3(id, v, speed, 0.0f, 0.0f, "%.3f")) { value = Floats(v, 3); return true; }
+				std::array<float, 3> v;
+				AsFloats(value, v.data(), 3, 0.0f);
+				if (ImGui::DragFloat3(id, v.data(), speed, 0.0f, 0.0f, "%.3f")) { value = Floats(v.data(), 3); return true; }
 				return false;
 			}
 			case VType::kColor: {
-				float v[4];
-				AsFloats(value, v, 4, 1.0f);
-				if (ImGui::ColorEdit4(id, v, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_AlphaBar)) { value = Floats(v, 4); return true; }
+				std::array<float, 4> v;
+				AsFloats(value, v.data(), 4, 1.0f);
+				if (ImGui::ColorEdit4(id, v.data(), ImGuiColorEditFlags_Float | ImGuiColorEditFlags_AlphaBar)) { value = Floats(v.data(), 4); return true; }
 				return false;
 			}
 			}
 			return false;
 		}
 
-		// ---- 値の4つの形 ----
+		//=============================================================================
+		// 値の4つの形
+		//=============================================================================
 
+
+		// ===== どの形か（0 固定・1 範囲・2 始め→終わり・3 カーブ） =====
 		int FormOf(const ordered_json& v) {
 			if (v.is_object()) {
 				if (v.contains("random")) { return 1; }
@@ -97,6 +119,7 @@ namespace EwanEngine {
 			return 0;
 		}
 
+		// ===== 代表の値 =====
 		/// <summary>形を変えるときに引き継ぐ代表の値（固定の値・範囲の小さい方・始め・曲線の最初の点）</summary>
 		ordered_json FirstValue(const ordered_json& v) {
 			switch (FormOf(v)) {
@@ -107,6 +130,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 別の形に直す =====
 		ordered_json ToForm(const ordered_json& v, int form) {
 			const ordered_json a = FirstValue(v);
 			switch (form) {
@@ -123,11 +147,14 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 点の値の成分を読む =====
 		/// <summary>点の値（数かベクトル）を c 番目の成分で読む・書く</summary>
 		float Component(const ordered_json& value, int c) {
 			if (c < 0) { return AsFloat(value); }
 			return value.is_array() && static_cast<int>(value.size()) > c && value[c].is_number() ? value[c].get<float>() : 0.0f;
 		}
+
+		// ===== 点の値の成分を書く =====
 		void SetComponent(ordered_json& value, int c, float f) {
 			if (c < 0) { value = f; return; }
 			if (!value.is_array()) { value = ordered_json::array({ 0.0, 0.0, 0.0 }); }
@@ -135,6 +162,7 @@ namespace EwanEngine {
 			value[c] = f;
 		}
 
+		// ===== 曲線の t での値 =====
 		/// <summary>曲線の t での値（点を直線でつなぐ。点は t の小さい順でなくてもよい）</summary>
 		ordered_json Interpolate(const ordered_json& keys, float t, int components) {
 			std::vector<size_t> order(keys.size());
@@ -156,6 +184,7 @@ namespace EwanEngine {
 			return keys[order.back()][1];
 		}
 
+		// ===== 点を t の順に並べ直す（選んでいる点の番号も付け直す） =====
 		void SortKeys(ordered_json& keys, int& selected) {
 			if (!keys.is_array()) { return; }
 			const ordered_json picked = selected >= 0 && selected < static_cast<int>(keys.size()) ? keys[selected] : ordered_json();
@@ -168,12 +197,14 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 曲線のグラフ =====
 		/// <summary>
 		/// 曲線のグラフ。横が寿命（0〜1）、縦が値。点をドラッグで動かす・ダブルクリックで足す・右クリックで消す。
 		/// components が 3 ならベクトル（edit の成分だけ動かす。3本とも描く）
 		/// </summary>
 		bool CurveGraph(ordered_json& keys, int components, int edit) {
 			bool changed = false;
+			// ドラッグ中の点・選んだ点・縦の範囲は、ImGui の窓ごとの入れ物（GetStateStorage）に覚える（毎フレーム呼ばれる関数をまたいで残すため）
 			ImGuiStorage* storage = ImGui::GetStateStorage();
 			const ImGuiID dragId = ImGui::GetID("drag");
 			const ImGuiID selectedId = ImGui::GetID("selected");
@@ -182,6 +213,7 @@ namespace EwanEngine {
 			int drag = storage->GetInt(dragId, -1);
 			int selected = storage->GetInt(selectedId, 0);
 
+			// --- 縦の範囲 ---
 			// 縦の範囲: 点の値の最小〜最大（ドラッグ中は始めた時の範囲のまま。動かすたびに目盛りが変わらないように）
 			float lo = 0.0f;
 			float hi = 1.0f;
@@ -205,6 +237,7 @@ namespace EwanEngine {
 				hi += pad;
 			}
 
+			// --- 背景と目盛り ---
 			const float width = (std::max)(ImGui::GetContentRegionAvail().x - 8.0f, 120.0f);
 			const float height = 110.0f;
 			const ImVec2 p0 = ImGui::GetCursorScreenPos();
@@ -217,17 +250,18 @@ namespace EwanEngine {
 				draw->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y), IM_COL32(55, 55, 60, 255));
 			}
 			if (lo < 0.0f && hi > 0.0f) { draw->AddLine(toScreen(0.0f, 0.0f), toScreen(1.0f, 0.0f), IM_COL32(90, 90, 95, 255)); }
-			char text[32];
-			snprintf(text, sizeof(text), "%.2f", hi);
-			draw->AddText(ImVec2(p0.x + 3.0f, p0.y + 1.0f), IM_COL32(140, 140, 140, 255), text);
-			snprintf(text, sizeof(text), "%.2f", lo);
-			draw->AddText(ImVec2(p0.x + 3.0f, p1.y - 15.0f), IM_COL32(140, 140, 140, 255), text);
+			std::array<char, 32> text;
+			snprintf(text.data(), text.size(), "%.2f", hi);
+			draw->AddText(ImVec2(p0.x + 3.0f, p0.y + 1.0f), IM_COL32(140, 140, 140, 255), text.data());
+			snprintf(text.data(), text.size(), "%.2f", lo);
+			draw->AddText(ImVec2(p0.x + 3.0f, p1.y - 15.0f), IM_COL32(140, 140, 140, 255), text.data());
 
+			// --- 線 ---
 			// 線（t の順につなぐ）。ベクトルは X 赤・Y 緑・Z 青、動かす成分を濃く
 			std::vector<size_t> order(keys.size());
 			for (size_t i = 0; i < order.size(); ++i) { order[i] = i; }
 			std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return AsFloat(keys[a][0]) < AsFloat(keys[b][0]); });
-			const ImU32 lineColors[3] = { IM_COL32(230, 90, 90, 255), IM_COL32(110, 210, 110, 255), IM_COL32(100, 140, 240, 255) };
+			const std::array<ImU32, 3> lineColors = { IM_COL32(230, 90, 90, 255), IM_COL32(110, 210, 110, 255), IM_COL32(100, 140, 240, 255) };
 			for (int c = (components > 0 ? 0 : -1); c < (components > 0 ? components : 0); ++c) {
 				const ImU32 color = c < 0 ? IM_COL32(230, 230, 230, 255) : (c == edit ? lineColors[c] : (lineColors[c] & 0x00FFFFFF) | 0x70000000);
 				ImVec2 prev = toScreen(0.0f, order.empty() ? 0.0f : Component(keys[order.front()][1], c));
@@ -238,13 +272,14 @@ namespace EwanEngine {
 				}
 				draw->AddLine(prev, toScreen(1.0f, order.empty() ? 0.0f : Component(keys[order.back()][1], c)), color, 2.0f);
 			}
-			// 点
+			// --- 点 ---
 			const int c = components > 0 ? edit : -1;
 			for (size_t i = 0; i < keys.size(); ++i) {
 				const ImVec2 p = toScreen(AsFloat(keys[i][0]), Component(keys[i][1], c));
 				draw->AddCircleFilled(p, static_cast<int>(i) == selected ? 5.0f : 4.0f, static_cast<int>(i) == selected ? IM_COL32(255, 200, 80, 255) : IM_COL32(220, 220, 220, 255));
 			}
 
+			// --- マウスで足す・消す・動かす ---
 			ImGui::InvisibleButton("##graph", ImVec2(width, height), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
 			const ImVec2 mouse = ImGui::GetIO().MousePos;
 			auto nearest = [&]() {
@@ -297,7 +332,7 @@ namespace EwanEngine {
 			storage->SetInt(dragId, drag);
 			storage->SetInt(selectedId, selected);
 
-			// 選んだ点を数で
+			// --- 選んだ点を数で ---
 			if (selected >= 0 && selected < static_cast<int>(keys.size())) {
 				ImGui::SetNextItemWidth(70.0f);
 				float t = AsFloat(keys[selected][0]);
@@ -308,13 +343,15 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 色の値を ImGui の色に =====
 		ImU32 ToColor(const ordered_json& v, bool withAlpha) {
-			float c[4];
-			AsFloats(v, c, 4, 1.0f);
+			std::array<float, 4> c;
+			AsFloats(v, c.data(), 4, 1.0f);
 			auto u8 = [](float f) { return static_cast<int>((std::clamp)(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
 			return IM_COL32(u8(c[0]), u8(c[1]), u8(c[2]), withAlpha ? u8(c[3]) : 255);
 		}
 
+		// ===== 色の曲線の帯 =====
 		/// <summary>色の曲線: 横の帯（上は色、下の細い所は不透明度）と、下の印。印をドラッグ・帯をダブルクリックで足す・印を右クリックで消す</summary>
 		bool GradientEditor(ordered_json& keys) {
 			bool changed = false;
@@ -331,13 +368,14 @@ namespace EwanEngine {
 			const ImVec2 p0 = ImGui::GetCursorScreenPos();
 			ImDrawList* draw = ImGui::GetWindowDrawList();
 
+			// --- 帯（上は色、下の細い所は不透明度） ---
 			std::vector<size_t> order(keys.size());
 			for (size_t i = 0; i < order.size(); ++i) { order[i] = i; }
 			std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return AsFloat(keys[a][0]) < AsFloat(keys[b][0]); });
 			auto xOf = [&](float t) { return p0.x + (std::clamp)(t, 0.0f, 1.0f) * width; };
 			auto alphaGray = [](const ordered_json& v) {
-				float c[4];
-				AsFloats(v, c, 4, 1.0f);
+				std::array<float, 4> c;
+				AsFloats(v, c.data(), 4, 1.0f);
 				const int g = static_cast<int>((std::clamp)(c[3], 0.0f, 1.0f) * 255.0f);
 				return IM_COL32(g, g, g, 255);
 			};
@@ -356,6 +394,7 @@ namespace EwanEngine {
 				draw->AddRectFilled(ImVec2(prevX, p0.y + barHeight), ImVec2(p0.x + width, p0.y + barHeight + alphaHeight), alphaGray(*prev));
 			}
 			draw->AddRect(p0, ImVec2(p0.x + width, p0.y + barHeight + alphaHeight), IM_COL32(90, 90, 90, 255));
+			// --- 印 ---
 			const float markerTop = p0.y + barHeight + alphaHeight + 1.0f;
 			for (size_t i = 0; i < keys.size(); ++i) {
 				const float x = xOf(AsFloat(keys[i][0]));
@@ -365,6 +404,7 @@ namespace EwanEngine {
 					isSelected ? IM_COL32(255, 200, 80, 255) : IM_COL32(200, 200, 200, 255), isSelected ? 2.0f : 1.0f);
 			}
 
+			// --- マウスで足す・消す・動かす ---
 			ImGui::InvisibleButton("##gradient", ImVec2(width, barHeight + alphaHeight + markerHeight + 2.0f), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
 			const ImVec2 mouse = ImGui::GetIO().MousePos;
 			const float mouseT = (std::clamp)((mouse.x - p0.x) / width, 0.0f, 1.0f);
@@ -407,6 +447,7 @@ namespace EwanEngine {
 			storage->SetInt(dragId, drag);
 			storage->SetInt(selectedId, selected);
 
+			// --- 選んだ印を数で ---
 			if (selected >= 0 && selected < static_cast<int>(keys.size())) {
 				ImGui::SetNextItemWidth(70.0f);
 				float t = AsFloat(keys[selected][0]);
@@ -417,22 +458,25 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 値の4つの形の欄 =====
 		/// <summary>
 		/// 値の4つの形の欄。node[key] を書き換える（無ければ def を見せ、触ったら書く）。onlyConstant なら固定と範囲だけ（寿命）
 		/// </summary>
 		bool ValueField(const char* label, ordered_json& owner, const char* key, const ordered_json& def, VType type, float speed,
 			const char* help, bool onlyConstant = false) {
+			// --- 名前と形 ---
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			ordered_json value = present ? owner[key] : def;
 			int form = FormOf(value);
 			Label(label, present, help, key);
-			const char* forms[] = { "固定", "範囲", "始め → 終わり", "カーブ" };
+			const std::array<const char*, 4> forms = { "固定", "範囲", "始め → 終わり", "カーブ" };
 			ImGui::SetNextItemWidth(100.0f);
-			if (ImGui::Combo("##form", &form, forms, onlyConstant ? 2 : 4)) { value = ToForm(value, form); }
+			if (ImGui::Combo("##form", &form, forms.data(), onlyConstant ? 2 : static_cast<int>(forms.size()))) { value = ToForm(value, form); }
 			Help("固定: 1つの値 / 範囲: 粒が出るときに2つの値の間から1つ選ぶ\n始め → 終わり: 粒の寿命の始めから終わりへ / カーブ: 寿命の中の点をつなぐ");
 			bool reset = ResetButton(present);
 
+			// --- 形ごとの値の欄 ---
 			ImGui::Indent(16.0f);
 			switch (FormOf(value)) {
 			case 0:
@@ -464,12 +508,12 @@ namespace EwanEngine {
 					ImGui::PopID();
 				}
 				{
-					const char* eases[] = { "linear", "in", "out", "inOut" };
+					const std::array<const char*, 4> eases = { "linear", "in", "out", "inOut" };
 					int ease = 0;
 					const std::string current = value.value("ease", std::string("linear"));
-					for (int i = 0; i < 4; ++i) { if (current == eases[i]) { ease = i; } }
+					for (int i = 0; i < static_cast<int>(eases.size()); ++i) { if (current == eases[i]) { ease = i; } }
 					ImGui::SetNextItemWidth(100.0f);
-					if (ImGui::Combo("緩急", &ease, eases, 4)) { value["ease"] = eases[ease]; }
+					if (ImGui::Combo("緩急", &ease, eases.data(), static_cast<int>(eases.size()))) { value["ease"] = eases[ease]; }
 					Help("in: ゆっくり始まる / out: ゆっくり終わる（速く動いて落ち着く）/ inOut: 両端がゆっくり\nJSON: ease");
 				}
 				break;
@@ -498,13 +542,18 @@ namespace EwanEngine {
 			ImGui::Unindent(16.0f);
 			ImGui::PopID();
 
+			// --- 変わったら JSON へ書く ---
 			if (reset) { owner.erase(key); return true; }
 			if (present ? owner[key] != value : value != def) { owner[key] = value; return true; }
 			return false;
 		}
 
-		// ---- ふつうの欄（無ければ既定値を見せ、触ったら書く） ----
+		//=============================================================================
+		// ふつうの欄（無ければ既定値を見せ、触ったら書く）
+		//=============================================================================
 
+
+		// ===== 数の欄 =====
 		bool NumberField(const char* label, ordered_json& owner, const char* key, float def, float speed, const char* help, float lo = 0.0f, float hi = 0.0f) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
@@ -518,6 +567,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 整数の欄 =====
 		bool IntField(const char* label, ordered_json& owner, const char* key, int def, const char* help, int lo, int hi) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
@@ -531,6 +581,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 真偽の欄 =====
 		bool BoolField(const char* label, ordered_json& owner, const char* key, bool def, const char* help) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
@@ -543,6 +594,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 決まった名前から選ぶ欄 =====
 		bool EnumField(const char* label, ordered_json& owner, const char* key, const std::vector<const char*>& options, const char* help) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
@@ -558,49 +610,52 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== [x, y]・[x, y, z] の欄 =====
 		bool VectorField(const char* label, ordered_json& owner, const char* key, std::initializer_list<float> def, float speed, const char* help) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			const int count = static_cast<int>(def.size());
-			float v[3] = {};
-			std::copy(def.begin(), def.end(), v);
-			if (present) { AsFloats(owner[key], v, count, 0.0f); }
+			std::array<float, 3> v = {};
+			std::copy(def.begin(), def.end(), v.begin());
+			if (present) { AsFloats(owner[key], v.data(), count, 0.0f); }
 			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
-			bool changed = count == 2 ? ImGui::DragFloat2("##v", v, speed, 0.0f, 0.0f, "%.3f") : ImGui::DragFloat3("##v", v, speed, 0.0f, 0.0f, "%.3f");
-			if (changed) { owner[key] = Floats(v, count); }
+			bool changed = count == 2 ? ImGui::DragFloat2("##v", v.data(), speed, 0.0f, 0.0f, "%.3f") : ImGui::DragFloat3("##v", v.data(), speed, 0.0f, 0.0f, "%.3f");
+			if (changed) { owner[key] = Floats(v.data(), count); }
 			if (ResetButton(present)) { owner.erase(key); changed = true; }
 			ImGui::PopID();
 			return changed;
 		}
 
+		// ===== 色（RGB）の欄 =====
 		bool ColorField(const char* label, ordered_json& owner, const char* key, std::initializer_list<float> def, const char* help) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
-			float v[3] = {};
-			std::copy(def.begin(), def.end(), v);
-			if (present) { AsFloats(owner[key], v, 3, 0.0f); }
+			std::array<float, 3> v = {};
+			std::copy(def.begin(), def.end(), v.begin());
+			if (present) { AsFloats(owner[key], v.data(), 3, 0.0f); }
 			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
-			bool changed = ImGui::ColorEdit3("##v", v, ImGuiColorEditFlags_Float);
-			if (changed) { owner[key] = Floats(v, 3); }
+			bool changed = ImGui::ColorEdit3("##v", v.data(), ImGuiColorEditFlags_Float);
+			if (changed) { owner[key] = Floats(v.data(), 3); }
 			if (ResetButton(present)) { owner.erase(key); changed = true; }
 			ImGui::PopID();
 			return changed;
 		}
 
+		// ===== 文字の欄 =====
 		/// <summary>文字の欄。Assets パネルから絵・モデルを落とせる</summary>
 		bool StringField(const char* label, ordered_json& owner, const char* key, const char* help, const char* hint) {
 			ImGui::PushID(key);
 			const bool present = owner.contains(key);
 			std::string v = present && owner[key].is_string() ? owner[key].get<std::string>() : std::string();
-			char buffer[260];
-			strncpy_s(buffer, v.c_str(), _TRUNCATE);
+			std::array<char, 260> buffer;
+			strncpy_s(buffer.data(), buffer.size(), v.c_str(), _TRUNCATE);
 			Label(label, present, help, key);
 			ImGui::SetNextItemWidth(-40.0f);
 			bool changed = false;
-			if (ImGui::InputTextWithHint("##v", hint, buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue)) { v = buffer; changed = true; }
-			if (ImGui::IsItemDeactivatedAfterEdit()) { v = buffer; changed = true; }
+			if (ImGui::InputTextWithHint("##v", hint, buffer.data(), buffer.size(), ImGuiInputTextFlags_EnterReturnsTrue)) { v = buffer.data(); changed = true; }
+			if (ImGui::IsItemDeactivatedAfterEdit()) { v = buffer.data(); changed = true; }
 			if (EditorDragDrop::AcceptAssetInto(v)) { changed = true; }
 			if (changed) { owner[key] = v; }
 			if (ResetButton(present)) { owner.erase(key); changed = true; }
@@ -608,6 +663,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 時間の欄（フレームか秒） =====
 		/// <summary>
 		/// 時間の欄（"lifeFrames" か "lifeSeconds"）。単位を選べ、変えると値を直してキーも書き換える。
 		/// valueForms なら固定と範囲（寿命）、そうでなければ数だけ
@@ -616,6 +672,7 @@ namespace EwanEngine {
 			ImGui::PushID(base);
 			const std::string framesKey = std::string(base) + "Frames";
 			const std::string secondsKey = std::string(base) + "Seconds";
+			// --- 値 ---
 			bool seconds = owner.contains(secondsKey) && !owner.contains(framesKey);
 			bool changed = false;
 			const std::string& key = seconds ? secondsKey : framesKey;
@@ -625,12 +682,13 @@ namespace EwanEngine {
 			} else {
 				changed = NumberField(label, owner, key.c_str(), def.get<float>(), seconds ? 0.01f : 0.5f, help, 0.0f, 100000.0f);
 			}
+			// --- 単位 ---
 			// 単位: 変えると値を直す（60 フレーム = 1 秒）
 			ImGui::Indent(16.0f);
 			int unit = seconds ? 1 : 0;
-			const char* units[] = { "フレーム", "秒" };
+			const std::array<const char*, 2> units = { "フレーム", "秒" };
 			ImGui::SetNextItemWidth(100.0f);
-			if (ImGui::Combo("単位", &unit, units, 2) && (unit == 1) != seconds) {
+			if (ImGui::Combo("単位", &unit, units.data(), static_cast<int>(units.size())) && (unit == 1) != seconds) {
 				const std::string from = seconds ? secondsKey : framesKey;
 				const std::string to = seconds ? framesKey : secondsKey;
 				const float scale = seconds ? 60.0f : 1.0f / 60.0f;
@@ -654,6 +712,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 部分のオブジェクトを写しで編集する =====
 		/// <summary>部分のオブジェクト（spawn・shape・renderer・flipbook）を写しで編集し、変わったら戻す（空になったら消す）</summary>
 		template <class Fn>
 		void SubObject(ordered_json& owner, const char* key, Fn&& fn) {
@@ -666,6 +725,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// インスペクタ
+	//=============================================================================
+
+
+	// ===== 選んでいる物の欄 =====
 	void EffectEditor::DrawInspector() {
 		ordered_json* node = FindNode(selected_);
 		if (!node) {
@@ -675,36 +740,39 @@ namespace EwanEngine {
 		DrawNodeFields(*node);
 	}
 
+	// ===== エフェクト全体の設定の欄 =====
 	void EffectEditor::DrawEffectSettings() {
 		ImGui::SeparatorText("エフェクト全体");
 		ImGui::TextDisabled("%s", path_.c_str());
 		EnumField("時間", doc_, "time", { "game", "ignoreHitStop", "unscaled" },
 			"game: スローとヒットストップが効く（既定）\nignoreHitStop: ヒットストップでも止まらない（スローは効く）\nunscaled: どちらも効かない");
 		std::string description = doc_.value("description", std::string());
-		char buffer[1024];
-		strncpy_s(buffer, description.c_str(), _TRUNCATE);
+		std::array<char, 1024> buffer;
+		strncpy_s(buffer.data(), buffer.size(), description.c_str(), _TRUNCATE);
 		ImGui::TextUnformatted("説明");
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("このエフェクトのメモ\nJSON: description"); }
-		ImGui::InputTextMultiline("##description", buffer, sizeof(buffer), ImVec2(-1.0f, 80.0f));
-		if (ImGui::IsItemDeactivatedAfterEdit()) { doc_["description"] = std::string(buffer); }
+		ImGui::InputTextMultiline("##description", buffer.data(), buffer.size(), ImVec2(-1.0f, 80.0f));
+		if (ImGui::IsItemDeactivatedAfterEdit()) { doc_["description"] = std::string(buffer.data()); }
 		ImGui::Spacing();
 		ImGui::TextWrapped("木でノードを選ぶと、その値を編集できます。灰色の名前は書いていない（既定値）、x で消して既定値へ戻します。");
 	}
 
+	// ===== ノード1つの欄 =====
 	void EffectEditor::DrawNodeFields(ordered_json& node) {
-		// 名前
+		// --- 名前 ---
 		{
 			std::string name = node.value("name", std::string());
-			char buffer[128];
-			strncpy_s(buffer, name.c_str(), _TRUNCATE);
+			std::array<char, 128> buffer;
+			strncpy_s(buffer.data(), buffer.size(), name.c_str(), _TRUNCATE);
 			Label("名前", true, nullptr, "name");
 			ImGui::SetNextItemWidth(-40.0f);
-			ImGui::InputText("##name", buffer, sizeof(buffer));
-			if (ImGui::IsItemDeactivatedAfterEdit()) { node["name"] = std::string(buffer); }
+			ImGui::InputText("##name", buffer.data(), buffer.size());
+			if (ImGui::IsItemDeactivatedAfterEdit()) { node["name"] = std::string(buffer.data()); }
 		}
 		const std::string rendererType = node.contains("renderer") && node["renderer"].is_object()
 			? node["renderer"].value("type", std::string("sprite")) : std::string("sprite");
 
+		// --- 出方 ---
 		if (ImGui::CollapsingHeader("出方", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "spawn", [&](ordered_json& s) {
 				bool changed = false;
@@ -723,6 +791,7 @@ namespace EwanEngine {
 			});
 		}
 
+		// --- 出る場所 ---
 		if (ImGui::CollapsingHeader("出る場所", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "shape", [&](ordered_json& s) {
 				bool changed = false;
@@ -745,6 +814,7 @@ namespace EwanEngine {
 			});
 		}
 
+		// --- GPU で動かす（計算と力） ---
 		if (rendererType == "sprite" && !node.contains("children")) {
 			if (ImGui::CollapsingHeader("GPU で動かす", ImGuiTreeNodeFlags_DefaultOpen)) {
 				EnumField("計算", node, "simulation", { "cpu", "gpu" }, "gpu: 数万粒を GPU で動かす（子を持たない sprite だけ。親に付くは spawn だけ）");
@@ -795,6 +865,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 寿命と動き ---
 		if (ImGui::CollapsingHeader("寿命と動き", ImGuiTreeNodeFlags_DefaultOpen)) {
 			TimeField("寿命", node, "life", 60.0f, "粒1つが生きている時間", true);
 			EnumField("親に付く", node, "follow", { "spawn", "always" },
@@ -804,6 +875,7 @@ namespace EwanEngine {
 			VectorField("重力", node, "gravity", { 0.0f, 0.0f, 0.0f }, 0.05f, "加速度（m/秒²）。地球なら [0, -9.8, 0]");
 		}
 
+		// --- 見た目 ---
 		if (ImGui::CollapsingHeader("見た目", ImGuiTreeNodeFlags_DefaultOpen)) {
 			if (rendererType != "ring") {
 				ValueField("大きさ", node, "size", ordered_json(0.2), VType::kFloat, 0.01f,
@@ -822,6 +894,7 @@ namespace EwanEngine {
 			ValueField("溶ける", node, "dissolve", ordered_json(0.0), VType::kFloat, 0.01f, "0 = そのまま、1 = 全部消える。寿命で 0 → 1 にすると崩れて消える");
 		}
 
+		// --- 描き方 ---
 		if (ImGui::CollapsingHeader("描き方", ImGuiTreeNodeFlags_DefaultOpen)) {
 			SubObject(node, "renderer", [&](ordered_json& r) {
 				bool changed = false;
@@ -853,6 +926,7 @@ namespace EwanEngine {
 			});
 		}
 
+		// --- 見た目の項目 ---
 		if (rendererType != "none" && ImGui::CollapsingHeader("見た目の項目")) {
 			SubObject(node, "renderer", [&](ordered_json& r) {
 				bool changed = false;

@@ -1,13 +1,20 @@
 ﻿#pragma once
+#include <cstdint>
+#include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
+
 #include "Graphics/PerFrameBuffer.h"
 #include "Graphics/FrameConstant.h"
 #include "Math/MyMath.h"
-#include <cstdint>
-#include <d3d12.h>
-#include <vector>
-#include <wrl.h>
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 四角形の4頂点
+	//=============================================================================
+
 
 	/// <summary>
 	/// 画面座標で指定する四角形の4頂点。
@@ -33,6 +40,11 @@ namespace EwanEngine {
 		static Quad FromSkewedRect(const MyMath::Vector2& leftTop, const MyMath::Vector2& size, float skewX);
 	};
 
+	//=============================================================================
+	// 2D の四角形の描画器
+	//=============================================================================
+
+
 	/// <summary>
 	/// 2Dの四角形を即時モードで描くデバッグ・HUD用の描画器。
 	/// </summary>
@@ -53,11 +65,13 @@ namespace EwanEngine {
 		/// <remarks>0 は有効なテクスチャハンドルなので、番兵には使えません。</remarks>
 		static constexpr uint32_t kWhiteTexture = UINT32_MAX;
 
+		// --- 初期化・終了 ---
 		static ShapeDrawer* GetInstance();
 
 		void Initialize();
 		void Finalize();
 
+		// --- 積む・描く ---
 		/// <summary>積んである図形を捨てます。フレームの先頭で呼んでください。</summary>
 		void Reset();
 
@@ -96,6 +110,7 @@ namespace EwanEngine {
 		ShapeDrawer(const ShapeDrawer&) = delete;
 		ShapeDrawer& operator=(const ShapeDrawer&) = delete;
 
+		// --- GPU に送る形 ---
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
@@ -111,6 +126,7 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 WVP;
 		};
 
+		// --- 上限 ---
 		/// <summary>
 		/// 1フレームに積める四角形の上限。超えたぶんは黙って捨てられます。
 		/// </summary>
@@ -123,6 +139,7 @@ namespace EwanEngine {
 		/// <summary>定数バッファビューは256バイト境界にしか置けない</summary>
 		static constexpr uint32_t kMaterialStride = 256;
 
+		// --- バッファと積んだ物 ---
 		/// <summary>四角形の頂点。毎フレーム書き直すのでフレームごとに複製を持つ</summary>
 		PerFrameBuffer vertices_;
 		D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};

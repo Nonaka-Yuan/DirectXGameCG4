@@ -1,10 +1,5 @@
 #include "UIMotion.h"
-#include "ECS/EditorLabels.h"
-#include "ECS/GameClock.h"
-#include "ECS/InspectContext.h"
-#include "ECS/World.h"
-#include "ECS/Audio/GameAudio.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,6 +7,13 @@
 #include <fstream>
 #include <set>
 #include <unordered_map>
+
+#include "ECS/EditorLabels.h"
+#include "ECS/GameClock.h"
+#include "ECS/InspectContext.h"
+#include "ECS/World.h"
+#include "ECS/Audio/GameAudio.h"
+#include "Base/Logger.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -23,10 +25,17 @@ namespace fs = std::filesystem;
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
 		/// <summary>1 フレーム（キーを frames で書いたとき）</summary>
 		constexpr float kFrameSeconds = kFixedDeltaTime;
 		constexpr int kMaxDepth = 64;
 
+		// ===== 値の種類ごとの数の個数 =====
 		int FloatCount(UIChannel::Kind kind) {
 			switch (kind) {
 			case UIChannel::Kind::Float: return 1;
@@ -36,6 +45,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== チャンネルの数の並びを指す =====
 		/// <summary>見た目の値の、そのチャンネルの数の並び（数でないチャンネルは nullptr）</summary>
 		float* Floats(UIShown& s, UIChannel::Id id) {
 			switch (id) {
@@ -52,13 +62,17 @@ namespace EwanEngine {
 			default: return nullptr;
 			}
 		}
-		const float* Floats(const UIShown& s, UIChannel::Id id) { return Floats(const_cast<UIShown&>(s), id); }
 
+		// ===== チャンネルの数の並びを指す（読むだけ） =====
+		const float* Floats(const UIShown& s, UIChannel::Id id) { return Floats(const_cast<UIShown&>(s), id); } // 書く版を使い回す（返すのは const なので書き換えない）
+
+		// ===== 名前が合うか =====
 		/// <summary>"Title#2" も "Title" として見る（プレハブの付け直しの名前）</summary>
 		bool NameMatches(const std::string& name, const std::string& wanted) {
 			return name == wanted || (name.size() > wanted.size() && name.starts_with(wanted) && name[wanted.size()] == '#');
 		}
 
+		// ===== 時刻を読む =====
 		/// <summary>秒かフレームで書いた時刻（"seconds" / "frames"）。無ければ false</summary>
 		bool ReadTime(const json& j, float& out) {
 			if (j.contains("seconds") && j["seconds"].is_number()) { out = j["seconds"].get<float>(); return true; }
@@ -66,16 +80,21 @@ namespace EwanEngine {
 			return false;
 		}
 
+		// ===== 報告した問題の控え =====
 		std::set<std::string>& Reported() {
 			static std::set<std::string> reported;
 			return reported;
 		}
+
+		// ===== 同じ問題は1回だけ報告する =====
 		void ReportOnce(const std::string& key, const std::string& message) {
+			// insert の second は「新しく入ったか」（前に入っていたら false で、報告しない）
 			if (Reported().insert(key).second) { ReportProblem(message); }
 		}
 
 		uint64_t g_sequence = 0;
 
+		// ===== 親も含めて見えているか =====
 		bool EffectiveVisible(World& world, const Entity& entity) {
 			const Entity* e = &entity;
 			for (int depth = 0; e && depth < kMaxDepth; ++depth) {
@@ -89,6 +108,7 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== トラックごとの対象を探す =====
 		void ResolveTargets(World& world, Entity& root, UIMotionPlaying& playing) {
 			playing.targets.clear();
 			for (const UIMotionAsset::Track& track : playing.asset->tracks) {
@@ -102,8 +122,12 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- 動きのデータ ----------------
+	//=============================================================================
+	// 動きのデータ（UIMotionAsset）
+	//=============================================================================
 
+
+	// ===== チャンネルの既定の重ね方 =====
 	UIMotionAsset::Mode UIMotionAsset::DefaultMode(UIChannel::Id channel) {
 		switch (channel) {
 		case UIChannel::Id::Position: case UIChannel::Id::Size: case UIChannel::Id::Pivot: return Mode::Add;
@@ -113,6 +137,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 重ね方の名前 =====
 	const char* UIMotionAsset::ModeName(Mode mode) {
 		switch (mode) {
 		case Mode::Add: return "add";
@@ -121,6 +146,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON から値を読む =====
 	UIMotionAsset::Value UIMotionAsset::FromJson(UIChannel::Id channel, const json& j, bool& ok) {
 		Value value;
 		UIShown probe;
@@ -135,6 +161,7 @@ namespace EwanEngine {
 		return value;
 	}
 
+	// ===== 値を JSON に書く =====
 	json UIMotionAsset::ToJson(UIChannel::Id channel, const Value& value) {
 		switch (UIChannel::Get(channel).kind) {
 		case UIChannel::Kind::Float: return value.v[0];
@@ -145,7 +172,9 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 動きを JSON から読む =====
 	std::shared_ptr<UIMotionAsset> UIMotionAsset::Parse(const json& j, const std::string& name, std::vector<std::string>& problems) {
+		// --- 形と知らないキーを確かめる ---
 		auto asset = std::make_shared<UIMotionAsset>();
 		asset->name = name;
 		if (!j.is_object()) {
@@ -156,6 +185,8 @@ namespace EwanEngine {
 		for (const auto& [key, value] : j.items()) {
 			if (!kKeys.contains(key)) { problems.push_back("unknown key \"" + key + "\""); }
 		}
+
+		// --- 長さと流し方 ---
 		float length = -1.0f;
 		if (j.contains("lengthSeconds") && j["lengthSeconds"].is_number()) { length = j["lengthSeconds"].get<float>(); }
 		else if (j.contains("lengthFrames") && j["lengthFrames"].is_number()) { length = j["lengthFrames"].get<float>() * kFrameSeconds; }
@@ -163,6 +194,7 @@ namespace EwanEngine {
 		asset->gameTime = j.value("gameTime", false);
 		asset->hold = j.value("hold", false);
 
+		// --- トラックとキー ---
 		float lastTime = 0.0f;
 		if (j.contains("tracks")) {
 			if (!j["tracks"].is_array()) { problems.push_back("\"tracks\" must be an array"); }
@@ -203,11 +235,14 @@ namespace EwanEngine {
 							track.keys.push_back(std::move(key));
 						}
 					}
+					// stable_sort は同じ時刻のキーの並びを書いた順のまま残す
 					std::stable_sort(track.keys.begin(), track.keys.end(), [](const Key& a, const Key& b) { return a.seconds < b.seconds; });
 					asset->tracks.push_back(std::move(track));
 				}
 			}
 		}
+
+		// --- 音 ---
 		if (j.contains("sounds") && j["sounds"].is_array()) {
 			for (size_t i = 0; i < j["sounds"].size(); ++i) {
 				const json& sj = j["sounds"][i];
@@ -226,11 +261,15 @@ namespace EwanEngine {
 		return asset;
 	}
 
+	// ===== 動きを JSON に書く =====
 	json UIMotionAsset::ToJson() const {
+		// --- 長さと流し方 ---
 		json j = { { "lengthSeconds", lengthSeconds } };
 		if (loop) { j["loop"] = true; }
 		if (gameTime) { j["gameTime"] = true; }
 		if (hold) { j["hold"] = true; }
+
+		// --- トラックとキー ---
 		json tracksJson = json::array();
 		for (const Track& track : tracks) {
 			json tj = json::object();
@@ -247,6 +286,8 @@ namespace EwanEngine {
 			tracksJson.push_back(std::move(tj));
 		}
 		j["tracks"] = std::move(tracksJson);
+
+		// --- 音 ---
 		if (!sounds.empty()) {
 			json soundsJson = json::array();
 			for (const Sound& s : sounds) {
@@ -259,10 +300,12 @@ namespace EwanEngine {
 		return j;
 	}
 
+	// ===== トラックの t 秒の値 =====
 	UIMotionAsset::Value UIMotionAsset::Evaluate(const Track& track, float seconds) {
 		if (track.keys.empty()) { return {}; }
 		if (seconds <= track.keys.front().seconds) { return track.keys.front().value; }
 		if (seconds >= track.keys.back().seconds) { return track.keys.back().value; }
+		// seconds をはさむ2つのキー a・b を探し、a の緩急を掛けた割合で混ぜる（混ぜられない値は終わりで切り替える）
 		size_t i = 0;
 		while (i + 1 < track.keys.size() && track.keys[i + 1].seconds <= seconds) { ++i; }
 		const Key& a = track.keys[i];
@@ -276,6 +319,7 @@ namespace EwanEngine {
 		return v;
 	}
 
+	// ===== 値を見た目の値へ重ねる =====
 	void UIMotionAsset::ApplyTo(UIShown& shown, UIChannel::Id channel, Mode mode, const Value& value) {
 		const int count = FloatCount(UIChannel::Get(channel).kind);
 		if (float* f = Floats(shown, channel); f && count > 0) {
@@ -294,6 +338,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 欲しい見た目をキーの値に直す =====
 	UIMotionAsset::Value UIMotionAsset::Relative(UIChannel::Id channel, Mode mode, const UIShown& wanted, const UIShown& authored) {
 		Value v;
 		const int count = FloatCount(UIChannel::Get(channel).kind);
@@ -312,6 +357,7 @@ namespace EwanEngine {
 		return v;
 	}
 
+	// ===== 何もしない値 =====
 	UIMotionAsset::Value UIMotionAsset::Identity(UIChannel::Id channel, Mode mode, const UIShown& authored) {
 		Value v;
 		const int count = FloatCount(UIChannel::Get(channel).kind);
@@ -320,28 +366,41 @@ namespace EwanEngine {
 		return Relative(channel, Mode::Set, authored, authored);
 	}
 
-	// ---------------- 表 ----------------
+	//=============================================================================
+	// 動きの表（UIMotionLibrary）
+	//=============================================================================
+
 
 	namespace UIMotionLibrary {
 		namespace {
+			// ===== UTF-8 の文字列をパスに =====
 			fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+			// ===== パスを UTF-8 の文字列に =====
 			std::string ToUtf8(const fs::path& path) {
 				const std::u8string s = path.generic_u8string();
 				return std::string(s.begin(), s.end());
 			}
+
 			struct Cached {
 				std::string path;
 				fs::file_time_type writeTime{};
 				std::shared_ptr<const UIMotionAsset> asset;
 			};
+
+			// ===== 読んだ動きの控え =====
 			std::unordered_map<std::string, Cached>& Cache() {
 				static std::unordered_map<std::string, Cached> cache;
 				return cache;
 			}
+
+			// ===== 見つからなかった名前の控え =====
 			std::set<std::string>& Missing() {
 				static std::set<std::string> missing;
 				return missing;
 			}
+
+			// ===== フォルダの中の動きのファイル（名前 → パス） =====
 			std::map<std::string, std::string> Files() {
 				std::map<std::string, std::string> files;
 				std::error_code ec;
@@ -356,6 +415,8 @@ namespace EwanEngine {
 				}
 				return files;
 			}
+
+			// ===== ファイルを読む =====
 			std::shared_ptr<const UIMotionAsset> Load(const std::string& name, const std::string& path) {
 				std::ifstream file(ToPath(path), std::ios::binary);
 				if (!file) { ReportProblem("[UI] cannot open motion " + path); return nullptr; }
@@ -368,18 +429,21 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 動きの名前の一覧 =====
 		std::vector<std::string> List() {
 			std::vector<std::string> names;
 			for (const auto& [name, path] : Files()) { names.push_back(name); }
 			return names;
 		}
 
+		// ===== 名前のファイルのパス =====
 		std::string PathOf(const std::string& name) {
 			const auto files = Files();
 			if (auto it = files.find(name); it != files.end()) { return it->second; }
 			return std::string(kFolder) + "/" + name + kExtension;
 		}
 
+		// ===== 名前で引く（初めてなら読む） =====
 		std::shared_ptr<const UIMotionAsset> Get(const std::string& name) {
 			auto& cache = Cache();
 			if (auto it = cache.find(name); it != cache.end()) { return it->second.asset; }
@@ -399,6 +463,7 @@ namespace EwanEngine {
 			return cache.emplace(name, std::move(cached)).first->second.asset;
 		}
 
+		// ===== 書き換えを見て読み直す =====
 		bool Poll() {
 			using Clock = std::chrono::steady_clock;
 			static Clock::time_point last{};
@@ -416,14 +481,19 @@ namespace EwanEngine {
 			return reloaded;
 		}
 
+		// ===== 名前を忘れる =====
 		void Forget(const std::string& name) {
 			Cache().erase(name);
 			Missing().erase(name);
 		}
 	}
 
-	// ---------------- 部品 ----------------
+	//=============================================================================
+	// UIMotion 部品
+	//=============================================================================
 
+
+	// ===== JSON から読む =====
 	void UIMotionComponent::Load(const json& j) {
 		show = j.value("show", show);
 		hide = j.value("hide", hide);
@@ -435,14 +505,17 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON に書く =====
 	json UIMotionComponent::Save() const {
 		json s = json::object();
 		for (const auto& [state, motion] : states) { s[state] = motion; }
 		return { { "show", show }, { "hide", hide }, { "states", s } };
 	}
 
+	// ===== Inspector の欄 =====
 	void UIMotionComponent::Inspect() {
 #ifdef USE_IMGUI
+		// --- 出たとき・消すとき ---
 		const std::vector<std::string> names = UIMotionLibrary::List();
 		auto motionCombo = [&](const char* label, std::string& value) {
 			if (ImGui::BeginCombo(label, value.empty() ? "（なし）" : value.c_str())) {
@@ -457,6 +530,8 @@ namespace EwanEngine {
 		EditorLabels::Help("show");
 		motionCombo(EditorLabels::Label("hide"), hide);
 		EditorLabels::Help("hide");
+
+		// --- 状態に入ったとき ---
 		ImGui::TextDisabled("状態に入ったときに流す");
 		std::string removeState;
 		for (auto& [state, motion] : states) {
@@ -467,6 +542,8 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 		if (!removeState.empty()) { states.erase(removeState); }
+
+		// --- 状態を足す ---
 		if (ImGui::BeginCombo("##addState", "+ 状態を足す")) {
 			std::vector<std::string> candidates;
 			for (const char* s : UIStatesComponent::BuiltinStates()) { candidates.push_back(s); }
@@ -488,9 +565,13 @@ namespace EwanEngine {
 #endif
 	}
 
-	// ---------------- 流す ----------------
+	//=============================================================================
+	// 流す（UIMotions）
+	//=============================================================================
+
 
 	namespace UIMotions {
+		// ===== 子の名前の道筋で探す =====
 		Entity* FindTarget(World& world, Entity& root, const std::string& path) {
 			Entity* current = &root;
 			size_t begin = 0;
@@ -510,6 +591,7 @@ namespace EwanEngine {
 			return current;
 		}
 
+		// ===== 動きを流す =====
 		bool Play(World& world, Entity& entity, const std::string& name, bool restart, bool hide) {
 			UIRectComponent* rect = entity.Get<UIRectComponent>();
 			if (!rect) { return false; }
@@ -535,12 +617,15 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== 動きをやめる =====
 		bool Stop(Entity& entity, const std::string& name) {
 			UIRectComponent* rect = entity.Get<UIRectComponent>();
 			if (!rect) { return false; }
+			// erase_if は条件に合う要素を全部取り除き、取り除いた数を返す
 			return std::erase_if(rect->runtime.motions, [&](const UIMotionPlaying& p) { return p.name == name; }) > 0;
 		}
 
+		// ===== 見せる =====
 		void Show(Entity& entity) {
 			UIRectComponent* rect = entity.Get<UIRectComponent>();
 			if (!rect) { return; }
@@ -548,6 +633,7 @@ namespace EwanEngine {
 			rect->visible = true;
 		}
 
+		// ===== 隠す（hide の動きがあれば流し終えてから） =====
 		void Hide(World& world, Entity& entity) {
 			UIRectComponent* rect = entity.Get<UIRectComponent>();
 			if (!rect) { return; }
@@ -556,8 +642,9 @@ namespace EwanEngine {
 			rect->visible = false;
 		}
 
+		// ===== 決まった時に流す・進める =====
 		void Update(World& world, float dt) {
-			// 動きのファイルが書き換わったら、流れている物も新しい中身で
+			// --- 動きのファイルが書き換わったら、流れている物も新しい中身で ---
 			if (UIMotionLibrary::Poll()) {
 				world.ForEach<UIRectComponent>([&](Entity& entity, UIRectComponent& rect) {
 					for (UIMotionPlaying& p : rect.runtime.motions) {
@@ -569,7 +656,7 @@ namespace EwanEngine {
 				});
 			}
 
-			// 決まった時に流す（再生中だけ。止めている間に編集で出し入れしても流れない）
+			// --- 決まった時に流す（再生中だけ。止めている間に編集で出し入れしても流れない） ---
 			const bool simulating = world.IsSimulating();
 			world.ForEach<UIMotionComponent>([&](Entity& entity, UIMotionComponent& component) {
 				auto& rt = component.runtime;
@@ -593,7 +680,7 @@ namespace EwanEngine {
 				}
 			});
 
-			// 進める・音・終わり
+			// --- 進める・音・終わり ---
 			world.ForEach<UIRectComponent>([&](Entity&, UIRectComponent& rect) {
 				auto& motions = rect.runtime.motions;
 				if (motions.empty()) { return; }
@@ -604,6 +691,7 @@ namespace EwanEngine {
 					p.time += step;
 					if (simulating && step > 0.0f) {
 						for (const UIMotionAsset::Sound& sound : p.asset->sounds) {
+							// この刻みで音の時刻をまたいだか（0 秒の音は、流し始めの刻みで鳴らす）
 							const bool crossed = (previous < sound.seconds || (previous == 0.0f && sound.seconds == 0.0f)) && sound.seconds <= p.time;
 							if (!crossed) { continue; }
 							GameAudio::PlayOptions options;
@@ -629,9 +717,12 @@ namespace EwanEngine {
 			});
 		}
 
+		// ===== 状態と動きを重ねた見た目の値を作る =====
 		void Compose(World& world) {
+			// --- 見た目の値の入れ物（初めて触る物は、状態を重ねた値か保存してある値から） ---
 			std::unordered_map<EntityId, UIShown> shown;
 			auto at = [&](Entity& entity) -> UIShown& {
+				// try_emplace は、まだ無いときだけ既定の値で入れる（inserted が true）
 				auto [it, inserted] = shown.try_emplace(entity.GetId());
 				if (inserted) {
 					const UIStatesComponent* states = entity.Get<UIStatesComponent>();
@@ -640,7 +731,7 @@ namespace EwanEngine {
 				return it->second;
 			};
 
-			// 流し始めた順に重ねる（足す・掛けるは重なり、その値にする物は後の物が勝つ）
+			// --- 流し始めた順に重ねる（足す・掛けるは重なり、その値にする物は後の物が勝つ） ---
 			struct Item {
 				uint64_t sequence;
 				const UIMotionPlaying* playing;
@@ -660,7 +751,7 @@ namespace EwanEngine {
 					UIMotionAsset::ApplyTo(at(*target), track.channel, track.mode, UIMotionAsset::Evaluate(track, p.time));
 				}
 			}
-			// エディタのタイムライン（止めた時刻の見た目。いちばん上に）
+			// --- エディタのタイムライン（止めた時刻の見た目。いちばん上に） ---
 			if (preview.active && preview.asset) {
 				if (Entity* root = world.Find(preview.root)) {
 					for (const UIMotionAsset::Track& track : preview.asset->tracks) {
@@ -671,6 +762,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// --- UIRect の runtime.shown へ渡す ---
 			world.ForEach<UIRectComponent>([&](Entity& entity, UIRectComponent& rect) {
 				if (auto it = shown.find(entity.GetId()); it != shown.end()) {
 					rect.runtime.hasShown = true;

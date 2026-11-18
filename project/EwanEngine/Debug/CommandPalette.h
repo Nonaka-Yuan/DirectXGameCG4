@@ -1,9 +1,10 @@
 #pragma once
-#include "externals/nlohmann/json.hpp"
 #include <functional>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
 
 namespace EwanEngine::CommandPalette {
 

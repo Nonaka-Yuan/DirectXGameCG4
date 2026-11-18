@@ -1,18 +1,27 @@
 #include "PlayMode.h"
+
+#include <algorithm>
+
 #include "Base/Logger.h"
 #include "GameState.h"
 #include "GameFlow.h"
 #include "Audio/GameAudio.h"
 #include "Registry.h"
-#include <algorithm>
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 再生・停止
+	//=============================================================================
+
+
+	// ===== 予約した再生・停止を行う =====
 	void PlayMode::ApplyPending(World& world, EditorHistory& history) {
 		const Request request = request_;
 		request_ = Request::kNone;
 
 		if (request == Request::kPlay) {
+			// --- 再生: 一時停止なら続きから、編集中なら写してから ---
 			if (state_ == State::kPaused) {
 				state_ = State::kPlaying;
 			} else if (state_ == State::kEditing) {
@@ -29,6 +38,7 @@ namespace EwanEngine {
 				Log("[ECS] play (" + std::to_string(snapshot_.size()) + " entities saved for stop)\n");
 			}
 		} else if (request == Request::kStop && state_ != State::kEditing && !foreign_) {
+			// --- 停止: 写しへ戻す ---
 			// 消す予約も含めて全部すぐ消し、写しから同じ番号で作り直す
 			GameAudio::StopAll();
 			world.Clear();
@@ -43,6 +53,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== この更新でゲームを進めるか =====
 	bool PlayMode::ConsumeSimulationStep() {
 		if (state_ == State::kPlaying) { return true; }
 		if (state_ == State::kPaused && stepsPending_ > 0) {
@@ -52,6 +63,7 @@ namespace EwanEngine {
 		return false;
 	}
 
+	// ===== Transform を停止の戻り先へ持ち帰る =====
 	int PlayMode::KeepTransforms(const World& world, const std::vector<EntityId>& ids) {
 		if (!InPlay()) { return 0; }
 		const ComponentRegistry::Info* transformInfo = ComponentRegistry::FindByName("Transform");
@@ -71,6 +83,12 @@ namespace EwanEngine {
 		return kept;
 	}
 
+	//=============================================================================
+	// 再生したまま別のシーンへ移る
+	//=============================================================================
+
+
+	// ===== 停止の戻り先を次のシーンへ渡す =====
 	std::unique_ptr<PlayOrigin> PlayMode::HandOver(EditorHistory& history, const std::string& scenePath, const std::vector<std::string>& systemNames) {
 		if (!InPlay()) { return nullptr; }
 		std::unique_ptr<PlayOrigin> origin = std::move(foreign_);
@@ -92,6 +110,7 @@ namespace EwanEngine {
 		return origin;
 	}
 
+	// ===== 前のシーンの戻り先を持って再生を続ける =====
 	void PlayMode::Continue(std::unique_ptr<PlayOrigin> origin) {
 		if (!origin) { return; }
 		foreign_ = std::move(origin);
@@ -102,6 +121,7 @@ namespace EwanEngine {
 		Log("[ECS] play continues from another scene (stop returns to " + foreign_->scenePath + ")\n");
 	}
 
+	// ===== 別のシーンの戻り先を取り出す =====
 	std::unique_ptr<PlayOrigin> PlayMode::TakeOtherSceneOrigin() {
 		std::unique_ptr<PlayOrigin> origin = std::move(foreign_);
 		state_ = State::kEditing;
@@ -110,6 +130,12 @@ namespace EwanEngine {
 		return origin;
 	}
 
+	//=============================================================================
+	// 写しを捨てる
+	//=============================================================================
+
+
+	// ===== 写しを捨てて編集中に戻す =====
 	void PlayMode::Discard(EditorHistory& history) {
 		history.EndPlayMark();
 		foreign_.reset();

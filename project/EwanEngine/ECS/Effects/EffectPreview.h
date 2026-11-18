@@ -1,12 +1,14 @@
 #pragma once
-#include "Graphics/GpuResource.h"
-#include "Graphics/HdrPostProcess.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/GpuResource.h"
+#include "Graphics/HdrPostProcess.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -34,15 +36,18 @@ namespace EwanEngine {
 			float fovDegrees = 45.0f;
 		};
 
+		// --- 作る・壊す ---
 		EffectPreview();
 		~EffectPreview();
 		EffectPreview(const EffectPreview&) = delete;
 		EffectPreview& operator=(const EffectPreview&) = delete;
 
+		// --- 描画 ---
 		/// <summary>描く。size は正方形の一辺（画素）。background は背景の明るさ（0〜1）</summary>
 		void Render(int size, const View& view, const std::vector<const EffectInstance*>& instances, const std::vector<bool>* hiddenNodes,
 			bool grid, float background, EffectDrawer& drawer);
 
+		// --- 絵を渡す ---
 		/// <summary>仕上げた絵（ImGui::Image に渡す）。まだ一度も描いていなければ ptr が 0</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetImage() const;
 		int GetSize() const { return size_; }
@@ -53,9 +58,11 @@ namespace EwanEngine {
 		bool Capture(const std::wstring& path, std::string& error);
 
 	private:
+		// --- 描画先を作る・捨てる ---
 		void Ensure(int size);
 		void Release();
 
+		// --- 持っている物 ---
 		GpuResource color_;
 		GpuResource depth_;
 		GpuResource display_;

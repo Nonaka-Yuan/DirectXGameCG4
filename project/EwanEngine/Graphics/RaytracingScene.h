@@ -1,11 +1,13 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <array>
 #include <cstdint>
 #include <span>
 #include <unordered_map>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 	class Model;

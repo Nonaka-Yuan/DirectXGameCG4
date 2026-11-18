@@ -1,10 +1,18 @@
 #include "CollisionFunction.h"
+
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <limits>
 
 using namespace MyMath;
 
+//=============================================================================
+// 球と平面
+//=============================================================================
+
+
+// ===== 球と球 =====
 bool CollisionFunction::IsCollisionSphereToSphere(const Sphere& s1, const Sphere& s2) {
 	Vector3 centerDiff = s2.center - s1.center;
 	float distance = Length(centerDiff);
@@ -16,6 +24,7 @@ bool CollisionFunction::IsCollisionSphereToSphere(const Sphere& s1, const Sphere
 	return false;
 }
 
+// ===== 平面と球 =====
 bool CollisionFunction::IsCollisionPlaneToSphere(const Sphere& sphere, const Plane& plane) {
 	float distance = Dot(plane.normal, sphere.center) - plane.distance;
 
@@ -25,6 +34,7 @@ bool CollisionFunction::IsCollisionPlaneToSphere(const Sphere& sphere, const Pla
 	return false;
 }
 
+// ===== 平面と線分 =====
 bool CollisionFunction::IsCollisionPlaneToSegment(const Segment& segment, const Plane& plane) {
 	float dot = Dot(plane.normal, segment.diff);
 
@@ -41,6 +51,7 @@ bool CollisionFunction::IsCollisionPlaneToSegment(const Segment& segment, const 
 	return false;
 }
 
+// ===== 平面と半直線 =====
 bool CollisionFunction::IsCollisionPlaneToRay(const Ray& ray, const Plane& plane) {
 	float dot = Dot(plane.normal, ray.diff);
 
@@ -56,6 +67,7 @@ bool CollisionFunction::IsCollisionPlaneToRay(const Ray& ray, const Plane& plane
 	return false;
 }
 
+// ===== 平面と直線 =====
 bool CollisionFunction::IsCollisionPlaneToLine(const Line& line, const Plane& plane) {
 	float dot = Dot(plane.normal, line.diff);
 
@@ -65,8 +77,14 @@ bool CollisionFunction::IsCollisionPlaneToLine(const Line& line, const Plane& pl
 	return true;
 }
 
+//=============================================================================
+// 三角形
+//=============================================================================
+
+
+// ===== 三角形と線分 =====
 bool CollisionFunction::IsCollisionTriangleToSegment(const Triangle& triangle, const Segment& segment) {
-	// 演算子に修正
+	// --- 三角形の平面と線分が交わる点 ---
 	Vector3 v1 = triangle.vertices[1] - triangle.vertices[0];
 	Vector3 v2 = triangle.vertices[2] - triangle.vertices[1];
 	Vector3 normal = Normalize(Cross(v1, v2));
@@ -84,10 +102,10 @@ bool CollisionFunction::IsCollisionTriangleToSegment(const Triangle& triangle, c
 		return false;
 	}
 
-	// AddとMultiplyを演算子に修正
-	Vector3 p = segment.origin + t * segment.diff;
+	Vector3 p = segment.origin + t * segment.diff; // 平面との交点
 
-	// 各辺のベクトル計算を演算子に修正
+	// --- 交点が三角形の内側か ---
+	// 各辺と「辺の始点 → 交点」の外積が、どれも法線と同じ向きなら内側
 	Vector3 v01 = triangle.vertices[1] - triangle.vertices[0];
 	Vector3 v1p = p - triangle.vertices[1];
 	Vector3 cross01 = Cross(v01, v1p);
@@ -109,6 +127,12 @@ bool CollisionFunction::IsCollisionTriangleToSegment(const Triangle& triangle, c
 	return false;
 }
 
+//=============================================================================
+// AABB
+//=============================================================================
+
+
+// ===== AABB と点 =====
 bool CollisionFunction::IsCollisionAABBToPoint(const AABB& aabb, const Vector3& point) {
 	// 点がAABBの最小値〜最大値の間に収まっているか判定
 	if (point.x >= aabb.min.x && point.x <= aabb.max.x &&
@@ -119,6 +143,7 @@ bool CollisionFunction::IsCollisionAABBToPoint(const AABB& aabb, const Vector3& 
 	return false;
 }
 
+// ===== AABB と AABB =====
 bool CollisionFunction::IsCollisionAABBToAABB(const AABB& aabb1, const AABB& aabb2) {
 	if ((aabb1.min.x <= aabb2.max.x && aabb1.max.x >= aabb2.min.x) &&
 		(aabb1.min.y <= aabb2.max.y && aabb1.max.y >= aabb2.min.y) &&
@@ -128,6 +153,7 @@ bool CollisionFunction::IsCollisionAABBToAABB(const AABB& aabb1, const AABB& aab
 	return false;
 }
 
+// ===== AABB と球 =====
 bool CollisionFunction::IsCollisionAABBToSphere(const AABB& aabb, const Sphere& sphere) {
 	Vector3 closestPoint{
 		std::clamp(sphere.center.x, aabb.min.x, aabb.max.x),
@@ -135,7 +161,7 @@ bool CollisionFunction::IsCollisionAABBToSphere(const AABB& aabb, const Sphere& 
 		std::clamp(sphere.center.z, aabb.min.z, aabb.max.z)
 	};
 
-	// Subtractを演算子に修正
+	// 箱の中で球の中心に一番近い点までの距離
 	float distance = Length(closestPoint - sphere.center);
 
 	if (distance <= sphere.radius) {
@@ -144,7 +170,9 @@ bool CollisionFunction::IsCollisionAABBToSphere(const AABB& aabb, const Sphere& 
 	return false;
 }
 
+// ===== AABB と線分 =====
 bool CollisionFunction::IsCollisionAABBToSegment(const AABB& aabb, const Segment& segment) {
+	// 軸ごとに「箱の板の間に入っている t の範囲」を求め、3軸の範囲が重なり、それが線分（t = 0〜1）にかかっていれば当たり（スラブ法）
 	float tNearX, tFarX, tNearY, tFarY, tNearZ, tFarZ;
 	const float epsilon = 1e-6f;
 
@@ -181,6 +209,7 @@ bool CollisionFunction::IsCollisionAABBToSegment(const AABB& aabb, const Segment
 	}
 	if (tNearZ > tFarZ) std::swap(tNearZ, tFarZ);
 
+	// --- 3軸の範囲の重なり ---
 	float tmin = (std::max)({ tNearX, tNearY, tNearZ });
 	float tmax = (std::min)({ tFarX, tFarY, tFarZ });
 
@@ -190,10 +219,17 @@ bool CollisionFunction::IsCollisionAABBToSegment(const AABB& aabb, const Segment
 	return false;
 }
 
+//=============================================================================
+// OBB
+//=============================================================================
+
+
+// ===== OBB と OBB（分離軸定理） =====
 bool CollisionFunction::IsCollisionOBBToOBB(const OBB& obb1, const OBB& obb2) {
 	Vector3 t = obb2.center - obb1.center;
 
-	Vector3 axes[15];
+	// --- 調べる軸（面の法線 3+3 本と、辺どうしの外積 9 本） ---
+	std::array<Vector3, 15> axes;
 	axes[0] = obb1.orientations[0];
 	axes[1] = obb1.orientations[1];
 	axes[2] = obb1.orientations[2];
@@ -208,10 +244,11 @@ bool CollisionFunction::IsCollisionOBBToOBB(const OBB& obb1, const OBB& obb2) {
 		}
 	}
 
-	for (int i = 0; i < 15; ++i) {
-		if (Length(axes[i]) < 1e-5f) continue;
+	// --- どれか1本の軸で影が離れていれば当たっていない ---
+	for (const Vector3& candidate : axes) {
+		if (Length(candidate) < 1e-5f) continue; // 平行な辺どうしの外積（長さ 0）は軸にならない
 
-		Vector3 axis = Normalize(axes[i]);
+		Vector3 axis = Normalize(candidate);
 
 		float r1 = obb1.size.x * std::abs(Dot(obb1.orientations[0], axis)) +
 			obb1.size.y * std::abs(Dot(obb1.orientations[1], axis)) +
@@ -231,7 +268,9 @@ bool CollisionFunction::IsCollisionOBBToOBB(const OBB& obb1, const OBB& obb2) {
 	return true;
 }
 
+// ===== OBB と球 =====
 bool CollisionFunction::IsCollisionOBBToSphere(const OBB& obb, const Sphere& sphere) {
+	// 球の中心を OBB の中から見た位置に直し、AABB と球の判定に持ち込む
 	Matrix4x4 obbWorldMatrix = {
 		obb.orientations[0].x, obb.orientations[0].y, obb.orientations[0].z, 0.0f,
 		obb.orientations[1].x, obb.orientations[1].y, obb.orientations[1].z, 0.0f,
@@ -253,7 +292,9 @@ bool CollisionFunction::IsCollisionOBBToSphere(const OBB& obb, const Sphere& sph
 	return IsCollisionAABBToSphere(localAABB, sphereOBBLocal);
 }
 
+// ===== OBB と線分 =====
 bool CollisionFunction::IsCollisionOBBToSegment(const OBB& obb, const Segment& segment) {
+	// 線分の両端を OBB の中から見た位置に直し、AABB と線分の判定に持ち込む
 	Matrix4x4 obbWorldMatrix = {
 		obb.orientations[0].x, obb.orientations[0].y, obb.orientations[0].z, 0.0f,
 		obb.orientations[1].x, obb.orientations[1].y, obb.orientations[1].z, 0.0f,

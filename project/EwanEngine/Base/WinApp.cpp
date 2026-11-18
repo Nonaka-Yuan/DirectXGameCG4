@@ -1,4 +1,5 @@
 #include "WinApp.h"
+
 #include <shellapi.h>
 #pragma comment(lib, "shell32.lib")
 #ifdef USE_IMGUI
@@ -9,12 +10,24 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// インスタンス
+	//=============================================================================
+
+
+	// ===== インスタンスの取得 =====
 	// インスタンスの取得（静的ローカル変数によるスレッドセーフなシングルトン）
 	WinApp* WinApp::GetInstance() {
 		static WinApp instance;
 		return &instance;
 	}
 
+	//=============================================================================
+	// OS のメッセージ
+	//=============================================================================
+
+
+	// ===== ウィンドウへのメッセージを受ける =====
 	// ウィンドウプロシージャの実体
 	LRESULT CALLBACK WinApp::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 #ifdef USE_IMGUI
@@ -22,6 +35,7 @@ namespace EwanEngine {
 		if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam)) return true;
 #endif
 		switch (msg) {
+		// --- カーソルの見た目 ---
 		case WM_SETCURSOR:
 			// **カーソルの見た目はここでしか止められません。** ウィンドウの上へ来るたび、
 			// OSがクラスに登録された矢印へ戻そうとします（`ShowCursor` の数え上げは
@@ -35,6 +49,7 @@ namespace EwanEngine {
 			}
 			break;
 
+		// --- ファイルが落とされた ---
 		case WM_DROPFILES:
 		{
 			// エクスプローラーから落とされたファイル。パスは UTF-8 にして貯めておき、エディタの Assets が取りに来る
@@ -58,11 +73,13 @@ namespace EwanEngine {
 			return 0;
 		}
 
+		// --- ウィンドウが閉じた ---
 		case WM_DESTROY:
 			// メッセージループを正常終了させるため、OSに終了コード0を送信
 			PostQuitMessage(0);
 			return 0;
 
+		// --- 大きさが変わった ---
 		case WM_SIZE:
 		{
 			// ウィンドウの最小化操作による「サイズ0」の誤検知を防ぎ、有効なリサイズのみをフック
@@ -83,6 +100,12 @@ namespace EwanEngine {
 		return DefWindowProc(hWnd, msg, wParam, lParam);
 	}
 
+	//=============================================================================
+	// 初期化
+	//=============================================================================
+
+
+	// ===== ウィンドウを作って出す =====
 	// 初期化とウィンドウアロケーション
 	void WinApp::Initialize(const wchar_t* title, int32_t width, int32_t height, bool maximized) {
 		// 1. ウィンドウクラスの設定とOSへの登録
@@ -112,7 +135,12 @@ namespace EwanEngine {
 		ShowWindow(hWnd_, maximized ? SW_MAXIMIZE : SW_SHOW);
 	}
 
-	// ボーダーレスフルスクリーンとウィンドウモードの動的トグル切り替え
+	//=============================================================================
+	// ウィンドウの状態
+	//=============================================================================
+
+
+	// ===== カーソルを出す・消す =====
 	void WinApp::SetCursorVisible(bool visible) {
 		isCursorVisible_ = visible;
 
@@ -132,14 +160,13 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== フルスクリーンを切り替える =====
+	// ボーダーレスフルスクリーンとウィンドウモードの動的トグル切り替え
 	void WinApp::ToggleFullscreen() {
 		isFullscreen_ = !isFullscreen_;
 
 		if (isFullscreen_) {
-			// =================================================================
-			// ◆ ウィンドウモード ──> ボーダーレスフルスクリーンへの移行
-			// =================================================================
-
+			// --- ウィンドウモード → ボーダーレスフルスクリーンへの移行 ---
 			// 復帰できるように、現在のウィンドウスタイル（枠線の有無など）と座標情報を退避
 			savedStyle_ = GetWindowLong(hWnd_, GWL_STYLE);
 			GetWindowRect(hWnd_, &savedRect_);
@@ -163,10 +190,7 @@ namespace EwanEngine {
 			// 最大化状態として強制表示
 			ShowWindow(hWnd_, SW_MAXIMIZE);
 		} else {
-			// =================================================================
-			// ◆ ボーダーレスフルスクリーン ──> ウィンドウモードへの復元
-			// =================================================================
-
+			// --- ボーダーレスフルスクリーン → ウィンドウモードへの復元 ---
 			// 保存しておいた元の通常ウィンドウスタイルを再設定
 			SetWindowLong(hWnd_, GWL_STYLE, savedStyle_);
 
@@ -183,6 +207,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 毎フレーム・終了
+	//=============================================================================
+
+
+	// ===== たまったメッセージを処理する =====
 	// メッセージループ処理（毎フレーム呼び出し）
 	bool WinApp::ProcessMessage() {
 		MSG msg{};
@@ -199,7 +229,7 @@ namespace EwanEngine {
 		return true;
 	}
 
-	// 後始末
+	// ===== 後始末 =====
 	void WinApp::Finalize() {
 		// ウィンドウの破棄
 		CloseWindow(hWnd_);

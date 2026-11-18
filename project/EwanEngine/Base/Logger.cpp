@@ -1,12 +1,14 @@
 #include "Logger.h"
+
 #include <cassert>
-#include <dbghelp.h>
-#include <strsafe.h>
 #include <filesystem>
 #include <fstream>
 #include <chrono>
 #include <deque>
 #include <mutex>
+
+#include <dbghelp.h>
+#include <strsafe.h>
 
 #pragma comment(lib, "Dbghelp.lib")
 
@@ -23,6 +25,12 @@ namespace EwanEngine {
         size_t g_problemCount = 0;
     }
 
+    //=============================================================================
+    // 初期化
+    //=============================================================================
+
+
+    // ===== ログのファイルを開く =====
     void InitializeLogger() {
         // ログのディレクトリに関する操作
         std::filesystem::create_directory("logs"); // logsディレクトリの作成
@@ -41,6 +49,12 @@ namespace EwanEngine {
         logFile.open(logFilePath);
     }
 
+    //=============================================================================
+    // ログと問題
+    //=============================================================================
+
+
+    // ===== ログに1行書く =====
     void Log(const std::string& message) {
         std::string msgWithNewline = message;
         if (msgWithNewline.back() != '\n') {
@@ -56,6 +70,7 @@ namespace EwanEngine {
         if (g_recent.size() > kRecentLines) { g_recent.pop_front(); }
     }
 
+    // ===== 直してほしい問題を書いて数える =====
     void ReportProblem(const std::string& message) {
         Log("[Problem] " + message);
         std::lock_guard lock(g_logMutex);
@@ -65,27 +80,37 @@ namespace EwanEngine {
         }
     }
 
+    // ===== 起きた問題の一覧 =====
     std::vector<std::string> GetProblems() {
         std::lock_guard lock(g_logMutex);
         return g_problems;
     }
 
+    // ===== 起きた問題の数 =====
     size_t GetProblemCount() {
         std::lock_guard lock(g_logMutex);
         return g_problemCount;
     }
 
+    // ===== 最近のログの行 =====
     std::vector<std::string> GetRecentLog(size_t lines) {
         std::lock_guard lock(g_logMutex);
         const size_t n = (std::min)(lines, g_recent.size());
         return std::vector<std::string>(g_recent.end() - static_cast<std::ptrdiff_t>(n), g_recent.end());
     }
 
+    // ===== 渡したストリームとデバッグ出力に書く =====
     void Log(std::ostream& os, const std::string& message) {
         os << message << std::endl;
         OutputDebugStringA(message.c_str());
     }
 
+    //=============================================================================
+    // 文字列の変換
+    //=============================================================================
+
+
+    // ===== UTF-8 からワイド文字へ =====
     std::wstring ConvertString(const std::string& str) {
         if (str.empty()) return std::wstring();
         auto sizeNeeded = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), NULL, 0);
@@ -95,6 +120,7 @@ namespace EwanEngine {
         return result;
     }
 
+    // ===== ワイド文字から UTF-8 へ =====
     std::string ConvertString(const std::wstring& str) {
         if (str.empty()) return std::string();
         auto sizeNeeded = WideCharToMultiByte(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), NULL, 0, NULL, NULL);
@@ -104,15 +130,20 @@ namespace EwanEngine {
         return result;
     }
 
+    //=============================================================================
+    // 落ちたときのダンプ
+    //=============================================================================
+
+
+    // ===== ダンプのファイルを書く =====
     LONG WINAPI ExportDump(EXCEPTION_POINTERS* exception) {
         SYSTEMTIME time;
         GetLocalTime(&time);
-        wchar_t filePath[MAX_PATH] = { 0 };
         CreateDirectory(L"./Dumps", nullptr);
-        StringCchPrintfW(filePath, MAX_PATH, L"./Dumps/%04d-%02d%02d-%02d%02d.dmp",
+        const std::wstring filePath = std::format(L"./Dumps/{:04}-{:02}{:02}-{:02}{:02}.dmp",
             time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute);
 
-        HANDLE dumpFileHandle = CreateFile(filePath, GENERIC_READ | GENERIC_WRITE,
+        HANDLE dumpFileHandle = CreateFile(filePath.c_str(), GENERIC_READ | GENERIC_WRITE,
             FILE_SHARE_WRITE | FILE_SHARE_READ, 0, CREATE_ALWAYS, 0, 0);
 
         DWORD processId = GetCurrentProcessId();

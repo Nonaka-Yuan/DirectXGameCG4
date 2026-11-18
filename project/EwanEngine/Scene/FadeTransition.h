@@ -1,7 +1,8 @@
 #pragma once
+#include <memory>
+
 #include "ISceneTransition.h"
 #include "Math/MyMath.h"
-#include <memory>
 
 namespace EwanEngine {
 

@@ -1,11 +1,12 @@
 #pragma once
+#include <map>
+#include <string>
+#include <vector>
+
 #include "ECS/IComponent.h"
 #include "ECS/Entity.h"
 #include "UIComponents.h"
 #include "Math/MyMath.h"
-#include <map>
-#include <string>
-#include <vector>
 
 /// 状態ごとの見た目（hover / pressed などで Normal と違う値だけを書き、切り替えをなめらかにつなぐ）。docs/design/ui_editor.md の「③」。
 ///
@@ -16,6 +17,11 @@ namespace EwanEngine {
 
 	class World;
 
+	//=============================================================================
+	// 編集の入れ替えの共通の形（UIEditRedirect）
+	//=============================================================================
+
+
 	/// <summary>
 	/// エディタの「いつもの編集を、保存してある値ではない所へ入れる」入れ替えの共通の形（状態を直す EditScope・動きの録画 UIMotionEditor::RecordScope）。
 	/// 作ると部品に別の値を入れ、End で変わった値を行き先へ写して部品を元に戻す
@@ -25,6 +31,10 @@ namespace EwanEngine {
 		virtual ~UIEditRedirect() = default;
 		virtual void End() = 0;
 	};
+
+	//=============================================================================
+	// チャンネル（UIChannel）
+	//=============================================================================
 
 
 	/// <summary>動かせる値（チャンネル）。名前は「部品.キー」（JSON のキーと同じ）</summary>
@@ -59,6 +69,11 @@ namespace EwanEngine {
 		UIShown Lerp(const UIShown& a, const UIShown& b, float t);
 	}
 
+	//=============================================================================
+	// 緩急（UIEase）
+	//=============================================================================
+
+
 	/// <summary>緩急の名前（linear / in / out / inOut / outBack / outElastic / outBounce / step）</summary>
 	namespace UIEase {
 		bool IsKnown(const std::string& name);
@@ -66,6 +81,11 @@ namespace EwanEngine {
 		float Evaluate(const std::string& name, float t);
 		const std::vector<const char*>& Names();
 	}
+
+	//=============================================================================
+	// UIStates 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 状態ごとの見た目。状態の名前をキーに、Normal と違う値だけを書く。状態が変わると、その値へ seconds 秒でなめらかに移る。
@@ -122,6 +142,11 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 		void Inspect() override;
 	};
+
+	//=============================================================================
+	// 状態を決めて進める（UIStates）
+	//=============================================================================
+
 
 	/// <summary>状態を決めて、見た目の値を進める（UISystem::Update が呼ぶ）</summary>
 	namespace UIStates {

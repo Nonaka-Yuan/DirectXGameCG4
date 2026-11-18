@@ -1,8 +1,9 @@
 #pragma once
-#include "ECS/Entity.h"
-#include "Math/MyMath.h"
 #include <string>
 #include <vector>
+
+#include "ECS/Entity.h"
+#include "Math/MyMath.h"
 
 /// Collider に問い合わせる（光線・範囲）。C# の `Physics` と窓口の `physics.*` の中身。
 ///

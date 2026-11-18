@@ -1,4 +1,14 @@
 #include "Systems.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <functional>
+#include <numbers>
+#include <unordered_set>
+
 #include "Components.h"
 #include "Audio/GameAudio.h"
 #include "Effects/EffectSystem.h"
@@ -21,21 +31,18 @@
 #include "Graphics/SkyEnvironment.h"
 #include "Graphics/RenderQueue.h"
 #include "Graphics/TextureManager.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <filesystem>
-#include <functional>
-#include <numbers>
-#include <unordered_set>
 
 using MyMath::Vector3;
 
 namespace EwanEngine {
 
-	// ---------------- Transform ----------------
+	//=============================================================================
+	// Transform システム
+	//=============================================================================
+
 
 	namespace {
+		// ===== 1つの Transform の行列を作る（親が先） =====
 		/// <summary>親を先に計算してから自分。`done` に入っているものは今回もう計算済み</summary>
 		void UpdateTransform(World& world, Entity& entity, TransformComponent& transform,
 			std::unordered_set<EntityId>& done, std::unordered_set<EntityId>& visiting) {
@@ -43,6 +50,7 @@ namespace EwanEngine {
 			// 親子が輪になっていたら、そこで切って親なし扱いにする（無限再帰を防ぐ）
 			if (!visiting.insert(entity.GetId()).second) { return; }
 
+			// --- 親を探して先に計算する ---
 			// 親は名前で書いてある。前回見つけた番号がまだ同じ名前なら探し直さない
 			const TransformComponent* parentTransform = nullptr;
 			if (!transform.parent.empty()) {
@@ -59,6 +67,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// --- 自分のワールド行列 ---
 			// 子のワールド = 自分のローカル × 親のワールド（行ベクトルの流儀）
 			const MyMath::Matrix4x4 local = MyMath::MakeAffineMatrix(transform.scale, transform.rotation, transform.position);
 			transform.runtime.world = parentTransform ? MyMath::Multiply(local, parentTransform->runtime.world) : local;
@@ -69,6 +78,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 全部の Transform の行列を作る =====
 	void TransformSystem::Update(World& world) {
 		std::unordered_set<EntityId> done;
 		std::unordered_set<EntityId> visiting;
@@ -77,14 +87,19 @@ namespace EwanEngine {
 		});
 	}
 
-	// ---------------- Camera ----------------
+	//=============================================================================
+	// Camera システム
+	//=============================================================================
 
+
+	// ===== 作る（揺れとブレンドを消す） =====
 	CameraSystem::CameraSystem() {
 		// 揺れとブレンドの様子は、シーンをまたいで残さない
 		CameraRig::ClearShake();
 		blendState_ = {};
 	}
 
+	// ===== 使うカメラを決めて見せる姿勢を作る =====
 	void CameraSystem::Update(World& world) {
 		const bool simulating = world.IsSimulating();
 		// 追従はゲームの時間（スローで遅く・ヒットストップで止まる）、ブレンドと揺れは本当の時間（1 刻み）
@@ -92,6 +107,7 @@ namespace EwanEngine {
 		const float realDt = kFixedDeltaTime;
 		const std::unordered_map<std::string, int> zones = CameraRig::ZonePriorities(world);
 
+		// --- 1・2. 各カメラのなりたい姿勢とゾーンの優先度 ---
 		// 1. 各カメラのなりたい姿勢（Transform か CameraFollow）。保存してある Transform は書き換えない
 		struct Candidate {
 			Entity* entity;
@@ -119,6 +135,7 @@ namespace EwanEngine {
 				if (camera.active) { candidates.push_back({ &entity, &camera, pose }); }
 			});
 
+		// --- 3. 使うカメラを決めてブレンド ---
 		// 3. 使うカメラ: priority のいちばん大きい物（同じなら先に並んでいる物）
 		Candidate* winner = nullptr;
 		for (Candidate& c : candidates) {
@@ -147,6 +164,7 @@ namespace EwanEngine {
 		shown_ = pose;
 		hasShown_ = true;
 
+		// --- 4. 揺れ ---
 		// 4. 揺れ（いちばん最後。どのカメラにも乗る）。カメラから見た向きでずらして回す
 		MyMath::Vector3 offset, degrees;
 		CameraRig::AdvanceShake(realDt, winner->camera->shakeMaxOffset, winner->camera->shakeMaxDegrees, offset, degrees);
@@ -160,6 +178,7 @@ namespace EwanEngine {
 			shownWorld.m[3][2] += pose.right.z * offset.x + pose.up.z * offset.y + pose.forward.z * offset.z;
 		}
 
+		// --- 5. 見せる姿勢を書く ---
 		// 5. 使うカメラに、見せる姿勢を書く（描画・カメラ基準の移動・C# が読む）
 		CameraComponent& used = *winner->camera;
 		used.runtime.view = MyMath::Inverse(shownWorld);
@@ -168,11 +187,15 @@ namespace EwanEngine {
 		used.runtime.used = true;
 	}
 
-	// ---------------- Render ----------------
+	//=============================================================================
+	// Render システム: 内部の道具（視錐台・分身・空の光・モデルの名前）
+	//=============================================================================
+
 
 	namespace {
+		// ===== 箱が視錐台の外か =====
 		/// <summary>
-		/// 視錐台カリング: モデルを囲む箱（ローカル）の 8 つの角を「ワールド × ビュー × 射影」で同次座標へ送り、
+		/// 視錐台カリング:モデルを囲む箱（ローカル）の 8 つの角を「ワールド × ビュー × 射影」で同次座標へ送り、
 		/// 8 つとも同じ面の外にあれば画面に映らない（true）。
 		/// </summary>
 		/// <remarks>
@@ -182,12 +205,12 @@ namespace EwanEngine {
 		bool OutsideFrustum(const MyMath::AABB& box, const MyMath::Matrix4x4& worldViewProjection) {
 			const auto& m = worldViewProjection.m;
 			// 6 つの面それぞれで、外にある角の数（D3D の射影: -w <= x, y <= w、0 <= z <= w）
-			int outside[6] = {};
+			std::array<int, 6> outside = {};
 			for (int i = 0; i < 8; ++i) {
 				const float x = (i & 1) ? box.max.x : box.min.x;
 				const float y = (i & 2) ? box.max.y : box.min.y;
 				const float z = (i & 4) ? box.max.z : box.min.z;
-				float c[4];
+				std::array<float, 4> c;
 				for (int j = 0; j < 4; ++j) { c[j] = x * m[0][j] + y * m[1][j] + z * m[2][j] + m[3][j]; }
 				if (c[0] < -c[3]) { ++outside[0]; }
 				if (c[0] > c[3]) { ++outside[1]; }
@@ -241,11 +264,17 @@ namespace EwanEngine {
 	};
 
 	namespace {
-		/// <summary>ProceduralSky.PS.hlsl の SkyParams と同じ並び（16 バイトずつ）。**片方を変えたらもう片方も**</summary>
+		// ===== 成分ごとの掛け算 =====
+		/// <summary>成分ごとの掛け算（空の光の色を作る小さな道具。SkyParams の並びは Graphics/SkyEnvironment.h の SkyShaderParams）</summary>
 		Vector3 Mul(const Vector3& a, const Vector3& b) { return { a.x * b.x, a.y * b.y, a.z * b.z }; }
+
+		// ===== 2つの色を混ぜる =====
 		Vector3 Mix(const Vector3& a, const Vector3& b, float t) { return a + (b - a) * t; }
+
+		// ===== 0〜1 に収める =====
 		float Saturate(float v) { return (std::clamp)(v, 0.0f, 1.0f); }
 
+		// ===== 太陽の光が大気を通った後の色 =====
 		/// <summary>
 		/// 太陽の高さで、光が通る大気の量から光の色を作る（大気のとき）。真昼で白、低いと赤く、沈むと 0。
 		/// 空のシェーダの散乱と同じ係数の比（青ほど散って減る）を、軽い式で近づけたもの
@@ -257,6 +286,7 @@ namespace EwanEngine {
 			return Vector3{ std::exp(-k.x * (airMass - 1.0f)), std::exp(-k.y * (airMass - 1.0f)), std::exp(-k.z * (airMass - 1.0f)) } * above;
 		}
 
+		// ===== 空と地面からの環境光 =====
 		/// <summary>空からの環境光（上の面）と地面からの照り返し（下の面）。空の見た目に合わせる</summary>
 		void SkyAmbient(const SkyComponent& sky, float sunY, Vector3& outSky, Vector3& outGround) {
 			if (sky.IsGradient()) {
@@ -277,6 +307,7 @@ namespace EwanEngine {
 	}
 
 	namespace {
+		// ===== 名前でモデルのファイルを探して読む =====
 		/// <summary>"engine:cube" → エンジンの resources/cube/cube.obj、"Name" → ゲームの resources/Name/Name.glb か .obj</summary>
 		std::unique_ptr<Model> LoadModelByName(const std::string& name, std::string& outDirectory, std::string& outFile) {
 			constexpr std::string_view kEnginePrefix = "engine:";
@@ -303,6 +334,7 @@ namespace EwanEngine {
 			return nullptr;
 		}
 
+		// ===== 合成の名前 → 合成の種類 =====
 		BlendMode ParseBlend(const std::string& name) {
 			if (name == "none") { return BlendMode::kNone; }
 			if (name == "add") { return BlendMode::kAdd; }
@@ -313,10 +345,11 @@ namespace EwanEngine {
 		}
 
 		/// <summary>描き方（MeshRenderer の shading）ごとのパイプラインの名前。kShadingNames と同じ順。影ありの版は後ろに "RT"</summary>
-		constexpr const char* kShadingPipelines[] = { "Pbr", "Toon", "Phong", "Unlit" };
+		constexpr std::array kShadingPipelines = { "Pbr", "Toon", "Phong", "Unlit" };
 		static_assert(std::size(kShadingPipelines) == std::size(kShadingNames), "kShadingNames と kShadingPipelines の数がずれています");
 		constexpr uint32_t kShadingCount = static_cast<uint32_t>(std::size(kShadingNames));
 
+		// ===== 描き方の名前 → 番号 =====
 		/// <summary>shading の名前 → 番号（知らない名前は 0 = pbr。打ち間違いは Load が問題として出している）</summary>
 		uint32_t ParseShading(const std::string& name) {
 			for (uint32_t i = 0; i < kShadingCount; ++i) {
@@ -326,6 +359,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// モデルを名前で読む
+	//=============================================================================
+
+
+	// ===== MeshRenderer と同じ名前の決まりでモデルを読む =====
 	std::unique_ptr<Model> LoadEcsModel(const std::string& name) {
 		std::string directory;
 		std::string file;
@@ -333,12 +372,14 @@ namespace EwanEngine {
 	}
 
 	namespace {
+		// ===== モデルの書き換えた回数の表 =====
 		/// <summary>モデルの名前 → 書き換えた回数。分身は読んだときの回数と比べて、違えば読み直す</summary>
 		std::unordered_map<std::string, uint32_t>& ModelGenerations() {
 			static std::unordered_map<std::string, uint32_t> generations;
 			return generations;
 		}
 
+		// ===== モデルの書き換えた回数 =====
 		uint32_t ModelGeneration(const std::string& name) {
 			const auto& generations = ModelGenerations();
 			const auto it = generations.find(name);
@@ -346,9 +387,18 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== モデルのファイルを書き換えた（次の更新で読み直す） =====
 	void InvalidateEcsModel(const std::string& name) { ++ModelGenerations()[name]; }
 
+	//=============================================================================
+	// Render システム: 作る・壊す・アニメーション
+	//=============================================================================
+
+
+	// ===== 作る =====
 	RenderSystem::RenderSystem() = default;
+
+	// ===== 壊す（GPU が使い終わってから捨てる） =====
 	RenderSystem::~RenderSystem() {
 		// シーンの読み直しやスクリプトの入れ替えで壊されるとき、前のフレームはまだ GPU が描いているかもしれない。
 		// 分身とカメラ・光は GPU が使い終わってから捨てる
@@ -357,6 +407,7 @@ namespace EwanEngine {
 		dx->DeferDelete(std::move(gpu_));
 	}
 
+	// ===== アニメーションの今の状態 =====
 	bool RenderSystem::GetAnimationState(EntityId entity, AnimationState& out) const {
 		auto it = proxies_.find(entity);
 		if (it == proxies_.end() || !it->second->model) { return false; }
@@ -370,6 +421,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== アニメーションを進めてイベントを鳴らす =====
 	void RenderSystem::UpdateAnimations(World& world) {
 		animationEvents_.Poll();
 		const bool simulating = world.IsSimulating();
@@ -382,6 +434,7 @@ namespace EwanEngine {
 		};
 		std::vector<Fired> fired;
 
+		// --- 進める・イベントを集める ---
 		world.ForEach<MeshRendererComponent, AnimationComponent>([&](Entity& entity, MeshRendererComponent&, AnimationComponent& animation) {
 			auto it = proxies_.find(entity.GetId());
 			if (it == proxies_.end() || !it->second->model) { return; }
@@ -470,6 +523,7 @@ namespace EwanEngine {
 			collect(animation.upperClip, proxy.eventUpperClip, proxy.eventUpperTime, model.GetLayerTime(), upperWanted);
 		});
 
+		// --- 集めたイベントの音とエフェクトを出す ---
 		for (const Fired& f : fired) {
 			if (!f.event.sound.empty()) {
 				GameAudio::PlayOptions options;
@@ -484,6 +538,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 骨に付けた物の行列を骨に合わせる =====
 	void RenderSystem::UpdateBoneAttachments(World& world) {
 		// 付いている物の子も一緒に動かす（子のワールド = 自分のローカル × 親のワールド）
 		std::function<void(EntityId, const MyMath::Matrix4x4&)> updateChildren = [&](EntityId parentId, const MyMath::Matrix4x4& parentWorld) {
@@ -515,7 +570,14 @@ namespace EwanEngine {
 		});
 	}
 
+	//=============================================================================
+	// Render システム: 更新
+	//=============================================================================
+
+
+	// ===== 描画の分身を作る・捨てる・読み直す =====
 	void RenderSystem::Update(World& world) {
+		// --- 描画の分身（モデル） ---
 		// 前のフレームはまだ GPU が描いているかもしれないので、分身やモデルはすぐ捨てずに DeferDelete に渡す
 		std::unordered_set<EntityId> alive;
 		world.ForEach<MeshRendererComponent>([&](Entity& entity, MeshRendererComponent& mesh) {
@@ -545,9 +607,11 @@ namespace EwanEngine {
 			it = proxies_.erase(it);
 		}
 
+		// --- アニメーション・骨に付けた物 ---
 		UpdateAnimations(world);
 		UpdateBoneAttachments(world);
 
+		// --- ポストエフェクト・空の確かめと時間 ---
 		world.ForEach<PostProcessComponent>([&](Entity& entity, PostProcessComponent& post) {
 			if (!post.runtime.reported && post.tonemap != "aces" && post.tonemap != "reinhard" && post.tonemap != "none") {
 				post.runtime.reported = true;
@@ -566,6 +630,7 @@ namespace EwanEngine {
 			}
 		});
 
+		// --- カメラと光の GPU 側（初めてのときだけ） ---
 		if (!gpu_) {
 			gpu_ = std::make_unique<GpuState>();
 			gpu_->camera.Initialize();
@@ -573,6 +638,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// Render システム: 描画
+	//=============================================================================
+
+
+	// ===== 集めて並べて描く =====
 	void RenderSystem::Draw(World& world) {
 		if (!gpu_) { return; } // まだ一度も Update が回っていない（起動直後の1回目の描画）
 
@@ -635,7 +706,7 @@ namespace EwanEngine {
 			// 画面の効果: 部品の値（普段の見た目）＋ C# の上乗せ（演出）。色は JSON が sRGB なので線形に直して渡す
 			const PostKicks& kicks = world.PostEffectKicks();
 			auto toLinear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
-			auto writeLinear = [&](float (&out)[3], const Vector3& c) { out[0] = toLinear(c.x); out[1] = toLinear(c.y); out[2] = toLinear(c.z); };
+			auto writeLinear = [&](std::array<float, 3>& out, const Vector3& c) { out[0] = toLinear(c.x); out[1] = toLinear(c.y); out[2] = toLinear(c.z); };
 			settings.saturation = p.colorGrading.saturation;
 			settings.contrast = p.colorGrading.contrast;
 			settings.temperature = p.colorGrading.temperature;
@@ -823,7 +894,7 @@ namespace EwanEngine {
 			int32_t aoSamples;
 			float aoStrength;
 			float viewportHeight;
-			// ---- 霧（fogMode 0 なら無し） ----
+			// --- 霧（fogMode 0 なら無し） ---
 			/// rgb = 霧の色（線形 × 明るさ。空の色を使うときは明るさだけ）、a = いちばん濃いときの割合
 			MyMath::Vector4 fogColor;
 			float fogDensity;
@@ -832,7 +903,7 @@ namespace EwanEngine {
 			float fogStartDistance;
 			/// 0 = 霧なし、1 = 決めた色、2 = 空の色
 			int32_t fogMode;
-			float fogPad[3];
+			std::array<float, 3> fogPad;
 		};
 		static_assert(sizeof(SceneLighting) == 80, "SceneLighting の並びが HLSL とずれています");
 
@@ -842,7 +913,7 @@ namespace EwanEngine {
 			Vector3 position; float range;
 			Vector3 radiance; int32_t type;
 			Vector3 direction; float cosOuter;
-			float cosInner; int32_t shadows; float pad[2];
+			float cosInner; int32_t shadows; std::array<float, 2> pad;
 		};
 		static_assert(sizeof(LocalLight) == 64, "LocalLight の並びが HLSL とずれています");
 		auto srgbToLinear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
@@ -955,7 +1026,7 @@ namespace EwanEngine {
 			MyMath::Vector4 color;
 			float width;
 			float fromCenter;
-			float pad[2];
+			std::array<float, 2> pad;
 		};
 		static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants の並びが HLSL とずれています");
 		bool outlinesDrawn = false;
@@ -1130,9 +1201,13 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- エディタのクリックで選ぶ ----------------
+	//=============================================================================
+	// Render システム: エディタのクリックで選ぶ
+	//=============================================================================
+
 
 	namespace {
+		// ===== 光線と箱 =====
 		/// <summary>光線と箱（スラブ法）。当たれば入る所の t（始まりの中なら 0）</summary>
 		bool RayBox(const Vector3& o, const Vector3& d, const MyMath::AABB& box, float& tEnter) {
 			float tMin = 0.0f;
@@ -1157,6 +1232,7 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== 光線と三角形 =====
 		/// <summary>光線と三角形（Möller–Trumbore。裏からも当たる）。当たれば t</summary>
 		bool RayTriangle(const Vector3& o, const Vector3& d, const Vector3& a, const Vector3& b, const Vector3& c, float& t) {
 			const Vector3 e1 = b - a;
@@ -1175,8 +1251,10 @@ namespace EwanEngine {
 			return t >= 0.0f;
 		}
 
+		// ===== 頂点の位置 =====
 		Vector3 Position(const ModelData::VertexData& v) { return { v.position.x, v.position.y, v.position.z }; }
 
+		// ===== 頂点を全部囲む箱 =====
 		MyMath::AABB ComputeBounds(const ModelData& data) {
 			MyMath::AABB bounds = { Position(data.vertices[0]), Position(data.vertices[0]) };
 			for (const auto& v : data.vertices) {
@@ -1188,6 +1266,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 描いているモデルを囲む箱 =====
 	bool RenderSystem::GetLocalBounds(EntityId entity, MyMath::AABB& out) {
 		auto it = proxies_.find(entity);
 		if (it == proxies_.end() || !it->second->model) { return false; }
@@ -1203,6 +1282,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 光線が当たるモデルを近い順に =====
 	std::vector<RenderSystem::PickHit> RenderSystem::Pick(World& world, const Vector3& origin, const Vector3& direction) {
 		std::vector<PickHit> hits;
 		for (auto& [id, proxy] : proxies_) {
@@ -1213,12 +1293,14 @@ namespace EwanEngine {
 			if (!transform || !transform->runtime.computed || !data || !GetLocalBounds(id, bounds)) { continue; }
 
 			// 光線をモデルのローカルへ。向きは長さをそろえない（ローカルの t がそのままワールドの距離になる）
+			// --- 光線をモデルのローカルへ・箱で絞る ---
 			const MyMath::Matrix4x4 toLocal = MyMath::Inverse(transform->runtime.world);
 			const Vector3 o = MyMath::TransformVectorByMatrix(origin, toLocal);
 			const Vector3 d = MyMath::TransformNormal(direction, toLocal);
 			float tBox = 0.0f;
 			if (!RayBox(o, d, bounds, tBox)) { continue; }
 
+			// --- 三角形に当てて、いちばん近い所 ---
 			float best = 1e30f;
 			const auto& vertices = data->vertices;
 			const auto& indices = data->indices;

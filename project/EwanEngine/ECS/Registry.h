@@ -1,6 +1,4 @@
 #pragma once
-#include "IComponent.h"
-#include "ISystem.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -9,11 +7,19 @@
 #include <typeindex>
 #include <vector>
 
+#include "IComponent.h"
+#include "ISystem.h"
+
 namespace EwanEngine {
 
 	/// <summary>コンポーネントの種類の番号。0 は「無し」。同じ名前にはいつも同じ番号が付きます（プロセスの間ずっと）</summary>
 	using ComponentTypeId = uint32_t;
 	inline constexpr ComponentTypeId kInvalidComponentType = 0;
+
+	//=============================================================================
+	// 部品の表（ComponentRegistry）
+	//=============================================================================
+
 
 	/// <summary>
 	/// コンポーネントの「名前 ⇔ 番号 ⇔ 作り方」の表。**データ駆動の要**です。
@@ -42,6 +48,7 @@ namespace EwanEngine {
 			std::vector<std::string> requiredSystems;
 		};
 
+		// --- 登録する・外す ---
 		/// <param name="requiredSystems">この部品を動かすのに要るシステム。エディタで付けるとシーンの "systems" に自動で足される</param>
 		template <class T>
 		static void Register(const std::string& name, std::vector<std::string> requiredSystems = {}) {
@@ -56,6 +63,7 @@ namespace EwanEngine {
 		/// <summary>外します（番号は覚えたまま。同じ名前をまた登録すると同じ番号に戻る）</summary>
 		static void Unregister(const std::string& name);
 
+		// --- 引く ---
 		/// <summary>無ければ nullptr</summary>
 		static const Info* FindByName(const std::string& name);
 		static const Info* FindById(ComponentTypeId id);
@@ -76,6 +84,11 @@ namespace EwanEngine {
 		static void Add(const std::string& name, std::optional<std::type_index> type, std::function<std::unique_ptr<IComponent>()> create, std::vector<std::string> requiredSystems);
 		static ComponentTypeId FindIdByType(std::type_index type);
 	};
+
+	//=============================================================================
+	// システムの表（SystemRegistry）
+	//=============================================================================
+
 
 	/// <summary>
 	/// システムの「名前 → 作り方」の表。シーンの JSON の `"systems": ["Transform", ...]` をここで引きます。
@@ -105,6 +118,11 @@ namespace EwanEngine {
 	private:
 		static void Add(Info info);
 	};
+
+	//=============================================================================
+	// エンジンの部品とシステムの登録
+	//=============================================================================
+
 
 	/// <summary>
 	/// エンジンが持っているコンポーネントとシステムを全部登録します。何回呼んでも1回ぶんです。

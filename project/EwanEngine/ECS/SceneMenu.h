@@ -1,8 +1,10 @@
 #pragma once
-#include "SceneCatalog.h"
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
+
+#include "SceneCatalog.h"
 
 namespace EwanEngine {
 
@@ -37,11 +39,13 @@ namespace EwanEngine {
 			std::function<bool(const std::string& nameWithFolder, std::string& error)> saveAs;
 		};
 
+		// --- 描く ---
 		/// <summary>メニューバーの中身（File と Scene）。Application がメニューバーを開いてから呼ぶ</summary>
 		void DrawMainMenu(const Context& context);
 		/// <summary>窓とショートカット。パネルと同じ所（ImGui のいちばん外）で毎フレーム呼ぶ</summary>
 		void DrawPopups(const Context& context);
 
+		// --- 頼む ---
 		/// <summary>メニューと同じことを外から頼む（コマンドパレット）。シーンを切り替えると SceneMenu も作り直されるので、頼みは static に置き、次に描く SceneMenu が受ける</summary>
 		enum class Request { None, NewScene, OpenScene, Save, SaveAs };
 		static void RequestFromOutside(Request request);
@@ -53,6 +57,7 @@ namespace EwanEngine {
 		void RunAfterSaveCheck(const Context& context, const std::string& what, std::function<void()> action);
 
 	private:
+		// --- Scene メニューの中身 ---
 		void DrawSceneMenu(const Context& context);
 		void DrawFolder(const Context& context, const std::string& group);
 		void DrawSceneItem(const Context& context, const SceneCatalog::Entry& entry, const char* hint);
@@ -61,7 +66,7 @@ namespace EwanEngine {
 		/// <summary>メニューを開いた瞬間に読んだ一覧</summary>
 		std::vector<SceneCatalog::Entry> entries_;
 		std::string startup_;
-		char search_[64] = {};
+		std::array<char, 64> search_ = {};
 
 		/// <summary>次のフレームで開く窓の名前（メニューの中からは ImGui の ID の場所が違うので、外で開く）</summary>
 		std::string openRequest_;
@@ -69,7 +74,7 @@ namespace EwanEngine {
 		std::function<void()> pending_;
 		std::string pendingWhat_;
 		/// <summary>名前を打つ窓（新しいシーン・別名で保存）</summary>
-		char nameInput_[128] = {};
+		std::array<char, 128> nameInput_ = {};
 		std::string nameError_;
 		/// <summary>開く窓で選んでいるシーン</summary>
 		std::string openSelected_;

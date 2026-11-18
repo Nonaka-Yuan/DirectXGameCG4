@@ -1,18 +1,26 @@
 #include "EffectPreview.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
 #include "EffectDrawer.h"
 #include "EffectInstance.h"
 #include "Base/DirectXCommon.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GraphicsPipeline.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <numbers>
 
 using MyMath::Matrix4x4;
 using MyMath::Vector3;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
 
 	namespace {
 		/// <summary>EffectGrid.PS.hlsl の GridParams と同じ並び</summary>
@@ -29,9 +37,10 @@ namespace EwanEngine {
 		/// <summary>深さの形式（PSO はゲームの深さと同じ形式で作られている）</summary>
 		constexpr DXGI_FORMAT kDepthFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 		/// <summary>色の絵を消す色。作ったときの ClearValue と同じにする（違うと DX12 の警告で止まる）。背景はグリッドの全画面で塗る</summary>
-		constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		constexpr std::array<float, 4> kClearColor = { 0.0f, 0.0f, 0.0f, 1.0f };
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 
+		// ===== 描画先の絵を1枚作る =====
 		void CreateTarget(ID3D12Device* device, GpuResource& target, DXGI_FORMAT format, int size, D3D12_RESOURCE_FLAGS flags,
 			D3D12_RESOURCE_STATES state, const D3D12_CLEAR_VALUE& clear) {
 			D3D12_RESOURCE_DESC desc{};
@@ -51,10 +60,18 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る =====
 	EffectPreview::EffectPreview() = default;
 
+	// ===== 壊す =====
 	EffectPreview::~EffectPreview() { Release(); }
 
+	// ===== 描画先を捨てる（GPU が使い終わってから） =====
 	void EffectPreview::Release() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (GpuResource* r : { &color_, &depth_, &display_ }) {
@@ -68,11 +85,13 @@ namespace EwanEngine {
 		size_ = 0;
 	}
 
+	// ===== 大きさに合った描画先を用意する =====
 	void EffectPreview::Ensure(int size) {
 		if (size_ == size && color_) { return; }
 		Release();
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12Device* device = dx->GetDevice().Get();
+		// --- 記述子の入れ物（色2枚・深さ1枚。初めの1回だけ） ---
 		if (!rtvHeap_) {
 			D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
 			heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
@@ -84,9 +103,10 @@ namespace EwanEngine {
 		}
 		const UINT rtvStep = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
+		// --- 絵を作る（HDR の色・画面の形式の色・深さ） ---
 		D3D12_CLEAR_VALUE colorClear{};
 		colorClear.Format = DirectXCommon::kSceneColorFormat;
-		std::memcpy(colorClear.Color, kClearColor, sizeof(kClearColor));
+		std::memcpy(colorClear.Color, kClearColor.data(), sizeof(kClearColor));
 		CreateTarget(device, color_, DirectXCommon::kSceneColorFormat, size, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
 			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, colorClear);
 		D3D12_CLEAR_VALUE displayClear = colorClear;
@@ -99,12 +119,14 @@ namespace EwanEngine {
 		CreateTarget(device, depth_, kDepthFormat, size, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
 			D3D12_RESOURCE_STATE_DEPTH_WRITE, depthClear);
 
+		// --- 描画先のビュー（RTV の入れ物の1つ目が HDR、2つ目が画面の形式） ---
 		D3D12_CPU_DESCRIPTOR_HANDLE rtv = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 		device->CreateRenderTargetView(color_.Get(), nullptr, rtv);
 		rtv.ptr += rtvStep;
 		device->CreateRenderTargetView(display_.Get(), nullptr, rtv);
 		device->CreateDepthStencilView(depth_.Get(), nullptr, dsvHeap_->GetCPUDescriptorHandleForHeapStart());
 
+		// --- シェーダと ImGui から読むビュー ---
 		auto makeSrv = [&](GpuResource& target, DXGI_FORMAT format) {
 			const uint32_t index = dx->AllocateSrvIndex();
 			D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
@@ -120,16 +142,29 @@ namespace EwanEngine {
 		size_ = size;
 	}
 
+	//=============================================================================
+	// 絵を渡す
+	//=============================================================================
+
+
+	// ===== 仕上げた絵を PNG に書く =====
 	bool EffectPreview::Capture(const std::wstring& path, std::string& error) {
 		if (!display_) { error = "the preview has not been drawn yet"; return false; }
 		return DirectXCommon::GetInstance()->CaptureTexture(display_, path, error);
 	}
 
+	// ===== ImGui に出す絵 =====
 	D3D12_GPU_DESCRIPTOR_HANDLE EffectPreview::GetImage() const {
 		if (displaySrv_ == UINT32_MAX) { return D3D12_GPU_DESCRIPTOR_HANDLE{ 0 }; }
 		return DirectXCommon::GetInstance()->GetSrvGPUHandle(displaySrv_);
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== エフェクトだけを自分の絵に描いて仕上げる =====
 	void EffectPreview::Render(int size, const View& view, const std::vector<const EffectInstance*>& instances, const std::vector<bool>* hiddenNodes,
 		bool grid, float background, EffectDrawer& drawer) {
 		size = (std::clamp)(size, 64, 2048);
@@ -140,6 +175,7 @@ namespace EwanEngine {
 		// --- カメラ: target のまわりを回る ---
 		const Vector3 rotation = { view.pitchDegrees * kDegToRad, view.yawDegrees * kDegToRad, 0.0f };
 		Matrix4x4 cameraWorld = MyMath::MakeAffineMatrix({ 1.0f, 1.0f, 1.0f }, rotation, { 0.0f, 0.0f, 0.0f });
+		// 行ベクトルの流儀なので、回した行列の3行目が前。target から前の逆へ distance 下がった所に置き、4行目（位置）に書く
 		const Vector3 forward = { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
 		const Vector3 position = view.target - forward * view.distance;
 		cameraWorld.m[3][0] = position.x;
@@ -157,14 +193,14 @@ namespace EwanEngine {
 		const D3D12_CPU_DESCRIPTOR_HANDLE dsv = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList->OMSetRenderTargets(1, &colorRtv, false, &dsv);
 		dx->SetRenderTargetFormat(DirectXCommon::kSceneColorFormat);
-		commandList->ClearRenderTargetView(colorRtv, kClearColor, 0, nullptr);
+		commandList->ClearRenderTargetView(colorRtv, kClearColor.data(), 0, nullptr);
 		commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 		const D3D12_VIEWPORT viewport = { 0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f };
 		const D3D12_RECT scissor = { 0, 0, size, size };
 		commandList->RSSetViewports(1, &viewport);
 		commandList->RSSetScissorRects(1, &scissor);
 
-		// 背景と床（全画面の三角形1枚。床の深さも書く）
+		// --- 背景と床（全画面の三角形1枚。床の深さも書く） ---
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		if (ID3D12RootSignature* rootSignature = pipelines->GetRootSignature("EffectGrid")) {
 			GridParams p{};
@@ -184,6 +220,7 @@ namespace EwanEngine {
 			commandList->DrawInstanced(3, 1, 0, 0);
 		}
 
+		// --- エフェクト ---
 		lastDrawn_ = drawer.Draw(instances, camera, hiddenNodes);
 
 		// --- 仕上げ: ゲームと同じ決まり（PostProcess の既定）で、画面の形式の絵へ ---
@@ -197,7 +234,7 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE displayRtv = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 		displayRtv.ptr += dx->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		// パイプラインは a（不透明度）を書かない（RGB だけ）。消して a = 1 にしておかないと、ImGui に出したとき透けて見えない
-		commandList->ClearRenderTargetView(displayRtv, kClearColor, 0, nullptr);
+		commandList->ClearRenderTargetView(displayRtv, kClearColor.data(), 0, nullptr);
 		post_.ResolveTo(settings, dx->GetSrvGPUHandle(colorSrv_), size, size, displayRtv, size, size);
 		barriers.Transition(display_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		barriers.Flush(commandList);

@@ -1,7 +1,8 @@
 #pragma once
-#include <Windows.h>
 #include <array>
 #include <cstdint>
+
+#include <Windows.h>
 
 namespace EwanEngine {
 
@@ -22,6 +23,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class FrameTimer {
 	public:
+		// --- 設定 ---
 		struct Settings {
 			/// <summary>垂直同期。切るとモニタを待たずに描きます（ティアリングが出ることがあります）</summary>
 			bool vsync = true;
@@ -41,11 +43,13 @@ namespace EwanEngine {
 			int maxUpdatesPerFrame = 1;
 		};
 
+		// --- 初期化・終了 ---
 		static FrameTimer* GetInstance();
 
 		void Initialize();
 		void Finalize();
 
+		// --- フレームの始まりと終わり ---
 		/// <summary>
 		/// フレームの頭で呼びます。今回回すべき更新の回数を返します（0もありえます）。
 		/// </summary>
@@ -55,6 +59,7 @@ namespace EwanEngine {
 		/// <summary>Present の後で呼びます。描画の上限があれば、ここで待ちます。</summary>
 		void EndFrame();
 
+		// --- 取得 ---
 		/// <summary>Present に渡す同期間隔。垂直同期が切れていれば0</summary>
 		uint32_t GetSyncInterval() const;
 
@@ -63,20 +68,23 @@ namespace EwanEngine {
 		/// </summary>
 		/// <remarks>
 		/// 「このフレームのGPUの仕事が終わったか」の判定に使います。
-		/// `PostDraw` が毎フレームGPUの完了を待つので、番号が1つ進めば前のフレームの仕事は終わっています。
+		/// GPU は最大2フレーム遅れて描く（`DirectXCommon::kFramesInFlight`）ので、番号が2つ進めばそのフレームの仕事は終わっています。
 		/// </remarks>
 		uint64_t GetFrameCount() const { return frameCount_; }
 
 		Settings& GetSettings() { return settings_; }
 
+		// --- エディタ（ImGui） ---
 		void DrawImGui();
 
 	private:
+		// --- シングルトン ---
 		FrameTimer() = default;
 		~FrameTimer() = default;
 		FrameTimer(const FrameTimer&) = delete;
 		FrameTimer& operator=(const FrameTimer&) = delete;
 
+		// --- 時間を測る・待つ ---
 		int64_t Now() const;
 		double ToSeconds(int64_t ticks) const { return static_cast<double>(ticks) / static_cast<double>(frequency_); }
 
@@ -89,6 +97,7 @@ namespace EwanEngine {
 		/// <summary>指定の時刻まで待ちます。大半は眠り、最後の少しだけ回して待ちます</summary>
 		void WaitUntil(int64_t target) const;
 
+		// --- 持っている物 ---
 		Settings settings_;
 
 		uint64_t frameCount_ = 0;

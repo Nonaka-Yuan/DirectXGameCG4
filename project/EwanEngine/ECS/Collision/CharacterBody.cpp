@@ -1,14 +1,16 @@
 #include "CharacterBody.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
 #include "ColliderComponent.h"
 #include "Base/Logger.h"
 #include "ECS/Components.h"
 #include "ECS/EditorLabels.h"
 #include "ECS/InspectContext.h"
 #include "ECS/World.h"
-#include <algorithm>
-#include <cmath>
-#include <numbers>
-#include <vector>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -20,6 +22,12 @@ using MyMath::Vector3;
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// 動かす計算（内部の道具）
+		//=============================================================================
+
+
 		/// <summary>押し戻しの繰り返し（角では2面に同時に触れる）</summary>
 		constexpr int kResolveIterations = 4;
 		/// <summary>1回の更新を細かく分ける上限。速い踏み込みが薄い壁を抜けないように</summary>
@@ -56,17 +64,20 @@ namespace EwanEngine {
 			bool grounded = false;
 			Vector3 groundNormal = { 0.0f, 1.0f, 0.0f };
 
+			// ===== 形を平行に動かす =====
 			void Translate(const Vector3& delta) {
 				shape.Translate(delta);
 				offset += delta;
 			}
 
+			// ===== 段差の角に立てるか =====
 			/// <summary>
 			/// 丸い足が段差の角に乗ったか。角の少し内側を真上から調べて、そこが立てる面なら床として扱う
 			/// （急な坂なら内側の面も急なので、床にならない）
 			/// </summary>
 			bool IsWalkableEdge(const Physics::Shape& other, const Vector3& n) const {
 				if (shape.kind != Physics::Shape::Kind::Capsule || body.stepHeight <= 0.0f || n.y < kMinEdgeUp) { return false; }
+				// 角に触れた点の高さは、足の一番下から radius * (1 - n.y) 上。それが段差の高さを超えれば越えられない
 				if (shape.radius * (1.0f - n.y) > body.stepHeight) { return false; }
 				const float flatLength = std::sqrt(n.x * n.x + n.z * n.z);
 				if (flatLength < 1e-4f) { return false; }
@@ -80,6 +91,7 @@ namespace EwanEngine {
 				return hit.distance > 0.0f && hit.normal.y >= cosSlope;
 			}
 
+			// ===== めり込みを押し戻す =====
 			/// <summary>めり込んでいる物から離れる。床は真上へ（坂で下へずれないように）、壁は面の向きへ</summary>
 			void Resolve() {
 				for (int iteration = 0; iteration < kResolveIterations; ++iteration) {
@@ -94,6 +106,7 @@ namespace EwanEngine {
 
 						const Vector3 n = -contact.normal; // 自分を相手から離す向き
 						if (n.y >= (std::max)(cosSlope, kMinEdgeUp) || IsWalkableEdge(*obstacle.shape, n)) {
+							// 面の向きに depth 離すのと同じだけ面から離れるよう、真上へ depth / n.y 上げる
 							Translate({ 0.0f, contact.depth / n.y, 0.0f });
 							grounded = true;
 							groundNormal = n;
@@ -108,6 +121,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// ===== 壁から押し離す =====
 			void PushOffWall(Vector3 n, float depth) {
 				// 立っていた物は、急な坂でも上へは押されない（歩いて登れないように）
 				if (startedGrounded && n.y > 0.0f) {
@@ -117,10 +131,12 @@ namespace EwanEngine {
 					n = { n.x / flatLength, 0.0f, n.z / flatLength };
 				}
 				Translate(n * depth);
+				// 壁へ向かう分の速さだけを消す（壁に沿って滑る）
 				const float into = MyMath::Dot(velocity, n);
 				if (into < 0.0f) { velocity -= n * into; }
 			}
 
+			// ===== 細かく分けて動く =====
 			/// <summary>細かく分けて動く（速くても壁を抜けないように）</summary>
 			void Slide(const Vector3& motion) {
 				const float length = std::sqrt(MyMath::Dot(motion, motion));
@@ -137,6 +153,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// ===== 足元の床へ下りる =====
 			/// <summary>立っていたのに足元が離れたら、近くの床まで下りる。無ければ元の高さのまま（落ち始める）</summary>
 			void SnapToGround() {
 				if (grounded || !startedGrounded || velocity.y > 0.0f || body.snapDistance <= 0.0f) { return; }
@@ -152,6 +169,12 @@ namespace EwanEngine {
 		};
 	}
 
+	//=============================================================================
+	// CharacterBody 部品
+	//=============================================================================
+
+
+	// ===== この更新だけの移動を頼む =====
 	void CharacterBodyComponent::RequestMove(const Vector3& velocity) {
 		runtime.move += velocity;
 		++runtime.pendingRequests;
@@ -161,6 +184,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON から読む =====
 	void CharacterBodyComponent::Load(const json& j) {
 		gravity = j.value("gravity", gravity);
 		maxFallSpeed = j.value("maxFallSpeed", maxFallSpeed);
@@ -170,6 +194,7 @@ namespace EwanEngine {
 		snapDistance = j.value("snapDistance", snapDistance);
 	}
 
+	// ===== JSON に書く =====
 	json CharacterBodyComponent::Save() const {
 		return {
 			{ "gravity", gravity }, { "maxFallSpeed", maxFallSpeed }, { "drag", drag },
@@ -177,7 +202,9 @@ namespace EwanEngine {
 		};
 	}
 
+	// ===== 作り方の間違いを調べる =====
 	CharacterBodyComponent::Diagnosis CharacterBodyComponent::Diagnose(World& world, const Entity& self) {
+		// --- 足元のずれ ---
 		Diagnosis result;
 		const ColliderComponent* collider = self.Get<ColliderComponent>();
 		if (!collider) {
@@ -196,7 +223,8 @@ namespace EwanEngine {
 		result.footBelowOrigin = (std::max)(0.0f, -bottom * scaleY);
 		result.suggestedCenterY = collider->center.y - bottom;
 
-		// 床・壁になる相手（CharacterBodySystem と同じ選び方: どちらかが相手を当たる相手に書いている）
+		// --- 床・壁になる相手 ---
+		// CharacterBodySystem と同じ選び方: どちらかが相手を当たる相手に書いている
 		bool anySolid = false;
 		world.ForEach<ColliderComponent>([&](Entity& entity, ColliderComponent& other) {
 			if (&entity == &self || !other.enabled) { return; }
@@ -212,6 +240,7 @@ namespace EwanEngine {
 		return result;
 	}
 
+	// ===== Inspector の欄 =====
 	void CharacterBodyComponent::Inspect() {
 		IComponent::Inspect();
 #ifdef USE_IMGUI
@@ -238,10 +267,17 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// CharacterBody システム
+	//=============================================================================
+
+
+	// ===== キャラを動かす =====
 	void CharacterBodySystem::Update(World& world) {
 		const float dt = world.Clock().DeltaTime();
 
-		// ぶつかる相手。形は前の Collision のもの（動く床は1フレーム遅れて見える）
+		// --- ぶつかる相手を集める ---
+		// 形は前の Collision のもの（動く床は1フレーム遅れて見える）
 		std::vector<Obstacle> obstacles;
 		world.ForEach<TransformComponent, ColliderComponent>([&](Entity& entity, TransformComponent& transform, ColliderComponent& collider) {
 			if (!collider.solid || !collider.enabled || !collider.runtime.hasShape) { return; }
@@ -254,6 +290,7 @@ namespace EwanEngine {
 			obstacles.push_back(obstacle);
 		});
 
+		// --- キャラごとに動かす ---
 		world.ForEach<TransformComponent, CharacterBodyComponent>([&](Entity& entity, TransformComponent& transform, CharacterBodyComponent& body) {
 			auto& rt = body.runtime;
 			const Vector3 move = rt.move;
@@ -278,6 +315,7 @@ namespace EwanEngine {
 
 			// Transform の行列は前の更新のものなので、今の位置で作る（親が無いのでローカル＝ワールド）
 			const MyMath::Matrix4x4 matrix = MyMath::MakeAffineMatrix(transform.scale, transform.rotation, transform.position);
+			// 立てる坂の角度を、面の向きの上向きの下限（cos）にする
 			const float cosSlope = std::cos(body.maxSlopeDegrees * std::numbers::pi_v<float> / 180.0f);
 			Mover mover{ body, *collider, entity.GetId(), obstacles, collider->BuildWorldShape(matrix), cosSlope, rt.grounded, rt.velocity };
 

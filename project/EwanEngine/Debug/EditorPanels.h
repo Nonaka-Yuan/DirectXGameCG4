@@ -41,7 +41,7 @@ namespace EwanEngine::EditorPanels {
 	/// <summary>メニューバーの **Window**（パネルの出し入れ・配置のテンプレ・コマンドパレット）</summary>
 	void DrawWindowMenu();
 
-	// ---- 配置のテンプレ（エンジンに1つ: project/EwanEngine/resources/templates/editor_layout.ini） ----
+	// --- 配置のテンプレ（エンジンに1つ: project/EwanEngine/resources/templates/editor_layout.ini） ---
 	// 中身は imgui.ini から、窓の位置・大きさ・ドッキングと、パネルを開いているか（[EwanPanels]）だけを取った物。
 	// 文字の大きさ（[EwanEditor]）は入れない（好みなので、配置を戻しても変えない）。
 

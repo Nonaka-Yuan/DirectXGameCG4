@@ -1,11 +1,13 @@
 #include "UIMotionEditor.h"
-#include "ECS/World.h"
-#include "ECS/SceneSerializer.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+
+#include "ECS/World.h"
+#include "ECS/SceneSerializer.h"
+#include "Base/Logger.h"
 
 using nlohmann::json;
 namespace fs = std::filesystem;
@@ -13,16 +15,26 @@ namespace fs = std::filesystem;
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		/// <summary>これより近い時刻のキーは同じ時刻とみなす（秒）</summary>
 		constexpr float kSameTime = 1e-4f;
 
+		// ===== UTF-8 の文字列をパスに =====
 		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
 
+		// ===== 付け直しの番号を外した名前 =====
 		/// <summary>"Title#2" → "Title"（プレハブの付け直しの名前。FindTarget は Title で探せる）</summary>
 		std::string BaseName(const std::string& name) {
 			const size_t hash = name.find('#');
 			return hash == std::string::npos ? name : name.substr(0, hash);
 		}
 
+		// ===== 直せる写しを読む =====
 		/// <summary>ファイルを読み直す（キャッシュではなく手元で直せる写し）。無ければ空の動き</summary>
 		std::shared_ptr<UIMotionAsset> LoadEditable(const std::string& name) {
 			std::ifstream file(ToPath(UIMotionLibrary::PathOf(name)), std::ios::binary);
@@ -40,6 +52,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 開く・閉じる・保存
+	//=============================================================================
+
+
+	// ===== 動きを開く =====
 	void UIMotionEditor::Open(const std::string& name, EntityId root) {
 		name_ = name;
 		asset_ = LoadEditable(name);
@@ -52,6 +70,7 @@ namespace EwanEngine {
 		ApplyPreview();
 	}
 
+	// ===== 閉じる =====
 	void UIMotionEditor::Close() {
 		asset_.reset();
 		name_.clear();
@@ -60,6 +79,7 @@ namespace EwanEngine {
 		UIMotions::preview = {};
 	}
 
+	// ===== ファイルへ書く =====
 	bool UIMotionEditor::Save(std::string* error) {
 		if (!asset_) { return false; }
 		const std::string path = UIMotionLibrary::PathOf(name_);
@@ -82,12 +102,19 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// 時刻と見せ方
+	//=============================================================================
+
+
+	// ===== 時刻を決める =====
 	void UIMotionEditor::SetTime(float seconds) {
 		const float length = asset_ ? asset_->lengthSeconds : 0.0f;
 		time_ = (std::clamp)(seconds, 0.0f, (std::max)(length, 0.0f));
 		ApplyPreview();
 	}
 
+	// ===== 流している間、時刻を進める =====
 	void UIMotionEditor::Tick(float dt) {
 		if (!asset_ || !playing_) { return; }
 		const float length = asset_->lengthSeconds;
@@ -99,6 +126,7 @@ namespace EwanEngine {
 		ApplyPreview();
 	}
 
+	// ===== 対象に今の時刻の見た目を重ねる =====
 	void UIMotionEditor::ApplyPreview() const {
 		if (!asset_) {
 			UIMotions::preview = {};
@@ -107,11 +135,18 @@ namespace EwanEngine {
 		UIMotions::preview = { root_ != kInvalidEntity, root_, asset_, time_ };
 	}
 
+	// ===== 直した後の印と見せ直し =====
 	void UIMotionEditor::Changed() {
 		dirty_ = true;
 		ApplyPreview();
 	}
 
+	//=============================================================================
+	// 元に戻す・やり直す
+	//=============================================================================
+
+
+	// ===== 直す前の写しを積む =====
 	void UIMotionEditor::PushUndo(const char* kind) {
 		if (!asset_) { return; }
 		const auto now = std::chrono::steady_clock::now();
@@ -124,6 +159,7 @@ namespace EwanEngine {
 		redo_.clear();
 	}
 
+	// ===== 元に戻す =====
 	void UIMotionEditor::Undo() {
 		if (!asset_ || undo_.empty()) { return; }
 		redo_.push_back(asset_->ToJson());
@@ -134,6 +170,7 @@ namespace EwanEngine {
 		Changed();
 	}
 
+	// ===== やり直す =====
 	void UIMotionEditor::Redo() {
 		if (!asset_ || redo_.empty()) { return; }
 		undo_.push_back(asset_->ToJson());
@@ -144,6 +181,12 @@ namespace EwanEngine {
 		Changed();
 	}
 
+	//=============================================================================
+	// 直す（どれも元に戻せる）
+	//=============================================================================
+
+
+	// ===== 長さを変える =====
 	void UIMotionEditor::SetLength(float seconds) {
 		if (!asset_) { return; }
 		PushUndo("length");
@@ -152,10 +195,16 @@ namespace EwanEngine {
 		Changed();
 	}
 
+	// ===== 繰り返すかを変える =====
 	void UIMotionEditor::SetLoop(bool loop) { if (asset_) { PushUndo("loop"); asset_->loop = loop; Changed(); } }
+
+	// ===== 最後の値のまま残すかを変える =====
 	void UIMotionEditor::SetHold(bool hold) { if (asset_) { PushUndo("hold"); asset_->hold = hold; Changed(); } }
+
+	// ===== ゲームの時間に従うかを変える =====
 	void UIMotionEditor::SetGameTime(bool gameTime) { if (asset_) { PushUndo("gameTime"); asset_->gameTime = gameTime; Changed(); } }
 
+	// ===== キーの時刻を変える =====
 	int UIMotionEditor::MoveKey(int track, int key, float seconds) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return -1; }
 		auto& keys = asset_->tracks[track].keys;
@@ -166,6 +215,7 @@ namespace EwanEngine {
 		keys.erase(keys.begin() + key);
 		// 同じ時刻のキーがあれば、動かした物で置き換える
 		std::erase_if(keys, [&](const UIMotionAsset::Key& k) { return std::abs(k.seconds - moved.seconds) < kSameTime; });
+		// upper_bound は時刻の順の並びで、moved より後の最初のキーを指す（そこへ入れれば並びが崩れない）
 		auto at = std::upper_bound(keys.begin(), keys.end(), moved.seconds, [](float s, const UIMotionAsset::Key& k) { return s < k.seconds; });
 		const int index = static_cast<int>(at - keys.begin());
 		keys.insert(at, moved);
@@ -174,6 +224,7 @@ namespace EwanEngine {
 		return index;
 	}
 
+	// ===== キーの緩急を変える =====
 	bool UIMotionEditor::SetEase(int track, int key, const std::string& ease) {
 		if (!asset_ || !UIEase::IsKnown(ease) || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return false; }
 		auto& keys = asset_->tracks[track].keys;
@@ -184,6 +235,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== キーを消す =====
 	bool UIMotionEditor::RemoveKey(int track, int key) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return false; }
 		auto& keys = asset_->tracks[track].keys;
@@ -196,6 +248,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== トラックを消す =====
 	bool UIMotionEditor::RemoveTrack(int track) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return false; }
 		PushUndo("removeTrack");
@@ -204,8 +257,11 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== キーを打つ =====
 	int UIMotionEditor::SetKey(const std::string& target, UIChannel::Id channel, float seconds, const UIMotionAsset::Value& value) {
 		if (!asset_) { return -1; }
+
+		// --- トラックを探す（無ければ作る） ---
 		int index = -1;
 		for (int i = 0; i < static_cast<int>(asset_->tracks.size()); ++i) {
 			if (asset_->tracks[i].target == target && asset_->tracks[i].channel == channel) { index = i; break; }
@@ -218,6 +274,8 @@ namespace EwanEngine {
 			asset_->tracks.push_back(std::move(track));
 			index = static_cast<int>(asset_->tracks.size()) - 1;
 		}
+
+		// --- 同じ時刻のキーがあれば書き換える ---
 		auto& keys = asset_->tracks[index].keys;
 		for (UIMotionAsset::Key& k : keys) {
 			if (std::abs(k.seconds - seconds) < kSameTime) {
@@ -226,6 +284,8 @@ namespace EwanEngine {
 				return index;
 			}
 		}
+
+		// --- 無ければ時刻の順の位置に入れる ---
 		UIMotionAsset::Key key;
 		key.seconds = seconds;
 		key.value = value;
@@ -236,6 +296,7 @@ namespace EwanEngine {
 		return index;
 	}
 
+	// ===== キーの値を変える =====
 	bool UIMotionEditor::SetKeyValue(int track, int key, const UIMotionAsset::Value& value) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return false; }
 		auto& keys = asset_->tracks[track].keys;
@@ -246,6 +307,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== キーの時刻と値を一緒に動かす =====
 	int UIMotionEditor::DragKey(int track, int key, float seconds, const UIMotionAsset::Value& value) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return -1; }
 		auto& keys = asset_->tracks[track].keys;
@@ -265,6 +327,7 @@ namespace EwanEngine {
 		return index;
 	}
 
+	// ===== 今のカーブの値でキーを足す =====
 	int UIMotionEditor::AddKey(int track, float seconds) {
 		if (!asset_ || track < 0 || track >= static_cast<int>(asset_->tracks.size())) { return -1; }
 		const UIMotionAsset::Track& t = asset_->tracks[track];
@@ -279,6 +342,12 @@ namespace EwanEngine {
 		return -1;
 	}
 
+	//=============================================================================
+	// 録画
+	//=============================================================================
+
+
+	// ===== root から子の名前の道筋を作る =====
 	bool UIMotionEditor::PathFrom(World& world, const Entity& entity, std::string& out) const {
 		std::vector<std::string> names;
 		const Entity* e = &entity;
@@ -300,11 +369,13 @@ namespace EwanEngine {
 		return false;
 	}
 
+	// ===== 録画できるか =====
 	bool UIMotionEditor::CanRecord(World& world, const Entity& entity) const {
 		std::string path;
 		return asset_ && recording_ && entity.Has<UIRectComponent>() && PathFrom(world, entity, path);
 	}
 
+	// ===== この時刻の見た目 =====
 	UIShown UIMotionEditor::ShownAt(const Entity& entity, const std::string& path, float seconds) const {
 		UIShown shown = UIShown::FromAuthored(entity);
 		if (!asset_) { return shown; }
@@ -315,12 +386,14 @@ namespace EwanEngine {
 		return shown;
 	}
 
+	// ===== 録画の入れ替えを始める =====
 	std::unique_ptr<UIEditRedirect> UIMotionEditor::BeginRecord(World& world, Entity& entity) {
 		std::string path;
 		if (!asset_ || !recording_ || !entity.Has<UIRectComponent>() || !PathFrom(world, entity, path)) { return nullptr; }
 		return std::make_unique<RecordScope>(*this, entity, path);
 	}
 
+	// ===== 部品に今の時刻の見た目を入れる =====
 	UIMotionEditor::RecordScope::RecordScope(UIMotionEditor& editor, Entity& entity, std::string path)
 		: editor_(&editor), entity_(&entity), path_(std::move(path)) {
 		authored_ = UIShown::FromAuthored(entity);
@@ -330,11 +403,15 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 壊すときに終える =====
 	UIMotionEditor::RecordScope::~RecordScope() { End(); }
 
+	// ===== 変わった値をキーにして部品を戻す =====
 	void UIMotionEditor::RecordScope::End() {
 		if (ended_) { return; }
 		ended_ = true;
+
+		// --- 変わった値をキーにする ---
 		Entity& entity = *entity_;
 		const UIShown edited = UIShown::FromAuthored(entity);
 		const float time = editor_->Time();
@@ -355,6 +432,8 @@ namespace EwanEngine {
 			}
 			editor_->SetKey(path_, info.id, time, UIMotionAsset::Relative(info.id, mode, edited, authored_));
 		}
+
+		// --- 部品を保存してある値に戻す ---
 		for (const UIChannel::Info& info : UIChannel::All()) {
 			if (UIChannel::Applies(entity, info.id)) { UIChannel::Store(entity, info.id, authored_); }
 		}

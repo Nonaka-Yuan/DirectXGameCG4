@@ -1,11 +1,14 @@
 #include "FrameTimer.h"
-#include "Base/DirectXCommon.h"
-#include "Base/WinApp.h"
-#include "Debug/EditorPanels.h"
+
 #include <algorithm>
 #include <cmath>
 #include <string>
+
 #include <timeapi.h>
+
+#include "Base/DirectXCommon.h"
+#include "Base/WinApp.h"
+#include "Debug/EditorPanels.h"
 
 #pragma comment(lib, "winmm.lib")
 
@@ -45,11 +48,18 @@ namespace EwanEngine {
 		constexpr double kStatsIntervalSeconds = 0.5;
 	}
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== インスタンスの取得 =====
 	FrameTimer* FrameTimer::GetInstance() {
 		static FrameTimer instance;
 		return &instance;
 	}
 
+	// ===== 初期化 =====
 	void FrameTimer::Initialize() {
 		LARGE_INTEGER frequency{};
 		QueryPerformanceFrequency(&frequency);
@@ -70,6 +80,7 @@ namespace EwanEngine {
 		lastRefreshQuery_ = Now();
 	}
 
+	// ===== 終了 =====
 	void FrameTimer::Finalize() {
 		if (waitTimer_ != nullptr) {
 			CloseHandle(waitTimer_);
@@ -81,10 +92,17 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// フレームの始まりと終わり
+	//=============================================================================
+
+
+	// ===== フレームの頭で、回す更新の回数を決める =====
 	int FrameTimer::BeginFrame() {
 		++frameCount_;
 		const int64_t now = Now();
 
+		// --- 前のフレームからの時間を測る ---
 		if (frameStart_ == 0) {
 			// 初回はちょうど1更新ぶん経ったことにする
 			frameStart_ = now - static_cast<int64_t>(kStepSeconds * static_cast<double>(frequency_));
@@ -104,6 +122,7 @@ namespace EwanEngine {
 			seconds = SnapToRefresh(seconds);
 		}
 
+		// --- 溜まった時間から更新の回数を決める ---
 		accumulator_ += seconds;
 
 		const int maxUpdates = (std::max)(settings_.maxUpdatesPerFrame, 1);
@@ -122,6 +141,7 @@ namespace EwanEngine {
 		}
 		lastUpdates_ = updates;
 
+		// --- 表示用の計測 ---
 		++statsFrames_;
 		statsUpdates_ += updates;
 		const double statsElapsed = ToSeconds(now - statsStart_);
@@ -141,6 +161,7 @@ namespace EwanEngine {
 		return updates;
 	}
 
+	// ===== フレームの終わりに、描画の上限まで待つ =====
 	void FrameTimer::EndFrame() {
 		const int cap = settings_.renderFpsCap;
 		if (cap <= 0) {
@@ -169,6 +190,7 @@ namespace EwanEngine {
 		WaitUntil(nextCapTarget_);
 	}
 
+	// ===== Present に渡す同期間隔 =====
 	uint32_t FrameTimer::GetSyncInterval() const {
 		if (!settings_.vsync) {
 			return 0;
@@ -176,12 +198,19 @@ namespace EwanEngine {
 		return static_cast<uint32_t>(std::clamp(settings_.syncInterval, 1, 4));
 	}
 
+	//=============================================================================
+	// 時間を測る・待つ
+	//=============================================================================
+
+
+	// ===== 今の時刻（カウンタの値） =====
 	int64_t FrameTimer::Now() const {
 		LARGE_INTEGER counter{};
 		QueryPerformanceCounter(&counter);
 		return counter.QuadPart;
 	}
 
+	// ===== モニタのリフレッシュレートを調べる =====
 	int FrameTimer::QueryRefreshRate() const {
 		HWND hwnd = WinApp::GetInstance()->GetHwnd();
 		if (hwnd == nullptr) {
@@ -205,6 +234,7 @@ namespace EwanEngine {
 		return (mode.dmDisplayFrequency > 1) ? static_cast<int>(mode.dmDisplayFrequency) : 0;
 	}
 
+	// ===== リフレッシュの整数倍へ揃える =====
 	double FrameTimer::SnapToRefresh(double seconds) const {
 		if (refreshHz_ <= 0) {
 			return seconds;
@@ -220,6 +250,7 @@ namespace EwanEngine {
 		return (std::abs(seconds - snapped) <= kSnapToleranceSeconds) ? snapped : seconds;
 	}
 
+	// ===== その時刻まで待つ =====
 	void FrameTimer::WaitUntil(int64_t target) const {
 		for (;;) {
 			const int64_t now = Now();
@@ -246,11 +277,18 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== Frame パネル =====
 	void FrameTimer::DrawImGui() {
 #ifdef USE_IMGUI
 		// 操作の言葉は日本語、パネルの名前は英語（docs/design/editor.md）
 		if (!EditorPanels::Begin("Frame")) { return; }
 
+		// --- 計測の表示 ---
 		ImGui::Text("描画: %6.1f fps（%.2f ms）", renderFps_, lastFrameSeconds_ * 1000.0);
 		ImGui::Text("更新: %6.1f 回/秒（ゲームの速さ %.0f%%）",
 			updatesPerSecond_, updatesPerSecond_ / static_cast<float>(kFixedUpdateRate) * 100.0f);
@@ -269,10 +307,11 @@ namespace EwanEngine {
 		ImGui::PlotLines("##frameMs", frameMsHistory_.data(), static_cast<int>(kHistorySize),
 			static_cast<int>(historyOffset_), "1フレームの時間（0〜50 ms）", 0.0f, 50.0f, ImVec2(-1.0f, 60.0f));
 
+		// --- 垂直同期 ---
 		ImGui::SeparatorText("VSync");
 		ImGui::Checkbox("垂直同期", &settings_.vsync);
 		if (settings_.vsync) {
-			ImGui::SliderInt("待つ回数", &settings_.syncInterval, 1, 4);
+			ImGui::DragInt("待つ回数", &settings_.syncInterval, 0.1f, 1, 4, "%d", ImGuiSliderFlags_AlwaysClamp);
 			ImGui::SetItemTooltip("1回の表示で待つ画面の書き換えの数。60 Hz の画面で 2 なら 30 fps");
 			ImGui::Checkbox("書き換えに合わせる", &settings_.snapToRefresh);
 			ImGui::SetItemTooltip(
@@ -284,9 +323,10 @@ namespace EwanEngine {
 				: "ティアリング: 使えない（Windows が上限を掛けることがある）");
 		}
 
+		// --- 描画の上限 ---
 		ImGui::SeparatorText("描画の上限");
-		static constexpr int kCapPresets[] = { 0, 30, 60, 120, 144, 240 };
-		for (size_t i = 0; i < std::size(kCapPresets); ++i) {
+		static constexpr std::array kCapPresets = { 0, 30, 60, 120, 144, 240 };
+		for (size_t i = 0; i < kCapPresets.size(); ++i) {
 			if (i > 0) {
 				ImGui::SameLine();
 			}
@@ -299,8 +339,9 @@ namespace EwanEngine {
 		ImGui::DragInt("fps の上限（0 = 無し）", &settings_.renderFpsCap, 1.0f, 0, 1000);
 		settings_.renderFpsCap = (std::max)(settings_.renderFpsCap, 0);
 
+		// --- 更新の上限 ---
 		ImGui::SeparatorText("更新");
-		ImGui::SliderInt("1フレームの更新の上限", &settings_.maxUpdatesPerFrame, 1, 4);
+		ImGui::DragInt("1フレームの更新の上限", &settings_.maxUpdatesPerFrame, 0.1f, 1, 4, "%d", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip(
 			"1: 描画が 60 fps を割るとゲームが遅くなる\n"
 			"2 以上: 遅れを取り戻すが、旧 API の GPUParticle の一度に出す粒が抜けることがある\n"

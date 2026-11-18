@@ -1,4 +1,5 @@
 #include "EffectSystem.h"
+
 #include "EffectAsset.h"
 #include "EffectComponent.h"
 #include "EffectInstance.h"
@@ -12,17 +13,25 @@ using MyMath::Vector3;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		/// <summary>ファイルの書き換えを見る間隔（更新の回数。0.5 秒）</summary>
 		constexpr int kPollInterval = 30;
 
+		// ===== 乱数の種を混ぜる =====
 		/// <summary>種を混ぜる（エンティティの番号と出した回数から）</summary>
 		uint32_t MixSeed(uint64_t a, uint32_t b) {
+			// 黄金比の定数で掛けて混ぜ、xorshift と掛け算でビットをよくかき回す（近い番号でも違う種になる）
 			uint32_t h = static_cast<uint32_t>(a ^ (a >> 32)) * 0x9E3779B9u ^ (b * 0x85EBCA6Bu + 0x1234567u);
 			h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
 			return h == 0 ? 1u : h;
 		}
 
+		// ===== この更新で進めるフレーム数 =====
 		/// <summary>この更新で進めるフレーム数（エフェクトの time の決まりで）</summary>
 		float FramesThisUpdate(const World& world, const EffectAsset& asset) {
 			const GameClock& clock = world.Clock();
@@ -32,9 +41,23 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る =====
 	EffectSystem::EffectSystem() = default;
+
+	// ===== 壊す =====
 	EffectSystem::~EffectSystem() = default;
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== エフェクトを頭から出す =====
 	void EffectSystem::Start(Entity& entity, EffectEmitterComponent& emitter) {
 		auto& rt = emitter.runtime;
 		rt.instance.reset();
@@ -51,7 +74,9 @@ namespace EwanEngine {
 		drawer_.Prepare(*asset);
 	}
 
+	// ===== 出す・やめる・粒を進める =====
 	void EffectSystem::Update(World& world) {
+		// --- ファイルの書き換えを見る ---
 		// ファイルの書き換えを見る（手で JSON を直すと、動いているエフェクトがやり直しで変わる）
 		if (++pollCounter_ >= kPollInterval) {
 			pollCounter_ = 0;
@@ -60,6 +85,7 @@ namespace EwanEngine {
 		const bool simulating = world.IsSimulating();
 		std::unordered_map<EntityId, Tracked> tracked;
 
+		// --- エミッターごとに出す・進める ---
 		world.ForEach<TransformComponent, EffectEmitterComponent>([&](Entity& entity, TransformComponent& transform, EffectEmitterComponent& emitter) {
 			if (!transform.runtime.computed) { return; } // まだ行列が無い（出した更新の Transform より前）
 			auto& rt = emitter.runtime;
@@ -102,6 +128,7 @@ namespace EwanEngine {
 			}
 		});
 
+		// --- エンティティが消えたエフェクト（残り物）を進める ---
 		// エンティティごと消えたエフェクト（弾が当たって消えた・C# の Destroy）は、新しく出すのをやめて、出ている粒を寿命まで動かす
 		// （弾の尾が、弾の消えた瞬間に消えないように）。エディタで止めたら捨てる（停止で戻した世界に残らないように）
 		if (!simulating) {
@@ -121,6 +148,7 @@ namespace EwanEngine {
 				orphan.instance->Advance(FramesThisUpdate(world, orphan.instance->Asset()), orphan.frame);
 				drawer_.CollectGpu(*orphan.instance);
 			}
+			// std::erase_if は条件に合う要素を vector から全部消す（寿命を終えた残り物を捨てる）
 			std::erase_if(orphans_, [](const Orphan& o) { return o.instance->IsFinished(); });
 			// GPU の粒を進めるのは次の Draw（ここは「これだけ進める」を覚えるだけ）
 			const GameClock& clock = world.Clock();
@@ -130,6 +158,12 @@ namespace EwanEngine {
 		tracked_ = std::move(tracked);
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 粒を読んで描く =====
 	void EffectSystem::Draw(World& world) {
 		lastDrawn_ = 0;
 		if (!EditorView::HasLastMatrices()) { return; } // Render がまだ一度も描いていない（カメラが無い）
@@ -142,6 +176,12 @@ namespace EwanEngine {
 		lastDrawn_ = drawer_.Draw(instances, EffectCamera::FromMatrices(EditorView::GetLastView(), EditorView::GetLastProjection()));
 	}
 
+	//=============================================================================
+	// C# と窓口から出す
+	//=============================================================================
+
+
+	// ===== 終わったら消えるエンティティでエフェクトを出す =====
 	EntityId EffectSystem::Play(World& world, const std::string& effect, const Vector3& position, const MyMath::Quaternion& rotation) {
 		Entity& entity = world.Create(Prefab::UniqueName(world, effect.empty() ? std::string("Effect") : effect));
 		TransformComponent& transform = entity.Add<TransformComponent>();

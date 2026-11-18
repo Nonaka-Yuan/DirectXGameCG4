@@ -1,4 +1,16 @@
 #include "ScriptHost.h"
+
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <unordered_set>
+
+#include <Windows.h>
+
 #include "ScriptInterop.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
@@ -25,15 +37,6 @@
 #include "ECS/UI/UIMotion.h"
 #include "ECS/CameraRig.h"
 #include "ECS/UI/UISystem.h"
-#include <Windows.h>
-#include <cmath>
-#include <cstring>
-#include <algorithm>
-#include <filesystem>
-#include <cstring>
-#include <fstream>
-#include <memory>
-#include <unordered_set>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -49,32 +52,45 @@ using nlohmann::json;
 namespace EwanEngine {
 
 	namespace {
+		//=============================================================================
+		// 内部の状態
+		//=============================================================================
+
+
 		bool g_runtimeStarted = false;
 		bool g_runtimeFailed = false;
 		ManagedApi g_managed{};
 		std::vector<std::string> g_systemNames;
 
+		// ===== exe の置き場所 =====
 		/// <summary>exe の置き場所（scripts/ と nethost.dll はここ）</summary>
 		std::filesystem::path ExeDirectory() {
-			wchar_t buffer[MAX_PATH] = {};
-			GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-			return std::filesystem::path(buffer).parent_path();
+			std::array<wchar_t, MAX_PATH> buffer{};
+			GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+			return std::filesystem::path(buffer.data()).parent_path();
 		}
 
-		// ---------------- C# から呼ばれる C++ の関数 ----------------
+		//=============================================================================
+		// C# から呼ばれる C++ の関数
+		//=============================================================================
 
+
+		// ===== void* を World に戻す =====
 		World& AsWorld(void* world) { return *static_cast<World*>(world); }
 
+		// ===== 番号でエンティティを探す =====
 		Entity* FindEntity(void* world, uint64_t id) {
 			return world ? AsWorld(world).Find(id) : nullptr;
 		}
 
+		// ===== 番号と部品の名前で部品を探す =====
 		IComponent* FindComponent(void* world, uint64_t id, const char* component) {
 			Entity* entity = FindEntity(world, id);
 			const ComponentRegistry::Info* info = component ? ComponentRegistry::FindByName(component) : nullptr;
 			return (entity && info) ? entity->GetRaw(info->id) : nullptr;
 		}
 
+		// ===== 文字列を C# の箱へ写す =====
 		/// <summary>buffer に書けるだけ書き（終端 0 付き）、必要な長さを返す</summary>
 		int32_t CopyOut(const std::string& s, char* buffer, int32_t size) {
 			if (buffer && size > 0) {
@@ -88,6 +104,7 @@ namespace EwanEngine {
 		/// <summary>C# の部品の番号を書く（中身は ManagedComponent の下に）</summary>
 		int32_t CollectBehaviours(Entity& entity, int32_t* out, int32_t max);
 
+		// C# に渡す関数の表（並びは ScriptInterop.h の NativeApi と同じ。名前を付けて埋めるので、足し忘れは nullptr になる）
 		const NativeApi kNativeApi = {
 			.Log = [](const char* utf8) {
 				Log(std::string(utf8 ? utf8 : "") + "\n");
@@ -364,7 +381,7 @@ namespace EwanEngine {
 				const int32_t count = static_cast<int32_t>(actions->size());
 				for (int32_t i = 0; out && i < count && i < max; ++i) {
 					out[i].source = (*actions)[i].source;
-					strncpy_s(out[i].action, (*actions)[i].action.c_str(), _TRUNCATE);
+					strncpy_s(out[i].action.data(), out[i].action.size(), (*actions)[i].action.c_str(), _TRUNCATE);
 				}
 				return count;
 			},
@@ -417,8 +434,12 @@ namespace EwanEngine {
 			},
 		};
 
-		// ---------------- .NET の起動 ----------------
+		//=============================================================================
+		// .NET の起動
+		//=============================================================================
 
+
+		// ===== .NET を起動して C# の入口を呼ぶ =====
 		/// <summary>
 		/// hostfxr で .NET を起動し、エンジンの C# の入口（Host.Initialize）を呼びます。1プロセスに1回だけ。
 		/// </summary>
@@ -427,6 +448,7 @@ namespace EwanEngine {
 			if (g_runtimeFailed) { return false; }
 			g_runtimeFailed = true; // 途中で失敗したら、二度と試さない（毎回ログが出ないように）
 
+			// --- エンジンの C# の dll ---
 			const std::filesystem::path dir = ExeDirectory();
 			const std::filesystem::path engineDll = dir / L"scripts" / L"EwanEngine.Scripting.dll";
 			const std::filesystem::path runtimeConfig = dir / L"scripts" / L"EwanEngine.Scripting.runtimeconfig.json";
@@ -435,6 +457,7 @@ namespace EwanEngine {
 				return false;
 			}
 
+			// --- hostfxr.dll を探す（nethost） ---
 			// nethost は「入っている .NET の hostfxr.dll の場所」を教えてくれるだけの小さな dll。
 			// 起動時に自動で読ませず、ここで読む（C# を使わないゲームは nethost.dll が無くても起動できるように）
 			HMODULE nethost = LoadLibraryW((dir / L"nethost.dll").c_str());
@@ -445,8 +468,8 @@ namespace EwanEngine {
 			using GetHostfxrPathFn = int(NETHOST_CALLTYPE*)(char_t*, size_t*, const get_hostfxr_parameters*);
 			auto getHostfxrPath = reinterpret_cast<GetHostfxrPathFn>(GetProcAddress(nethost, "get_hostfxr_path"));
 
-			wchar_t hostfxrPath[MAX_PATH] = {};
-			size_t size = MAX_PATH;
+			std::array<wchar_t, MAX_PATH> hostfxrPath{};
+			size_t size = hostfxrPath.size();
 			const std::wstring assemblyPath = engineDll.wstring();
 			// exe の隣に dotnet/（host/fxr と shared/Microsoft.NETCore.App）があれば、それを先に使う（配ったフォルダ。遊ぶ人は .NET を入れなくてよい）。
 			// 無ければ PC に入っている .NET（DOTNET_ROOT か Program Files の dotnet）
@@ -455,18 +478,19 @@ namespace EwanEngine {
 			const bool useBundled = std::filesystem::is_directory(bundled / L"host" / L"fxr", bundledError);
 			const std::wstring dotnetRoot = bundled.wstring();
 			get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), assemblyPath.c_str(), useBundled ? dotnetRoot.c_str() : nullptr };
-			if (!getHostfxrPath || getHostfxrPath(hostfxrPath, &size, &params) != 0) {
+			if (!getHostfxrPath || getHostfxrPath(hostfxrPath.data(), &size, &params) != 0) {
 				ReportProblem(useBundled
 					? "[Script] the bundled .NET (dotnet/ next to the exe) is broken\n"
 					: "[Script] .NET runtime not found (install the .NET 10 runtime, or put it in dotnet/ next to the exe)\n");
 				return false;
 			}
-			const std::filesystem::path hostfxrFile(hostfxrPath);
+			const std::filesystem::path hostfxrFile(hostfxrPath.data());
 			const std::u8string hostfxrUtf8 = hostfxrFile.u8string();
 			Log(std::string("[Script] .NET: ") + (useBundled ? "bundled (dotnet/ next to the exe)" : "installed on this PC")
 				+ " " + std::string(hostfxrUtf8.begin(), hostfxrUtf8.end()) + "\n");
 
-			HMODULE hostfxr = LoadLibraryW(hostfxrPath);
+			// --- hostfxr の関数を取る ---
+			HMODULE hostfxr = LoadLibraryW(hostfxrPath.data());
 			if (!hostfxr) {
 				ReportProblem("[Script] cannot load hostfxr.dll\n");
 				return false;
@@ -481,6 +505,7 @@ namespace EwanEngine {
 				return false;
 			}
 
+			// --- .NET を起動して、dll を読む道具を受け取る ---
 			hostfxr_handle context = nullptr;
 			// 0 と 1（もう起動していた）と 2 は成功。失敗は負の値
 			// 同梱の .NET なら、その場所を渡す（渡さないと PC に入っている .NET の中から、使う版を探してしまう）
@@ -503,6 +528,7 @@ namespace EwanEngine {
 				return false;
 			}
 
+			// --- エンジンの C# を読み、関数の表を渡し合う ---
 			// エンジンの C# は既定の読み込み口へ（ゲームの C# は C# 側で、捨てられる読み込み口へ読む）
 			if (loadAssembly(assemblyPath.c_str(), nullptr, nullptr) != 0) {
 				ReportProblem("[Script] cannot load EwanEngine.Scripting.dll\n");
@@ -526,7 +552,10 @@ namespace EwanEngine {
 			return true;
 		}
 
-		// ---------------- C# のシステムを C++ の ISystem に見せる ----------------
+		//=============================================================================
+		// C# のシステムを C++ の ISystem に見せる
+		//=============================================================================
+
 
 		/// <summary>中身は C# 側の番号だけ。Update / Draw をそのまま C# へ流します</summary>
 		class ManagedSystem : public ISystem {
@@ -545,7 +574,10 @@ namespace EwanEngine {
 		/// <summary>C# で作れなかった名前のための空のシステム（シーンは読める・何もしない）</summary>
 		class NullSystem : public ISystem {};
 
-		// ---------------- C# の部品（Behaviour）を C++ の IComponent に見せる ----------------
+		//=============================================================================
+		// C# の部品（Behaviour）を C++ の IComponent に見せる
+		//=============================================================================
+
 
 		/// <summary>
 		/// 中身は C# 側の番号だけ。保存・読み込み・インスペクタは JSON で C# とやり取りします。
@@ -593,6 +625,7 @@ namespace EwanEngine {
 			json fallback_;
 		};
 
+		// ===== エンティティの C# の部品の番号を集める =====
 		int32_t CollectBehaviours(Entity& entity, int32_t* out, int32_t max) {
 			int32_t count = 0;
 			for (ComponentTypeId type : entity.GetComponentTypes()) {
@@ -631,6 +664,7 @@ namespace EwanEngine {
 		constexpr const char* kBehaviourSystemName = "Behaviours";
 		std::vector<std::string> g_componentNames;
 
+		// ===== C# から文字列を受け取る（長さを聞いてから箱を用意する） =====
 		std::string ReadString(int32_t (*fn)(int32_t, char*, int32_t), int32_t index) {
 			const int32_t length = fn(index, nullptr, 0);
 			if (length < 0) { return {}; }
@@ -642,7 +676,10 @@ namespace EwanEngine {
 	}
 
 	namespace {
-		// ---------------- 実行中の入れ替え ----------------
+		//=============================================================================
+		// 実行中の入れ替えとゲームの C# のビルド
+		//=============================================================================
+
 
 		/// <summary>今動いているゲームの dll の名前（拡張子なし）。空ならゲームの C# を読んでいない</summary>
 		std::wstring g_assemblyName;
@@ -669,9 +706,10 @@ namespace EwanEngine {
 			int reloadCount = 0;
 		} g_hot;
 
-		constexpr int kCheckIntervalFrames = 30;
-		constexpr int kSettleFrames = 15;
+		constexpr int kCheckIntervalFrames = 30; // 見張りの間隔（更新の回数）
+		constexpr int kSettleFrames = 15;        // 変わってからビルドを始めるまで待つ回数
 
+		// ===== ソースの一番新しい書き換え時刻 =====
 		/// <summary>.cs と .csproj のうち一番新しい書き換え時刻（bin / obj は見ない）</summary>
 		std::filesystem::file_time_type NewestSourceTime(const std::filesystem::path& dir) {
 			// フォルダの時刻も見る（ファイルを消したときは、残ったファイルの時刻が変わらないので）
@@ -694,6 +732,7 @@ namespace EwanEngine {
 			return newest;
 		}
 
+		// ===== 裏でビルドを始める（入れ替え用） =====
 		void StartBuild() {
 			std::filesystem::create_directories(g_hot.outputDir);
 			const std::filesystem::path log = g_hot.outputDir / L"build.log";
@@ -720,6 +759,7 @@ namespace EwanEngine {
 			Log("[Script] scripts changed, building...\n");
 		}
 
+		// ===== ビルドのログの最初のエラー =====
 		/// <summary>失敗したビルドのログから、最初の error の行を拾う（ImGui に出す用）</summary>
 		std::string FirstErrorLine(const std::filesystem::path& log) {
 			std::ifstream file(log);
@@ -739,16 +779,19 @@ namespace EwanEngine {
 
 		bool LoadFromPath(const std::filesystem::path& dll);
 
+		// ===== ゲームの C# のビルドの出力先 =====
 		/// <summary>ゲームの C# のビルドの出力先（exe の隣の game_scripts/<ゲームのフォルダの名前>/）。ゲームごとに別で、エンジンの C# の dll とも別。
 		/// "games" にしない（Windows では Games と同じ名前になり、ゲームの置き場と取り違える）</summary>
 		std::filesystem::path GameOutputDir() {
 			return ExeDirectory() / L"game_scripts" / GetGameRoot().filename();
 		}
 
+		// ===== ゲームの C# をビルドして待つ =====
 		/// <summary>
 		/// ゲームの C# をビルドして待つ（ゲームを開くとき）。ソースとエンジンの C# の dll より新しい dll があればビルドしない
 		/// </summary>
 		bool BuildGameScripts(const std::filesystem::path& project, const std::filesystem::path& outputDir, const std::filesystem::path& dll) {
+			// --- 作ってある dll が新しければそのまま ---
 			std::error_code ec;
 			if (std::filesystem::exists(dll, ec)) {
 				const auto built = std::filesystem::last_write_time(dll, ec);
@@ -763,10 +806,12 @@ namespace EwanEngine {
 			const wchar_t* configuration = L"Development";
 #endif
 			const bool haveOld = std::filesystem::exists(dll, ec);
+
+			// --- dotnet があるか ---
 			// dotnet が無い PC（.NET SDK を入れていない。配ったフォルダを開いた人など）では作り直せない。
 			// 作ってある dll があればそれを使う（問題にしない。この PC で直す物が無いので）
-			wchar_t dotnetPath[MAX_PATH] = {};
-			if (SearchPathW(nullptr, L"dotnet.exe", nullptr, MAX_PATH, dotnetPath, nullptr) == 0) {
+			std::array<wchar_t, MAX_PATH> dotnetPath{};
+			if (SearchPathW(nullptr, L"dotnet.exe", nullptr, static_cast<DWORD>(dotnetPath.size()), dotnetPath.data(), nullptr) == 0) {
 				if (haveOld) {
 					Log("[Script] the .NET SDK (dotnet) is not on this PC, so the game scripts are not rebuilt; using the ones built before\n");
 					return true;
@@ -774,6 +819,7 @@ namespace EwanEngine {
 				ReportProblem("[Script] the game scripts are not built and the .NET 10 SDK (dotnet) is not on this PC\n");
 				return false;
 			}
+			// --- ビルドして終わるのを待つ ---
 			std::wstring command = L"cmd.exe /c dotnet build \"" + project.wstring() + L"\" -c " + configuration
 				+ L" -o \"" + outputDir.wstring() + L"\" -nologo -v q > \"" + log.wstring() + L"\" 2>&1";
 			Log("[Script] building the game scripts (" + project.filename().string() + ")...\n");
@@ -802,10 +848,17 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// ゲームの C# を読む・入れ替える
+	//=============================================================================
+
+
+	// ===== ゲームの C# を読む =====
 	bool ScriptHost::LoadGame(const std::wstring& assemblyName) {
 		if (!StartRuntime()) { return false; }
 		UnloadGame();
 
+		// --- dll を決めて読む ---
 		// ゲームのフォルダの scripts/<名前>.csproj があれば、ここでビルドしてから読む（ゲームごとの C++ のプロジェクトは無い）。
 		// 無ければ（配ったフォルダ）、exe の隣の scripts/<名前>.dll か game_scripts/<ゲーム>/<名前>.dll（ビルド済みの物）
 		const std::filesystem::path project = GetGameRoot() / L"scripts" / (assemblyName + L".csproj");
@@ -824,6 +877,7 @@ namespace EwanEngine {
 		g_assemblyName = assemblyName;
 
 #ifndef NDEBUG
+		// --- 見張りの準備 ---
 		// 見張りの準備。ソースはゲームのフォルダの scripts/<名前>.csproj（無ければ入れ替えなしで動く）
 		g_hot = HotReload{};
 		g_hot.projectFile = project;
@@ -837,6 +891,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 見張りと入れ替え（更新の頭） =====
 	void ScriptHost::Update() {
 		if (!g_hot.enabled || g_assemblyName.empty()) { return; }
 
@@ -894,8 +949,15 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== C# の部品の名前 =====
 	const std::vector<std::string>& ScriptHost::GetComponentNames() { return g_componentNames; }
 
+	//=============================================================================
+	// エディタ（ImGui）と入れ替えの知らせ
+	//=============================================================================
+
+
+	// ===== Scripts パネル =====
 	void ScriptHost::DrawImGui() {
 #ifdef USE_IMGUI
 		if (g_assemblyName.empty()) { return; }
@@ -924,17 +986,25 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== 入れ替えを知らせる相手を足す =====
 	void ScriptHost::AddReloadListener(IScriptReloadListener* listener) {
 		if (std::find(g_listeners.begin(), g_listeners.end(), listener) == g_listeners.end()) {
 			g_listeners.push_back(listener);
 		}
 	}
 
+	// ===== 入れ替えを知らせる相手を外す =====
 	void ScriptHost::RemoveReloadListener(IScriptReloadListener* listener) {
-		std::erase(g_listeners, listener);
+		std::erase(g_listeners, listener); // std::erase は vector から同じ値の物を全部取り除く
 	}
 
+	//=============================================================================
+	// 登録表に載せる・外す
+	//=============================================================================
+
+
 	namespace {
+		// ===== C# の名前を外して dll を捨てる =====
 		/// <summary>登録表から C# の名前を外し、C# 側の dll を捨てる（見張りは止めない。入れ替えでも使う）</summary>
 		void UnloadScripts() {
 			for (const std::string& name : g_systemNames) {
@@ -951,11 +1021,13 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== dll を読んで登録表に載せる =====
 		/// <summary>dll を読んで、C# のシステムと部品を登録表に載せる。前のものは先に外す</summary>
 		bool LoadFromPath(const std::filesystem::path& dll) {
 			UnloadScripts();
 			if (g_managed.LoadGame(dll.c_str()) != 0) { return false; }
 
+			// --- C# のシステム ---
 			const int32_t systemCount = g_managed.GetSystemCount();
 			for (int32_t i = 0; i < systemCount; ++i) {
 				const std::string systemName = ReadString(g_managed.GetSystemName, i);
@@ -972,6 +1044,7 @@ namespace EwanEngine {
 				g_systemNames.push_back(systemName);
 			}
 
+			// --- C# の部品（Behaviour） ---
 			const int32_t componentCount = g_managed.GetComponentTypeCount();
 			for (int32_t i = 0; i < componentCount; ++i) {
 				const std::string componentName = ReadString(g_managed.GetComponentTypeName, i);
@@ -996,6 +1069,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== ゲームの C# を捨てる =====
 	void ScriptHost::UnloadGame() {
 		UnloadScripts();
 		// ゲームを終えるので見張りも止める。走っているビルドは終わるのを待たずに手放す（結果は使わない）
@@ -1004,6 +1078,7 @@ namespace EwanEngine {
 		g_assemblyName.clear();
 	}
 
+	// ===== C# のシステムの名前 =====
 	const std::vector<std::string>& ScriptHost::GetSystemNames() {
 		return g_systemNames;
 	}

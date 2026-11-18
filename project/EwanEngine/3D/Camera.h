@@ -1,12 +1,19 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include "Graphics/FrameConstant.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <type_traits>
 #include <numbers>
 
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
+
 namespace EwanEngine {
+	//=============================================================================
+	// GPU へ送るカメラの値
+	//=============================================================================
+
+
 	/// <summary>
 	/// GPUに送信するカメラの定数バッファ用データ構造体。
 	/// </summary>
@@ -16,6 +23,11 @@ namespace EwanEngine {
 		MyMath::Vector3 cameraPos;    // カメラ座標（ワールド座標）
 	};
 
+	//=============================================================================
+	// カメラ
+	//=============================================================================
+
+
 	/// <summary>
 	/// 3D空間の描画に使用するカメラクラス。
 	/// ビュー行列および透視投影行列の計算と、GPU(定数バッファ)へのデータ転送を管理します。
@@ -23,7 +35,7 @@ namespace EwanEngine {
 	/// </summary>
 	class Camera {
 	public:
-#pragma region ビュー行列の設定
+		// --- ビュー行列の設定 ---
 		/// <summary>
 		/// カメラのX, Y, Z軸回りのローカル回転角（ラジアン）
 		/// </summary>
@@ -33,9 +45,8 @@ namespace EwanEngine {
 		/// カメラのローカル座標（ワールド空間における位置）
 		/// </summary>
 		MyMath::Vector3 translation_ = { 0.0f, 0.0f, -10.0f };
-#pragma endregion
 
-#pragma region 射影行列の設定
+		// --- 射影行列の設定 ---
 		/// <summary>
 		/// 垂直方向の視野角（ラジアン）
 		/// </summary>
@@ -55,8 +66,8 @@ namespace EwanEngine {
 		/// 描画の深度限界（奥側）
 		/// </summary>
 		float farZ = 1000.0f;
-#pragma endregion
 
+		// --- 計算した行列 ---
 		/// <summary>
 		/// 計算済みのビュー行列
 		/// </summary>
@@ -67,16 +78,15 @@ namespace EwanEngine {
 		/// </summary>
 		MyMath::Matrix4x4 matProjection;
 
+		// --- 関数 ---
 		Camera() = default;
 		~Camera() = default;
 
 		/// <summary>
 		/// カメラの初期化処理を行います。
-		/// 定数バッファの生成、マッピング、初期行列の計算および転送を一括して実行します。
+		/// 初期行列の計算と転送を一括して実行します（専用の定数バッファは持たず、フレームごとのリングに写します）。
 		/// </summary>
 		void Initialize();
-
-
 
 		/// <summary>
 		/// ビュー行列と射影行列の両方を最新のパラメータで更新します。

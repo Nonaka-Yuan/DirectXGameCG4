@@ -1,13 +1,15 @@
 ﻿#pragma once
+#include <memory>
+#include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
+
 #include "Graphics/PerFrameBuffer.h"
 #include "Graphics/FrameConstant.h"
 #include "3D/ObjectColor.h"
 #include "3D/Camera.h"
 #include "Graphics/GraphicsPipeline.h"
-#include <d3d12.h>
-#include <wrl.h>
-#include <memory>
-#include <vector>
 
 namespace EwanEngine {
 
@@ -18,6 +20,7 @@ namespace EwanEngine {
 	/// </summary>
 	class Primitive {
 	public:
+		// --- 型 ---
 		/// <summary>
 		/// 頂点データ構造体。
 		/// </summary>
@@ -98,6 +101,7 @@ namespace EwanEngine {
 			uint32_t rings = 12;        /// <summary>緯度方向の分割数（極から極まで）</summary>
 		};
 
+		// --- 作る・初期化 ---
 		/// <summary>
 		/// リング形状のPrimitiveインスタンスを生成します。
 		/// </summary>
@@ -138,6 +142,7 @@ namespace EwanEngine {
 		/// <summary>球形状として初期化処理を行います。</summary>
 		void Initialize(const SphereDesc& desc, uint32_t textureHandle);
 
+		// --- 更新・描画 ---
 		/// <summary>
 		/// 毎フレームの更新処理を行います。
 		/// </summary>
@@ -152,6 +157,7 @@ namespace EwanEngine {
 		/// <param name="camera">描画に使用するカメラオブジェクト</param>
 		void Draw(const Camera& camera);
 
+		// --- 再生 ---
 		/// <summary>
 		/// 指定した時間をかけてスケールとアルファ値を補間しながらアニメーションを再生します。
 		/// </summary>
@@ -187,6 +193,7 @@ namespace EwanEngine {
 		/// <returns>完了していればtrue、それ以外はfalse</returns>
 		bool IsFinished() const { return finished_; }
 
+		// --- 形と置き方 ---
 		/// <summary>
 		/// 現在の形状タイプを取得します。
 		/// </summary>
@@ -247,6 +254,7 @@ namespace EwanEngine {
 		/// </remarks>
 		void SetScale(const MyMath::Vector3& scale) { scaleVector_ = scale; }
 
+		// --- 見た目 ---
 		/// <summary>
 		/// UVスクロールの速度を設定します。
 		/// </summary>
@@ -289,11 +297,13 @@ namespace EwanEngine {
 		/// <returns>ブレンドモード</returns>
 		BlendMode GetBlendMode() const { return blendMode_; }
 
+		// --- 作る・壊す ---
 		Primitive() = default;
-		/// <summary>確保したインスタンシング用のSRV枠を返します</summary>
+		/// <summary>壊します（インスタンスの配列とその SRV は instancing_ が GPU を待ってから手放します）</summary>
 		~Primitive();
 
 	private:
+		// --- 形と GPU の物を作る ---
 		/// <summary>
 		/// 各形状に共通する初期化プロセスのまとめ。
 		/// メッシュの生成や、各種DirectX12リソースバッファ・SRVの構築、ObjectColorの初期化を行います。
@@ -330,7 +340,7 @@ namespace EwanEngine {
 		void CreateIndexResource();
 
 		/// <summary>
-		/// マテリアル用の定数バッファリソースを作成し、初期マップを行います。
+		/// マテリアルの値を用意します（専用の定数バッファは作らず、描くときにフレームごとのリングへ写します）。
 		/// </summary>
 		void CreateMaterialResource();
 
@@ -344,6 +354,7 @@ namespace EwanEngine {
 		/// </summary>
 		void CreateInstancingSRV();
 
+		// --- 描く前の計算 ---
 		/// <summary>
 		/// マテリアルの定数バッファデータ（主にUVスクロール行列）を更新します。
 		/// </summary>

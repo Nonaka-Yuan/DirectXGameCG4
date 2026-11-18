@@ -1,13 +1,15 @@
 #pragma once
-#include "Math/MyMath.h"
-#include "externals/nlohmann/json.hpp"
 #include <string>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
 	/// <summary>
-	/// ゲームの流れ　(シーンのつながり)。ゲームフォルダの'resources/game_flow.json'に一本。Game Flow Editor で描く。
+	/// ゲームの流れ（シーンのつながり）。ゲームフォルダの'resources/game_flow.json'に一本。Game Flow Editor で描く。
 	/// </summary>
 	/// <remarks>
 	/// - ノード＝シーン（名前）。`"*"` は「どこからでも」（ここから出る出口は、どのシーンからでも使える）。
@@ -24,6 +26,12 @@ namespace EwanEngine {
 		/// <summary>「どこからでも」の箱のシーン名</summary>
 		inline constexpr const char* kAnyScene = "*";
 
+		//=============================================================================
+		// 箱（Node）
+		//=============================================================================
+
+
+		/// <summary>グラフの箱1つ（シーン1つ）</summary>
 		struct Node {
 			/// <summary>シーンの名前</summary>
 			std::string scene;
@@ -31,10 +39,16 @@ namespace EwanEngine {
 			MyMath::Vector2 position{ 0.0f, 0.0f };
 		};
 
+		//=============================================================================
+		// 出口（Exit）
+		//=============================================================================
+
+
+		/// <summary>出口の線1本</summary>
 		struct Exit {
-			/// <summary> 出るシーンの名前か "*"</summary>
+			/// <summary>出るシーンの名前か "*"</summary>
 			std::string from;
-			// <summary>出口の名前（C# の Scene.Exit に書く名前）</summary>
+			/// <summary>出口の名前（C# の Scene.Exit に書く名前）</summary>
 			std::string name;
 			/// <summary>行き先のシーン名</summary>
 			std::string to;
@@ -44,9 +58,14 @@ namespace EwanEngine {
 			MyMath::Vector3 fadeColor{ 0.0f, 0.0f, 0.0f };
 			/// <summary>宣言した値を全部初期値に戻してから次のシーンに入る（ニューゲーム・タイトルへ戻る）</summary>
 			bool resetValues = false;
-
 		};
 
+		//=============================================================================
+		// 値の宣言（Value）
+		//=============================================================================
+
+
+		/// <summary>シーンをまたぐ値（GameState）の宣言1つ</summary>
 		struct Value {
 			std::string name;
 			/// <summary>型名。`bool` `int` `float` `string` のいずれか</summary>
@@ -54,11 +73,22 @@ namespace EwanEngine {
 			nlohmann::json defaultValue = 0;
 		};
 
+		//=============================================================================
+		// 表（Graph）
+		//=============================================================================
+
+
+		/// <summary>ゲームの流れの表全体（game_flow.json の中身）</summary>
 		struct Graph {
 			std::vector<Node> nodes;
 			std::vector<Exit> exits;
 			std::vector<Value> values;
 		};
+
+		//=============================================================================
+		// 読む・書く
+		//=============================================================================
+
 
 		/// <summary>ファイルを読む</summary>
 		void Load();
@@ -69,23 +99,27 @@ namespace EwanEngine {
 		/// <summary>直してほしいところ</summary>
 		std::vector<std::string> Validate(const Graph& graph);
 
+		/// <summary>表を JSON にする</summary>
 		nlohmann::ordered_json ToJson(const Graph& graph);
 		/// <summary>jsonから表を作る</summary>
 		Graph FromJson(const nlohmann::ordered_json& json,std::vector<std::string>* problems);
 		/// <summary>型の既定の初期化</summary>
 		nlohmann::json DefaultFor(const std::string& type);
 
-		// ---- ゲームから ----
+		//=============================================================================
+		// ゲームから
+		//=============================================================================
+
 
 		/// <summary>今のシーンから名前の出口を通る</summary>
 		bool TakeExit(const std::string& exitName, std::string* error);
 		/// <summary>最後に通った出口</summary>
 		const Exit* LastTaken();
-		/// <summary>シーンを読む前に呼ぶ。</summary>	
+		/// <summary>シーンを読む前に呼ぶ。</summary>
 		void OnSceneEntered();
 		/// <summary>宣言した値に初期値を入れる。</summary>
 		void ApplyDefaults(bool resetAll);
-		/// <summary>C# が　GameState を読み書きするときに呼ぶ。</summary>
+		/// <summary>C# が GameState を読み書きするときに呼ぶ。</summary>
 		void CheckAccess(const std::string& key, const nlohmann::json* written);
 	}
 }

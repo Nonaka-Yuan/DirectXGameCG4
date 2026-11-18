@@ -1,10 +1,12 @@
 ﻿#pragma once
-#include "Base/DirectXCommon.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include <wrl.h>
 #include <d3d12.h>
+
+#include "Base/DirectXCommon.h"
 // DirectXTex は TextureManager.cpp だけで使う。ヘッダでは名前だけ（使う側に DirectXTex を巻き込まない）
 namespace DirectX {
 	class ScratchImage;
@@ -22,6 +24,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class TextureManager {
 	public:
+		// --- 初期化・終了 ---
 		/// <summary>
 		/// シングルトンインスタンスを取得します。
 		/// </summary>
@@ -39,6 +42,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Finalize();
 
+		// --- 読み込む・作る ---
 		/// <summary>
 		/// テクスチャファイルを読み込み、管理用のハンドルを返します。
 		/// </summary>
@@ -79,6 +83,7 @@ namespace EwanEngine {
 		/// </remarks>
 		void UpdatePixels(uint32_t textureHandle, const void* rgba);
 
+		// --- 値を見る ---
 		/// <summary>
 		/// コマンドリストへの設定に必要な、SRVのGPU記述子ハンドルを取得します。
 		/// </summary>
@@ -103,6 +108,7 @@ namespace EwanEngine {
 		/// <summary>読み込んだ絵の大きさ（ピクセル）。読めていなければ false（UI の 9 スライスで、絵の端の画素を割合に直すのに使う）</summary>
 		bool GetTextureSize(uint32_t textureHandle, uint32_t& width, uint32_t& height) const;
 
+		// --- 片付け ---
 		/// <summary>
 		/// ゲームが読んだテクスチャを全部手放します。エンジンの素材（`EngineAsset` のパス）は残します。
 		/// </summary>
@@ -122,6 +128,7 @@ namespace EwanEngine {
 		TextureManager(const TextureManager&) = delete;
 		TextureManager& operator=(const TextureManager&) = delete;
 
+		// --- 画像を読む・GPU へ送る ---
 		/// <summary>
 		/// ディスク上のテクスチャファイルを読み込み、イメージデータを生成します。
 		/// </summary>

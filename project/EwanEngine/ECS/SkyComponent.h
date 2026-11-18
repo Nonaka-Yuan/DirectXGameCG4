@@ -1,7 +1,8 @@
 ﻿#pragma once
+#include <string>
+
 #include "IComponent.h"
 #include "Math/MyMath.h"
-#include <string>
 
 namespace EwanEngine {
 
@@ -24,14 +25,14 @@ namespace EwanEngine {
 		/// <summary>太陽の円盤の見かけの半径（度）</summary>
 		float sunSizeDegrees = 0.6f;
 		MyMath::Vector3 sunColor = { 1.0f, 0.95f, 0.85f };
-		// ---- グラデーションのとき ----
+		// --- グラデーションのとき ---
 		MyMath::Vector3 zenithColor = { 0.18f, 0.38f, 0.72f };
 		MyMath::Vector3 horizonColor = { 0.62f, 0.76f, 0.9f };
 		MyMath::Vector3 groundColor = { 0.25f, 0.24f, 0.22f };
-		// ---- 物への影響 ----
+		// --- 物への影響 ---
 		float ambientIntensity = 1.0f;
 		bool tintSunLight = true;
-		// ---- 雲 ----
+		// --- 雲 ---
 		bool clouds = true;
 		float cloudCoverage = 0.45f;
 		float cloudHeight = 800.0f;

@@ -1,6 +1,7 @@
 #pragma once
-#include "externals/nlohmann/json.hpp"
 #include <string>
+
+#include "externals/nlohmann/json.hpp"
 
 namespace EwanEngine {
 
@@ -19,7 +20,9 @@ namespace EwanEngine {
 		nlohmann::json Get(const std::string& key);
 		/// <summary>null を入れると消す</summary>
 		void Set(const std::string& key, nlohmann::json value);
+		/// <summary>キーを消す</summary>
 		void Remove(const std::string& key);
+		/// <summary>全部消す</summary>
 		void Clear();
 
 		/// <summary>全部（{ キー: 値 }）。再生の写しと窓口用</summary>

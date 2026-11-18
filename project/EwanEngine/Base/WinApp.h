@@ -1,8 +1,9 @@
 #pragma once
-#include <Windows.h>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <Windows.h>
 
 namespace EwanEngine {
 
@@ -12,6 +13,7 @@ namespace EwanEngine {
 	/// </summary>
 	class WinApp {
 	public:
+		// --- 初期化・毎フレーム・終了 ---
 		/// <summary>
 		/// WinApp の唯一のインスタンスを取得します（シングルトンパターン）。
 		/// </summary>
@@ -38,6 +40,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Finalize();
 
+		// --- フルスクリーン・カーソル ---
 		/// <summary>
 		/// 通常のウィンドウモードと、枠なしのボーダーレスフルスクリーンモードを相互に切り替えます。
 		/// 切り替え時は元のスタイルや位置が安全に退避・復元されます。
@@ -61,6 +64,7 @@ namespace EwanEngine {
 		/// </remarks>
 		void SetCursorVisible(bool visible);
 
+		// --- 大きさの変更 ---
 		/// <summary>
 		/// OS側（WM_SIZE）で解像度の変更が発生したかどうかを判定するフラグを取得します。
 		/// メインループ側でこのフラグを監視し、true であれば DirectXCommon::ResizeBuffers を呼び出します。
@@ -78,6 +82,7 @@ namespace EwanEngine {
 		/// </summary>
 		void    ClearSizeDirty() { isSizeDirty_ = false; }
 
+		// --- 落とされたファイル ---
 		/// <summary>エクスプローラーからウィンドウへ落とされたファイル1回ぶん</summary>
 		struct DroppedFiles {
 			/// <summary>ファイルのパス（UTF-8）</summary>
@@ -93,6 +98,7 @@ namespace EwanEngine {
 		/// </summary>
 		std::vector<DroppedFiles> TakeDroppedFiles() { return std::move(droppedFiles_); }
 
+		// --- 取得 ---
 		// 各種OSハンドルラッパーGetter
 		HWND      GetHwnd()      const { return hWnd_; }
 		HINSTANCE GetHinstance() const { return wc_.hInstance; }
@@ -102,6 +108,7 @@ namespace EwanEngine {
 		static const int kWindowHeight = 1080;  // 標準縦幅
 
 	private:
+		// --- シングルトン ---
 		// シングルトン運用のための隠蔽
 		WinApp() = default;
 		~WinApp() = default;
@@ -114,6 +121,7 @@ namespace EwanEngine {
 		static LRESULT CALLBACK WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 	private:
+		// --- 持っている物 ---
 		HWND      hWnd_ = nullptr;
 		WNDCLASS  wc_{};
 

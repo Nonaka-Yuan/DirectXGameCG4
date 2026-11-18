@@ -1,4 +1,5 @@
 #include "EditorLabels.h"
+
 #include <array>
 #include <cstdarg>
 
@@ -8,6 +9,11 @@
 
 namespace EwanEngine::EditorLabels {
 
+	//=============================================================================
+	// 表
+	//=============================================================================
+
+
 	namespace {
 		struct Entry {
 			const char* component;
@@ -16,7 +22,9 @@ namespace EwanEngine::EditorLabels {
 		};
 
 		// 部品ごとの「キー → 日本語の名前・説明」。部品にキーを足したらここにも足す（無ければキーのまま出るだけ）
-		const Entry kEntries[] = {
+		// std::to_array: 波かっこの並びから std::array を作る（数を数えて書かなくてよい）
+		// 手引きの付録（project/tools/guide/build.mjs）は、この中の { "部品", "キー", { "名前", "説明" } } の形を読む
+		const auto kEntries = std::to_array<Entry>({
 			{ "Transform", "position", { "位置", "親から見た位置（m）" } },
 			{ "Transform", "rotation", { "回転（度）", "X → Y → Z の順に回す角度" } },
 			{ "Transform", "scale", { "大きさ", "各軸の倍率" } },
@@ -242,14 +250,21 @@ namespace EwanEngine::EditorLabels {
 			{ "EffectEmitter", "loop", { "繰り返す", "終わったら頭から（種を変えて）" } },
 			{ "EffectEmitter", "destroyWhenDone", { "終わったら消す", "終わったらエンティティごと消す（Effect.Play で出した物）" } },
 			{ "EffectEmitter", "seed", { "乱数の種", "0 ならエンティティの番号と出した回数から決める" } },
-		};
+		});
 
+		/// <summary>今インスペクタに出している部品の名前（ComponentScope が入れ替える）</summary>
 		std::string g_component;
 		/// <summary>Label が返す文字の置き場（ImGui に渡す間だけ生きていればよいので、少数を回して使う）</summary>
 		std::array<std::string, 16> g_labels;
 		size_t g_next = 0;
 	}
 
+	//=============================================================================
+	// 表を引く
+	//=============================================================================
+
+
+	// ===== 部品とキーで引く =====
 	const Text* Find(std::string_view component, std::string_view key) {
 		for (const Entry& e : kEntries) {
 			if (component == e.component && key == e.key) { return &e.text; }
@@ -257,9 +272,18 @@ namespace EwanEngine::EditorLabels {
 		return nullptr;
 	}
 
+	// ===== 今の部品を入れる =====
 	ComponentScope::ComponentScope(std::string_view component) : previous_(g_component) { g_component = component; }
+
+	// ===== 前の部品に戻す =====
 	ComponentScope::~ComponentScope() { g_component = previous_; }
 
+	//=============================================================================
+	// エディタ（ImGui）の欄
+	//=============================================================================
+
+
+	// ===== 欄の名前 =====
 	const char* Label(std::string_view key) {
 		std::string& out = g_labels[g_next++ % g_labels.size()];
 		if (const Text* text = Find(g_component, key)) {
@@ -271,6 +295,7 @@ namespace EwanEngine::EditorLabels {
 	}
 
 #ifdef USE_IMGUI
+	// ===== 欄の説明（マウスを乗せたとき） =====
 	void Help(std::string_view key) {
 		if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) { return; }
 		const Text* text = Find(g_component, key);
@@ -282,6 +307,7 @@ namespace EwanEngine::EditorLabels {
 		}
 	}
 
+	// ===== 作り方の間違いを知らせる文 =====
 	void Warning(const char* format, ...) {
 		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{ 1.0f, 0.6f, 0.3f, 1.0f });
 		va_list args;

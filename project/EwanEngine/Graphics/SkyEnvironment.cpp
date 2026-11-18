@@ -1,11 +1,19 @@
 ﻿#include "SkyEnvironment.h"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+
 #include "Base/DirectXCommon.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GraphicsPipeline.h"
-#include <algorithm>
-#include <cstring>
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
 
 	namespace {
 		constexpr int kFaces = 6;
@@ -19,18 +27,22 @@ namespace EwanEngine {
 			float pad;
 		};
 
+		// ===== 立方体の面ごとの向きの行列 =====
 		/// <summary>
 		/// 面ごとの「画面の点 → 向き」の行列。空のシェーダは (ndc.x, ndc.y, 1, 1) × この行列 − カメラの位置 を向きにするので、
 		/// 行に 右・上・前・カメラの位置 を並べる。向きは D3D の立方体の絵の決まり（EnvPrefilter.PS.hlsl の CubeDirection と同じ）
 		/// </summary>
 		MyMath::Matrix4x4 FaceMatrix(int face, const MyMath::Vector3& camera) {
-			static const float kAxes[kFaces][3][3] = {
-				{ { 0, 0, -1 }, { 0, 1, 0 }, { 1, 0, 0 } },   // +X
-				{ { 0, 0, 1 }, { 0, 1, 0 }, { -1, 0, 0 } },   // -X
-				{ { 1, 0, 0 }, { 0, 0, -1 }, { 0, 1, 0 } },   // +Y
-				{ { 1, 0, 0 }, { 0, 0, 1 }, { 0, -1, 0 } },   // -Y
-				{ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } },    // +Z
-				{ { -1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 } },  // -Z
+			// 1つの面の 右・上・前（入れ子の std::array は、要素の型を書くと中括弧を重ねずに済む）
+			using Row = std::array<float, 3>;
+			using Basis = std::array<Row, 3>;
+			static constexpr std::array<Basis, kFaces> kAxes = {
+				Basis{ Row{ 0, 0, -1 }, Row{ 0, 1, 0 }, Row{ 1, 0, 0 } },   // +X
+				Basis{ Row{ 0, 0, 1 }, Row{ 0, 1, 0 }, Row{ -1, 0, 0 } },   // -X
+				Basis{ Row{ 1, 0, 0 }, Row{ 0, 0, -1 }, Row{ 0, 1, 0 } },   // +Y
+				Basis{ Row{ 1, 0, 0 }, Row{ 0, 0, 1 }, Row{ 0, -1, 0 } },   // -Y
+				Basis{ Row{ 1, 0, 0 }, Row{ 0, 1, 0 }, Row{ 0, 0, 1 } },    // +Z
+				Basis{ Row{ -1, 0, 0 }, Row{ 0, 1, 0 }, Row{ 0, 0, -1 } },  // -Z
 			};
 			MyMath::Matrix4x4 m{};
 			for (int r = 0; r < 3; ++r) {
@@ -43,6 +55,7 @@ namespace EwanEngine {
 			return m;
 		}
 
+		// ===== 焼き直すかを比べる値 =====
 		/// <summary>焼き直すかを決めるための写し（毎フレーム変わってよい物は消す）</summary>
 		SkyShaderParams Key(const SkyShaderParams& sky) {
 			SkyShaderParams key = sky;
@@ -53,6 +66,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 壊す（絵と SRV を GPU の後で返す） =====
 	SkyEnvironment::~SkyEnvironment() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		dx->ReleaseAfterGpu(std::move(source_.resource));
@@ -61,15 +80,18 @@ namespace EwanEngine {
 		if (prefilteredSrv_ != UINT32_MAX) { dx->FreeSrvIndex(prefilteredSrv_); }
 	}
 
+	// ===== 立方体の絵を2枚作る =====
 	void SkyEnvironment::Create() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12Device* device = dx->GetDevice().Get();
+		// --- 描画先のビューの置き場（元の絵の6面＋ぼかした絵の段 × 6面） ---
 		D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
 		heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		heapDesc.NumDescriptors = kFaces + kFaces * kMipCount;
 		EW_CHECK_HR(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&rtvHeap_)));
 		const UINT rtvSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
+		// --- 立方体の絵とビューを作る ---
 		auto createCube = [&](GpuResource& target, int mips, uint32_t& srvIndex, int rtvStart) {
 			D3D12_RESOURCE_DESC desc{};
 			desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -114,11 +136,18 @@ namespace EwanEngine {
 		createCube(prefiltered_, kMipCount, prefilteredSrv_, kFaces);
 	}
 
+	// ===== ぼかした立方体の絵の SRV =====
 	D3D12_GPU_DESCRIPTOR_HANDLE SkyEnvironment::GetSrv() const {
 		if (!baked_) { return {}; }
 		return DirectXCommon::GetInstance()->GetSrvGPUHandle(prefilteredSrv_);
 	}
 
+	//=============================================================================
+	// 焼く
+	//=============================================================================
+
+
+	// ===== 1つの面に全画面の三角形を描く =====
 	void SkyEnvironment::DrawFace(D3D12_CPU_DESCRIPTOR_HANDLE rtv, int size) {
 		ID3D12GraphicsCommandList* commandList = DirectXCommon::GetInstance()->GetCommandList();
 		commandList->OMSetRenderTargets(1, &rtv, false, nullptr);
@@ -129,7 +158,9 @@ namespace EwanEngine {
 		commandList->DrawInstanced(3, 1, 0, 0);
 	}
 
+	// ===== 空の値が変わっていれば焼き直す =====
 	bool SkyEnvironment::Update(const SkyShaderParams& sky) {
+		// --- 焼き直すかを決める ---
 		const SkyShaderParams key = Key(sky);
 		if (baked_ && std::memcmp(&key, &last_, sizeof(key)) == 0) { return false; }
 		last_ = key;

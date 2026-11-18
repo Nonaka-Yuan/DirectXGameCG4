@@ -1,27 +1,36 @@
-﻿#include "Base/GpuCheck.h"
-#include "PrimitiveDrawer.h"
-#include "base/DirectXCommon.h"
-#include "Graphics/ShaderCompiler.h"
-#include "Base/AssetPath.h"
-#include "Math/MyMath.h"
+﻿#include "PrimitiveDrawer.h"
+
 #include <numbers>
 #include <cassert>
 #include <cmath>
 
+#include "Base/GpuCheck.h"
+#include "base/DirectXCommon.h"
+#include "Graphics/ShaderCompiler.h"
+#include "Base/AssetPath.h"
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
 
+    //=============================================================================
+    // 初期化・終了
+    //=============================================================================
+
+
+    // ===== ただ1つの置き場所を返す =====
     // シングルトンインスタンスの取得
     PrimitiveDrawer* PrimitiveDrawer::GetInstance() {
         static PrimitiveDrawer instance;
         return &instance;
     }
 
+    // ===== 線の入れ物とパイプラインを用意する =====
     // 各リソースの初期化とパイプラインの事前構築
     void PrimitiveDrawer::Initialize(ID3D12Device* device) {
         assert(device);
         device_ = device;
 
-        // 1. 頂点バッファの生成（最大線分本数分を確保）
+        // --- 1. 頂点バッファの生成（最大線分本数分を確保） ---
         lineMesh_ = std::make_unique<Mesh>();
         size_t sizeVB = sizeof(VertexPosColor) * kMaxLineCount * kVertexCountLine;
         // 線は毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの線を読んでいる間に上書きしない）
@@ -35,12 +44,12 @@ namespace EwanEngine {
         // 常時マッピングしておく（毎フレーム高速書き換えを可能にするため）
 
 
-        // 2. WVP用の定数バッファ生成
+        // --- 2. WVP用の定数バッファ生成 ---
         // 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
         wvpData_ = wvpConstant_.Data();
         wvpData_->WVP = MyMath::MakeIdentity4x4();
 
-        // 3. 全ブレンドモード分のパイプラインを生成
+        // --- 3. 全ブレンドモード分のパイプラインを生成 ---
         // 型を size_t で統一し、生成関数に引数として渡す
         for (size_t i = 0; i < static_cast<size_t>(BlendMode::kCount); ++i) {
             pipelineSets_[i] = CreateGraphicsPipeline(device_, static_cast<BlendMode>(i));
@@ -48,6 +57,7 @@ namespace EwanEngine {
         onTopPipeline_ = CreateGraphicsPipeline(device_, BlendMode::kNormal, false);
     }
 
+    // ===== パイプラインと線の入れ物を捨てる =====
     // リソースの破棄と後始末
     void PrimitiveDrawer::Finalize() {
         // パイプラインをすべて解放
@@ -70,12 +80,19 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 線を積む
+    //=============================================================================
+
+
+    // ===== 積んだ線を空にする =====
     // 毎フレームのカウントリセット
     void PrimitiveDrawer::Reset() {
         indexLine_ = 0;
         onTopLines_ = 0;
     }
 
+    // ===== 線を1本積む =====
     // 3D線分の追加登録
     void PrimitiveDrawer::DrawLine3d(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color) {
         // 上限を超えたらバッファオーバーフロー防止のため描画をスキップ
@@ -91,6 +108,7 @@ namespace EwanEngine {
         indexLine_++;
     }
 
+    // ===== 隠れても見える線を1本積む =====
     // 隠れても見える線。バッファの後ろから詰める（描くときに1つの続いた範囲になる）
     void PrimitiveDrawer::DrawLine3dOnTop(const MyMath::Vector3& p1, const MyMath::Vector3& p2, const MyMath::Vector4& color) {
         if (indexLine_ + onTopLines_ >= kMaxLineCount) return;
@@ -101,9 +119,11 @@ namespace EwanEngine {
         vertices[targetIndex + 1] = { p2, color };
     }
 
+    // ===== 箱を12本の線で積む =====
     // AABB（立方体）を線分の組み合わせとして登録
     void PrimitiveDrawer::DrawAABB(const MyMath::AABB& aabb, const MyMath::Vector4& color) {
-        MyMath::Vector3 v[8] = {
+        // std::array の中の C 配列を初期化するので、波括弧を二重にする
+        std::array<MyMath::Vector3, 8> v = { {
             {aabb.min.x, aabb.min.y, aabb.min.z}, // 0: 手前左下
             {aabb.max.x, aabb.min.y, aabb.min.z}, // 1: 手前右下
             {aabb.min.x, aabb.max.y, aabb.min.z}, // 2: 手前左上
@@ -112,7 +132,7 @@ namespace EwanEngine {
             {aabb.max.x, aabb.min.y, aabb.max.z}, // 5: 奥右下
             {aabb.min.x, aabb.max.y, aabb.max.z}, // 6: 奥左上
             {aabb.max.x, aabb.max.y, aabb.max.z}  // 7: 奥右上
-        };
+        } };
 
         // 底面
         DrawLine3d(v[0], v[1], color); DrawLine3d(v[1], v[5], color);
@@ -125,6 +145,7 @@ namespace EwanEngine {
         DrawLine3d(v[4], v[6], color); DrawLine3d(v[5], v[7], color);
     }
 
+    // ===== 球を3つの円で積む =====
     // 球体を3面の円の組み合わせとして登録
     void PrimitiveDrawer::DrawSphere(const MyMath::Vector3& center, float radius, const MyMath::Vector4& color) {
         const int kSubdivision = 16; // 分割数（滑らかさ）
@@ -145,6 +166,12 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 描画
+    //=============================================================================
+
+
+    // ===== 積んだ線をまとめて描く =====
     // 蓄積された頂点コマンドの一括描画命令発行
     void PrimitiveDrawer::ExecuteDraw() {
         const bool useMatrix = hasViewProjection_;
@@ -179,6 +206,12 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 内部の道具（GPU の物を作る）
+    //=============================================================================
+
+
+    // ===== アップロード用のバッファを作る =====
     // アップロードリソースのヘルパー生成関数
     Microsoft::WRL::ComPtr<ID3D12Resource> PrimitiveDrawer::CreateBufferResource(ID3D12Device* device, size_t sizeInBytes) {
         D3D12_HEAP_PROPERTIES uploadHeapProperties{};
@@ -205,20 +238,22 @@ namespace EwanEngine {
         return resource;
     }
 
+    // ===== 線を描くパイプラインを作る =====
     // グラフィックスパイプラインおよびルートシグネチャの動的構築
     std::unique_ptr<PrimitiveDrawer::PipelineSet> PrimitiveDrawer::CreateGraphicsPipeline(ID3D12Device* device, BlendMode blendMode, bool depthTest) {
         auto pipelineSet = std::make_unique<PipelineSet>();
 
+        // --- ルートシグネチャ ---
         // RootSignature 作成 (WVPのCBVが1つだけ)
-        D3D12_ROOT_PARAMETER rootParameters[1] = {};
+        std::array<D3D12_ROOT_PARAMETER, 1> rootParameters = {};
         rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
         rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
         rootParameters[0].Descriptor.ShaderRegister = 0;
 
         D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
         rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-        rootSigDesc.pParameters = rootParameters;
-        rootSigDesc.NumParameters = _countof(rootParameters);
+        rootSigDesc.pParameters = rootParameters.data();
+        rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
 
         Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
         Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
@@ -227,8 +262,9 @@ namespace EwanEngine {
         hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&pipelineSet->rootSignature));
         EW_CHECK_HR(hr);
 
+        // --- 入力レイアウト ---
         // InputLayout (位置情報と頂点カラーの2スロット構成)
-        D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
+        std::array<D3D12_INPUT_ELEMENT_DESC, 2> inputElementDescs = {};
         inputElementDescs[0].SemanticName = "POSITION";
         inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32_FLOAT;
         inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
@@ -236,6 +272,7 @@ namespace EwanEngine {
         inputElementDescs[1].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
         inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
 
+        // --- ブレンド ---
         // BlendState の分岐
         D3D12_BLEND_DESC blendDesc{};
         blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
@@ -271,6 +308,7 @@ namespace EwanEngine {
             }
         }
 
+        // --- ラスタライザと深度 ---
         D3D12_RASTERIZER_DESC rasterizerDesc{};
         rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // 線分描画のため表裏判定（カリング）は行わない
         rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
@@ -280,13 +318,14 @@ namespace EwanEngine {
         depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO; // デバッグ線なのでデプスバッファへの書き込みは避ける
         depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 
+        // --- シェーダとパイプライン ---
         // シェーダーコンパイル（ShaderCompilerを介した読み込み）
         auto vsBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(EngineAssetW(L"shaders/Primitive.VS.hlsl"), L"vs_6_0");
         auto psBlob = EwanEngine::ShaderCompiler::GetInstance()->Compile(EngineAssetW(L"shaders/Primitive.PS.hlsl"), L"ps_6_0");
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC gpsDesc{};
         gpsDesc.pRootSignature = pipelineSet->rootSignature.Get();
-        gpsDesc.InputLayout = { inputElementDescs, _countof(inputElementDescs) };
+        gpsDesc.InputLayout = { inputElementDescs.data(), static_cast<UINT>(inputElementDescs.size()) };
         gpsDesc.VS = { vsBlob->GetBufferPointer(), vsBlob->GetBufferSize() };
         gpsDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
         gpsDesc.BlendState = blendDesc;

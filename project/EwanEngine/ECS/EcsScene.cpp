@@ -1,4 +1,7 @@
 #include "EcsScene.h"
+
+#include <algorithm>
+
 #include "Audio/GameAudio.h"
 #include "GameState.h"
 #include "GameFlow.h"
@@ -11,18 +14,26 @@
 #include "Base/DirectXCommon.h"
 #include "Base/Logger.h"
 #include "Framework/LaunchOptions.h"
-#include <algorithm>
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== シーンのファイルを覚えて作る =====
 	EcsScene::EcsScene(std::string scenePath) : scenePath_(std::move(scenePath)) {}
 
+	// ===== 壊す（窓口の命令と入れ替えの知らせを外す） =====
 	EcsScene::~EcsScene() {
 		ScriptHost::RemoveReloadListener(this);
 		UnregisterRemoteCommands();
 	}
 
+	// ===== 初期化 =====
 	void EcsScene::Initialize() {
+		// --- 登録とシーンの読み込み ---
 #ifdef USE_IMGUI
 		const LaunchOptions& options = GetLaunchOptions();
 		playOnOpen_ = options.smoke || !options.test.empty();
@@ -33,6 +44,8 @@ namespace EwanEngine {
 		ScriptHost::AddReloadListener(this);
 		GameFlow::OnSceneEntered();
 		Reload();
+
+		// --- 再生の受け渡し（停止で戻ってきた・再生したまま移ってきた） ---
 		if (flow_) {
 			// 停止で戻ってきた → 再生する前へ。再生したまま移ってきた → 再生中から
 			if (std::unique_ptr<PlayOrigin> origin = flow_->TakeRestore()) {
@@ -45,6 +58,7 @@ namespace EwanEngine {
 		RegisterRemoteCommands();
 	}
 
+	// ===== 終了 =====
 	void EcsScene::Finalize() {
 		// 再生中に出ていくなら、停止の戻り先を次のシーンへ渡す
 		if (flow_) { flow_->HandOver(playMode_.HandOver(editor_.GetHistory(), scenePath_, scene_.systemNames)); }
@@ -52,6 +66,12 @@ namespace EwanEngine {
 		UnregisterRemoteCommands();
 	}
 
+	//=============================================================================
+	// 読み込み・保存
+	//=============================================================================
+
+
+	// ===== ファイルから読み直す =====
 	void EcsScene::Reload() {
 		// プレハブのファイルを直していたら、置いたもの全部に効かせる（覚えた中身を捨てて読み直す）
 		Prefab::ClearCache();
@@ -62,6 +82,8 @@ namespace EwanEngine {
 				ReportProblem("[ECS] " + scenePath_ + ": " + need.entity + " has " + need.component + ", but \"systems\" has no \"" + need.system + "\"\n");
 			}
 		}
+
+		// --- 時間・履歴・再生を最初に戻す ---
 		// 時間（スローの倍率など）も最初から
 		world_.Clock() = GameClock{};
 		// 番号が全部変わるので、元に戻すの履歴は使えない。ファイルのままなので「変えていない」
@@ -74,6 +96,7 @@ namespace EwanEngine {
 		if (playOnOpen_) { playMode_.RequestPlay(); }
 	}
 
+	// ===== 再生する前の中身に戻す =====
 	void EcsScene::RestoreOrigin(std::unique_ptr<PlayOrigin> origin) {
 		// ファイルから読んだ物は捨て、再生を始めたときの写しから同じ番号で作り直す（再生する前の未保存の変更も戻る）
 		playMode_.Discard(editor_.GetHistory());
@@ -87,6 +110,7 @@ namespace EwanEngine {
 		Log("[ECS] stop (restored " + std::to_string(origin->entities.size()) + " entities of " + scenePath_ + ")\n");
 	}
 
+	// ===== 保存 =====
 	bool EcsScene::Save() {
 		if (playMode_.InPlay()) {
 			// 走った後の位置・出た物を焼くと、次に開いたときに壊れている。止めてから保存する
@@ -99,6 +123,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 別名で保存 =====
 	bool EcsScene::SaveAs(const std::string& nameWithFolder, std::string& error) {
 		if (playMode_.InPlay()) {
 			error = "stop Play first";
@@ -118,6 +143,12 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// ほかのシーンを開く
+	//=============================================================================
+
+
+	// ===== 聞かずに開く =====
 	bool EcsScene::OpenNow(const std::string& nameOrPath, std::string* error) {
 		if (flow_) {
 			// 再生中は、ゲームの切り替えと同じく暗転して移る（再生は続く）。編集中は暗転しない
@@ -131,10 +162,12 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 保存の確認をしてから開く =====
 	void EcsScene::RequestOpen(const std::string& nameOrPath) {
 		menu_.RequestOpen(MenuContext(), nameOrPath);
 	}
 
+	// ===== 停止で再生を始めたシーンへ戻る =====
 	bool EcsScene::StopToOtherSceneIfRequested() {
 		if (!flow_ || !playMode_.WantsStopToOtherScene()) { return false; }
 		GameAudio::StopAll();
@@ -142,6 +175,12 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// スクリプトの入れ替え
+	//=============================================================================
+
+
+	// ===== 入れ替えの前（状態を写して全部手放す） =====
 	void EcsScene::OnBeforeScriptReload() {
 		// C# の部品とシステムを全部手放す（古いコードを捨てる前に）。状態は JSON に写しておく
 		reloadSnapshot_ = SceneSerializer::ToJson(world_, scene_);
@@ -149,6 +188,7 @@ namespace EwanEngine {
 		world_.Clear();
 	}
 
+	// ===== 入れ替えの後（写しから作り直す） =====
 	void EcsScene::OnAfterScriptReload() {
 		SceneSerializer::FromJson(reloadSnapshot_, world_, scene_);
 		reloadSnapshot_ = nlohmann::ordered_json();
@@ -156,7 +196,14 @@ namespace EwanEngine {
 		editor_.GetHistory().Clear();
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== 更新 =====
 	void EcsScene::Update() {
+		// --- 予約した読み直し・編集・再生と停止を当てる ---
 		// 読み直しは更新の頭で。GPU の物を持つ描画の分身は RenderSystem が DeferDelete で手放す
 		if (reloadRequested_) {
 			reloadRequested_ = false;
@@ -167,6 +214,7 @@ namespace EwanEngine {
 		StopToOtherSceneIfRequested();
 		playMode_.ApplyPending(world_, editor_.GetHistory());
 
+		// --- システムを回す ---
 		// 止めている間は、ゲームを進めないシステム（行列・カメラ・描画の準備・UI）だけ回す
 		const bool simulating = playMode_.ConsumeSimulationStep();
 		world_.SetSimulating(simulating);
@@ -174,11 +222,14 @@ namespace EwanEngine {
 		for (auto& system : scene_.systems) {
 			if (simulating || system->RunsWhileStopped()) { system->Update(world_); }
 		}
+
+		// --- 消す予約を実行して、システムを部品に合わせる ---
 		world_.FlushDestroyed();
 		// 消す予約を実行した後に見る（作った物を元に戻すと、更新の終わりまで残っているため）
 		SyncSystemsWithComponents();
 	}
 
+	// ===== システムを部品に合わせる =====
 	void EcsScene::SyncSystemsWithComponents() {
 		// エディタの変更は全部履歴に載る（Inspector・ドラッグ・プレハブ・窓口）ので、履歴が動いたときだけ見る
 		const uint64_t serial = editor_.GetHistory().CurrentSerial();
@@ -193,6 +244,7 @@ namespace EwanEngine {
 			Log("[ECS] added system " + need.system + " (" + need.entity + " has " + need.component + ")\n");
 		}
 		// 元に戻すなどで使う部品が無くなったら、自動で足した物だけ外す
+		// std::erase_if: ラムダが true を返した要素を取り除く（外したシステムを一覧からも消す）
 		std::erase_if(autoAddedSystems_, [&](const std::string& system) {
 			const bool used = std::any_of(needs.begin(), needs.end(), [&](const SceneSystems::Need& need) { return need.system == system; });
 			if (used) { return false; }
@@ -202,6 +254,12 @@ namespace EwanEngine {
 		});
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 描画 =====
 	void EcsScene::Draw() {
 		for (auto& system : scene_.systems) {
 			system->Draw(world_);
@@ -214,12 +272,14 @@ namespace EwanEngine {
 		if (editor_.RenderUIPreview(world_, ui)) { DirectXCommon::GetInstance()->BindOffscreen(); }
 	}
 
+	// ===== 画面の 2D を描く =====
 	void EcsScene::DrawUI() {
 		for (auto& system : scene_.systems) {
 			system->DrawUI(world_);
 		}
 	}
 
+	// ===== Render のシステムを探す =====
 	RenderSystem* EcsScene::FindRenderSystem() {
 		for (auto& system : scene_.systems) {
 			if (auto* render = dynamic_cast<RenderSystem*>(system.get())) { return render; }
@@ -227,14 +287,22 @@ namespace EwanEngine {
 		return nullptr;
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== ゲームの画面の上の帯 =====
 	void EcsScene::DrawGameViewToolbar() {
 		editor_.DrawGameViewToolbar(world_,FindRenderSystem());
 	}
 
+	// ===== ゲームの画面に重ねる物（ギズモなど） =====
 	void EcsScene::DrawGameViewOverlay(float left, float top, float width, float height) {
 		editor_.DrawGameViewOverlay(world_, FindRenderSystem(), left, top, width, height);
 	}
 
+	// ===== シーンのメニューに渡す操作 =====
 	SceneMenu::Context EcsScene::MenuContext() {
 		SceneMenu::Context context;
 		context.currentPath = scenePath_;
@@ -256,14 +324,17 @@ namespace EwanEngine {
 		return context;
 	}
 
+	// ===== 保存の確認をしてから行う =====
 	void EcsScene::RunAfterSaveCheck(const std::string& what, std::function<void()> action) {
 		menu_.RunAfterSaveCheck(MenuContext(), what, std::move(action));
 	}
 
+	// ===== メニューバー =====
 	void EcsScene::DrawMainMenu() {
 		menu_.DrawMainMenu(MenuContext());
 	}
 
+	// ===== エディタのパネル =====
 	void EcsScene::DrawImGui() {
 		editor_.DrawImGui(world_, scenePath_.c_str(), scene_.systemNames, {
 			.save = [this] { Save(); },

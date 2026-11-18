@@ -1,10 +1,5 @@
 #include "Prefab.h"
-#include "Components.h"
-#include "Hierarchy.h"
-#include "UI/UIComponents.h"
-#include "Registry.h"
-#include "SceneSerializer.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -12,24 +7,40 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "Components.h"
+#include "Hierarchy.h"
+#include "UI/UIComponents.h"
+#include "Registry.h"
+#include "SceneSerializer.h"
+#include "Base/Logger.h"
+
 using nlohmann::json;
 using nlohmann::ordered_json;
 
 namespace EwanEngine::Prefab {
 
-	namespace {
-		constexpr const char* kFolder = "resources/prefabs/";
+	//=============================================================================
+	// 内部の道具（覚えておく中身・違いを取る・重ねる）
+	//=============================================================================
 
+
+	namespace {
+		constexpr const char* kFolder = "resources/prefabs/"; // プレハブのファイルを置くフォルダ
+
+		// 読んだプレハブ1つ（ok が false なら読めなかった）
 		struct Cached {
 			bool ok = false;
 			ordered_json data;
 		};
+
+		// ===== 読んだプレハブの覚え =====
 		/// <summary>名前 → 読んだ中身（読めなかったことも覚える。毎回報告しないように）</summary>
 		std::map<std::string, Cached>& Cache() {
 			static std::map<std::string, Cached> cache;
 			return cache;
 		}
 
+		// ===== プレハブの中のエンティティを名前で探す =====
 		/// <summary>プレハブの中の、名前が `localName` のエンティティ（無ければ nullptr）</summary>
 		const ordered_json* FindLocal(const ordered_json& prefab, const std::string& localName) {
 			for (const ordered_json& e : prefab.at("entities")) {
@@ -38,6 +49,7 @@ namespace EwanEngine::Prefab {
 			return nullptr;
 		}
 
+		// ===== 部品の JSON を比べられる形にそろえる =====
 		/// <summary>部品の JSON を、その部品に1回読ませて書かせた形にそろえる（書いていない既定値も出る。比べるため）</summary>
 		json Normalize(const ComponentRegistry::Info& info, const ordered_json& data) {
 			std::unique_ptr<IComponent> component = info.create();
@@ -47,6 +59,7 @@ namespace EwanEngine::Prefab {
 			return saved;
 		}
 
+		// ===== 文字の配列を読む =====
 		std::vector<std::string> ReadNames(const ordered_json& j, const char* key) {
 			std::vector<std::string> names;
 			if (j.contains(key) && j[key].is_array()) {
@@ -57,12 +70,15 @@ namespace EwanEngine::Prefab {
 			return names;
 		}
 
+		// ===== エンティティ1つのプレハブとの違い =====
 		/// <summary>
 		/// エンティティ1つの「プレハブと違う所」。{ "components": {...}, "removed": [...] }（違いが無ければ空のオブジェクト）
 		/// </summary>
 		/// <param name="localByName">今の名前 → プレハブの中の名前（子の parent を元の名前に戻して比べる）</param>
 		ordered_json Diff(const Entity& entity, const ordered_json& prefabEntity, const std::unordered_map<std::string, std::string>& localByName) {
 			const ordered_json prefabComponents = prefabEntity.value("components", ordered_json::object());
+
+			// --- 今ある部品の、プレハブと違うキー ---
 			ordered_json components = ordered_json::object();
 			for (ComponentTypeId type : entity.GetComponentTypes()) {
 				const ComponentRegistry::Info* info = ComponentRegistry::FindById(type);
@@ -88,7 +104,7 @@ namespace EwanEngine::Prefab {
 			for (const auto& [typeName, data] : entity.GetUnregistered()) {
 				if (!prefabComponents.contains(typeName)) { components[typeName] = ordered_json::parse(data.dump()); }
 			}
-			// プレハブにあって、今は外してある部品
+			// --- プレハブにあって、今は外してある部品 ---
 			ordered_json removed = ordered_json::array();
 			for (const auto& [typeName, data] : prefabComponents.items()) {
 				const ComponentRegistry::Info* info = ComponentRegistry::FindByName(typeName);
@@ -97,17 +113,20 @@ namespace EwanEngine::Prefab {
 				if (!has) { removed.push_back(typeName); }
 			}
 
+			// --- まとめる ---
 			ordered_json result = ordered_json::object();
 			if (!components.empty()) { result["components"] = std::move(components); }
 			if (!removed.empty()) { result["removed"] = std::move(removed); }
 			return result;
 		}
 
+		// ===== プレハブの部品にシーンの違いを重ねる =====
 		/// <summary>プレハブの部品に、シーンに書いた違う所を重ねる（部品ごとに merge patch。プレハブに無い部品は足す）</summary>
 		ordered_json Overlay(const ordered_json& base, const ordered_json* overrides) {
 			ordered_json merged = base.is_object() ? base : ordered_json::object();
 			if (!overrides || !overrides->contains("components") || !(*overrides)["components"].is_object()) { return merged; }
 			for (const auto& [typeName, patch] : (*overrides)["components"].items()) {
+				// merge_patch: RFC 7386 の形で重ねる（patch にあるキーだけ上書き、null のキーは消す）
 				if (merged.contains(typeName) && merged[typeName].is_object() && patch.is_object()) {
 					merged[typeName].merge_patch(patch);
 				} else {
@@ -118,6 +137,12 @@ namespace EwanEngine::Prefab {
 		}
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== 名前でプレハブを読む（覚えておく） =====
 	const ordered_json* Find(const std::string& name) {
 		auto& cache = Cache();
 		auto it = cache.find(name);
@@ -142,8 +167,10 @@ namespace EwanEngine::Prefab {
 		return it->second.ok ? &it->second.data : nullptr;
 	}
 
+	// ===== 覚えた中身を捨てる =====
 	void ClearCache() { Cache().clear(); }
 
+	// ===== プレハブの名前の一覧 =====
 	std::vector<std::string> List() {
 		std::vector<std::string> names;
 		std::error_code ec;
@@ -154,6 +181,12 @@ namespace EwanEngine::Prefab {
 		return names;
 	}
 
+	//=============================================================================
+	// 出す・消す
+	//=============================================================================
+
+
+	// ===== 重ならない名前を付ける =====
 	std::string UniqueName(const World& world, const std::string& base) {
 		if (!world.FindByName(base)) { return base; }
 		for (int n = 2;; ++n) {
@@ -162,17 +195,18 @@ namespace EwanEngine::Prefab {
 		}
 	}
 
+	// ===== プレハブを World に出す =====
 	Entity* Instantiate(World& world, const std::string& prefab, const SpawnOptions& options) {
 		const ordered_json* data = Find(prefab);
 		if (!data) { return nullptr; }
 
+		// --- 親から順に作る ---
 		// 作りながら名前を決める（作ったものも World に入るので、同じ回の中でも重ならない）
 		std::unordered_map<std::string, std::string> nameByLocal;
 		std::vector<Entity*> created;
 		Entity* root = nullptr;
 		const ordered_json& entities = (*data)["entities"];
-		for (size_t i = 0; i < entities.size(); ++i) {
-			const ordered_json& e = entities[i];
+		for (const ordered_json& e : entities) {
 			if (!e.is_object()) { continue; }
 			const std::string local = e.value("name", std::string("Entity"));
 			if (e.contains("prefab")) {
@@ -203,7 +237,7 @@ namespace EwanEngine::Prefab {
 		}
 		if (!root) { return nullptr; }
 
-		// 子の parent を、付け直した名前に
+		// --- 子の parent を、付け直した名前に ---
 		for (Entity* entity : created) {
 			if (TransformComponent* t = entity->Get<TransformComponent>()) {
 				auto it = nameByLocal.find(t->parent);
@@ -215,7 +249,7 @@ namespace EwanEngine::Prefab {
 				if (!r->parent.empty() && it != nameByLocal.end()) { r->parent = it->second; }
 			}
 		}
-		// 出す場所（親だけ）
+		// --- 出す場所（親だけ） ---
 		if (options.position || options.rotation) {
 			TransformComponent& t = root->Has<TransformComponent>() ? *root->Get<TransformComponent>() : root->Add<TransformComponent>();
 			if (options.position) { t.position = *options.position; }
@@ -224,6 +258,7 @@ namespace EwanEngine::Prefab {
 		return root;
 	}
 
+	// ===== 子とプレハブの部品もまとめて消す（予約） =====
 	void DestroyTree(World& world, EntityId id) {
 		Entity* target = world.Find(id);
 		if (!target) { return; }
@@ -248,7 +283,14 @@ namespace EwanEngine::Prefab {
 		for (EntityId e : doomed) { world.Destroy(e); }
 	}
 
+	//=============================================================================
+	// 保存
+	//=============================================================================
+
+
+	// ===== 置いてある物をプレハブのファイルに書き出す =====
 	std::string SaveAsPrefab(World& world, Entity& root) {
+		// --- ファイルの名前を決める ---
 		// ファイルの名前: "Shot#2" → "Shot"。ファイル名に使えない字は _ に
 		std::string base = root.GetName();
 		if (const size_t hash = base.find('#'); hash != std::string::npos && hash > 0) { base.resize(hash); }
@@ -261,6 +303,7 @@ namespace EwanEngine::Prefab {
 		std::string name = base;
 		for (int n = 2; std::filesystem::exists(kFolder + name + ".json", ec); ++n) { name = base + "_" + std::to_string(n); }
 
+		// --- 木の中身を JSON にする ---
 		const std::vector<Entity*> tree = Hierarchy::CollectTree(world, root);
 		ordered_json entities = ordered_json::array();
 		for (Entity* entity : tree) {
@@ -280,6 +323,7 @@ namespace EwanEngine::Prefab {
 			entities.push_back({ { "name", entity->GetName() }, { "components", std::move(components) } });
 		}
 
+		// --- ファイルに書く ---
 		const std::string path = kFolder + name + ".json";
 		std::ofstream file(path);
 		if (!file.is_open()) {
@@ -289,7 +333,7 @@ namespace EwanEngine::Prefab {
 		file << SceneSerializer::ToText(ordered_json{ { "entities", std::move(entities) } });
 		file.close();
 
-		// 置いてあったものを、書いたプレハブにつなぐ（プレハブの中の名前は今の名前）
+		// --- 置いてあったものを、書いたプレハブにつなぐ（プレハブの中の名前は今の名前） ---
 		Cache().erase(name);
 		for (Entity* entity : tree) {
 			entity->SetPrefabLink({ name, entity->GetName(), root.GetId() });
@@ -298,6 +342,7 @@ namespace EwanEngine::Prefab {
 		return name;
 	}
 
+	// ===== シーンに置いたプレハブを「違う所」だけで書く =====
 	ordered_json SaveInstance(const World& world, const Entity& root) {
 		const std::string& prefab = root.GetPrefabLink().prefab;
 		ordered_json e;
@@ -319,7 +364,7 @@ namespace EwanEngine::Prefab {
 			return e;
 		}
 
-		// 同じインスタンスの今の名前 → プレハブの中の名前
+		// --- 同じインスタンスの今の名前 → プレハブの中の名前 ---
 		std::unordered_map<std::string, std::string> localByName;
 		std::vector<const Entity*> children;
 		for (const auto& entity : world.GetEntities()) {
@@ -329,6 +374,7 @@ namespace EwanEngine::Prefab {
 			if (entity.get() != &root) { children.push_back(entity.get()); }
 		}
 
+		// --- 親と子の違いを取る ---
 		if (const ordered_json* prefabRoot = FindLocal(*data, root.GetPrefabLink().localName)) {
 			const ordered_json diff = Diff(root, *prefabRoot, localByName);
 			for (const auto& [key, value] : diff.items()) { e[key] = value; }

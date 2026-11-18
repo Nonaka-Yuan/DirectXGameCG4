@@ -1,7 +1,8 @@
 #pragma once
-#include "ECS/Entity.h"
 #include <string>
 #include <vector>
+
+#include "ECS/Entity.h"
 
 namespace EwanEngine {
 	class World;

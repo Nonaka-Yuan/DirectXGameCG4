@@ -1,11 +1,18 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include "Graphics/FrameConstant.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <type_traits> 
 
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
+
 namespace EwanEngine {
+	//=============================================================================
+	// GPU へ送るワールド行列
+	//=============================================================================
+
+
 	/// <summary>
 	/// 定数バッファ用のワールド変換データ構造体。
 	/// 頂点シェーダーに送る行列データを格納します。
@@ -14,6 +21,11 @@ namespace EwanEngine {
 		MyMath::Matrix4x4 matWorld;                  /// <summary>ローカル座標からワールド座標への変換行列</summary>
 		MyMath::Matrix4x4 matWorldInverseTranspose;  /// <summary>法線ベクトルの正確な変換に用いる、ワールド行列の逆転置行列</summary>
 	};
+
+	//=============================================================================
+	// ワールド変換
+	//=============================================================================
+
 
 	/// <summary>
 	/// 3Dオブジェクトのトランスフォーム（位置・回転・拡大縮小）を管理するクラス。
@@ -36,7 +48,7 @@ namespace EwanEngine {
 		~WorldTransform() = default;
 
 		/// <summary>
-		/// 初期化処理を行います。定数バッファの生成、マッピング、および単位行列での初期化を自動で実行します。
+		/// 初期化処理を行います。単位行列での初期化と転送を自動で実行します（専用の定数バッファは持ちません）。
 		/// </summary>
 		void Initialize();
 

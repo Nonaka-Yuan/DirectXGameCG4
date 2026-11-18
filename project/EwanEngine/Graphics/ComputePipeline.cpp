@@ -1,16 +1,26 @@
-#include "Base/GpuCheck.h"
 #include "ComputePipeline.h"
+
+#include <array>
+#include <cassert>
+
+#include "Base/GpuCheck.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
-#include <cassert>
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== 1つだけの持ち主 =====
 	ComputePipeline* ComputePipeline::GetInstance() {
 		static ComputePipeline instance;
 		return &instance;
 	}
 
+	// ===== パイプラインを全部作る =====
 	void ComputePipeline::Initialize(ID3D12Device* device) {
 		CreateSkinningComputePipeline(device);        // スキニング計算
 		CreateGPUParticleInitComputePipeline(device);  // GPUパーティクル初期化
@@ -18,6 +28,7 @@ namespace EwanEngine {
 		CreateUpdateParticleComputePipeline(device);  // GPUパーティクル更新
 	}
 
+	// ===== パイプラインを全部手放す =====
 	void ComputePipeline::Finalize() {
 		for (int i = 0; i < static_cast<int>(ComputePipelineType::kCount); ++i) {
 			rootSignatures_[i].Reset();
@@ -25,18 +36,26 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// パイプラインを作る
+	//=============================================================================
+
+
+	// ===== スキニングのパイプライン =====
 	void ComputePipeline::CreateSkinningComputePipeline(ID3D12Device* device) {
+		// --- シェーダ ---
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/Skinning.CS.hlsl"), L"cs_6_0");
 
+		// --- ルートシグネチャの中身 ---
 		// Compute Shader用デスクリプタレンジ定義 (t0, t1, t2, u0)
-		D3D12_DESCRIPTOR_RANGE ranges[4] = {};
+		std::array<D3D12_DESCRIPTOR_RANGE, 4> ranges = {};
 		ranges[0] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t0: MatrixPalette
 		ranges[1] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t1: InputVertices
 		ranges[2] = { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // t2: Influences
 		ranges[3] = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0: OutputVertices
 
-		D3D12_ROOT_PARAMETER rootParameters[5] = {};
+		std::array<D3D12_ROOT_PARAMETER, 5> rootParameters = {};
 		for (int i = 0; i < 4; ++i) {
 			rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 			rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL; // Compute Shaderは常にALLを指定
@@ -47,9 +66,10 @@ namespace EwanEngine {
 		rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[4].Descriptor.ShaderRegister = 0;
 
+		// --- ルートシグネチャを作る ---
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
-		rootSigDesc.NumParameters = _countof(rootParameters);
-		rootSigDesc.pParameters = rootParameters;
+		rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+		rootSigDesc.pParameters = rootParameters.data();
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
@@ -60,6 +80,7 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&rootSignatures_[index]));
 		EW_CHECK_HR(hr);
 
+		// --- パイプライン（PSO）を作る ---
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
@@ -68,15 +89,18 @@ namespace EwanEngine {
 		EW_CHECK_HR(hr);
 	}
 
+	// ===== GPU の粒の初期化のパイプライン =====
 	void ComputePipeline::CreateGPUParticleInitComputePipeline(ID3D12Device* device) {
+		// --- シェーダ ---
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/InitializeParticle2D.CS.hlsl"), L"cs_6_0");
 
+		// --- ルートシグネチャの中身 ---
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0: Particles
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1: FreeListIndex
 		D3D12_DESCRIPTOR_RANGE freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2: FreeList
 
-		D3D12_ROOT_PARAMETER rootParameters[4] = {};
+		std::array<D3D12_ROOT_PARAMETER, 4> rootParameters = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].DescriptorTable.pDescriptorRanges = &particleRange;
@@ -99,9 +123,10 @@ namespace EwanEngine {
 		rootParameters[3].Constants.RegisterSpace = 0;
 		rootParameters[3].Constants.Num32BitValues = 1;
 
+		// --- ルートシグネチャを作る ---
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
-		rootSigDesc.NumParameters = _countof(rootParameters);
-		rootSigDesc.pParameters = rootParameters;
+		rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+		rootSigDesc.pParameters = rootParameters.data();
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
@@ -112,6 +137,7 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&rootSignatures_[index]));
 		EW_CHECK_HR(hr);
 
+		// --- パイプライン（PSO）を作る ---
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
@@ -120,15 +146,18 @@ namespace EwanEngine {
 		EW_CHECK_HR(hr);
 	}
 
+	// ===== GPU の粒を出すパイプライン =====
 	void ComputePipeline::CreateEmitParticleComputePipeline(ID3D12Device* device) {
+		// --- シェーダ ---
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/EmitParticle.CS.hlsl"), L"cs_6_0");
 
+		// --- ルートシグネチャの中身 ---
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
 		D3D12_DESCRIPTOR_RANGE freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[6] = {};
+		std::array<D3D12_ROOT_PARAMETER, 6> rootParameters = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b0: EmitterSphere
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 0;
@@ -158,9 +187,10 @@ namespace EwanEngine {
 		rootParameters[5].Constants.RegisterSpace = 0;
 		rootParameters[5].Constants.Num32BitValues = 1;
 
+		// --- ルートシグネチャを作る ---
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
-		rootSigDesc.NumParameters = _countof(rootParameters);
-		rootSigDesc.pParameters = rootParameters;
+		rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+		rootSigDesc.pParameters = rootParameters.data();
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
@@ -171,6 +201,7 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&rootSignatures_[index]));
 		EW_CHECK_HR(hr);
 
+		// --- パイプライン（PSO）を作る ---
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();
@@ -179,15 +210,18 @@ namespace EwanEngine {
 		EW_CHECK_HR(hr);
 	}
 
+	// ===== GPU の粒を動かすパイプライン =====
 	void ComputePipeline::CreateUpdateParticleComputePipeline(ID3D12Device* device) {
+		// --- シェーダ ---
 		auto shaderCompiler = ShaderCompiler::GetInstance();
 		auto computeShaderBlob = shaderCompiler->Compile(EngineAssetW(L"shaders/UpdateParticle.CS.hlsl"), L"cs_6_0");
 
+		// --- ルートシグネチャの中身 ---
 		D3D12_DESCRIPTOR_RANGE particleRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u0
 		D3D12_DESCRIPTOR_RANGE freeListIndexRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u1
 		D3D12_DESCRIPTOR_RANGE freeListRange = { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // u2
 
-		D3D12_ROOT_PARAMETER rootParameters[6] = {};
+		std::array<D3D12_ROOT_PARAMETER, 6> rootParameters = {};
 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;              // b1: PerFrame情報 (Update専用構成)
 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[0].Descriptor.ShaderRegister = 1;
@@ -217,9 +251,10 @@ namespace EwanEngine {
 		rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 		rootParameters[5].Descriptor.ShaderRegister = 3;
 
+		// --- ルートシグネチャを作る ---
 		D3D12_ROOT_SIGNATURE_DESC rootSigDesc{};
-		rootSigDesc.NumParameters = _countof(rootParameters);
-		rootSigDesc.pParameters = rootParameters;
+		rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+		rootSigDesc.pParameters = rootParameters.data();
 
 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
 		HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
@@ -230,6 +265,7 @@ namespace EwanEngine {
 			IID_PPV_ARGS(&rootSignatures_[index]));
 		EW_CHECK_HR(hr);
 
+		// --- パイプライン（PSO）を作る ---
 		D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
 		computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
 		computePipelineStateDesc.pRootSignature = rootSignatures_[index].Get();

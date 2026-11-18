@@ -1,17 +1,23 @@
 #pragma once
-#include "Math/MyMath.h"
-#include "Base/FrameTimer.h"
-#include "3D/Model.h"
-#include "2D/Particle2D.h"
 #include <memory>
 #include <functional>
 #include <vector>
 #include <string>
 
+#include "Math/MyMath.h"
+#include "Base/FrameTimer.h"
+#include "3D/Model.h"
+#include "2D/Particle2D.h"
+
 namespace EwanEngine {
 
     // 前方宣言
     class WorldTransform;
+
+    //=============================================================================
+    // 球のコライダー
+    //=============================================================================
+
 
     /// <summary>
     /// 布と衝突する球体（Sphere）コライダー構造体[cite: 8]
@@ -21,6 +27,11 @@ namespace EwanEngine {
         bool isLocal = true;                                   // 布のローカル空間に追従するかどうか[cite: 8]
     };
 
+    //=============================================================================
+    // AABB のコライダー
+    //=============================================================================
+
+
     /// <summary>
     /// 布と衝突する軸平行境界ボックス（AABB）コライダー構造体[cite: 8]
     /// </summary>
@@ -29,15 +40,26 @@ namespace EwanEngine {
         bool isLocal = false;                                              // 布のローカル空間に追従するかどうか[cite: 8]
     };
 
+    //=============================================================================
+    // OBB のコライダー
+    //=============================================================================
+
+
     /// <summary>
     /// 布と衝突する有向境界ボックス（OBB）コライダー構造体[cite: 8]
     /// </summary>
     struct ClothOBBCollider {
-        MyMath::OBB obb = { {0.0f, 0.0f, 0.0f}, {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}, {1.0f, 1.0f, 1.0f} }; // 中心、各軸の向き、半サイズ[cite: 8]
+        // 向きは std::array なので、3本の並びをもう一重の {} で包む
+        MyMath::OBB obb = { {0.0f, 0.0f, 0.0f}, { { {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f} } }, {1.0f, 1.0f, 1.0f} }; // 中心、各軸の向き、半サイズ[cite: 8]
         MyMath::Vector3 rotation = { 0.0f, 0.0f, 0.0f }; // オイラー角による回転（ImGuiでの操作・JSON保存用）[cite: 8]
         bool isLocal = false;                            // 特定のパーツ、あるいは布に追従するかどうか[cite: 8]
         std::string targetPartName = "";                 // 追従対象のキャラクタパーツ名（空文字なら布自身に追従）[cite: 8]
     };
+
+    //=============================================================================
+    // コライダーの入れ物
+    //=============================================================================
+
 
     /// <summary>
     /// 布シミュレーションで使用するコライダーを一括管理するコンテナ[cite: 8]
@@ -47,6 +69,11 @@ namespace EwanEngine {
         std::vector<ClothAABBCollider> aabbs;     // 登録された全AABBコライダー[cite: 8]
         std::vector<ClothOBBCollider> obbs;       // 登録された全OBBコライダー[cite: 8]
     };
+
+    //=============================================================================
+    // シミュレーションの設定
+    //=============================================================================
+
 
     /// <summary>
     /// シミュレーションパラメータやデバッグ描画のオプション[cite: 8]
@@ -69,6 +96,11 @@ namespace EwanEngine {
         int selectedY = 0;                          //[cite: 8]
     };
 
+    //=============================================================================
+    // 布の補助処理
+    //=============================================================================
+
+
     // 特定のキャラクターパーツ名から、その関節のワールド行列を取得するための関数型（コールバック）[cite: 8]
     using PartMatrixProvider = std::function<MyMath::Matrix4x4(const std::string&)>;
 
@@ -77,6 +109,7 @@ namespace EwanEngine {
     /// </summary>
     class ClothUtility {
     public:
+        // --- 衝突 ---
         /// <summary>
         /// ワールド座標系の1点に対して、全コライダーとの衝突判定を行い、めり込みを解決（押し戻し）する[cite: 8]
         /// </summary>
@@ -99,6 +132,7 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
+        // --- 風 ---
         /// <summary>
         /// 風の視覚効果を表現するための2D/3Dパーティクルエフェクトを生成・初期化する[cite: 8]
         /// </summary>
@@ -127,6 +161,7 @@ namespace EwanEngine {
             const Particle2D::Emitter& windEmitter
         );
 
+        // --- デバッグの表示（ImGui・線） ---
         /// <summary>
         /// ImGuiを用いたデバッグUIウィンドウを描画する（布の各種バネ定数、コライダー追加、風設定など）[cite: 8]
         /// </summary>
@@ -152,6 +187,7 @@ namespace EwanEngine {
             const PartMatrixProvider& matrixProvider = nullptr
         );
 
+        // --- 保存・読み込み ---
         /// <summary>
         /// 布の設定、トランスフォーム、コライダー情報、および頂点の固定状態等をJSONファイルに保存する[cite: 8]
         /// </summary>

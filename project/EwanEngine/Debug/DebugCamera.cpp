@@ -1,4 +1,5 @@
 #include "DebugCamera.h"
+
 #include "Input/Input.h"
 #include "Base/WinApp.h"
 
@@ -6,6 +7,12 @@ using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 初期化
+	//=============================================================================
+
+
+	// ===== 初期化 =====
 	// 初期アロケーション・パラメータ初期化
 	void DebugCamera::Initialize() {
 		pitch_ = 0.0f;
@@ -20,6 +27,12 @@ namespace EwanEngine {
 		UpdateProjection();
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== マウスとキーでカメラを動かす =====
 	// 毎フレームのデバイス入力解析とトランスフォーム更新
 	void DebugCamera::Update() {
 		// エンジンの更新対応：動的ウィンドウリサイズが発生した場合は、プロジェクション行列も即座にアスペクト比を追従
@@ -38,17 +51,13 @@ namespace EwanEngine {
 
 		const float keyRotateSpeed = 0.02f;
 
-		// -----------------------------------------------------------------
-		// ① マウス右ボタン(RMB)ドラッグによる視線回転（ピッチ・ヨー）
-		// -----------------------------------------------------------------
+		// --- ① マウス右ボタン(RMB)ドラッグによる視線回転（ピッチ・ヨー） ---
 		if (input->PushMouseButton(1)) {
 			pitch_ += mouseMove.lY * rotateSpeed; // マウスYの移動でX軸（縦見上げ）回転
 			yaw_ += mouseMove.lX * rotateSpeed; // マウスXの移動でY軸（横振り向き）回転
 		}
 
-		// -----------------------------------------------------------------
-		// ② キーボード（矢印キー）による補完的なカメラ回転
-		// -----------------------------------------------------------------
+		// --- ② キーボード（矢印キー）による補完的なカメラ回転 ---
 		// 1. 上下矢印キーで「X軸回転（ピッチ / 上下を見上げる・見下ろす）」
 		if (input->PushKey(DIK_UP))   pitch_ -= keyRotateSpeed;
 		if (input->PushKey(DIK_DOWN)) pitch_ += keyRotateSpeed;
@@ -67,16 +76,12 @@ namespace EwanEngine {
 		// 回転角の蓄積による計算エラーを防止するため、オイラー角から毎フレーム純粋に回転行列を再構成
 		matRot_ = Multiply(MakeRotateXMatrix(pitch_), Multiply(MakeRotateYMatrix(yaw_), MakeRotateZMatrix(roll_)));
 
-		// -----------------------------------------------------------------
-		// ③ 現在の回転行列に基づいた各ローカル軸方向ベクトルの算出
-		// -----------------------------------------------------------------
+		// --- ③ 現在の回転行列に基づいた各ローカル軸方向ベクトルの算出 ---
 		const Vector3 forward = Normalize(TransformNormal({ 0.0f, 0.0f, 1.0f }, matRot_));
 		const Vector3 right = Normalize(TransformNormal({ 1.0f, 0.0f, 0.0f }, matRot_));
 		const Vector3 up = Normalize(TransformNormal({ 0.0f, 1.0f, 0.0f }, matRot_));
 
-		// -----------------------------------------------------------------
-		// ④ マウスホイール（MMB）およびCtrl組み合わせによる並行移動・拡大縮小（Blender準拠）
-		// -----------------------------------------------------------------
+		// --- ④ マウスホイール（MMB）およびCtrl組み合わせによる並行移動・拡大縮小（Blender準拠） ---
 		if (input->PushMouseButton(2)) {
 			bool ctrlPressed = input->PushKey(DIK_LCONTROL) || input->PushKey(DIK_RCONTROL);
 			if (ctrlPressed) {
@@ -88,12 +93,14 @@ namespace EwanEngine {
 			}
 		}
 
-		// ⑤ カメラのワールド行列を算出し、その逆行列をビュー行列として確定する
+		// --- ⑤ ビュー行列 ---
+		// カメラのワールド行列を算出し、その逆行列をビュー行列として確定する
 		Matrix4x4 matTrans = MakeTranslateMatrix(translation_);
 		Matrix4x4 worldMatrix = Multiply(matRot_, matTrans);
 		viewMatrix_ = Inverse(worldMatrix); // ワールド行列の逆変換によりビュー行列が完成
 	}
 
+	// ===== 射影行列を作り直す =====
 	// ウィンドウサイズ更新に完全に同期させるプロジェクション行列構築処理
 	void DebugCamera::UpdateProjection() {
 		// WinAppから最新の画面解像度を安全に取得

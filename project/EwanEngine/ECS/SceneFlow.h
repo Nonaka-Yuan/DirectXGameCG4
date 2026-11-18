@@ -1,8 +1,9 @@
 #pragma once
-#include "PlayMode.h"
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "PlayMode.h"
 
 namespace EwanEngine {
 
@@ -25,8 +26,8 @@ namespace EwanEngine {
 	/// </remarks>
 	class SceneFlow {
 	public:
+		// --- 作る・壊す ---
 		/// <param name="fallbackStartPath">game.json が無いときに開くシーン（ゲームのフォルダからの相対パス）</param>
-		/// <param name="windowTitle">ウィンドウの題（後ろにシーンの名前を付ける）</param>
 		SceneFlow(SceneManager& scenes, std::string fallbackStartPath);
 		~SceneFlow();
 		SceneFlow(const SceneFlow&) = delete;
@@ -35,6 +36,7 @@ namespace EwanEngine {
 		/// <summary>今動いている物（無ければ null）</summary>
 		static SceneFlow* Active();
 
+		// --- 開く ---
 		/// <summary>起動するシーンを決めて開く（すぐ入れる）</summary>
 		void Start();
 
@@ -52,8 +54,7 @@ namespace EwanEngine {
 		/// <summary>停止の戻り先のシーンを開き直して、再生する前へ戻す（移った先で停止したとき）</summary>
 		void ReturnToOrigin(std::unique_ptr<PlayOrigin> origin);
 
-		// ---- EcsScene から ----
-
+		// --- EcsScene から ---
 		/// <summary>出るシーンが、再生中なら戻り先を渡す（切り替えの途中でなければ捨てる＝ゲームの終わり）</summary>
 		void HandOver(std::unique_ptr<PlayOrigin> origin);
 		/// <summary>入るシーンが、再生したまま移ってきたなら戻り先を受け取る</summary>
@@ -63,8 +64,7 @@ namespace EwanEngine {
 		/// <summary>シーンを開いた（最近開いたシーンに足す）</summary>
 		void OnSceneOpened(const std::string& path);
 
-		// ---- 一覧・起動シーン・新しいシーン ----
-
+		// --- 一覧・起動シーン・新しいシーン ---
 		const std::string& CurrentPath() const { return currentPath_; }
 		std::string CurrentName() const;
 		/// <summary>最近開いたシーンの名前（新しい順）</summary>

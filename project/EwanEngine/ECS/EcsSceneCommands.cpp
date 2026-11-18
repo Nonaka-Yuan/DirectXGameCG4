@@ -1,5 +1,11 @@
 // EcsScene が外からの操作の窓口に載せる命令（scene.* / entity.* / input.* / render.stats）。
 // 命令はフレームの頭で実行されるので、部品の付け外しやエンティティの作成をその場でしてよい（消すのは予約）
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <filesystem>
+#include <numbers>
+
 #include "EcsScene.h"
 #include "Components.h"
 #include "EditorView.h"
@@ -27,17 +33,19 @@
 #include "UI/UIStates.h"
 #include "UI/UIMotion.h"
 #include "UI/UISystem.h"
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <filesystem>
 
 using nlohmann::json;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
-		constexpr const char* kCommandNames[] = {
+		/// <summary>載せる命令の名前（外すときにこの表を回す）</summary>
+		constexpr std::array kCommandNames = {
 			"scene.get", "scene.save", "scene.reload", "scene.save_as", "scene.state",
 			"entity.list", "entity.get", "entity.set", "entity.add", "entity.remove", "entity.create", "entity.destroy",
 			"input.press", "render.stats", "collision.hits", "debug.colliders", "prefab.list", "prefab.spawn",
@@ -48,6 +56,7 @@ namespace EwanEngine {
 			"physics.raycast", "physics.overlap", "character.state", "camera.state", "camera.shake", "ui.rect", "ui.click", "ui.hover", "ui.press", "ui.state", "ui.play", "ui.show", "ui.hide", "ui.motion", "ui.focus", "ui.nav", "uimotion.open", "uimotion.state", "uimotion.set", "uimotion.key", "uimotion.addkey", "uimotion.save", "uimotion.undo", "uimotion.redo", "uimotion.close", "ui.pick", "ui.drag", "ui.anchor", "ui.create", "ui.view",
 		};
 
+		// ===== 引数のエンティティを探す =====
 		/// <summary>args の "id"（番号）か "name" でエンティティを探す。無ければ例外（窓口がエラーとして返す）</summary>
 		Entity& FindEntity(World& world, const json& args) {
 			Entity* entity = nullptr;
@@ -57,6 +66,7 @@ namespace EwanEngine {
 			return *entity;
 		}
 
+		// ===== 引数の部品の種類を探す =====
 		const ComponentRegistry::Info& FindComponentType(const json& args) {
 			const std::string name = args.at("component").get<std::string>();
 			const ComponentRegistry::Info* info = ComponentRegistry::FindByName(name);
@@ -64,6 +74,7 @@ namespace EwanEngine {
 			return *info;
 		}
 
+		// ===== エンティティを JSON にする =====
 		json EntityToJson(const Entity& entity) {
 			json components = json::object();
 			for (ComponentTypeId type : entity.GetComponentTypes()) {
@@ -84,19 +95,27 @@ namespace EwanEngine {
 			return result;
 		}
 
+		// ===== 部品の値を一部だけ変える =====
 		/// <summary>書いたキーだけ変える（今の値に重ねてから読ませる）</summary>
 		json PatchComponent(IComponent& component, const json& patch) {
 			json current = component.Save();
-			current.merge_patch(patch);
+			current.merge_patch(patch); // merge_patch: patch に書いたキーだけ上書きする（null なら消す）
 			component.Load(current);
 			return component.Save();
 		}
 	}
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== 命令を載せる =====
 	void EcsScene::RegisterRemoteCommands() {
 		using Result = std::optional<json>;
 		commandsRegistered_ = true;
 
+		// --- シーン ---
 		RemoteConsole::Register("scene.get", "the whole scene as JSON (same shape as the scene file)", [this](const json&, uint64_t) -> Result {
 			return json::parse(SceneSerializer::ToJson(world_, scene_).dump());
 		});
@@ -122,6 +141,7 @@ namespace EwanEngine {
 				{ "play", state }, { "fromOtherScene", playMode_.CameFromOtherScene() } };
 		});
 
+		// --- エンティティと部品 ---
 		RemoteConsole::Register("entity.list", "id, name and component names of every entity", [this](const json&, uint64_t) -> Result {
 			json list = json::array();
 			for (const auto& entity : world_.GetEntities()) {
@@ -197,6 +217,7 @@ namespace EwanEngine {
 				return json{ { "destroyed", true } };
 			});
 
+		// --- プレハブとして書き出す・親子・名前 ---
 		RemoteConsole::Register("prefab.save",
 			"save an entity and its children as resources/prefabs/<name>.json and link them to it. args: {name} -> the prefab name",
 			[this](const json& args, uint64_t) -> Result {
@@ -231,6 +252,8 @@ namespace EwanEngine {
 			editor_.GetHistory().RecordModify("Rename " + entity.GetName(), std::move(before), world_);
 			return EntityToJson(entity);
 		});
+
+		// --- 元に戻す・やり直す ---
 		RemoteConsole::Register("editor.undo", "undo the last editor change (same as Ctrl+Z)", [this](const json&, uint64_t) -> Result {
 			const std::string label = editor_.GetHistory().UndoLabel();
 			// 窓口の命令はフレームの頭（構造を変えてよい所）で動くので、その場で戻してよい
@@ -240,7 +263,9 @@ namespace EwanEngine {
 			const std::string label = editor_.GetHistory().RedoLabel();
 			return json{ { "redone", editor_.GetHistory().Redo(world_) ? json(label) : json(nullptr) } };
 		});
-		// ---- 再生・停止（エディタの Play / Pause / Step / Stop / Keep と同じ）。窓口の命令はフレームの頭で動くので、その場で当ててよい ----
+
+		// --- 再生・停止 ---
+		// エディタの Play / Pause / Step / Stop / Keep と同じ。窓口の命令はフレームの頭で動くので、その場で当ててよい
 		auto playState = [this] {
 			const char* state = playMode_.GetState() == PlayMode::State::kPlaying ? "playing"
 				: playMode_.GetState() == PlayMode::State::kPaused ? "paused" : "editing";
@@ -275,7 +300,8 @@ namespace EwanEngine {
 			const EntityId id = (args.contains("name") || args.contains("id")) ? FindEntity(world_, args).GetId() : editor_.GetSelected();
 			return json{ { "kept", playMode_.KeepTransforms(world_, { id }) } };
 		});
-		// ---- ゲームの時間（スロー・ヒットストップ。C# の Time と同じ） ----
+
+		// --- ゲームの時間（スロー・ヒットストップ。C# の Time と同じ） ---
 		auto timeState = [this] {
 			const GameClock& clock = world_.Clock();
 			return json{ { "time", clock.Time() }, { "timeScale", clock.TimeScale() }, { "hitStopped", clock.IsHitStopped() },
@@ -291,6 +317,7 @@ namespace EwanEngine {
 			return timeState();
 		});
 
+		// --- ポストエフェクトの上乗せ ---
 		// ポストエフェクトの上乗せ（C# の PostEffects.Kick と同じ所）。見た目だけ
 		auto postState = [this]() -> json {
 			const PostKicks& kicks = world_.PostEffectKicks();
@@ -316,6 +343,8 @@ namespace EwanEngine {
 		RemoteConsole::Register("post.state", "current post effect kicks (strength of each, after fading) and the flash color", [postState](const json&, uint64_t) -> Result {
 			return postState();
 		});
+
+		// --- 履歴・素材・シーンを開く ---
 		RemoteConsole::Register("editor.history", "undo history (oldest first) and how many of them are done", [this](const json&, uint64_t) -> Result {
 			return json{ { "steps", editor_.GetHistory().Labels() }, { "done", editor_.GetHistory().GetCursor() } };
 		});
@@ -382,6 +411,8 @@ namespace EwanEngine {
 				}
 				return json{ { "opening", *SceneCatalog::Resolve(target) } };
 			});
+
+		// --- エディタの選ぶ・パネル ---
 		RemoteConsole::Register("editor.select", "select an entity in the editor (Hierarchy / Inspector). args: {name} or {id}", [this](const json& args, uint64_t) -> Result {
 			editor_.Select(FindEntity(world_, args).GetId());
 			return json{ { "selected", editor_.GetSelected() } };
@@ -392,6 +423,7 @@ namespace EwanEngine {
 				return json{ { "focus", args.at("panel") } };
 			});
 
+		// --- Game / Debug ビュー・自由なカメラ・クリックで選ぶ・ギズモ ---
 		RemoteConsole::Register("editor.view", "switch Game / Debug view (same as Tab). args: {mode?: \"game\"|\"debug\"} (omit to read)", [](const json& args, uint64_t) -> Result {
 			if (args.contains("mode")) {
 				const std::string mode = args["mode"].get<std::string>();
@@ -431,10 +463,11 @@ namespace EwanEngine {
 				else { throw std::runtime_error("tool must be move / rotate / scale"); }
 			}
 			if (args.contains("local")) { editor_.SetLocalSpace(args["local"].get<bool>()); }
-			static constexpr const char* kTools[] = { "move", "rotate", "scale" };
-			return json{ { "tool", kTools[static_cast<int>(editor_.GetTool())] }, { "local", editor_.IsLocalSpace() } };
+			static constexpr std::array<const char*, 3> kTools = { "move", "rotate", "scale" }; // GizmoTool の順
+			return json{ { "tool", kTools[static_cast<size_t>(editor_.GetTool())] }, { "local", editor_.IsLocalSpace() } };
 		});
 
+		// --- プレハブ ---
 		RemoteConsole::Register("prefab.list", "prefab names in resources/prefabs/", [](const json&, uint64_t) -> Result {
 			return Prefab::List();
 		});
@@ -452,7 +485,7 @@ namespace EwanEngine {
 				}
 				if (args.contains("rotation")) {
 					const json& r = args["rotation"];
-					constexpr float kDegToRad = 3.14159265f / 180.0f;
+					constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 					rotation = MyMath::MakeQuaternionFromEuler({ r.at(0).get<float>() * kDegToRad, r.at(1).get<float>() * kDegToRad, r.at(2).get<float>() * kDegToRad });
 					options.rotation = &rotation;
 				}
@@ -464,6 +497,7 @@ namespace EwanEngine {
 				return EntityToJson(*root);
 			});
 
+		// --- エフェクト ---
 		RemoteConsole::Register("effect.list", "effect names in resources/effects/ (name.effect.json)", [](const json&, uint64_t) -> Result {
 			json names = json::array();
 			for (const EffectLibrary::Entry& e : EffectLibrary::List()) {
@@ -483,7 +517,7 @@ namespace EwanEngine {
 				}
 				if (args.contains("rotation")) {
 					const json& r = args["rotation"];
-					constexpr float kDegToRad = 3.14159265f / 180.0f;
+					constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 					rotation = MyMath::MakeQuaternionFromEuler({ r.at(0).get<float>() * kDegToRad, r.at(1).get<float>() * kDegToRad, r.at(2).get<float>() * kDegToRad });
 				}
 				const std::string effect = args.at("effect").get<std::string>();
@@ -534,6 +568,7 @@ namespace EwanEngine {
 				return result;
 			});
 
+		// --- 入力 ---
 		RemoteConsole::Register("input.press",
 			"press an input action for some seconds without touching the OS keyboard (rounded to updates, at least one). "
 			"args: {action: \"Jump\", seconds?: 0.1, axis?: [x, y], name?: entity with InputCommand (default: the first)}",
@@ -563,6 +598,7 @@ namespace EwanEngine {
 				return json{ { "action", action }, { "updates", injection.updatesLeft } };
 			});
 
+		// --- エフェクトの数・新しいスクリプト ---
 		RemoteConsole::Register("effect.stats", "effects drawn in the last frame, and effects still finishing after their entity was destroyed", [this](const json&, uint64_t) -> Result {
 			for (const auto& system : scene_.systems) {
 				if (const auto* effects = dynamic_cast<const EffectSystem*>(system.get())) {
@@ -579,6 +615,7 @@ namespace EwanEngine {
 			return json::object();
 		});
 
+		// --- アニメーション ---
 		RemoteConsole::Register("animation.preview", "show the pose at a time while stopped (same as the Inspector's slider). args: {name} or {id}, {seconds}", [this](const json& args, uint64_t) -> Result {
 			Entity& entity = FindEntity(world_, args);
 			AnimationComponent* animation = entity.Get<AnimationComponent>();
@@ -603,6 +640,7 @@ namespace EwanEngine {
 			throw std::runtime_error("no Render system in this scene");
 		});
 
+		// --- 描画の数 ---
 		RemoteConsole::Register("render.stats", "meshes drawn, culled (outside the camera's frustum) and pipeline binds in the last frame", [this](const json&, uint64_t) -> Result {
 			for (const auto& system : scene_.systems) {
 				if (const auto* render = dynamic_cast<const RenderSystem*>(system.get())) {
@@ -614,20 +652,21 @@ namespace EwanEngine {
 			throw std::runtime_error("no Render system in this scene");
 		});
 
+		// --- 当たり判定・光線と範囲 ---
 		RemoteConsole::Register("collision.hits",
 			"hits of an entity's Collider from the last Collision update (normal pushes it away from the other). args: {name} or {id}",
 			[this](const json& args, uint64_t) -> Result {
 				Entity& entity = FindEntity(world_, args);
 				const ColliderComponent* collider = entity.Get<ColliderComponent>();
 				if (!collider) { throw std::runtime_error(entity.GetName() + " has no Collider"); }
-				static constexpr const char* kPhase[] = { "enter", "stay", "exit" };
+				static constexpr std::array<const char*, 3> kPhase = { "enter", "stay", "exit" }; // HitPhase の順
 				json hits = json::array();
 				for (const ColliderHit& hit : collider->runtime.hits) {
 					const Entity* other = world_.Find(hit.other);
 					hits.push_back({
 						{ "other", other ? other->GetName() : std::string() },
 						{ "otherId", hit.other },
-						{ "phase", kPhase[static_cast<int>(hit.phase)] },
+						{ "phase", kPhase[static_cast<size_t>(hit.phase)] },
 						{ "normal", { hit.normal.x, hit.normal.y, hit.normal.z } },
 						{ "point", { hit.point.x, hit.point.y, hit.point.z } },
 						{ "depth", hit.depth },
@@ -678,6 +717,7 @@ namespace EwanEngine {
 				return json{ { "entities", names }, { "count", names.size() } };
 			});
 
+		// --- UI の四角・クリック・指 ---
 		RemoteConsole::Register("ui.rect",
 			"the solved rectangle of a UI entity in reference pixels (height 1080; top-left origin) and whether it is shown. args: {name} or {id}, aspect?: width / height of the screen to lay out for (default: the window), shown?: true to lay out with the shown values (UIStates applied; what is drawn) instead of the saved values (what is hit)",
 			[this](const json& args, uint64_t) -> Result {
@@ -718,8 +758,8 @@ namespace EwanEngine {
 						result["fill"] = { { "x", drawn.min.x }, { "y", drawn.min.y }, { "width", drawn.size.x }, { "height", drawn.size.y } };
 					}
 					if (const ButtonComponent* button = entity.Get<ButtonComponent>()) {
-						static constexpr const char* kStates[] = { "normal", "hover", "pressed", "disabled", "selected" }; // ButtonComponent::State の順
-						result["button"] = kStates[static_cast<int>(button->runtime.state)];
+						static constexpr std::array<const char*, 5> kStates = { "normal", "hover", "pressed", "disabled", "selected" }; // ButtonComponent::State の順
+						result["button"] = kStates[static_cast<size_t>(button->runtime.state)];
 					}
 					return result;
 				}
@@ -755,7 +795,8 @@ namespace EwanEngine {
 		RemoteConsole::Register("ui.press",
 			"put the remote pointer over a UI entity and hold it down (pressed). ui.hover on the same entity afterwards releases it (a click). args: {name} or {id}",
 			[pointAt](const json& args, uint64_t) -> Result { return pointAt(args, true); });
-		// ---- 動き（C# の PlayUIMotion / StopUIMotion / ShowUI / HideUI と同じ） ----
+
+		// --- UI の動き（C# の PlayUIMotion / StopUIMotion / ShowUI / HideUI と同じ） ---
 		RemoteConsole::Register("ui.play",
 			"play a UI motion (resources/ui/motions/<motion>.uimotion.json) on a UI entity like C# PlayUIMotion, or stop it with stop: true. args: {name} or {id}, motion, restart? (default true), stop?",
 			[this](const json& args, uint64_t) -> Result {
@@ -797,7 +838,8 @@ namespace EwanEngine {
 				UIMotions::preview = { true, entity.GetId(), asset, args.value("seconds", 0.0f) };
 				return json{ { "preview", motion }, { "lengthSeconds", asset->lengthSeconds } };
 			});
-		// ---- UI パネルのタイムライン（中身は UIMotionEditor。パネルと同じ関数） ----
+
+		// --- UI パネルのタイムライン（中身は UIMotionEditor。パネルと同じ関数） ---
 		auto motionState = [this]() -> json {
 			UIMotionEditor& m = editor_.GetUIMotionEditor();
 			if (!m.IsOpen()) { return json{ { "open", false } }; }
@@ -882,7 +924,8 @@ namespace EwanEngine {
 			[this, motionState](const json&, uint64_t) -> Result { editor_.GetUIMotionEditor().Redo(); return motionState(); });
 		RemoteConsole::Register("uimotion.close", "close the timeline's motion (unsaved changes are dropped)",
 			[this](const json&, uint64_t) -> Result { editor_.GetUIMotionEditor().Close(); editor_.GetUIView().timeline = false; return json{ { "open", false } }; });
-		// ---- パッド・キーで選ぶ（UISystem::focus。C# の FocusUI と同じ） ----
+
+		// --- パッド・キーで選ぶ（UISystem::focus。C# の FocusUI と同じ） ---
 		auto focusName = [this]() -> json {
 			const Entity* e = UISystem::focus == kInvalidEntity ? nullptr : world_.Find(UISystem::focus);
 			return e ? json(e->GetName()) : json(nullptr);
@@ -921,6 +964,8 @@ namespace EwanEngine {
 				}
 				return result;
 			});
+
+		// --- UI の状態ごとの見た目（C# の SetUIState と同じ） ---
 		RemoteConsole::Register("ui.state",
 			"set the state of a UI entity like C# SetUIState (\"\" = back to the Button's state), or with preview: true show it in that state like the UI panel's state box (the entity and its children; \"normal\" ends the preview). Returns the current state. args: {name} or {id}, state, preview?",
 			[this](const json& args, uint64_t) -> Result {
@@ -939,7 +984,9 @@ namespace EwanEngine {
 				const UIStatesComponent* states = entity.Get<UIStatesComponent>();
 				return json{ { "state", UIStates::StateOf(world_, entity) }, { "current", states ? json(states->runtime.current) : json(nullptr) } };
 			});
-		// ---- UI パネルの操作（中身は UIEdit。パネルのマウス操作と同じ関数）。基準の画素（縦 1080・左上が原点） ----
+
+		// --- UI パネルの操作 ---
+		// 中身は UIEdit（パネルのマウス操作と同じ関数）。基準の画素（縦 1080・左上が原点）
 		auto rootWidthOf = [this](const json& args) {
 			return args.contains("aspect") ? UILayout::kReferenceHeight * args["aspect"].get<float>() : editor_.UIRootWidth();
 		};
@@ -1037,7 +1084,8 @@ namespace EwanEngine {
 					{ "pan", { view.pan.x, view.pan.y } }, { "background", view.gameBackground ? "game" : "color" }, { "snapGrid", view.snapGrid }, { "grid", view.grid },
 					{ "drawn", editor_.UIPreviewDrawn() } };
 			});
-		// ---- カメラ（docs/design/camera.md） ----
+
+		// --- カメラ（docs/design/camera.md） ---
 		RemoteConsole::Register("camera.state",
 			"the game camera being used (chosen by priority; with CameraZone overrides), its shown pose (blend and shake applied), the blend progress, the shake amount, and each camera's priority / CameraFollow state (yaw, pitch, distance, hitWall)",
 			[this](const json&, uint64_t) -> Result {
@@ -1070,6 +1118,8 @@ namespace EwanEngine {
 				CameraRig::Shake(args.at("strength").get<float>(), args.value("seconds", 0.3f));
 				return json{ { "shake", CameraRig::ShakeAmount() } };
 			});
+
+		// --- キャラの体 ---
 		RemoteConsole::Register("character.state",
 			"runtime state of a CharacterBody (not saved) and setup mistakes the Inspector warns about (check: noCollider, notSolid, noSolidObstacle, footBelowOrigin). args: {name} or {id}",
 			[this](const json& args, uint64_t) -> Result {
@@ -1090,6 +1140,7 @@ namespace EwanEngine {
 			});
 	}
 
+	// ===== 命令を外す =====
 	void EcsScene::UnregisterRemoteCommands() {
 		// 外したシーンは GPU を待ってから壊れる。そのときには次のシーンが同じ名前で載せているので、外すのは1回だけ
 		if (!commandsRegistered_) { return; }

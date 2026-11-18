@@ -1,12 +1,15 @@
 #include "UIStates.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+
 #include "UIComponents.h"
 #include "ECS/EditorLabels.h"
 #include "ECS/InspectContext.h"
 #include "ECS/World.h"
 #include "Base/Logger.h"
-#include <algorithm>
-#include <cmath>
-#include <numbers>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -19,19 +22,41 @@ using MyMath::Vector4;
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		// ===== n 個の数の配列か =====
 		bool IsNumberArray(const json& v, size_t n) {
 			if (!v.is_array() || v.size() != n) { return false; }
 			for (const json& e : v) { if (!e.is_number()) { return false; } }
 			return true;
 		}
+
+		// ===== JSON の配列を2つの数に =====
 		Vector2 ToVector2(const json& v) { return { v[0].get<float>(), v[1].get<float>() }; }
+
+		// ===== JSON の配列を4つの数に =====
 		Vector4 ToVector4(const json& v) { return { v[0].get<float>(), v[1].get<float>(), v[2].get<float>(), v[3].get<float>() }; }
+
+		// ===== 2つの数を JSON の配列に =====
 		json FromVector2(const Vector2& v) { return json::array({ v.x, v.y }); }
+
+		// ===== 4つの数を JSON の配列に =====
 		json FromVector4(const Vector4& v) { return json::array({ v.x, v.y, v.z, v.w }); }
+
+		// ===== 数を混ぜる =====
 		float Mix(float a, float b, float t) { return a + (b - a) * t; }
+
+		// ===== 2つの数を混ぜる =====
 		Vector2 Mix(const Vector2& a, const Vector2& b, float t) { return { Mix(a.x, b.x, t), Mix(a.y, b.y, t) }; }
+
+		// ===== 4つの数を混ぜる =====
 		Vector4 Mix(const Vector4& a, const Vector4& b, float t) { return { Mix(a.x, b.x, t), Mix(a.y, b.y, t), Mix(a.z, b.z, t), Mix(a.w, b.w, t) }; }
 
+		// ===== UI の親 =====
 		/// <summary>UIRect の親（名前で指す）。無ければ nullptr</summary>
 		const Entity* ParentOf(World& world, const Entity& entity) {
 			const UIRectComponent* rect = entity.Get<UIRectComponent>();
@@ -40,6 +65,7 @@ namespace EwanEngine {
 			return parent == &entity ? nullptr : parent;
 		}
 
+		// ===== ボタンの状態の名前 =====
 		const char* ButtonStateName(ButtonComponent::State state) {
 			switch (state) {
 			case ButtonComponent::State::Hover: return "hover";
@@ -54,8 +80,12 @@ namespace EwanEngine {
 		constexpr int kMaxDepth = 64;
 	}
 
-	// ---------------- 見た目の値 ----------------
+	//=============================================================================
+	// 見た目の値（UIShown）
+	//=============================================================================
 
+
+	// ===== 保存してある値を集める =====
 	UIShown UIShown::FromAuthored(const Entity& entity) {
 		UIShown s;
 		if (const UIRectComponent* rect = entity.Get<UIRectComponent>()) {
@@ -80,9 +110,13 @@ namespace EwanEngine {
 		return s;
 	}
 
-	// ---------------- チャンネル ----------------
+	//=============================================================================
+	// チャンネル（UIChannel）
+	//=============================================================================
+
 
 	namespace UIChannel {
+		// ===== 全部のチャンネルの表 =====
 		const std::vector<Info>& All() {
 			static const std::vector<Info> kAll = {
 				{ Id::Position, "UIRect.position", "UIRect", Kind::Vector2, true, "位置" },
@@ -103,13 +137,16 @@ namespace EwanEngine {
 			return kAll;
 		}
 
+		// ===== 名前で引く =====
 		const Info* Find(const std::string& name) {
 			for (const Info& info : All()) { if (name == info.name) { return &info; } }
 			return nullptr;
 		}
 
+		// ===== 番号で引く（表は Id の順） =====
 		const Info& Get(Id id) { return All()[static_cast<size_t>(id)]; }
 
+		// ===== その物に使えるチャンネルか =====
 		bool Applies(const Entity& entity, Id id) {
 			const std::string component = Get(id).component;
 			if (component == "UIRect") { return entity.Has<UIRectComponent>(); }
@@ -117,6 +154,7 @@ namespace EwanEngine {
 			return entity.Has<LabelComponent>();
 		}
 
+		// ===== JSON の値を見た目の値に入れる =====
 		bool Apply(UIShown& s, Id id, const json& v) {
 			switch (Get(id).kind) {
 			case Kind::Float: if (!v.is_number()) { return false; } break;
@@ -143,6 +181,7 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== 見た目の値を JSON で読む =====
 		json Read(const UIShown& s, Id id) {
 			switch (id) {
 			case Id::Position: return FromVector2(s.position);
@@ -162,6 +201,7 @@ namespace EwanEngine {
 			return nullptr;
 		}
 
+		// ===== 見た目の値を部品へ書く =====
 		void Store(Entity& entity, Id id, const UIShown& s) {
 			if (UIRectComponent* rect = entity.Get<UIRectComponent>()) {
 				switch (id) {
@@ -193,6 +233,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 同じ値か（数は少しの差を許す） =====
 		bool Same(const json& a, const json& b) {
 			if (a.is_number() && b.is_number()) { return std::abs(a.get<double>() - b.get<double>()) <= 1e-3; }
 			if (a.is_array() && b.is_array() && a.size() == b.size()) {
@@ -202,6 +243,7 @@ namespace EwanEngine {
 			return a == b;
 		}
 
+		// ===== 見た目の値を混ぜる（混ぜられない値は行き先のまま） =====
 		UIShown Lerp(const UIShown& a, const UIShown& b, float t) {
 			UIShown s = b;
 			s.position = Mix(a.position, b.position, t);
@@ -217,20 +259,27 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- 緩急 ----------------
+	//=============================================================================
+	// 緩急（UIEase）
+	//=============================================================================
+
 
 	namespace UIEase {
+		// ===== 緩急の名前の一覧 =====
 		const std::vector<const char*>& Names() {
 			static const std::vector<const char*> kNames = { "linear", "in", "out", "inOut", "outBack", "outElastic", "outBounce", "step" };
 			return kNames;
 		}
 
+		// ===== 知っている名前か =====
 		bool IsKnown(const std::string& name) {
 			for (const char* n : Names()) { if (name == n) { return true; } }
 			return false;
 		}
 
+		// ===== 0〜1 の割合に緩急を掛ける =====
 		float Evaluate(const std::string& name, float t) {
+			// 式はよく使われる easing の形（outBack・outElastic・outBounce の数はその決まった値）
 			t = (std::clamp)(t, 0.0f, 1.0f);
 			if (name == "in") { return t * t; }
 			if (name == "out") { return 1.0f - (1.0f - t) * (1.0f - t); }
@@ -259,17 +308,23 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- 部品 ----------------
+	//=============================================================================
+	// UIStates 部品
+	//=============================================================================
 
+
+	// ===== 組み込みの状態の名前 =====
 	const std::vector<const char*>& UIStatesComponent::BuiltinStates() {
 		static const std::vector<const char*> kStates = { "hover", "pressed", "selected", "disabled" };
 		return kStates;
 	}
 
+	// ===== 状態の名前に使えないキーか =====
 	bool UIStatesComponent::IsReservedKey(const std::string& key) {
 		return key == "seconds" || key == "ease" || key == "state" || key == "normal";
 	}
 
+	// ===== JSON から読む =====
 	void UIStatesComponent::Load(const json& j) {
 		states.clear();
 		runtime.problems.clear();
@@ -312,6 +367,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON に書く =====
 	json UIStatesComponent::Save() const {
 		json j = { { "seconds", seconds }, { "ease", ease } };
 		for (const auto& [name, state] : states) {
@@ -323,8 +379,10 @@ namespace EwanEngine {
 		return j;
 	}
 
+	// ===== Inspector の欄 =====
 	void UIStatesComponent::Inspect() {
 #ifdef USE_IMGUI
+		// --- 移る時間と緩急 ---
 		const Entity* entity = InspectContext::entity;
 		ImGui::DragFloat(EditorLabels::Label("seconds"), &seconds, 0.005f, 0.0f, 5.0f, "%.3f");
 		EditorLabels::Help("seconds");
@@ -341,7 +399,7 @@ namespace EwanEngine {
 			ImGui::TextDisabled("UI パネルの「状態」で選ぶと、パネルと Inspector で直した値がここに入る");
 		}
 
-		// 組み込みの状態 → 自分で足した状態
+		// --- 状態ごとの値（組み込みの状態 → 自分で足した状態） ---
 		std::vector<std::string> names;
 		for (const char* name : BuiltinStates()) { names.push_back(name); }
 		for (const auto& [name, state] : states) {
@@ -374,13 +432,13 @@ namespace EwanEngine {
 								break;
 							}
 							case UIChannel::Kind::Vector2: {
-								float v[2] = { value[0].get<float>(), value[1].get<float>() };
-								if (ImGui::DragFloat2(info->label, v, info->id == UIChannel::Id::Scale || info->id == UIChannel::Id::Pivot ? 0.01f : 1.0f)) { value = json::array({ v[0], v[1] }); }
+								std::array<float, 2> v = { value[0].get<float>(), value[1].get<float>() };
+								if (ImGui::DragFloat2(info->label, v.data(), info->id == UIChannel::Id::Scale || info->id == UIChannel::Id::Pivot ? 0.01f : 1.0f)) { value = json::array({ v[0], v[1] }); }
 								break;
 							}
 							case UIChannel::Kind::Color: {
-								float v[4] = { value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), value[3].get<float>() };
-								if (ImGui::ColorEdit4(info->label, v)) { value = json::array({ v[0], v[1], v[2], v[3] }); }
+								std::array<float, 4> v = { value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), value[3].get<float>() };
+								if (ImGui::ColorEdit4(info->label, v.data())) { value = json::array({ v[0], v[1], v[2], v[3] }); }
 								break;
 							}
 							case UIChannel::Kind::Bool: {
@@ -389,9 +447,9 @@ namespace EwanEngine {
 								break;
 							}
 							case UIChannel::Kind::String: {
-								char buffer[256] = {};
-								value.get<std::string>().copy(buffer, sizeof(buffer) - 1);
-								if (ImGui::InputText(info->label, buffer, sizeof(buffer))) { value = std::string(buffer); }
+								std::array<char, 256> buffer = {};
+								value.get<std::string>().copy(buffer.data(), buffer.size() - 1);
+								if (ImGui::InputText(info->label, buffer.data(), buffer.size())) { value = std::string(buffer.data()); }
 								break;
 							}
 							}
@@ -403,7 +461,7 @@ namespace EwanEngine {
 					}
 					if (!removeKey.empty()) { state.values.erase(removeKey); }
 				}
-				// 値を足す: この物が持っている部品の値で、まだ書いていない物。初めの値は今の保存してある値
+				// --- 値を足す: この物が持っている部品の値で、まだ書いていない物。初めの値は今の保存してある値 ---
 				if (entity && ImGui::BeginCombo("##addValue", "+ 値を足す")) {
 					const UIShown authored = UIShown::FromAuthored(*entity);
 					for (const UIChannel::Info& info : UIChannel::All()) {
@@ -424,12 +482,12 @@ namespace EwanEngine {
 		}
 		if (!removeState.empty()) { states.erase(removeState); }
 
-		// 自分で名前を付けた状態（C# の SetUIState("open") で入る）
-		static char newState[64] = {};
+		// --- 自分で名前を付けた状態（C# の SetUIState("open") で入る） ---
+		static std::array<char, 64> newState = {};
 		ImGui::SetNextItemWidth(180.0f);
-		ImGui::InputTextWithHint("##newState", "状態の名前（open など）", newState, sizeof(newState));
+		ImGui::InputTextWithHint("##newState", "状態の名前（open など）", newState.data(), newState.size());
 		ImGui::SameLine();
-		const std::string candidate = newState;
+		const std::string candidate = newState.data();
 		ImGui::BeginDisabled(candidate.empty() || IsReservedKey(candidate) || states.contains(candidate));
 		if (ImGui::Button("状態を足す")) {
 			states[candidate];
@@ -440,9 +498,13 @@ namespace EwanEngine {
 #endif
 	}
 
-	// ---------------- 状態を決めて進める ----------------
+	//=============================================================================
+	// 状態を決めて進める（UIStates）
+	//=============================================================================
+
 
 	namespace UIStates {
+		// ===== 今の状態の名前 =====
 		std::string StateOf(World& world, const Entity& entity) {
 			// エディタのプレビュー（UI パネルで選んだ状態）は、選んだ物とその子に効く
 			if (preview.active) {
@@ -460,6 +522,7 @@ namespace EwanEngine {
 			return "normal";
 		}
 
+		// ===== その状態で行き着く見た目 =====
 		UIShown Target(const Entity& entity, const std::string& state) {
 			UIShown shown = UIShown::FromAuthored(entity);
 			const UIStatesComponent* component = entity.Get<UIStatesComponent>();
@@ -472,8 +535,10 @@ namespace EwanEngine {
 			return shown;
 		}
 
+		// ===== 状態の見た目へ移す =====
 		void Update(World& world, float dt) {
 			world.ForEach<UIStatesComponent>([&](Entity& entity, UIStatesComponent& component) {
+				// --- 読んだときの問題を1回だけ報告 ---
 				auto& rt = component.runtime;
 				if (!rt.reported && !rt.problems.empty()) {
 					for (const std::string& problem : rt.problems) { ReportProblem("[UI] " + entity.GetName() + ": UIStates: " + problem); }
@@ -483,6 +548,8 @@ namespace EwanEngine {
 					rt.started = false;
 					return;
 				}
+
+				// --- 状態と行き着く値を決める ---
 				const std::string state = StateOf(world, entity);
 				// 行き着く値は毎回、保存してある値から作り直す（移っている途中に保存してある値を変えても付いてくる）
 				const UIShown target = Target(entity, state);
@@ -502,20 +569,27 @@ namespace EwanEngine {
 					rt.duration = (it != component.states.end() && it->second.seconds >= 0.0f) ? it->second.seconds : component.seconds;
 					rt.easeName = (it != component.states.end() && !it->second.ease.empty()) ? it->second.ease : component.ease;
 				}
+
+				// --- 移る途中の見た目を進める ---
 				rt.elapsed += dt;
 				const float t = rt.duration > 0.0f ? (std::min)(rt.elapsed / rt.duration, 1.0f) : 1.0f;
 				rt.shown = t >= 1.0f ? target : UIChannel::Lerp(rt.from, target, UIEase::Evaluate(rt.easeName, t));
 			});
 		}
 
+		// ===== 重ねた見た目の値（無ければ nullptr） =====
 		const UIShown* ShownOf(const Entity& entity) {
 			// 状態と動きを重ねた値（UIMotions::Compose が作る）
 			const UIRectComponent* rect = entity.Get<UIRectComponent>();
 			return rect && rect->runtime.hasShown ? &rect->runtime.shown : nullptr;
 		}
 
-		// ---------------- エディタの入れ替え ----------------
+		//=============================================================================
+		// エディタの入れ替え（EditScope）
+		//=============================================================================
 
+
+		// ===== 部品にその状態の見た目を入れる =====
 		EditScope::EditScope(Entity& entity, std::string state)
 			: entity_(&entity), state_(std::move(state)) {
 			authored_ = UIShown::FromAuthored(entity);
@@ -525,11 +599,15 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 壊すときに終える =====
 		EditScope::~EditScope() { End(); }
 
+		// ===== 変わった値を状態へ移して部品を戻す =====
 		void EditScope::End() {
 			if (ended_) { return; }
 			ended_ = true;
+
+			// --- 変わった値を状態の上書きへ ---
 			Entity& entity = *entity_;
 			const UIShown edited = UIShown::FromAuthored(entity);
 			for (const UIChannel::Info& info : UIChannel::All()) {
@@ -541,6 +619,8 @@ namespace EwanEngine {
 				json& values = component.states[state_].values;
 				if (UIChannel::Same(now, UIChannel::Read(authored_, info.id))) { values.erase(info.name); } else { values[info.name] = now; }
 			}
+
+			// --- 部品を保存してある値に戻す ---
 			for (const UIChannel::Info& info : UIChannel::All()) {
 				if (UIChannel::Applies(entity, info.id)) { UIChannel::Store(entity, info.id, authored_); }
 			}

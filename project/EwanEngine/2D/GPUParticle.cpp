@@ -1,14 +1,23 @@
 ﻿#include "GPUParticle.h"
+
+#include <array>
+#include <cassert>
+
 #include "base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/ComputePipeline.h"
-#include <cassert>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・壊す・やり直す
+	//=============================================================================
+
+
+	// ===== 壊す（SRV / UAV の枠を返す） =====
 	GPUParticle::~GPUParticle() {
 		// 返さないと、ゲームを作り直すたびに1024枠のヒープが一方通行で埋まります。
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
@@ -20,12 +29,14 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 作って初期化する =====
 	std::unique_ptr<GPUParticle> GPUParticle::Create(uint32_t textureHandle, uint32_t maxParticleCount) {
 		auto particle = std::make_unique<GPUParticle>();
 		particle->Initialize(textureHandle, maxParticleCount);
 		return particle;
 	}
 
+	// ===== GPU の入れ物を全部作る =====
 	void GPUParticle::Initialize(uint32_t textureHandle, uint32_t maxParticleCount) {
 		textureHandle_ = textureHandle;
 		maxParticleCount_ = maxParticleCount;
@@ -46,6 +57,7 @@ namespace EwanEngine {
 		InitializeParticlesOnGPU();
 	}
 
+	// ===== 出ている粒を全部消す =====
 	void GPUParticle::Clear() {
 		// 溜まっていた発生タイマーと、まだ出していないバーストを落とす。
 		// 粒だけ消してもここが残っていると、次のUpdate()で出てきてしまう
@@ -60,6 +72,12 @@ namespace EwanEngine {
 		InitializeParticlesOnGPU();
 	}
 
+	//=============================================================================
+	// GPU の入れ物を作る
+	//=============================================================================
+
+
+	// ===== 板ポリの頂点を作る =====
 	void GPUParticle::CreateVertexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -84,6 +102,7 @@ namespace EwanEngine {
 		vertexResource_->Unmap(0, nullptr);
 	}
 
+	// ===== 粒の本体のバッファを作る =====
 	void GPUParticle::CreateParticleResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -95,6 +114,7 @@ namespace EwanEngine {
 		particleResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(Particle) * maxParticleCount_), D3D12_RESOURCE_STATE_COMMON);
 	}
 
+	// ===== 粒を書く窓（UAV）を作る =====
 	void GPUParticle::CreateParticleUAV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -109,6 +129,7 @@ namespace EwanEngine {
 		particleUavHandleGPU_ = dxCommon->GetSrvGPUHandle(particleUavIndex_);
 	}
 
+	// ===== 粒を読む窓（SRV）を作る =====
 	void GPUParticle::CreateParticleSRV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -123,6 +144,7 @@ namespace EwanEngine {
 		particleSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(particleSrvIndex_);
 	}
 
+	// ===== カメラの値の初期値 =====
 	void GPUParticle::CreatePerViewResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -133,6 +155,7 @@ namespace EwanEngine {
 		perViewData_->billboardMatrix = MakeIdentity4x4();
 	}
 
+	// ===== 見た目の値の初期値 =====
 	void GPUParticle::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -143,6 +166,7 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	// ===== 発生源の値の初期値 =====
 	void GPUParticle::CreateEmitterResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -170,6 +194,7 @@ namespace EwanEngine {
 		emitterData_->maxColor = { 1.0f, 1.0f, 1.0f };
 	}
 
+	// ===== フレームごとの値の初期値 =====
 	void GPUParticle::CreatePerFrameResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
@@ -180,6 +205,7 @@ namespace EwanEngine {
 		perFrameData_->emitCount = 0;
 	}
 
+	// ===== 寿命に沿った変化の初期値 =====
 	void GPUParticle::CreateLifeCurveResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
@@ -195,6 +221,7 @@ namespace EwanEngine {
 		lifeCurveData_->padding[2] = 0.0f;
 	}
 
+	// ===== 空き番号のスタックを作る =====
 	void GPUParticle::CreateFreeListResources() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -221,10 +248,12 @@ namespace EwanEngine {
 		freeListUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListUavIndex_);
 	}
 
+	// ===== 粒と空き番号を GPU で初期状態にする =====
 	void GPUParticle::InitializeParticlesOnGPU() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
+		// --- 書き込める状態にする ---
 		// 3つとも書き込み先（UAV）へ。初回か Clear() からの撃ち直しかで前の状態が違うが、GpuResource が覚えている
 		// （もう UAV のものは何も出さない）
 		BarrierBatch toUav;
@@ -233,6 +262,7 @@ namespace EwanEngine {
 		toUav.Transition(freeListResource_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 		toUav.Flush(commandList);
 
+		// --- 初期化のシェーダを撃つ ---
 		commandList->SetComputeRootSignature(
 			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kGPUParticleInit)
 		);
@@ -243,8 +273,8 @@ namespace EwanEngine {
 		// PreDraw()より前（メインループ開始前）に呼ばれるため、まだ
 		// ディスクリプタヒープがコマンドリストにセットされていない。
 		// SetComputeRootDescriptorTableの前に明示的にセットしておく。
-		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
-		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { dxCommon->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
 		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);      // u0
 		commandList->SetComputeRootDescriptorTable(1, freeListIndexUavHandleGPU_); // u1
@@ -256,6 +286,7 @@ namespace EwanEngine {
 		uint32_t groupCount = (maxParticleCount_ + 1023) / 1024;
 		commandList->Dispatch(groupCount, 1, 1);
 
+		// --- 描画で読める状態に戻す ---
 		// UAV書き込み完了を保証してから、gParticles だけ VS から SRV として読む状態へ。
 		// gFreeListIndex/gFreeList は今後も Compute Shader からしか使わないので UAV のまま
 		BarrierBatch toRead;
@@ -264,6 +295,12 @@ namespace EwanEngine {
 		toRead.Flush(commandList);
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== カメラの行列とビルボードの向きを写す =====
 	void GPUParticle::UpdatePerViewData(const Camera& camera) {
 		if (perViewData_ == nullptr) {
 			return;
@@ -273,6 +310,7 @@ namespace EwanEngine {
 
 		// Particle2D::MakeWVPのビルボード抽出と同じロジック
 		// (View行列の回転成分だけを取り出したもの)
+		// View の回転は「カメラの向きの逆」なので、転置（行と列の入れ替え）するとカメラの向きそのものになり、板がいつもカメラを向く
 		Matrix4x4 billboard = MakeIdentity4x4();
 		billboard.m[0][0] = camera.matView.m[0][0];
 		billboard.m[0][1] = camera.matView.m[1][0];
@@ -289,12 +327,13 @@ namespace EwanEngine {
 		perViewData_->billboardMatrix = billboard;
 	}
 
+	// ===== このフレームに出すかを決める =====
 	void GPUParticle::UpdateEmitterData() {
 		if (emitterData_ == nullptr) {
 			return;
 		}
 
-		// ---- 単発バースト（Emit()呼び出し） ----
+		// --- 単発バースト（Emit()呼び出し） ---
 		// 頻度タイマーには触れず、このフレームだけemitを立てて即座に消費させる。
 		if (pendingBurst_) {
 			emitterData_->count = pendingBurstCount_;
@@ -307,7 +346,7 @@ namespace EwanEngine {
 		// 通常時のcountに戻しておく
 		emitterData_->count = defaultEmitCount_;
 
-		// ---- Active/非Activeの切り替え ----
+		// --- Active/非Activeの切り替え ---
 		// falseの間はfrequencyTimeの蓄積も止め、再度Activeになったときに
 		// 溜まっていた分でいきなり大量発生しないようにする。
 		if (!isActive_) {
@@ -315,7 +354,7 @@ namespace EwanEngine {
 			return;
 		}
 
-		// ---- 通常のループ発生 ----
+		// --- 通常のループ発生 ---
 		// δタイムを加算
 		emitterData_->frequencyTime += kFixedDeltaTime;
 
@@ -329,6 +368,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 粒を出すシェーダを撃つ =====
 	void GPUParticle::EmitParticleOnGPU() {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
@@ -350,6 +390,7 @@ namespace EwanEngine {
 		commandList->Dispatch(1, 1, 1);
 	}
 
+	// ===== 粒を動かすシェーダを撃つ =====
 	void GPUParticle::UpdateParticleOnGPU() {
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
@@ -373,20 +414,24 @@ namespace EwanEngine {
 		commandList->Dispatch(groupCount, 1, 1);
 	}
 
+	// ===== 出す → 動かすを続けて撃つ =====
 	void GPUParticle::DispatchParticleComputeShaders() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
+		// --- 書き込める状態にする ---
 		// Update()はPreDraw()より前に呼ばれる可能性があるため、念のため
 		// ディスクリプタヒープを明示的にセットしておく（何度呼んでも問題ない）。
-		ID3D12DescriptorHeap* descriptorHeaps[] = { dxCommon->GetSrvHeap() };
-		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { dxCommon->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
 		// EmitParticle→UpdateParticle の両方を実行する間だけ UAV にする
 		TransitionNow(commandList, particleResource_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
+		// --- 出す ---
 		EmitParticleOnGPU();
 
+		// --- 動かす（出し終わるのを待ってから） ---
 		// EmitParticleでのgParticles/gFreeListIndex/gFreeListへの書き込みが終わってから
 		// UpdateParticleが読み書きするように、依存関係をUAVバリアで明示する。
 		// 同じ状態(UNORDERED_ACCESS)のままなのでTransitionでは対応できない。
@@ -398,6 +443,7 @@ namespace EwanEngine {
 
 		UpdateParticleOnGPU();
 
+		// --- 描画で読める状態に戻す ---
 		// UpdateParticle の書き込み完了を保証してから、Draw() で VS が SRV として読む状態へ
 		BarrierBatch after;
 		after.Uav(particleResource_);
@@ -407,6 +453,7 @@ namespace EwanEngine {
 		after.Flush(commandList);
 	}
 
+	// ===== 1刻み進める =====
 	void GPUParticle::Update() {
 		if (perFrameData_ != nullptr) {
 			perFrameData_->time += kFixedDeltaTime;
@@ -420,6 +467,12 @@ namespace EwanEngine {
 		DispatchParticleComputeShaders();
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 粒を全部描く =====
 	void GPUParticle::Draw(const Camera& camera) {
 		UpdatePerViewData(camera);
 

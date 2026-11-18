@@ -1,7 +1,8 @@
 #pragma once
-#include "EditorDragDrop.h"
 #include <string>
 #include <vector>
+
+#include "EditorDragDrop.h"
 
 /// 外のファイルをゲームの resources/ へ取り込む（コピーする）。エディタの Assets へのドラッグと、窓口の asset.import の中身。
 /// ImGui にも World にも依存しない（ファイルを写すだけ）。
@@ -14,6 +15,11 @@ namespace EwanEngine::AssetImport {
 
 	/// <summary>同じ名前の物があるとき</summary>
 	enum class Conflict { Skip, Overwrite, Rename };
+
+	//=============================================================================
+	// 取り込みの予定
+	//=============================================================================
+
 
 	/// <summary>取り込み1つぶんの予定（まだ写していない）</summary>
 	struct Plan {
@@ -30,6 +36,12 @@ namespace EwanEngine::AssetImport {
 		std::string error;
 	};
 
+	//=============================================================================
+	// 取り込みの結果
+	//=============================================================================
+
+
+	/// <summary>取り込み1つぶんの結果</summary>
 	struct Result {
 		std::string source;
 		/// <summary>"imported" / "overwritten" / "renamed" / "skipped" / "error"</summary>
@@ -42,6 +54,12 @@ namespace EwanEngine::AssetImport {
 		std::string error;
 	};
 
+	//=============================================================================
+	// 取り込む
+	//=============================================================================
+
+
+	/// <summary>取り込みの予定を立てる（まだ写さない）</summary>
 	/// <param name="resourcesRoot">resources の役のフォルダ（ふつうは "resources"。台本は logs/ の下で試す）</param>
 	Plan MakePlan(const std::string& source, const std::string& resourcesRoot = "resources");
 

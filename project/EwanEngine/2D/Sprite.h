@@ -1,15 +1,16 @@
 ﻿#pragma once
-#include "Graphics/FrameConstant.h"
 #include <array>
+#include <memory>
+#include <string>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/FrameConstant.h"
 #include "3D/ObjectColor.h"
 #include "3D/WorldTransform.h"  
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
-#include <memory>
-#include <d3d12.h>
-#include <wrl.h>
-#include <string>
-#include <memory>
 
 namespace EwanEngine {
 	/// <summary>
@@ -20,6 +21,7 @@ namespace EwanEngine {
 	class Sprite {
 	public:
 
+		// --- GPU に送る形 ---
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
@@ -42,6 +44,7 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 WVP;
 		};
 
+		// --- 作る・初期化 ---
 		/// <summary>
 		/// 四角形スプライトのインスタンスを生成します。
 		/// </summary>
@@ -70,6 +73,7 @@ namespace EwanEngine {
 		/// <param name="textureHandle">描画に使用するテクスチャのハンドル</param>
 		void InitializeTriangle(uint32_t textureHandle);
 
+		// --- 更新 ---
 		/// <summary>
 		/// スクリーン座標モードで更新します（UI向け）。
 		/// </summary>
@@ -92,6 +96,7 @@ namespace EwanEngine {
 		/// <param name="transform">位置・回転・拡縮を持つワールドトランスフォーム</param>
 		void Update(const WorldTransform& transform);
 
+		// --- 描画 ---
 		/// <summary>
 		/// スプライト描画前の共通コマンド（プリミティブトポロジの設定など）を発行します。
 		/// </summary>
@@ -139,6 +144,7 @@ namespace EwanEngine {
 		void SetAnchorPoint(const MyMath::Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
 		const MyMath::Vector2& GetAnchorPoint() const { return anchorPoint_; }
 
+		// --- 色 ---
 		/// <summary>
 		/// スプライト全体の色をObjectColor形式で設定します。
 		/// </summary>
@@ -151,7 +157,7 @@ namespace EwanEngine {
 		/// <param name="color">適用するRGBAカラー</param>
 		void SetColor(const MyMath::Vector4& color);
 
-		// UVTransform関連
+		// --- UVTransform関連 ---
 		void SetUVTranslate(const MyMath::Vector2& translate) { uvTranslate_ = translate; }
 		const MyMath::Vector2& GetUVTranslate() const { return uvTranslate_; }
 
@@ -161,7 +167,7 @@ namespace EwanEngine {
 		void SetUVRotation(float rotation) { uvRotation_ = rotation; }
 		float GetUVRotation() const { return uvRotation_; }
 
-		// UVの切り出し設定
+		// --- UVの切り出し設定 ---
 		void SetTexBase(const MyMath::Vector2& texBase) { texBase_ = texBase; }
 		const MyMath::Vector2& GetTexBase() const { return texBase_; }
 
@@ -170,6 +176,7 @@ namespace EwanEngine {
 
 		void SetPipelineType(PipelineType type) { pipelineType_ = type; }
 
+		// --- 波（WaveSprite）の値 ---
 		void SetTime(float time) { time_ = time; }
 		void SetWaveAmplitudeY(float amplitude) { waveAmplitudeY_ = amplitude; }
 		void SetWaveFrequencyY(float frequency) { waveFrequencyY_ = frequency; }
@@ -194,6 +201,7 @@ namespace EwanEngine {
 
 	private:
 
+		// --- 置き方と見た目の値 ---
 		MyMath::Vector2 position_ = { 0.0f, 0.0f };
 		MyMath::Vector2 size_ = { 100.0f, 100.0f };
 		MyMath::Vector2 anchorPoint_ = { 0.5f, 0.5f };

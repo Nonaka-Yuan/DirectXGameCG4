@@ -1,13 +1,20 @@
 ﻿#pragma once
-#include <d3d12.h>
-#include <wrl.h>
 #include <string>
 #include <vector>
 #include <array>
 #include <memory>
+
+#include <d3d12.h>
+#include <wrl.h>
 #include "externals/nlohmann/json_fwd.hpp"
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// パイプラインの種類とブレンド
+	//=============================================================================
+
+
 	enum class PipelineType {
 		kObject3d,    // 3Dモデル用
 		kCloth3d,     // 3DCloth用
@@ -32,6 +39,11 @@ namespace EwanEngine {
 		kCount
 	};
 
+	//=============================================================================
+	// 描画パイプラインの置き場所
+	//=============================================================================
+
+
 	/// <summary>
 	/// 描画パイプライン（ルートシグネチャと PSO）の置き場所。**中身はエンジンの shaders/pipelines.json が決めます。**
 	/// </summary>
@@ -42,6 +54,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class GraphicsPipeline {
 	public:
+		// --- 初期化・終了 ---
 		static GraphicsPipeline* GetInstance();
 
 		GraphicsPipeline(const GraphicsPipeline&) = delete;
@@ -51,6 +64,7 @@ namespace EwanEngine {
 		void Initialize(ID3D12Device* device);
 		void Finalize();
 
+		// --- パイプラインを引く ---
 		ID3D12RootSignature* GetRootSignature(PipelineType type) const;
 		/// <summary>無いブレンドを頼まれたら nullptr（表の "blends" に無い）</summary>
 		ID3D12PipelineState* GetPipelineState(PipelineType type, BlendMode blendMode = BlendMode::kNormal) const;
@@ -65,10 +79,12 @@ namespace EwanEngine {
 		GraphicsPipeline();
 		~GraphicsPipeline();
 
+		// --- 表を読む・探す・PSO を作る ---
 		void Load(const std::string& name, const nlohmann::json& desc);
 		Entry* Find(const std::string& name) const;
 		ID3D12PipelineState* GetOrCreatePso(Entry& entry, BlendMode blendMode) const;
 
+		// --- 表 ---
 		ID3D12Device* device_ = nullptr;
 		std::vector<std::unique_ptr<Entry>> entries_;
 		/// <summary>列挙 → 表の行（毎回名前で探さないように）</summary>

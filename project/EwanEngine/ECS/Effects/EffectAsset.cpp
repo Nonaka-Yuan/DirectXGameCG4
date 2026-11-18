@@ -1,5 +1,5 @@
 #include "EffectAsset.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -8,6 +8,8 @@
 #include <set>
 #include <unordered_map>
 
+#include "Base/Logger.h"
+
 using nlohmann::json;
 using MyMath::Vector3;
 using MyMath::Vector4;
@@ -15,8 +17,12 @@ namespace fs = std::filesystem;
 
 namespace EwanEngine {
 
-	// ---------------- 乱数と値の4つの形 ----------------
+	//=============================================================================
+	// 乱数と値の4つの形
+	//=============================================================================
 
+
+	// ===== 種から 0〜1 の乱数を作る =====
 	float EffectRandom01(uint32_t seed, uint32_t salt) {
 		// PCG のハッシュ。整数だけで回すので、種が大きくなっても偏らない（GPUParticle と同じ）
 		uint32_t state = seed * 747796405u + salt * 2891336453u + 1u;
@@ -26,6 +32,7 @@ namespace EwanEngine {
 	}
 
 	namespace {
+		// ===== 緩急を掛ける =====
 		float Ease(EffectEase ease, float t) {
 			t = (std::clamp)(t, 0.0f, 1.0f);
 			switch (ease) {
@@ -36,12 +43,14 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== 2つの値を混ぜる（float・Vector3・Vector4） =====
 		float Mix(float a, float b, float t) { return a + (b - a) * t; }
 		Vector3 Mix(const Vector3& a, const Vector3& b, float t) { return a + (b - a) * t; }
 		Vector4 Mix(const Vector4& a, const Vector4& b, float t) {
 			return { Mix(a.x, b.x, t), Mix(a.y, b.y, t), Mix(a.z, b.z, t), Mix(a.w, b.w, t) };
 		}
 
+		// ===== 範囲から1つ選ぶ（float・Vector3・Vector4） =====
 		/// <summary>範囲から1つ。ベクトルは成分ごとに別の乱数、色は2色の間を1つの割合で（色が濁らないように）</summary>
 		float RandomBetween(float a, float b, uint32_t seed, uint32_t salt) { return Mix(a, b, EffectRandom01(seed, salt)); }
 		Vector3 RandomBetween(const Vector3& a, const Vector3& b, uint32_t seed, uint32_t salt) {
@@ -49,11 +58,17 @@ namespace EwanEngine {
 		}
 		Vector4 RandomBetween(const Vector4& a, const Vector4& b, uint32_t seed, uint32_t salt) { return Mix(a, b, EffectRandom01(seed, salt)); }
 
+		// ===== 数だけ倍にする（秒をフレームに。ベクトルと色はそのまま） =====
 		float Scaled(float v, float s) { return v * s; }
 		Vector3 Scaled(const Vector3& v, float) { return v; }
 		Vector4 Scaled(const Vector4& v, float) { return v; }
 
-		// ---- JSON の1つの値 ----
+		//=============================================================================
+		// JSON から読む
+		//=============================================================================
+
+
+		// ===== JSON の1つの値を読む（float・Vector3・Vector4） =====
 		bool ReadScalar(const json& j, float& out) {
 			if (!j.is_number()) { return false; }
 			out = j.get<float>();
@@ -73,6 +88,7 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== 緩急の名前を読む =====
 		bool ReadEase(const std::string& name, EffectEase& out) {
 			if (name == "linear") { out = EffectEase::kLinear; return true; }
 			if (name == "in") { out = EffectEase::kIn; return true; }
@@ -86,8 +102,10 @@ namespace EwanEngine {
 			std::vector<std::string>& problems;
 			std::string where;
 
+			// ===== 問題を書き足す =====
 			void Problem(const std::string& message) const { problems.push_back(where + ": " + message); }
 
+			// ===== 知らないキーを確かめる =====
 			/// <summary>知らないキーを問題にする（打ち間違いが黙って既定値になるのを防ぐ）。"_" で始まるキーは書き込み用のメモ</summary>
 			void CheckKeys(const json& j, std::initializer_list<const char*> known) const {
 				for (const auto& [key, value] : j.items()) {
@@ -98,6 +116,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// ===== 固定か範囲を読む =====
 			/// <summary>固定か {"random": [a, b]}。from / to の中身に使う</summary>
 			template <class T>
 			bool ReadFixedOrRandom(const json& j, T& a, T& b, bool& random, float scale) const {
@@ -112,6 +131,7 @@ namespace EwanEngine {
 				return false;
 			}
 
+			// ===== 値の4つの形を読む =====
 			/// <summary>値の4つの形を読む。scale は秒をフレームに直すとき（60）</summary>
 			template <class T>
 			void ReadValue(const json& node, const char* key, EffectValue<T>& value, float scale = 1.0f) const {
@@ -120,12 +140,14 @@ namespace EwanEngine {
 				const uint32_t salt = value.salt;
 				EffectValue<T> v;
 				v.salt = salt;
+				// --- 固定か範囲 ---
 				bool random = false;
 				if (ReadFixedOrRandom(j, v.a, v.b, random, scale)) {
 					v.kind = random ? EffectValue<T>::Kind::kRandom : EffectValue<T>::Kind::kFixed;
 					value = v;
 					return;
 				}
+				// --- 始め → 終わり ---
 				if (j.is_object() && j.contains("from") && j.contains("to")) {
 					CheckKeys(j, { "from", "to", "ease" });
 					v.kind = EffectValue<T>::Kind::kFromTo;
@@ -139,6 +161,7 @@ namespace EwanEngine {
 					value = v;
 					return;
 				}
+				// --- カーブ ---
 				if (j.is_object() && j.contains("curve") && j["curve"].is_array()) {
 					CheckKeys(j, { "curve" });
 					v.kind = EffectValue<T>::Kind::kCurve;
@@ -151,6 +174,7 @@ namespace EwanEngine {
 						v.keys.emplace_back((std::clamp)(k[0].get<float>(), 0.0f, 1.0f), Scaled(point, scale));
 					}
 					if (v.keys.empty()) { Problem(std::string(key) + ": the curve has no points"); return; }
+					// 同じ割合の点は書いた順のまま（std::stable_sort は等しい物の並びを崩さない）
 					std::stable_sort(v.keys.begin(), v.keys.end(), [](const auto& l, const auto& r) { return l.first < r.first; });
 					value = v;
 					return;
@@ -158,6 +182,7 @@ namespace EwanEngine {
 				Problem(std::string(key) + ": write a value, {\"random\": [a, b]}, {\"from\": a, \"to\": b} or {\"curve\": [[0, a], [1, b]]}");
 			}
 
+			// ===== 時間のキーを読む（フレームか秒） =====
 			/// <summary>単位を名前に書いた時間のキー（"lifeFrames" / "lifeSeconds"）。値はフレームで返す</summary>
 			template <class T>
 			void ReadTime(const json& node, const char* baseName, EffectValue<T>& value) const {
@@ -168,6 +193,7 @@ namespace EwanEngine {
 				ReadValue(node, seconds.c_str(), value, 60.0f);
 			}
 
+			// ===== 時間のキーを1つの数として読む =====
 			float ReadTimeNumber(const json& node, const char* baseName, float fallback) const {
 				EffectValue<float> v{ fallback };
 				ReadTime(node, baseName, v);
@@ -175,12 +201,14 @@ namespace EwanEngine {
 				return v.a;
 			}
 
+			// ===== 数を読む =====
 			float ReadNumber(const json& node, const char* key, float fallback) const {
 				if (!node.contains(key)) { return fallback; }
 				if (!node[key].is_number()) { Problem(std::string(key) + ": must be a number"); return fallback; }
 				return node[key].get<float>();
 			}
 
+			// ===== [x, y, z] を読む =====
 			Vector3 ReadVector(const json& node, const char* key, const Vector3& fallback) const {
 				if (!node.contains(key)) { return fallback; }
 				Vector3 v{};
@@ -188,16 +216,19 @@ namespace EwanEngine {
 				return v;
 			}
 
+			// ===== 真偽を読む =====
 			bool ReadBool(const json& node, const char* key, bool fallback) const {
 				if (!node.contains(key)) { return fallback; }
 				if (!node[key].is_boolean()) { Problem(std::string(key) + ": must be true or false"); return fallback; }
 				return node[key].get<bool>();
 			}
 
+			// ===== 粒に掛かる力を読む =====
 			/// <summary>粒に掛かる力（drag・wind・vortex・curl・floor）</summary>
 			void ReadForces(const json& j, EffectForces& forces) const {
 				if (!j.is_object()) { Problem("forces must be an object"); return; }
 				CheckKeys(j, { "drag", "wind", "vortex", "curl", "floor" });
+				// --- 抵抗と風 ---
 				forces.drag = (std::max)(0.0f, ReadNumber(j, "drag", forces.drag));
 				if (j.contains("wind")) {
 					const json& s = j["wind"];
@@ -205,6 +236,7 @@ namespace EwanEngine {
 					forces.windVelocity = ReadVector(s, "velocity", forces.windVelocity);
 					forces.windStrength = (std::max)(0.0f, ReadNumber(s, "strength", 1.0f));
 				}
+				// --- 渦 ---
 				if (j.contains("vortex")) {
 					const json& s = j["vortex"];
 					CheckKeys(s, { "axis", "center", "strength", "pull" });
@@ -215,6 +247,7 @@ namespace EwanEngine {
 					forces.vortexStrength = ReadNumber(s, "strength", forces.vortexStrength);
 					forces.vortexPull = ReadNumber(s, "pull", forces.vortexPull);
 				}
+				// --- カールノイズ ---
 				if (j.contains("curl")) {
 					const json& s = j["curl"];
 					CheckKeys(s, { "strength", "scale", "speed" });
@@ -222,6 +255,7 @@ namespace EwanEngine {
 					forces.curlScale = (std::max)(0.001f, ReadNumber(s, "scale", forces.curlScale));
 					forces.curlSpeed = ReadNumber(s, "speed", forces.curlSpeed);
 				}
+				// --- 床 ---
 				if (j.contains("floor")) {
 					const json& s = j["floor"];
 					CheckKeys(s, { "height", "bounce", "friction", "kill" });
@@ -232,6 +266,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// ===== 文字を読む（allowed があれば、その中のどれかだけ） =====
 			std::string ReadString(const json& node, const char* key, const std::string& fallback, std::initializer_list<const char*> allowed = {}) const {
 				if (!node.contains(key)) { return fallback; }
 				if (!node[key].is_string()) { Problem(std::string(key) + ": must be a string"); return fallback; }
@@ -247,7 +282,9 @@ namespace EwanEngine {
 			}
 		};
 
+		// ===== ノード1つ（と子）を読む =====
 		void ReadNode(const json& j, EffectAsset& asset, int parent, std::vector<std::string>& problems) {
+			// --- ノードを足して、値ごとの乱数の番号を振る ---
 			const uint32_t index = static_cast<uint32_t>(asset.nodes.size());
 			asset.nodes.emplace_back();
 			{
@@ -270,6 +307,7 @@ namespace EwanEngine {
 				node.renderer.outerRadius.salt = base + 88;
 				node.renderer.arcDegrees.salt = base + 96;
 			}
+			// --- 知らないキー ---
 			const Reader r{ problems, asset.name + " / " + asset.nodes[index].name };
 			if (!j.is_object()) { r.Problem("a node must be an object"); return; }
 			r.CheckKeys(j, { "name", "spawn", "shape", "follow", "lifeFrames", "lifeSeconds", "speed", "velocity", "gravity",
@@ -277,6 +315,7 @@ namespace EwanEngine {
 
 			{
 				EffectNode& node = asset.nodes[index];
+				// --- 出方 ---
 				if (j.contains("spawn")) {
 					const json& s = j["spawn"];
 					r.CheckKeys(s, { "delayFrames", "delaySeconds", "count", "intervalFrames", "intervalSeconds", "perSpawn" });
@@ -290,6 +329,7 @@ namespace EwanEngine {
 						node.spawn.count = 1;
 					}
 				}
+				// --- 出る形 ---
 				if (j.contains("shape")) {
 					const json& s = j["shape"];
 					r.CheckKeys(s, { "type", "radius", "surface", "size", "offset", "direction", "spreadDegrees", "radial", "model" });
@@ -308,6 +348,7 @@ namespace EwanEngine {
 					node.shape.spreadDegrees = (std::clamp)(r.ReadNumber(s, "spreadDegrees", 0.0f), 0.0f, 180.0f);
 					node.shape.radial = r.ReadBool(s, "radial", false);
 				}
+				// --- 動き方と時間で変わる値 ---
 				node.followAlways = r.ReadString(j, "follow", "spawn", { "spawn", "always" }) == "always";
 				node.gpu = r.ReadString(j, "simulation", "cpu", { "cpu", "gpu" }) == "gpu";
 				if (j.contains("forces")) { r.ReadForces(j["forces"], node.forces); }
@@ -323,6 +364,7 @@ namespace EwanEngine {
 				r.ReadValue(j, "dissolve", node.dissolve);
 				r.ReadValue(j, "color", node.color);
 				r.ReadValue(j, "intensity", node.intensity);
+				// --- 描き方 ---
 				if (j.contains("renderer")) {
 					const json& s = j["renderer"];
 					EffectRenderer& rd = node.renderer;
@@ -368,6 +410,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// --- 子のノード ---
 			if (j.contains("children")) {
 				if (!j["children"].is_array()) { r.Problem("children must be an array of nodes"); return; }
 				for (const json& child : j["children"]) {
@@ -377,6 +420,7 @@ namespace EwanEngine {
 				}
 			}
 
+			// --- GPU で動かせるか ---
 			// GPU で動かせる物の確認。できない形は CPU のままにして、直してもらう
 			EffectNode& node = asset.nodes[index];
 			if (node.gpu) {
@@ -391,6 +435,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 値を求める
+	//=============================================================================
+
+
+	// ===== 寿命の割合 t での値 =====
 	template <class T>
 	T EffectValue<T>::Evaluate(float t, uint32_t seed) const {
 		switch (kind) {
@@ -416,10 +466,17 @@ namespace EwanEngine {
 		return a;
 	}
 
+	// 中身をこの .cpp に書いたので、使う型（float・Vector3・Vector4）の分をここで作っておく（明示的なインスタンス化）
 	template struct EffectValue<float>;
 	template struct EffectValue<Vector3>;
 	template struct EffectValue<Vector4>;
 
+	//=============================================================================
+	// ファイルを読む
+	//=============================================================================
+
+
+	// ===== JSON からエフェクトを読む =====
 	std::shared_ptr<EffectAsset> EffectAsset::Parse(const json& j, const std::string& name, const std::string& path, std::vector<std::string>& problems) {
 		auto asset = std::make_shared<EffectAsset>();
 		asset->name = name;
@@ -439,11 +496,17 @@ namespace EwanEngine {
 		return asset;
 	}
 
-	// ---------------- 名前で引く表 ----------------
+	//=============================================================================
+	// 名前で引く表
+	//=============================================================================
+
 
 	namespace EffectLibrary {
 		namespace {
+			// ===== UTF-8 の文字をパスに =====
 			fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+			// ===== パスを UTF-8 の文字に =====
 			std::string ToUtf8(const fs::path& path) {
 				const std::u8string s = path.generic_u8string();
 				return std::string(s.begin(), s.end());
@@ -454,10 +517,14 @@ namespace EwanEngine {
 				fs::file_time_type writeTime{};
 				std::shared_ptr<const EffectAsset> asset;
 			};
+
+			// ===== 読んだ物の覚え =====
 			std::unordered_map<std::string, Cached>& Cache() {
 				static std::unordered_map<std::string, Cached> cache;
 				return cache;
 			}
+
+			// ===== 報告した名前の覚え =====
 			/// <summary>見つからなかった・2つあった名前（同じ報告を毎回出さない）</summary>
 			std::set<std::string>& Missing() {
 				static std::set<std::string> missing;
@@ -465,6 +532,7 @@ namespace EwanEngine {
 			}
 			uint32_t version = 0;
 
+			// ===== ファイルを読む =====
 			/// <summary>読む。読めなければ nullptr。問題は全部報告する</summary>
 			std::shared_ptr<const EffectAsset> Load(const std::string& name, const std::string& path) {
 				std::ifstream file(ToPath(path), std::ios::binary);
@@ -484,6 +552,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// ===== フォルダの中のエフェクトを全部並べる =====
 		std::vector<Entry> List() {
 			std::vector<Entry> entries;
 			std::error_code ec;
@@ -506,6 +575,7 @@ namespace EwanEngine {
 			return entries;
 		}
 
+		// ===== 名前で引く =====
 		std::shared_ptr<const EffectAsset> Get(const std::string& name) {
 			auto& cache = Cache();
 			if (auto it = cache.find(name); it != cache.end()) { return it->second.asset; }
@@ -532,6 +602,7 @@ namespace EwanEngine {
 			return cache.emplace(name, std::move(entry)).first->second.asset;
 		}
 
+		// ===== 書き換わったファイルを読み直す =====
 		bool Poll() {
 			bool changed = false;
 			for (auto& [name, entry] : Cache()) {
@@ -556,8 +627,10 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 読み直しの回数 =====
 		uint32_t Version() { return version; }
 
+		// ===== 覚えている物を全部忘れる =====
 		void Clear() {
 			Cache().clear();
 			Missing().clear();

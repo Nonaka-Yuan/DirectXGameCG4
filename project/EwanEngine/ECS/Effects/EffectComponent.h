@@ -1,8 +1,9 @@
 #pragma once
-#include "ECS/IComponent.h"
 #include <cstdint>
 #include <memory>
 #include <string>
+
+#include "ECS/IComponent.h"
 
 namespace EwanEngine {
 

@@ -1,10 +1,5 @@
 #include "TestRunner.h"
-#include "Base/Logger.h"
-#include "Debug/RemoteConsole.h"
-#include "ECS/GameClock.h"
-#include "ECS/SceneFlow.h"
-#include "LaunchOptions.h"
-#include "externals/nlohmann/json.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -12,16 +7,28 @@
 #include <optional>
 #include <vector>
 
+#include "externals/nlohmann/json.hpp"
+
+#include "Base/Logger.h"
+#include "Debug/RemoteConsole.h"
+#include "ECS/GameClock.h"
+#include "ECS/SceneFlow.h"
+#include "LaunchOptions.h"
+
 using nlohmann::json;
 namespace fs = std::filesystem;
 
 namespace EwanEngine::TestRunner {
 
 	namespace {
-		/// <summary>1つの台本がこれより長く掛かったら打ち切る（待ちっぱなしの台本で終わらなくならないように）</summary>
-		/// <summary>台本1本の時間の上限（秒）。超えたら打ち切って落とす</summary>
+		//=============================================================================
+		// 内部の状態と道具
+		//=============================================================================
+
+
+		/// <summary>台本1本の時間の上限（秒）。超えたら打ち切って落とす（待ちっぱなしの台本で終わらなくならないように）</summary>
 		constexpr double kDefaultMaxSeconds = 60.0;
-		constexpr double kDefaultTolerance = 1e-4;
+		constexpr double kDefaultTolerance = 1e-4; // equals で数を比べるときの既定の誤差
 
 		struct Test {
 			std::string name;
@@ -40,22 +47,26 @@ namespace EwanEngine::TestRunner {
 		size_t g_problemsAtStart = 0;
 		bool g_loaded = false;
 
+		// ===== 手順の名前（ログ用） =====
 		std::string StepLabel(size_t index, const json& step) {
 			std::string text = step.dump();
 			if (text.size() > 120) { text = text.substr(0, 117) + "..."; }
 			return "step " + std::to_string(index + 1) + " " + text;
 		}
 
+		// ===== 場所を指して値を取る =====
 		/// <summary>"components.Label.text" や "worldPosition.1" の場所の値。無ければ nullopt。キーの中の点は "\." と書く（"UIStates.hover.UIRect\.scale"）</summary>
 		std::optional<json> ValueAt(const json& root, const std::string& path) {
 			if (path.empty()) { return root; }
-			// 点で区切る（"\." は区切らずに点そのもの）
+			// --- 点で区切る（"\." は区切らずに点そのもの） ---
 			std::vector<std::string> keys(1);
 			for (size_t i = 0; i < path.size(); ++i) {
 				if (path[i] == '\\' && i + 1 < path.size() && path[i + 1] == '.') { keys.back() += '.'; ++i; }
 				else if (path[i] == '.') { keys.emplace_back(); }
 				else { keys.back() += path[i]; }
 			}
+
+			// --- キーを順にたどる（配列なら番号） ---
 			const json* current = &root;
 			for (const std::string& key : keys) {
 				if (current->is_array()) {
@@ -72,10 +83,12 @@ namespace EwanEngine::TestRunner {
 			return *current;
 		}
 
+		// ===== 期待した値と比べる =====
 		/// <summary>expect の比べ方。合っていれば空、違えばその説明</summary>
 		std::string Compare(const json& step, const json& actual) {
 			const double tolerance = step.value("tolerance", step.contains("near") ? 0.01 : kDefaultTolerance);
 			auto number = [](const json& j) { return j.get<double>(); };
+			// --- equals: 同じ（数なら誤差まで） ---
 			if (step.contains("equals")) {
 				const json& expected = step["equals"];
 				if (expected.is_number() && actual.is_number()) {
@@ -85,6 +98,7 @@ namespace EwanEngine::TestRunner {
 				}
 				return "expected " + expected.dump() + " but was " + actual.dump();
 			}
+			// --- near: 近い ---
 			if (step.contains("near")) {
 				const json& expected = step["near"];
 				// 配列どうしなら要素ごと（位置など）
@@ -99,6 +113,7 @@ namespace EwanEngine::TestRunner {
 				if (actual.is_number() && std::abs(number(expected) - number(actual)) <= tolerance) { return {}; }
 				return "expected near " + expected.dump() + " (±" + std::to_string(tolerance) + ") but was " + actual.dump();
 			}
+			// --- greater / less: 大きい・小さい ---
 			if (step.contains("greater")) {
 				if (actual.is_number() && number(actual) > number(step["greater"])) { return {}; }
 				return "expected > " + step["greater"].dump() + " but was " + actual.dump();
@@ -107,6 +122,7 @@ namespace EwanEngine::TestRunner {
 				if (actual.is_number() && number(actual) < number(step["less"])) { return {}; }
 				return "expected < " + step["less"].dump() + " but was " + actual.dump();
 			}
+			// --- contains: 文字列・配列に含む ---
 			if (step.contains("contains")) {
 				const json& needle = step["contains"];
 				if (actual.is_string() && needle.is_string() && actual.get<std::string>().find(needle.get<std::string>()) != std::string::npos) { return {}; }
@@ -116,16 +132,20 @@ namespace EwanEngine::TestRunner {
 			return {}; // 比べ方が無ければ、命令が通ったことだけを確かめる
 		}
 
+		// ===== 今の台本 =====
 		Test& Current() { return g_tests[g_current]; }
 
+		// ===== 今の台本を落とす理由を足す =====
 		void Fail(const std::string& message) {
 			Current().failures.push_back(message);
 			Log("[Test] " + Current().name + ": FAILED " + message + "\n");
 		}
 
+		// ===== 手順を締める =====
 		/// <summary>命令の答えを受けて、その手順を締める（do は失敗だけ見る。expect は比べる）</summary>
 		void Finish(size_t index, const json& step, const RemoteConsole::LocalResult& result) {
 			if (step.contains("expect")) {
+				// --- 失敗するはずの命令 ---
 				const bool wantError = step.contains("error") && !(step["error"].is_boolean() && !step["error"].get<bool>());
 				if (wantError) {
 					if (result.ok) { Fail(StepLabel(index, step) + ": expected an error but it succeeded"); }
@@ -134,6 +154,8 @@ namespace EwanEngine::TestRunner {
 					}
 					return;
 				}
+
+				// --- 答えの値を比べる ---
 				if (!result.ok) { Fail(StepLabel(index, step) + ": " + result.error); return; }
 				const std::string at = step.value("at", std::string());
 				const std::optional<json> actual = at.empty() ? std::optional<json>(result.value) : ValueAt(result.value, at);
@@ -146,15 +168,19 @@ namespace EwanEngine::TestRunner {
 				if (const std::string mismatch = Compare(step, *actual); !mismatch.empty()) { Fail(StepLabel(index, step) + ": " + mismatch); }
 				return;
 			}
+			// --- do: 失敗だけ見る ---
 			if (!result.ok) { Fail(StepLabel(index, step) + ": " + result.error); }
 		}
 
+		// ===== 台本を始める =====
 		/// <summary>台本の頭: シーンを読み直す（"scene" があればそれを開く）。問題の数を覚えておく</summary>
 		void BeginTest() {
 			const json& script = Current().script;
 			Log("[Test] " + Current().name + ": start\n");
 			// 前は時間をフレーム数で書いていた。書いたままだと黙って既定の上限になるので知らせる
 			if (script.contains("maxFrames")) { Fail("\"maxFrames\" is now \"maxSeconds\" (seconds)"); }
+
+			// --- 流すシーンを決める ---
 			// 流すシーン: 台本の "scene"。無ければ起動シーン（-scene で渡したならそのシーン。前の台本が開いたシーンに左右されない）
 			std::string target = script.contains("scene") && script["scene"].is_string() ? script["scene"].get<std::string>() : GetLaunchOptions().scene;
 			if (target.empty() && SceneFlow::Active()) { target = SceneFlow::Active()->StartupScene(); }
@@ -162,6 +188,8 @@ namespace EwanEngine::TestRunner {
 			// （std::filesystem::path に UTF-8 の std::string を渡すと日本語の名前が化けるので、文字で切る）
 			std::string targetName = target.substr(target.find_last_of("/\\") == std::string::npos ? 0 : target.find_last_of("/\\") + 1);
 			if (targetName.ends_with(".json")) { targetName.resize(targetName.size() - 5); }
+
+			// --- シーンを読み直す・開き直す ---
 			const auto state = RemoteConsole::TakeLocal(RemoteConsole::Invoke("scene.state", json::object()));
 			const bool elsewhere = !target.empty() && state && state->ok && state->value.value("name", std::string()) != targetName;
 			// もうそのシーンなら読み直す（その場で済む）。別のシーンなら開き直す（次の更新の頭で入れ替わる）
@@ -171,6 +199,8 @@ namespace EwanEngine::TestRunner {
 			if (result && !result->ok) { Fail("open the scene " + target + ": " + result->error); }
 			// 前の台本が途中で落ちても持ち越さないよう、エディタは Game ビューに戻す（命令が無いゲームなら何もしない）
 			RemoteConsole::TakeLocal(RemoteConsole::Invoke("editor.view", { { "mode", "game" } }));
+
+			// --- 待つ回数と、問題の数を覚える ---
 			// 読み直した直後は Transform がまだ一度も回っていない（ワールドの位置が無い）。1回回してから手順に入る
 			// （このすぐ後で1つ減るので 2）。開き直したときは入れ替わる更新がもう1回要るので 3
 			g_waitFrames = elsewhere ? 3 : 2;
@@ -178,6 +208,7 @@ namespace EwanEngine::TestRunner {
 			g_started = true;
 		}
 
+		// ===== 台本を終えて次へ =====
 		void EndTest() {
 			Test& test = Current();
 			// 台本の間に出た「問題」も落ちた理由に入れる（"allowProblems": true なら見逃す）
@@ -195,6 +226,12 @@ namespace EwanEngine::TestRunner {
 		}
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== 台本を読む（ファイルかフォルダ） =====
 	bool Load(const std::string& path) {
 		std::vector<fs::path> files;
 		std::error_code ec;
@@ -221,12 +258,22 @@ namespace EwanEngine::TestRunner {
 		return g_loaded;
 	}
 
+	//=============================================================================
+	// 進める
+	//=============================================================================
+
+
+	// ===== 台本を流している最中か =====
 	bool IsRunning() { return g_loaded && g_current < g_tests.size(); }
+
+	// ===== 全部流し終えたか =====
 	bool IsFinished() { return g_loaded && g_current >= g_tests.size(); }
 
+	// ===== 1回の更新ぶん進める =====
 	void Tick() {
 		if (!IsRunning()) { return; }
 		Test& test = Current();
+		// --- 時間切れ・台本の頭・待ち ---
 		++test.frames;
 		if (test.frames > GameClock::SecondsToUpdates(test.script.value("maxSeconds", kDefaultMaxSeconds))) {
 			Fail("timed out after " + std::to_string(test.frames - 1) + " frames (at step " + std::to_string(g_step + 1) + ")");
@@ -236,6 +283,7 @@ namespace EwanEngine::TestRunner {
 		if (!g_started) { BeginTest(); }
 		if (g_waitFrames > 0 && --g_waitFrames > 0) { return; }
 
+		// --- 答えを待っている命令 ---
 		const json& steps = test.script["steps"];
 		// あとで答える命令（screenshot）の答えを待っている
 		if (g_pending) {
@@ -246,6 +294,7 @@ namespace EwanEngine::TestRunner {
 			++g_step;
 		}
 
+		// --- 手順を進める ---
 		// 待つ手順か、答えを待つ命令に当たるまで、このフレームで進める
 		while (g_step < steps.size()) {
 			const json& step = steps[g_step];
@@ -286,6 +335,12 @@ namespace EwanEngine::TestRunner {
 		EndTest();
 	}
 
+	//=============================================================================
+	// 結果
+	//=============================================================================
+
+
+	// ===== 結果を logs/test.json に書く =====
 	int Report() {
 		json tests = json::array();
 		int failed = 0;

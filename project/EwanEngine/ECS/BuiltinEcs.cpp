@@ -19,7 +19,14 @@
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 登録
+	//=============================================================================
+
+
+	// ===== エンジンの部品とシステムを登録する =====
 	void RegisterBuiltinEcs() {
+		// --- 部品 ---
 		// ここに書いた名前が、シーンの JSON に書く名前です。**後から変えると既存の JSON が読めなくなります**
 		ComponentRegistry::Register<TransformComponent>("Transform", { "Transform" });
 		ComponentRegistry::Register<MeshRendererComponent>("MeshRenderer", { "Render" });
@@ -50,6 +57,7 @@ namespace EwanEngine {
 		ComponentRegistry::Register<EffectEmitterComponent>("EffectEmitter", { "Effects" });
 		ComponentRegistry::Register<AudioSourceComponent>("AudioSource", { "Audio" });
 
+		// --- システム ---
 		SystemRegistry::Register<PlayerInputSystem>("PlayerInput");
 		SystemRegistry::Register<InputCommandSystem>("InputCommand");
 		SystemRegistry::Register<CommandMoveSystem>("CommandMove");

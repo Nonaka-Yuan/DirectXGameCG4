@@ -1,7 +1,10 @@
 #include "JsonInspector.h"
+
+#include <array>
+#include <string>
+
 #include "EditorDragDrop.h"
 #include "EditorLabels.h"
-#include <string>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -12,24 +15,30 @@ using nlohmann::json;
 namespace EwanEngine {
 
 #ifdef USE_IMGUI
+	//=============================================================================
+	// 内部の道具（値の種類ごとの編集欄）
+	//=============================================================================
+
+
 	namespace {
+		// ===== 数の並び（2〜4個）の欄 =====
 		/// <summary>2〜4個の数の配列を float の並びとして編集する</summary>
 		bool EditFloatArray(const char* label, json& v, int count, bool isColor) {
-			float f[4] = {};
+			std::array<float, 4> f = {};
 			for (int i = 0; i < count; ++i) {
 				f[i] = (i < static_cast<int>(v.size()) && v[i].is_number()) ? v[i].get<float>() : 0.0f;
 			}
 			bool changed = false;
 			if (isColor && count == 4) {
-				changed = ImGui::ColorEdit4(label, f);
+				changed = ImGui::ColorEdit4(label, f.data());
 			} else if (isColor && count == 3) {
-				changed = ImGui::ColorEdit3(label, f);
+				changed = ImGui::ColorEdit3(label, f.data());
 			} else if (count == 2) {
-				changed = ImGui::DragFloat2(label, f, 0.01f);
+				changed = ImGui::DragFloat2(label, f.data(), 0.01f);
 			} else if (count == 3) {
-				changed = ImGui::DragFloat3(label, f, 0.01f);
+				changed = ImGui::DragFloat3(label, f.data(), 0.01f);
 			} else {
-				changed = ImGui::DragFloat4(label, f, 0.01f);
+				changed = ImGui::DragFloat4(label, f.data(), 0.01f);
 			}
 			if (changed) {
 				v = json::array();
@@ -38,6 +47,7 @@ namespace EwanEngine {
 			return changed;
 		}
 
+		// ===== 値の見た目から型名を決める =====
 		/// <summary>型名が分からないときに JSON の見た目から決める</summary>
 		std::string GuessType(const std::string& key, const json& v) {
 			if (v.is_boolean()) { return "bool"; }
@@ -56,6 +66,7 @@ namespace EwanEngine {
 			return "";
 		}
 
+		// ===== 型名ごとの欄を1つ出す =====
 		bool EditValue(const char* label, json& v, const std::string& type) {
 			if (type == "float") {
 				float f = v.is_number() ? v.get<float>() : 0.0f;
@@ -68,9 +79,9 @@ namespace EwanEngine {
 				if (ImGui::Checkbox(label, &b)) { v = b; return true; }
 			} else if (type == "string") {
 				std::string s = v.is_string() ? v.get<std::string>() : "";
-				char buffer[256] = {};
-				s.copy(buffer, sizeof(buffer) - 1);
-				if (ImGui::InputText(label, buffer, sizeof(buffer))) { v = std::string(buffer); return true; }
+				std::array<char, 256> buffer = {};
+				s.copy(buffer.data(), buffer.size() - 1);
+				if (ImGui::InputText(label, buffer.data(), buffer.size())) { v = std::string(buffer.data()); return true; }
 				// Assets からモデル・絵・フォント・プレハブを落とせる（欄の名前は問わない。落とした物の参照の文字がそのまま入る）
 				if (std::string dropped = s; EditorDragDrop::AcceptAssetInto(dropped)) { v = dropped; return true; }
 			} else if (type == "vec2" || type == "vec3" || type == "vec4") {
@@ -93,6 +104,12 @@ namespace EwanEngine {
 	}
 #endif
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== JSON の object を編集欄にする =====
 	bool InspectJson(json& value, const json* schema) {
 #ifdef USE_IMGUI
 		if (!value.is_object()) { return false; }

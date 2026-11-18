@@ -1,8 +1,10 @@
 #pragma once
-#include "World.h"
-#include "externals/nlohmann/json.hpp"
 #include <string>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "World.h"
 
 namespace EwanEngine {
 
@@ -21,6 +23,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class EditorHistory {
 	public:
+		// --- 写し ---
 		/// <summary>エンティティ1つの写し（名前・部品の値・登録されていない部品・プレハブの印）</summary>
 		struct Snapshot {
 			EntityId id = kInvalidEntity;
@@ -31,12 +34,14 @@ namespace EwanEngine {
 			bool operator==(const Snapshot& other) const;
 		};
 
+		/// <summary>エンティティ1つの写しを取る</summary>
 		static Snapshot Capture(const Entity& entity);
 		/// <summary>写しから、写しと同じ番号で作る（再生を止めて写しへ戻すとき。その番号は空いていること）</summary>
 		static Entity& Restore(World& world, const Snapshot& snapshot);
 		/// <summary>`root` と子・孫と、同じプレハブから出た部品の写し（World に入っている順）</summary>
 		static std::vector<Snapshot> CaptureTree(const World& world, Entity& root);
 
+		// --- 記録する ---
 		/// <summary>値を変えた。`before` は変える前の写し。後の写しは今の World から取る。何も変わっていなければ残さない</summary>
 		void RecordModify(const std::string& label, std::vector<Snapshot> before, const World& world);
 		/// <summary>作った（作った後で呼ぶ）。`ids` は作ったもの全部（プレハブなら部品も）</summary>
@@ -44,6 +49,7 @@ namespace EwanEngine {
 		/// <summary>消す（消す前に呼ぶ）。写しは CaptureTree で取ったもの</summary>
 		void RecordDelete(const std::string& label, std::vector<Snapshot> before);
 
+		// --- 元に戻す・やり直す ---
 		bool CanUndo() const { return cursor_ > 0; }
 		bool CanRedo() const { return cursor_ < actions_.size(); }
 		/// <summary>次に戻す手順の名前（無ければ空）</summary>
@@ -52,8 +58,10 @@ namespace EwanEngine {
 		/// <summary>戻す。戻せたら true（更新の頭で呼ぶ）</summary>
 		bool Undo(World& world);
 		bool Redo(World& world);
+		/// <summary>手順を全部捨てる（保存してから変えたことは覚えておく）</summary>
 		void Clear();
 
+		// --- 再生中の印・手順の様子 ---
 		/// <summary>
 		/// 再生を始めた所の印。止めたら `EndPlayMark` で、再生中に積んだ手順を外して印の所へ戻す
 		/// （再生を止めると World は再生する前の写しに戻るので、再生中の手順は消えた状態への変更になる）
@@ -70,6 +78,7 @@ namespace EwanEngine {
 		/// <summary>今いる手順の番号（最初なら 0）。手順が増えた・戻した・やり直したら変わる</summary>
 		uint64_t CurrentSerial() const;
 
+		// --- 保存したか ---
 		/// <summary>
 		/// 最後に保存（か読み直し）してから変えたか。**今いる手順が、保存したときの手順と違えば変えた**とみなす
 		/// （戻して保存した所に着けば、変えていない）。手順を捨てても（Clear）変えたことは覚えている
@@ -81,6 +90,7 @@ namespace EwanEngine {
 		void MarkDirty() { forcedDirty_ = true; }
 
 	private:
+		// --- 手順 ---
 		enum class Kind { Modify, Create, Delete };
 		struct Action {
 			Kind kind;
@@ -95,6 +105,8 @@ namespace EwanEngine {
 		uint64_t savedSerial_ = 0;
 		bool forcedDirty_ = false;
 
+		// --- 内部の道具 ---
+		/// <summary>手順を1つ積む（やり直しの分は捨てる。多すぎたら古い物を押し出す）</summary>
 		void Push(Action action);
 		/// <summary>写しを今いるエンティティに当てる（名前・部品の付け外しと値）</summary>
 		static void Apply(Entity& entity, const Snapshot& snapshot);
@@ -103,6 +115,7 @@ namespace EwanEngine {
 		static void DestroyAll(World& world, const std::vector<Snapshot>& snapshots);
 		void Remap(EntityId from, EntityId to);
 
+		// --- 持っている値 ---
 		std::vector<Action> actions_;
 		/// <summary>ここより前が戻せる手順、ここから後がやり直せる手順</summary>
 		size_t cursor_ = 0;

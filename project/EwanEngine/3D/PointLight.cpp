@@ -1,8 +1,16 @@
-﻿#include "Base/GpuCheck.h"
-#include "PointLight.h"
+﻿#include "PointLight.h"
+
 #include <cassert>
 
+#include "Base/GpuCheck.h"
+
 namespace EwanEngine {
+	//=============================================================================
+	// 初期化・更新
+	//=============================================================================
+
+
+	// ===== 既定の点光源にする =====
 	// クラスの初期化処理
 	void PointLight::Initialize(ID3D12Device* device) {
 		// 専用の定数バッファは持たない。値は CPU 側に置き、描くときにそのフレームのリングへ写す（FrameConstant）
@@ -17,6 +25,7 @@ namespace EwanEngine {
 		data->decay = 1.0f;   // デフォルトの減衰率
 	}
 
+	// ===== 更新（今は何もしない） =====
 	// ライトの状態を更新
 	void PointLight::Update() {
 		// 必要に応じて処理を追加

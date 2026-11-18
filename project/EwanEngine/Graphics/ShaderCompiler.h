@@ -1,9 +1,10 @@
 #pragma once
+#include <string>
+#include <vector>
+
 #include <d3d12.h>
 #include <dxcapi.h>
 #include <wrl.h>
-#include <string>
-#include <vector>
 
 namespace EwanEngine {
 

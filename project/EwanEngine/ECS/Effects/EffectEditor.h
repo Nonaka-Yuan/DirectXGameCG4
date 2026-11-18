@@ -1,12 +1,15 @@
 #pragma once
-#include "EffectDrawer.h"
-#include "EffectPreview.h"
-#include "externals/nlohmann/json.hpp"
+#include <array>
 #include <functional>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "EffectDrawer.h"
+#include "EffectPreview.h"
 
 namespace EwanEngine {
 
@@ -28,16 +31,19 @@ namespace EwanEngine {
 	/// </remarks>
 	class EffectEditor {
 	public:
+		// --- 作る・壊す ---
 		EffectEditor();
 		~EffectEditor();
 		EffectEditor(const EffectEditor&) = delete;
 		EffectEditor& operator=(const EffectEditor&) = delete;
 
+		// --- 外から見る ---
 		/// <summary>今のエディタ（無ければ nullptr）。Assets パネルから開くのに使う</summary>
 		static EffectEditor* Active();
 		/// <summary>エディタの窓に触っているか（前のフレーム）。そのときシーンの Ctrl+S / Ctrl+Z はエフェクトの方に効く</summary>
 		static bool HasFocus();
 
+		// --- 更新と描画 ---
 		/// <summary>固定の刻みごと。プレビューを進める（エディタで止めている間も進む）</summary>
 		void Update();
 		/// <summary>ゲームの描画の途中で呼ぶ。プレビューを描く（描画先が変わるので、呼んだ側が戻す）</summary>
@@ -47,12 +53,14 @@ namespace EwanEngine {
 		/// <summary>メニューバーの Effect</summary>
 		void DrawMainMenu();
 
+		// --- 開く ---
 		/// <summary>開く。保存していない変更があれば先に聞く（窓を出す）</summary>
 		void RequestOpen(const std::string& name);
 		/// <summary>保存していない変更があれば聞いてから、無ければすぐ（ゲームを切り替える前など）</summary>
 		void RunAfterSaveCheck(std::function<void()> action);
 
 	private:
+		// --- 木の中のノード1つ ---
 		struct NodeRef {
 			/// <summary>JSON の場所（"/nodes/0/children/1"）</summary>
 			std::string path;
@@ -62,7 +70,7 @@ namespace EwanEngine {
 			int index = 0;
 		};
 
-		// ---- ファイル ----
+		// --- ファイル ---
 		bool OpenNow(const std::string& name, std::string* error);
 		bool CreateNow(const std::string& nameWithFolder, std::string* error);
 		bool SaveNow(std::string* error);
@@ -71,13 +79,13 @@ namespace EwanEngine {
 		bool IsDirty() const;
 		std::string ValidateNewName(const std::string& nameWithFolder) const;
 
-		// ---- 元に戻す ----
+		// --- 元に戻す ---
 		/// <summary>変更を1手として積む（ドラッグの途中なら離したときに）</summary>
 		void CommitIfChanged(bool force);
 		void Undo();
 		void Redo();
 
-		// ---- 読み直しとプレビュー ----
+		// --- 読み直しとプレビュー ---
 		/// <summary>JSON が変わっていたら読み直して、今の時刻まで作り直す</summary>
 		void ReparseIfChanged();
 		/// <summary>頭から frames まで進め直す</summary>
@@ -87,7 +95,7 @@ namespace EwanEngine {
 		/// <summary>寿命の終わりまでのおおよその長さ（時間軸の幅）</summary>
 		float EstimatedLength() const;
 
-		// ---- ノード ----
+		// --- ノード ---
 		std::vector<NodeRef> CollectNodes();
 		nlohmann::ordered_json* FindNode(const std::string& path);
 		/// <summary>名前か JSON の場所でノードを探して、その場所を返す（無ければ空）</summary>
@@ -97,7 +105,7 @@ namespace EwanEngine {
 		void DeleteNode();
 		void MoveNode(int direction);
 
-		// ---- 窓の中身（ImGui） ----
+		// --- 窓の中身（ImGui） ---
 		void DrawToolbar();
 		void DrawPreview(float width, float height);
 		void DrawTree();
@@ -108,11 +116,12 @@ namespace EwanEngine {
 		void DrawPopups();
 		void DrawOpenList(bool forMenu);
 
+		// --- 窓口 ---
 		/// <summary>窓口の effecteditor.* を載せる</summary>
 		void RegisterRemoteCommands();
 		nlohmann::json StateJson();
 
-		// ---- 開いているファイル ----
+		// --- 開いているファイル ---
 		std::string name_;
 		std::string path_;
 		nlohmann::ordered_json doc_;
@@ -126,14 +135,14 @@ namespace EwanEngine {
 		std::vector<std::string> problems_;
 		std::vector<std::string> recent_;
 
-		// ---- 選んでいる物 ----
+		// --- 選んでいる物 ---
 		/// <summary>選んでいるノードの JSON の場所。空ならエフェクト全体の設定</summary>
 		std::string selected_;
 		/// <summary>プレビューで隠しているノード（JSON の場所）</summary>
 		std::set<std::string> hidden_;
 		std::vector<bool> hiddenIndices_;
 
-		// ---- 再生 ----
+		// --- 再生 ---
 		std::unique_ptr<EffectInstance> instance_;
 		float time_ = 0.0f;
 		bool playing_ = true;
@@ -145,7 +154,7 @@ namespace EwanEngine {
 		/// <summary>0: 止まったまま、1: 円を描いて動く、2: 行ったり来たり（尾や follow を見る）</summary>
 		int motion_ = 0;
 
-		// ---- プレビュー ----
+		// --- プレビュー ---
 		EffectPreview preview_;
 		EffectDrawer drawer_;
 		EffectPreview::View view_;
@@ -159,16 +168,16 @@ namespace EwanEngine {
 		float inspectorScroll_ = -1.0f;
 		uint64_t captureRequest_ = 0;
 
-		// ---- 窓 ----
+		// --- 窓 ---
 		bool visible_ = false;
 		/// <summary>imgui.ini に覚えた「開いていたか・開いていたエフェクト・最近開いた物」を、最初の DrawImGui で戻したか</summary>
 		bool settingsApplied_ = false;
 		bool wantClose_ = false;
 		std::string openRequest_;
 		std::function<void()> pending_;
-		char nameInput_[128] = {};
+		std::array<char, 128> nameInput_ = {};
 		std::string nameError_;
-		char search_[64] = {};
+		std::array<char, 64> search_ = {};
 		bool commandsRegistered_ = false;
 	};
 }

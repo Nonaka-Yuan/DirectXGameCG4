@@ -1,7 +1,8 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
 #include <string_view>
 #include <vector>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -20,16 +21,20 @@ namespace EwanEngine {
 		/// <summary>上乗せできる効果。部品のキーと同じ名前で呼ぶ</summary>
 		enum class Target { kRadialBlur, kChromaticAberration, kVignette, kGrain, kFlash, kCount };
 
+		// --- 効果の名前 ---
 		/// <summary>名前（"radialBlur" など）から。知らない名前なら false</summary>
 		static bool Parse(std::string_view name, Target& out);
 		static const char* Name(Target target);
 		/// <summary>上乗せできる名前を "," でつないだ物（問題の報告用）</summary>
 		static const char* Names();
 
+		// --- 上乗せする・時間を進める ---
 		/// <summary>strength を足し、seconds 秒で 0 へ。color は flash だけが使う（sRGB）</summary>
 		void Kick(Target target, float strength, float seconds, const MyMath::Vector3& color = { 1.0f, 1.0f, 1.0f });
 		/// <summary>ゲームの時間を進める（RenderSystem の更新が、ゲームを進めている間だけ呼ぶ）</summary>
 		void Advance(float seconds);
+
+		// --- 今の強さを読む・全部消す ---
 		/// <summary>今の上乗せの強さ（無ければ 0）</summary>
 		float Value(Target target) const;
 		/// <summary>今いちばん強い flash の色（sRGB。無ければ白）</summary>

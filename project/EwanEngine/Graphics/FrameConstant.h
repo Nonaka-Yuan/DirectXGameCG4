@@ -1,6 +1,7 @@
 #pragma once
-#include "Base/DirectXCommon.h"
 #include <cstring>
+
+#include "Base/DirectXCommon.h"
 
 namespace EwanEngine {
 

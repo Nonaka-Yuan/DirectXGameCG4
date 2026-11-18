@@ -1,4 +1,10 @@
 #pragma once
+#include <array>
+#include <memory>
+#include <functional>
+#include <string>
+#include <vector>
+
 #include "AssetBrowser.h"
 #include "EditorHistory.h"
 #include "PlayMode.h"
@@ -6,17 +12,13 @@
 #include "UI/UIEdit.h"
 #include "UI/UIPreview.h"
 #include "UI/UIMotionEditor.h"
-#include <memory>
-#include <functional>
-#include <string>
-#include <vector>
 
 namespace EwanEngine {
 
 	class RenderSystem;
 	class UISystem;
 
-	/// <summary>ギズモの道具（Debug ビューで W / E / R）</summary>
+	/// <summary>ギズモの道具（Debug ビューの左上の帯のボタンで選ぶ。W / E / R のキーはゲームに渡す）</summary>
 	enum class GizmoTool { Translate, Rotate, Scale };
 
 	/// <summary>
@@ -39,6 +41,7 @@ namespace EwanEngine {
 			std::function<void(const std::string& scenePath)> open;
 		};
 
+		// --- 描く・更新の頭 ---
 		void DrawImGui(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 
 		/// <summary>予約した変更を World に当てます。更新の頭で呼んでください</summary>
@@ -50,6 +53,7 @@ namespace EwanEngine {
 		/// </summary>
 		bool RequestNewScript(const std::string& entityName, const std::string& script, bool open, std::string* error);
 
+		// --- 選ぶ・置く・消す・履歴 ---
 		/// <summary>選ぶ（窓口の editor.select から。見た目を確かめるため）</summary>
 		void Select(EntityId id) { selected_ = id; }
 		EntityId GetSelected() const { return selected_; }
@@ -68,8 +72,7 @@ namespace EwanEngine {
 		void RequestDelete(World& world, EntityId id);
 		AssetBrowser& GetAssets() { return assets_; }
 
-		// ---- Game パネルの上（SceneEditorGizmo.cpp） ----
-
+		// --- Game パネルの上（SceneEditorGizmo.cpp） ---
 		/// <summary>
 		/// 「Game」パネルの絵の上: Tab で Game / Debug ビューを切り替え、Debug ビューでは自由なカメラ・クリックで選ぶ・ギズモ
 		/// </summary>
@@ -95,8 +98,7 @@ namespace EwanEngine {
 		/// <summary>再生・停止（シーンが持つ。エディタはボタンとキーで頼むだけ）</summary>
 		void SetPlayMode(PlayMode* playMode) { playMode_ = playMode; }
 
-		// ---- UI パネル（SceneEditorUI.cpp。docs/design/ui_editor.md の ②） ----
-		
+		// --- UI パネル（SceneEditorUI.cpp。docs/design/ui_editor.md の ②） ---
 		/// <summary>UI パネルの見え方（拡大・移動・縦横比・背景）。窓口の ui.view も書き換える</summary>
 		struct UIView {
 			/// <summary>1 で枠に収まる大きさ</summary>
@@ -138,10 +140,13 @@ namespace EwanEngine {
 		bool UIPreviewDrawn() const { return uiPreview_ && uiPreview_->GetWidth() > 0; }
 
 	private:
+		// --- パネルごとの中身 ---
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
 		void DrawHierarchyNode(World& world, Entity& entity);
 		void DrawInspector(World& world);
 		void DrawUIPanel(World& world);
+
+		// --- 選び・予約 ---
 		PlayMode* playMode_ = nullptr;
 
 		EntityId selected_ = kInvalidEntity;
@@ -149,7 +154,8 @@ namespace EwanEngine {
 		std::string focusRequest_;
 		AssetBrowser assets_;
 
-		/// <summary>自由なカメラ（右ボタンで見回す・WASDQE で飛ぶ・中ボタンで横へ・ホイールで前後・F で選んだ物へ）</summary>
+		// --- Game パネルの上（SceneEditorGizmo.cpp） ---
+		/// <summary>自由なカメラ（右ボタンで見回す・WASDQE で飛ぶ・中ボタンで横へ・ホイールで前後。選んだ物へ寄るのは「寄る」のボタン）</summary>
 		void UpdateFreeCamera(World& world, RenderSystem* render, bool hovered);
 		/// <summary>選んでいる物の手前へ自由なカメラを動かす（Debug ビューの「寄る」）</summary>
 		void FocusSelected(World& world, RenderSystem* render);
@@ -171,6 +177,7 @@ namespace EwanEngine {
 		bool panning_ = false;
 		bool gizmoWantsMouse_ = false;
 
+		// --- 元に戻すの履歴・Inspector ---
 		EditorHistory history_;
 		/// <summary>Inspector で値をいじり始めたときの写し（選んだ物と直接の子。名前を変えると子の parent も変わるため）。いじり終わったら履歴へ</summary>
 		std::vector<EditorHistory::Snapshot> inspectorBefore_;
@@ -180,7 +187,7 @@ namespace EwanEngine {
 		std::string waitingEntity_;
 		// 「+ 部品を足す」の「新しいスクリプト...」の小窓
 		bool openNewScriptPopup_ = false;
-		char newScriptInput_[64] = {};
+		std::array<char, 64> newScriptInput_ = {};
 		std::string newScriptError_;
 		/// <summary>ギズモで動かし始めたときの写し</summary>
 		std::vector<EditorHistory::Snapshot> gizmoBefore_;
@@ -188,7 +195,7 @@ namespace EwanEngine {
 		/// <summary>向きを示す立方体（Debug ビューの右上）の上にマウスがあったか（クリックで選ぶのを止める）</summary>
 		bool overViewCube_ = false;
 
-		// ---- UI パネル ----
+		// --- UI パネル ---
 		UIView uiView_;
 		std::unique_ptr<UIPreview> uiPreview_;
 		/// <summary>このフレームの ImGui で決めた描き方（Draw で使う）</summary>
@@ -209,13 +216,13 @@ namespace EwanEngine {
 		/// <summary>同じ点をもう一度クリックしたら奥の物へ（前にクリックした点。基準の画素）</summary>
 		MyMath::Vector2 uiLastClick_ = { -1.0e9f, -1.0e9f };
 
-		// ---- タイムライン ----
+		// --- タイムライン ---
 		UIMotionEditor uiMotion_;
 		/// <summary>選んでいるキー（トラックとキーの番号。-1 なら無し）</summary>
 		int uiKeyTrack_ = -1;
 		int uiKey_ = -1;
 		bool uiKeyDragging_ = false;
-		char uiNewMotion_[64] = {};
+		std::array<char, 64> uiNewMotion_ = {};
 		std::string uiMotionError_;
 		/// <summary>前のフレームにタイムラインを出していたか（閉じたら見せるのをやめる）</summary>
 		bool uiTimelineWasShown_ = false;

@@ -1,7 +1,8 @@
 #pragma once
-#include <windows.h>
 #include <array>
 #include <vector>
+
+#include <windows.h>
 #include <wrl.h>
 #include <XInput.h>
 #define DIRECTINPUT_VERSION 0x0800
@@ -16,6 +17,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class Input {
 	public:
+		// --- パッドの種類と状態 ---
 		/// <summary>
 		/// 使用しているパッドの種類
 		/// </summary>
@@ -45,6 +47,7 @@ namespace EwanEngine {
 			int32_t port_;           /// <summary>XInput用のポート番号（0〜3、DirectInputの場合は-1）</summary>
 		};
 
+		// --- 初期化・更新 ---
 		/// <summary>
 		/// シングルトンインスタンスを取得します。
 		/// </summary>
@@ -206,11 +209,13 @@ namespace EwanEngine {
 		size_t GetNumberOfJoysticks() const;
 
 	private:
+		// --- シングルトン ---
 		Input() = default;
 		~Input() = default;
 		Input(const Input&) = delete;
 		Input& operator=(const Input&) = delete;
 
+		// --- パッドを探す ---
 		/// <summary>
 		/// 接続されているパッドを検出してセットアップします。
 		/// </summary>
@@ -221,14 +226,15 @@ namespace EwanEngine {
 		/// </summary>
 		static BOOL CALLBACK EnumJoysticksCallback(const DIDEVICEINSTANCE* pdidInstance, VOID* pContext) noexcept;
 
+		// --- 持っている物 ---
 		Microsoft::WRL::ComPtr<IDirectInput8> directInput;       /// <summary>DirectInputのルートオブジェクト</summary>
 		Microsoft::WRL::ComPtr<IDirectInputDevice8> keyboard;    /// <summary>キーボードデバイス</summary>
 		Microsoft::WRL::ComPtr<IDirectInputDevice8> mouse;       /// <summary>マウスデバイス</summary>
 
 		std::vector<Joystick> joysticks;                         /// <summary>接続された全パッドの一覧</summary>
 
-		BYTE key[256] = {};                                      /// <summary>今フレームのキー状態配列</summary>
-		BYTE keyPre[256] = {};                                   /// <summary>前フレームのキー状態配列</summary>
+		std::array<BYTE, 256> key{};                             /// <summary>今フレームのキー状態配列</summary>
+		std::array<BYTE, 256> keyPre{};                          /// <summary>前フレームのキー状態配列</summary>
 
 		/// <summary>
 		/// 前フレームにキーボードを読めなかったか（ウィンドウが前面に無い）。

@@ -1,12 +1,19 @@
 #include "AssetPath.h"
+
 #include <Windows.h>
 
 namespace EwanEngine {
 
 	namespace {
-		std::filesystem::path g_engineRoot;
-		std::filesystem::path g_gameRoot;
+		std::filesystem::path g_engineRoot; // エンジンのフォルダ（EwanEngine/）
+		std::filesystem::path g_gameRoot;   // ゲームのフォルダ（Games/<名前>/）
 
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		// ===== exe のあるフォルダ =====
 		std::filesystem::path ExecutableDirectory() {
 			std::wstring buffer(MAX_PATH, L'\0');
 			for (;;) {
@@ -24,6 +31,7 @@ namespace EwanEngine {
 			return std::filesystem::path(buffer).parent_path();
 		}
 
+		// ===== 親へ辿って探す =====
 		/// <summary>start から親へ辿り、条件に合った最初のフォルダを返します。無ければ空</summary>
 		template <class Predicate>
 		std::filesystem::path FindUpward(const std::filesystem::path& start, Predicate matches) {
@@ -38,6 +46,7 @@ namespace EwanEngine {
 			return {};
 		}
 
+		// ===== 置き場所のフォルダを探す =====
 		/// <summary>
 		/// dir 直下、dir/Games（ゲームのフォルダ）、dir/project の下に「name/sub」があれば、name を置いているフォルダを返します。無ければ空
 		/// </summary>
@@ -52,6 +61,7 @@ namespace EwanEngine {
 			return {};
 		}
 
+		// ===== 作業ディレクトリからの相対パスにする =====
 		std::filesystem::path RelativeToCurrent(const std::filesystem::path& target) {
 			std::error_code ec;
 			const std::filesystem::path current = std::filesystem::current_path(ec);
@@ -63,12 +73,19 @@ namespace EwanEngine {
 			return (ec || relative.empty()) ? target : relative;
 		}
 
+		// ===== UTF-8 の文字列にする =====
 		std::string ToUtf8(const std::filesystem::path& path) {
 			const std::u8string u8 = path.generic_u8string();
 			return std::string(u8.begin(), u8.end());
 		}
 	}
 
+	//=============================================================================
+	// フォルダを探す・決める
+	//=============================================================================
+
+
+	// ===== エンジンのフォルダを探す =====
 	bool InitializeAssetPaths() {
 		const std::filesystem::path found = FindContainer(FindUpward(ExecutableDirectory(), [](const std::filesystem::path& dir) {
 			return !FindContainer(dir, L"EwanEngine", L"shaders").empty();
@@ -85,6 +102,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== ゲームのフォルダを決める =====
 	bool SetGameRoot(const std::wstring& folderName) {
 		const std::filesystem::path found = FindContainer(FindUpward(ExecutableDirectory(), [&](const std::filesystem::path& dir) {
 			return !FindContainer(dir, folderName, L"resources").empty();
@@ -101,6 +119,7 @@ namespace EwanEngine {
 		return !ec;
 	}
 
+	// ===== Games フォルダを探す =====
 	std::filesystem::path FindGamesFolder() {
 		std::error_code ec;
 		// Windows ではフォルダの名前の大文字小文字を見分けないので、game.json を持つフォルダが中にある Games だけを数える
@@ -114,26 +133,37 @@ namespace EwanEngine {
 		return root.empty() ? std::filesystem::path() : root / L"Games";
 	}
 
+	//=============================================================================
+	// パスを返す
+	//=============================================================================
+
+
+	// ===== exe のあるフォルダを返す =====
 	std::filesystem::path GetExecutableDirectory() {
 		return ExecutableDirectory();
 	}
 
+	// ===== エンジンのフォルダを返す =====
 	const std::filesystem::path& GetEngineRoot() {
 		return g_engineRoot;
 	}
 
+	// ===== ゲームのフォルダを返す =====
 	const std::filesystem::path& GetGameRoot() {
 		return g_gameRoot;
 	}
 
+	// ===== エンジンの素材のパス（UTF-8） =====
 	std::string EngineAsset(const std::string& relativePath) {
 		return ToUtf8(RelativeToCurrent(g_engineRoot) / std::filesystem::path(relativePath));
 	}
 
+	// ===== エンジンの素材のパス（ワイド文字） =====
 	std::wstring EngineAssetW(const std::wstring& relativePath) {
 		return (RelativeToCurrent(g_engineRoot) / relativePath).wstring();
 	}
 
+	// ===== エンジンの素材かどうか =====
 	bool IsEngineAsset(const std::string& path) {
 		const std::string prefix = EngineAsset("");
 		return path.compare(0, prefix.size(), prefix) == 0;

@@ -1,7 +1,8 @@
 ﻿#pragma once
-#include "Base/FrameTimer.h"
 #include <algorithm>
 #include <cmath>
+
+#include "Base/FrameTimer.h"
 
 namespace EwanEngine {
 
@@ -19,14 +20,17 @@ namespace EwanEngine {
 	/// </remarks>
 	class GameClock {
 	public:
+		// --- 秒とフレーム ---
 		/// <summary>1フレーム（60fps 基準）の秒。フレームで書いた値を秒に直すときに使う</summary>
 		static constexpr float kFrameSeconds = 1.0f / 60.0f;
 
 		/// <summary>秒を更新の回数に（いちばん近い回数。最低1回）。テストや窓口で「何秒押す・待つ」を数えるのに使う</summary>
 		static int SecondsToUpdates(double seconds) {
+			// std::lround: いちばん近い整数に丸める（0.5 は 0 から遠い方へ）
 			return (std::max)(1, static_cast<int>(std::lround(seconds / static_cast<double>(kFixedDeltaTime))));
 		}
 
+		// --- 進める ---
 		/// <summary>更新1回の頭で呼ぶ（シーンが呼ぶ）。`simulating` が false（エディタで止めている）なら時間は進まない</summary>
 		void BeginTick(bool simulating) {
 			if (!simulating) {
@@ -46,6 +50,7 @@ namespace EwanEngine {
 			time_ += deltaTime_;
 		}
 
+		// --- 読む ---
 		/// <summary>この更新で進むゲームの時間（秒）。スロー・ヒットストップ・エディタの停止が効く</summary>
 		float DeltaTime() const { return deltaTime_; }
 		/// <summary>この更新で進んだフレーム数（等速で 1、スロー 0.5 で 0.5、ヒットストップ中は 0）</summary>
@@ -56,6 +61,7 @@ namespace EwanEngine {
 		double Time() const { return time_; }
 		double UnscaledTime() const { return unscaledTime_; }
 
+		// --- スロー・ヒットストップ ---
 		float TimeScale() const { return timeScale_; }
 		/// <summary>時間の速さ（1 = 等速、0.5 = 半分、0 = 止める）。負は 0 にする</summary>
 		void SetTimeScale(float scale) { timeScale_ = (std::max)(scale, 0.0f); }

@@ -1,6 +1,10 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include <cassert>  
+
+#include <objbase.h>
+
 #include "EwanEngine\Base\AssetPath.h"
 #include "EwanEngine\Base\WinApp.h"
 #include "EwanEngine\Base\DirectXCommon.h"
@@ -34,8 +38,6 @@
 #include "EwanEngine\Physics\ClothUtility.h"
 #include "EwanEngine\Physics\CollisionFunction.h"
 #include "EwanEngine\Graphics\ShaderCompiler.h"
-#include <objbase.h>
-#include <cassert>  
 #include "EwanEngine\Graphics\GraphicsPipeline.h"
 #include "EwanEngine\Graphics\PostEffect.h"
 #include "EwanEngine\Graphics\HdrPostProcess.h"

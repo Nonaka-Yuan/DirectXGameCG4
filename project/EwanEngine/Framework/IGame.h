@@ -17,6 +17,7 @@ namespace EwanEngine {
 	public:
 		virtual ~IGame() = default;
 
+		// --- ゲームの名前とフォルダ ---
 		/// <summary>ウィンドウのタイトル</summary>
 		virtual const wchar_t* GetTitle() const = 0;
 
@@ -26,6 +27,7 @@ namespace EwanEngine {
 		/// <remarks>ゲームのコードからは今までどおり `"resources/..."` で読めます。</remarks>
 		virtual const wchar_t* GetAssetFolder() const = 0;
 
+		// --- 初期化・終了 ---
 		virtual void Initialize() = 0;
 
 		/// <summary>
@@ -34,6 +36,7 @@ namespace EwanEngine {
 		/// <remarks>テクスチャ・モデル・アニメーションのキャッシュはこの後エンジンが空にします。</remarks>
 		virtual void Finalize() = 0;
 
+		// --- 更新・描画 ---
 		/// <summary>固定の刻み（kFixedDeltaTime 秒）の更新1回ぶん</summary>
 		virtual void Update() = 0;
 
@@ -43,6 +46,7 @@ namespace EwanEngine {
 		/// <summary>画面の 2D（UI・場面の切り替えの絵）。`Draw` の絵をトーンマップした後の、画面の絵に描く</summary>
 		virtual void DrawUI() {}
 
+		// --- エディタ（ImGui。Debug だけ） ---
 		virtual void DrawImGui() {}
 
 		/// <summary>
@@ -68,6 +72,7 @@ namespace EwanEngine {
 		/// </summary>
 		virtual bool GameViewOverlayWantsMouse() const { return false; }
 
+		// --- 終わる・フルスクリーン ---
 		/// <summary>true を返すとアプリが終わります</summary>
 		virtual bool WantsQuit() const { return false; }
 

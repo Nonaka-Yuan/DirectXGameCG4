@@ -1,12 +1,5 @@
 #include "ScriptFiles.h"
-#include "ScriptHost.h"
-#include "Base/AssetPath.h"
-#include "Base/Logger.h"
-#include "Debug/RemoteConsole.h"
-#include "ECS/Registry.h"
-#include "externals/nlohmann/json.hpp"
-#include <Windows.h>
-#include <shellapi.h>
+
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -15,23 +8,43 @@
 #include <set>
 #include <sstream>
 
+#include "externals/nlohmann/json.hpp"
+#include <Windows.h>
+#include <shellapi.h>
+
+#include "ScriptHost.h"
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "Debug/RemoteConsole.h"
+#include "ECS/Registry.h"
+
 using nlohmann::json;
 namespace fs = std::filesystem;
 
 namespace EwanEngine::ScriptFiles {
 
 	namespace {
+		//=============================================================================
+		// 内部の状態と道具
+		//=============================================================================
+
+
 		uint32_t g_generation = 0;
 		bool g_commandsRegistered = false;
 
+		// ===== scripts のフォルダ =====
 		fs::path Folder() { return GetGameRoot() / L"scripts"; }
 
+		// ===== UTF-8 の文字列をパスに =====
 		fs::path FromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+
+		// ===== パスを UTF-8 の文字列に =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
 
+		// ===== ファイルの中身を全部読む =====
 		std::string ReadText(const fs::path& path) {
 			std::ifstream file(path, std::ios::binary);
 			std::stringstream text;
@@ -39,6 +52,7 @@ namespace EwanEngine::ScriptFiles {
 			return text.str();
 		}
 
+		// ===== .cs を全部並べる =====
 		/// <summary>scripts の中の .cs を全部（ビルドの出力の obj と bin は見ない）</summary>
 		std::vector<fs::path> SourceFiles() {
 			std::vector<fs::path> files;
@@ -56,6 +70,7 @@ namespace EwanEngine::ScriptFiles {
 			return files;
 		}
 
+		// ===== C# の名前空間 =====
 		/// <summary>csproj の RootNamespace。書いてなければゲームのフォルダの名前</summary>
 		std::string RootNamespace() {
 			std::error_code ec;
@@ -69,12 +84,19 @@ namespace EwanEngine::ScriptFiles {
 		}
 	}
 
+	//=============================================================================
+	// 一覧・探す・開く
+	//=============================================================================
+
+
+	// ===== スクリプトの名前の一覧 =====
 	std::vector<std::string> List() {
-		std::set<std::string> names;
+		std::set<std::string> names; // 名前の順に並べ、同じ名前を1つにする
 		for (const fs::path& file : SourceFiles()) { names.insert(ToUtf8(file.stem())); }
 		return { names.begin(), names.end() };
 	}
 
+	// ===== 部品の名前からファイルを探す =====
 	fs::path Find(const std::string& name) {
 		const std::vector<fs::path> files = SourceFiles();
 		const fs::path wanted = FromUtf8(name);
@@ -89,6 +111,7 @@ namespace EwanEngine::ScriptFiles {
 		return {};
 	}
 
+	// ===== .cs に関連付けたアプリで開く =====
 	bool Open(const std::string& name, std::string* error) {
 		const fs::path file = Find(name);
 		if (file.empty()) {
@@ -104,6 +127,12 @@ namespace EwanEngine::ScriptFiles {
 		return false;
 	}
 
+	//=============================================================================
+	// 新しく作る
+	//=============================================================================
+
+
+	// ===== 新しい名前を確かめる =====
 	std::string ValidateNewName(const std::string& name) {
 		if (name.empty()) { return "enter a name"; }
 		if (!std::isalpha(static_cast<unsigned char>(name.front()))) { return "start with a letter (A-Z a-z)"; }
@@ -115,11 +144,14 @@ namespace EwanEngine::ScriptFiles {
 		return {};
 	}
 
+	// ===== ひな形の .cs を作る =====
 	bool Create(const std::string& name, std::string* error) {
 		if (const std::string problem = ValidateNewName(name); !problem.empty()) {
 			if (error) { *error = problem; }
 			return false;
 		}
+
+		// --- ひな形の中身 ---
 		const std::string text =
 			"using System.Numerics;\n"
 			"using EwanEngine;\n"
@@ -137,6 +169,8 @@ namespace EwanEngine::ScriptFiles {
 			"    {\n"
 			"    }\n"
 			"}\n";
+
+		// --- 書き出す ---
 		std::error_code ec;
 		fs::create_directories(Folder(), ec);
 		const fs::path path = Folder() / FromUtf8(name + ".cs");
@@ -151,8 +185,15 @@ namespace EwanEngine::ScriptFiles {
 		return true;
 	}
 
+	// ===== 作った回数（一覧の読み直しの目印） =====
 	uint32_t Generation() { return g_generation; }
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== script.* の命令を載せる =====
 	void RegisterRemoteCommands() {
 		if (g_commandsRegistered) { return; }
 		g_commandsRegistered = true;

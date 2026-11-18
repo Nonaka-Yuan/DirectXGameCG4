@@ -1,4 +1,10 @@
 #include "AssetBrowser.h"
+
+#include <algorithm>
+#include <cstring>
+#include <filesystem>
+#include <optional>
+
 #include "Systems.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
@@ -7,10 +13,6 @@
 #include "Scripting/ScriptFiles.h"
 #include "Effects/EffectAsset.h"
 #include "Effects/EffectEditor.h"
-#include <algorithm>
-#include <cstring>
-#include <filesystem>
-#include <optional>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -21,7 +23,13 @@ namespace fs = std::filesystem;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// ドラッグ＆ドロップ
+	//=============================================================================
+
+
 	namespace EditorDragDrop {
+		// ===== 素材の種類の名前 =====
 		const char* ToString(AssetKind kind) {
 			switch (kind) {
 			case AssetKind::Prefab: return "Prefab";
@@ -37,11 +45,12 @@ namespace EwanEngine {
 		}
 
 #ifdef USE_IMGUI
+		// ===== 直前の欄に落とされた素材を受ける =====
 		bool AcceptAssetInto(std::string& value) {
 			if (!ImGui::BeginDragDropTarget()) { return false; }
 			bool changed = false;
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kAsset)) {
-				value = static_cast<const AssetPayload*>(payload->Data)->reference;
+				value = static_cast<const AssetPayload*>(payload->Data)->reference.data();
 				changed = true;
 			}
 			ImGui::EndDragDropTarget();
@@ -50,25 +59,38 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		using Kind = EditorDragDrop::AssetKind;
 
+		// ===== UTF-8 の文字からパスを作る =====
 		/// <summary>UTF-8 の文字列 ⇔ パス（日本語のフォルダでも壊れないように char8_t を通す）</summary>
 		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+		// ===== パスを UTF-8 の文字にする =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
 
+		// ===== 小文字にする =====
 		std::string Lower(std::string s) {
 			std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			return s;
 		}
 
+		// ===== 絵の拡張子か =====
 		bool IsTexture(const std::string& ext) { return ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".dds" || ext == ".bmp" || ext == ".tga"; }
+
+		// ===== フォントの拡張子か =====
 		bool IsFont(const std::string& ext) { return ext == ".ttf" || ext == ".otf"; }
 
-		/// <summary>resources/ の中を見て足す。`prefix` は参照の頭（ゲームは "resources/"、エンジンは "engine:"）</summary>
+		// ===== resources/ の中の素材を集める =====
+		/// <summary>resources/ の中を見て足す。参照の頭はゲームなら "resources/"、`engine` なら "engine:"</summary>
 		void ScanRoot(const fs::path& root, bool engine, std::vector<AssetBrowser::Asset>& out) {
 			std::error_code ec;
 			if (!fs::is_directory(root, ec)) { return; }
@@ -77,7 +99,7 @@ namespace EwanEngine {
 				return engine ? "engine:" + relative : "resources/" + relative;
 			};
 
-			// モデル: resources/名前/名前.(glb|gltf|obj)
+			// --- モデル（resources/名前/名前.(glb|gltf|obj)） ---
 			for (const auto& dir : fs::directory_iterator(root, ec)) {
 				if (!dir.is_directory()) { continue; }
 				const std::string name = ToUtf8(dir.path().filename());
@@ -88,7 +110,7 @@ namespace EwanEngine {
 					}
 				}
 			}
-			// プレハブとシーン（ゲームだけ）
+			// --- プレハブとシーン（ゲームだけ） ---
 			if (!engine) {
 				for (const auto& [folder, kind] : { std::pair{ "prefabs", Kind::Prefab }, std::pair{ "scenes", Kind::Scene } }) {
 					for (const auto& file : fs::directory_iterator(root / folder, ec)) {
@@ -104,7 +126,7 @@ namespace EwanEngine {
 				// C# のスクリプト（scripts/ の .cs。ファイルの名前で）
 				for (const std::string& name : ScriptFiles::List()) { out.push_back({ Kind::Script, name, name }); }
 			}
-			// 絵とフォント（中のフォルダも全部）
+			// --- 絵とフォント（中のフォルダも全部） ---
 			for (const auto& file : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec)) {
 				if (!file.is_regular_file()) { continue; }
 				const std::string ext = Lower(file.path().extension().string());
@@ -126,6 +148,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 一覧と取り込み
+	//=============================================================================
+
+
+	// ===== 一覧を読み直す =====
 	void AssetBrowser::Scan() {
 		assets_.clear();
 		ScanRoot(ToPath("resources"), false, assets_);
@@ -136,6 +164,7 @@ namespace EwanEngine {
 		scanned_ = true;
 	}
 
+	// ===== 外のファイルを今すぐ取り込む =====
 	std::vector<AssetImport::Result> AssetBrowser::ImportNow(const std::vector<std::string>& paths, AssetImport::Conflict conflict,
 		const std::string& resourcesRoot) {
 		std::vector<AssetImport::Result> results;
@@ -146,6 +175,7 @@ namespace EwanEngine {
 		return results;
 	}
 
+	// ===== 落とされたファイルを取り込む =====
 	void AssetBrowser::ImportDropped(const std::vector<std::string>& paths) {
 		for (const std::string& path : paths) {
 			AssetImport::Plan plan = AssetImport::MakePlan(path);
@@ -157,6 +187,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 取り込んだ後の後始末 =====
 	void AssetBrowser::AfterImport(const AssetImport::Result& result, const std::string& resourcesRoot) {
 		if (result.status == "error") {
 			Log("[Assets] cannot import " + result.source + ": " + result.error + "\n");
@@ -167,6 +198,8 @@ namespace EwanEngine {
 			return;
 		}
 		Log("[Assets] " + result.status + " " + result.source + " -> " + result.destination + "\n");
+
+		// --- 一覧と、上書きした物を読み直す ---
 		if (resourcesRoot != "resources") { return; }
 		Scan();
 		if (result.status != "overwritten") { return; }
@@ -181,6 +214,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== 同じ名前の素材があるときの確認の窓 =====
 	void AssetBrowser::DrawConflictPopup() {
 #ifdef USE_IMGUI
 		constexpr const char* kPopup = "同じ名前の素材があります##AssetImport";
@@ -194,6 +233,7 @@ namespace EwanEngine {
 		if (conflicts_.size() > 1) { ImGui::TextDisabled("ほかに %d 個、同じように聞きます", static_cast<int>(conflicts_.size() - 1)); }
 		ImGui::Spacing();
 
+		// --- どうするかのボタン ---
 		std::optional<AssetImport::Conflict> choice;
 		if (ImGui::Button("上書き", { 120.0f, 0.0f })) { choice = AssetImport::Conflict::Overwrite; }
 		ImGui::SetItemTooltip("今の物を置き換える。置いてあるモデルはその場で読み直す");
@@ -211,14 +251,17 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== Assets パネル =====
 	void AssetBrowser::Draw(const Actions& actions) {
 #ifdef USE_IMGUI
+		// --- 一覧を読み直す ---
 		if (!scanned_ || scriptGeneration_ != ScriptFiles::Generation()) {
 			Scan();
 			scriptGeneration_ = ScriptFiles::Generation();
 		}
 
-		// エクスプローラーから落とされたファイル。前のフレームのこのパネルの上なら取り込む
+		// --- エクスプローラーから落とされたファイル ---
+		// 前のフレームのこのパネルの上なら取り込む
 		for (const WinApp::DroppedFiles& drop : WinApp::GetInstance()->TakeDroppedFiles()) {
 			// 落とした場所はクライアント領域の座標。ImGui の座標（複数の窓を使うときは画面の座標）に直す
 			const ImVec2 origin = ImGui::GetMainViewport()->Pos;
@@ -238,15 +281,17 @@ namespace EwanEngine {
 		panelMaxY_ = panel->Pos.y + panel->Size.y;
 		DrawConflictPopup();
 
+		// --- 読み直す・絞り込む ---
 		if (ImGui::Button("読み直す")) { Scan(); }
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-1.0f);
-		ImGui::InputTextWithHint("##filter", "絞り込む", filter_, sizeof(filter_));
+		ImGui::InputTextWithHint("##filter", "絞り込む", filter_.data(), filter_.size());
 		ImGui::TextDisabled("ダブルクリック: 置く・開く。ドラッグ: Hierarchy か Inspector の欄へ");
 		ImGui::TextDisabled("Hierarchy のエンティティをここへ落とすと、プレハブとして書き出します");
 		ImGui::TextDisabled("エクスプローラーのファイル（モデル・音・絵・フォント）をここへ落とすと、resources/ へ取り込みます");
 
-		const std::string filter = Lower(filter_);
+		// --- 種類ごとの一覧 ---
+		const std::string filter = Lower(filter_.data());
 		for (Kind kind : { Kind::Prefab, Kind::Model, Kind::Script, Kind::Effect, Kind::Sound, Kind::Texture, Kind::Font, Kind::Scene }) {
 			const bool open = ImGui::CollapsingHeader(EditorDragDrop::ToString(kind),
 				kind == Kind::Prefab || kind == Kind::Model ? ImGuiTreeNodeFlags_DefaultOpen : 0);
@@ -271,7 +316,7 @@ namespace EwanEngine {
 				if (ImGui::BeginDragDropSource()) {
 					EditorDragDrop::AssetPayload payload;
 					payload.kind = kind;
-					strncpy_s(payload.reference, asset.reference.c_str(), _TRUNCATE);
+					strncpy_s(payload.reference.data(), payload.reference.size(), asset.reference.c_str(), _TRUNCATE);
 					ImGui::SetDragDropPayload(EditorDragDrop::kAsset, &payload, sizeof(payload));
 					ImGui::Text("%s: %s", EditorDragDrop::ToString(kind), asset.label.c_str());
 					ImGui::EndDragDropSource();
@@ -281,6 +326,7 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 
+		// --- エンティティを落とすとプレハブとして書き出す ---
 		// パネルのどこにエンティティを落としても、プレハブとして書き出す
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
 		if (ImGui::BeginDragDropTargetCustom(window->InnerRect, window->ID)) {

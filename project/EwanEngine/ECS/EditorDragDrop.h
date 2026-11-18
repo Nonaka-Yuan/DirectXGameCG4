@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -17,7 +18,7 @@ namespace EwanEngine::EditorDragDrop {
 	/// <summary>アセット1つ。`reference` は JSON の欄にそのまま書ける値（"Coin"・"engine:cube"・"resources/ui/x.png" など）</summary>
 	struct AssetPayload {
 		AssetKind kind = AssetKind::Prefab;
-		char reference[260] = {};
+		std::array<char, 260> reference{}; // 終わりに 0 を置いた文字（ImGui が中身をそのまま写すので std::string にしない）
 	};
 
 	const char* ToString(AssetKind kind);

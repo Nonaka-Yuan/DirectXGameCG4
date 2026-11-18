@@ -1,15 +1,17 @@
 #include "HelpMenu.h"
 #ifdef USE_IMGUI
-#include "Base/AssetPath.h"
-#include "Base/Logger.h"
-#include "externals/imgui/imgui.h"
-#include "externals/nlohmann/json.hpp"
-#include <Windows.h>
-#include <shellapi.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
+
+#include "externals/imgui/imgui.h"
+#include "externals/nlohmann/json.hpp"
+#include <Windows.h>
+#include <shellapi.h>
+
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
 #endif
 
 namespace EwanEngine::HelpMenu {
@@ -21,11 +23,18 @@ namespace EwanEngine::HelpMenu {
 			std::filesystem::path file;
 		};
 
+		//=============================================================================
+		// 内部の道具（章を読む・開く）
+		//=============================================================================
+
+
+		// ===== 手引きの HTML のフォルダ =====
 		/// <summary>手引きの HTML の置き場所（エンジンのフォルダ project/EwanEngine から見て ../../docs/guide/html）</summary>
 		std::filesystem::path GuideFolder() {
 			return (GetEngineRoot() / L".." / L".." / L"docs" / L"guide" / L"html").lexically_normal();
 		}
 
+		// ===== 章の並びを読む =====
 		/// <summary>toc.json を読む。無い・壊れていれば空</summary>
 		std::vector<Chapter> ReadChapters() {
 			std::vector<Chapter> chapters;
@@ -41,6 +50,7 @@ namespace EwanEngine::HelpMenu {
 			return chapters;
 		}
 
+		// ===== ブラウザで開く =====
 		void Open(const std::filesystem::path& page) {
 			// 既定のブラウザで開く（ShellExecute。失敗はログに出すだけ）
 			const HINSTANCE result = ShellExecuteW(nullptr, L"open", page.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -53,6 +63,12 @@ namespace EwanEngine::HelpMenu {
 		std::vector<Chapter> g_chapters;
 	}
 
+	//=============================================================================
+	// Help メニュー
+	//=============================================================================
+
+
+	// ===== メニューバーの Help =====
 	void Draw() {
 		if (!ImGui::BeginMenu("Help")) { return; }
 		// 開いた瞬間に読み直す（手引きを作り直したら、そのまま新しい章が出る）
@@ -71,12 +87,15 @@ namespace EwanEngine::HelpMenu {
 		ImGui::SetItemTooltip("docs/guide/html（正は docs/guide/*.md）");
 		ImGui::EndMenu();
 	}
+
+	// ===== 章の名前の一覧 =====
 	std::vector<std::string> ChapterTitles() {
 		std::vector<std::string> titles;
 		for (const Chapter& chapter : ReadChapters()) { titles.push_back(chapter.title); }
 		return titles;
 	}
 
+	// ===== 名前の章を開く =====
 	bool OpenChapter(const std::string& title) {
 		for (const Chapter& chapter : ReadChapters()) {
 			if (chapter.title == title) { Open(chapter.file); return true; }
@@ -84,8 +103,18 @@ namespace EwanEngine::HelpMenu {
 		return false;
 	}
 #else
+	//=============================================================================
+	// ImGui の無い構成（何もしない）
+	//=============================================================================
+
+
+	// ===== メニューバーの Help（無し） =====
 	void Draw() {}
+
+	// ===== 章の名前の一覧（空） =====
 	std::vector<std::string> ChapterTitles() { return {}; }
+
+	// ===== 名前の章を開く（開けない） =====
 	bool OpenChapter(const std::string&) { return false; }
 #endif
 }

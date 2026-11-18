@@ -1,4 +1,5 @@
 #include "MyMath.h"
+
 #include <cmath>
 #include <cassert>
 #include <numbers>
@@ -6,21 +7,27 @@
 
 namespace MyMath {
 
-	// ==========================================
-	// クォータニオン関数
-	// ==========================================
+	//=============================================================================
+	// クォータニオン
+	//=============================================================================
+
+
+	// ===== 回転なし =====
 	Quaternion MakeIdentityQuaternion() {
 		return { 0.0f, 0.0f, 0.0f, 1.0f };
 	}
 
+	// ===== 共役（虚部の符号を反転） =====
 	Quaternion Conjugate(const Quaternion& q) {
 		return { -q.x, -q.y, -q.z, q.w };
 	}
 
+	// ===== 長さ =====
 	float Norm(const Quaternion& q) {
 		return std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
 	}
 
+	// ===== 長さ1にする =====
 	Quaternion Normalize(const Quaternion& q) {
 		float norm = Norm(q);
 		if (norm != 0.0f) {
@@ -29,6 +36,7 @@ namespace MyMath {
 		return q;
 	}
 
+	// ===== 逆（共役 ÷ 長さの2乗） =====
 	Quaternion Inverse(const Quaternion& q) {
 		float normSquared = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
 		if (normSquared != 0.0f) {
@@ -38,6 +46,7 @@ namespace MyMath {
 		return q;
 	}
 
+	// ===== 積（回転を重ねる） =====
 	Quaternion Multiply(const Quaternion& lhs, const Quaternion& rhs) {
 		Quaternion result;
 		result.x = lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y;
@@ -47,6 +56,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 軸と角度から作る =====
 	Quaternion MakeRotateAxisAngleQuaternion(const Vector3& axis, float angle) {
 		Vector3 n = Normalize(axis);
 		float halfAngle = angle / 2.0f;
@@ -55,13 +65,16 @@ namespace MyMath {
 		return { n.x * sinHalf, n.y * sinHalf, n.z * sinHalf, cosHalf };
 	}
 
+	// ===== ベクトルを回す =====
 	Vector3 RotateVector(const Vector3& vector, const Quaternion& rotation) {
+		// ベクトルを虚部に入れたクォータニオン v を q * v * q^-1 で挟むと、回したベクトルになる（単位クォータニオンなので逆 = 共役）
 		Quaternion vq = { vector.x, vector.y, vector.z, 0.0f };
 		Quaternion conj = Conjugate(rotation);
 		Quaternion result = rotation * vq * conj;
 		return { result.x, result.y, result.z };
 	}
 
+	// ===== 回転行列にする =====
 	Matrix4x4 MakeRotateMatrix(const Quaternion& q) {
 		Matrix4x4 result = MakeIdentity4x4();
 		float xx = q.x * q.x; float yy = q.y * q.y; float zz = q.z * q.z;
@@ -82,6 +95,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== オイラー角から作る =====
 	Quaternion MakeQuaternionFromEuler(const Vector3& radians) {
 		// 行ベクトルの流儀では M(qb * qa) = M(qa) * M(qb)。Rx * Ry * Rz と同じにするには qz * qy * qx
 		const Quaternion qx = MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, radians.x);
@@ -90,6 +104,7 @@ namespace MyMath {
 		return Normalize(Multiply(qz, Multiply(qy, qx)));
 	}
 
+	// ===== オイラー角にする =====
 	Vector3 MakeEulerFromQuaternion(const Quaternion& q) {
 		// Rx * Ry * Rz を展開すると m02 = -sin(y), m12 = sin(x)cos(y), m22 = cos(x)cos(y), m01 = cos(y)sin(z), m00 = cos(y)cos(z)
 		const Matrix4x4 m = MakeRotateMatrix(Normalize(q));
@@ -102,7 +117,9 @@ namespace MyMath {
 		return { std::atan2(m.m[1][0] * sy, m.m[1][1]), y, 0.0f };
 	}
 
+	// ===== 球面線形補間 =====
 	Quaternion Slerp(const Quaternion& q0, const Quaternion& q1, float t) {
+		// q と -q は同じ回転。内積が負なら片方を裏返し、短い方の弧で回す
 		float dot = q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w;
 		Quaternion q0_copy = q0;
 
@@ -117,6 +134,7 @@ namespace MyMath {
 		float scale0, scale1;
 
 		if (sinTheta < 0.0001f) {
+			// ほとんど同じ向き。sin で割ると誤差が大きいので線形補間にする
 			scale0 = 1.0f - t;
 			scale1 = t;
 		} else {
@@ -132,6 +150,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 拡縮・回転（クォータニオン）・移動の行列 =====
 	Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const Vector3& translate) {
 		Matrix4x4 matScale = MakeScaleMatrix(scale);
 		Matrix4x4 matRotate = MakeRotateMatrix(rotate);
@@ -139,9 +158,12 @@ namespace MyMath {
 		return matScale * matRotate * matTranslate;
 	}
 
-	// ==========================================
-	// 行列・ベクトル計算
-	// ==========================================
+	//=============================================================================
+	// 行列
+	//=============================================================================
+
+
+	// ===== 点を行列で変換する（w で割る） =====
 	Vector3 TransformVectorByMatrix(const Vector3& vector, const Matrix4x4& matrix) {
 		Vector3 result;
 		result.x = vector.x * matrix.m[0][0] + vector.y * matrix.m[1][0] + vector.z * matrix.m[2][0] + 1.0f * matrix.m[3][0];
@@ -153,6 +175,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 和 =====
 	Matrix4x4 Add(const Matrix4x4& m1, const Matrix4x4& m2) {
 		Matrix4x4 result;
 		for (int i = 0; i < 4; i++) {
@@ -161,6 +184,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 差 =====
 	Matrix4x4 Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
 		Matrix4x4 result;
 		for (int i = 0; i < 4; i++) {
@@ -169,6 +193,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 積 =====
 	Matrix4x4 Multiply(const Matrix4x4& m1, const Matrix4x4& m2) {
 		Matrix4x4 result;
 		for (int i = 0; i < 4; i++) {
@@ -180,9 +205,12 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 逆行列 =====
 	Matrix4x4 Inverse(const Matrix4x4& m) {
 		float det;
 		Matrix4x4 result;
+
+		// 上2行・下2行から取った 2x2 の小行列式（b00〜b11）を組み合わせて、行列式と余因子を求める（ラプラス展開を手で展開した形）
 
 		float b00 = m.m[0][0] * m.m[1][1] - m.m[0][1] * m.m[1][0];
 		float b01 = m.m[0][0] * m.m[1][2] - m.m[0][2] * m.m[1][0];
@@ -223,6 +251,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 転置 =====
 	Matrix4x4 Transpose(const Matrix4x4& m) {
 		Matrix4x4 result;
 		for (int i = 0; i < 4; i++) {
@@ -233,6 +262,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 単位行列 =====
 	Matrix4x4 MakeIdentity4x4() {
 		Matrix4x4 result;
 		for (int i = 0; i < 4; i++) {
@@ -243,6 +273,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 移動の行列 =====
 	Matrix4x4 MakeTranslateMatrix(const Vector3& translate) {
 		Matrix4x4 result = MakeIdentity4x4();
 		result.m[3][0] = translate.x;
@@ -251,6 +282,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 拡縮の行列 =====
 	Matrix4x4 MakeScaleMatrix(const Vector3& scale) {
 		Matrix4x4 result = MakeIdentity4x4();
 		result.m[0][0] = scale.x;
@@ -259,24 +291,29 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== X 軸まわりの回転行列 =====
 	Matrix4x4 MakeRotateXMatrix(float radian) {
 		float s = std::sin(radian);
 		float c = std::cos(radian);
 		return { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, c, s, 0.0f, 0.0f, -s, c, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 	}
 
+	// ===== Y 軸まわりの回転行列 =====
 	Matrix4x4 MakeRotateYMatrix(float radian) {
 		float s = std::sin(radian);
 		float c = std::cos(radian);
 		return { c, 0.0f, -s, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, s, 0.0f, c, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 	}
 
+	// ===== Z 軸まわりの回転行列 =====
 	Matrix4x4 MakeRotateZMatrix(float radian) {
 		float s = std::sin(radian);
 		float c = std::cos(radian);
 		return { c, s, 0.0f, 0.0f, -s, c, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 	}
 
+	// ===== 任意の軸まわりの回転行列 =====
+	// ロドリゲスの回転公式を行列にした形（axis は長さ1の前提）
 	Matrix4x4 MakeRotateAxisMatrix(const Vector3& axis, float radian) {
 		float x = axis.x, y = axis.y, z = axis.z;
 		float c = std::cos(radian), s = std::sin(radian);
@@ -302,6 +339,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 拡縮・回転（オイラー角）・移動の行列 =====
 	Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, const Vector3& translate) {
 		Matrix4x4 scaleMatrix = MakeScaleMatrix(scale);
 		Matrix4x4 rotateXMatrix = MakeRotateXMatrix(rotate.x);
@@ -312,6 +350,7 @@ namespace MyMath {
 		return Multiply(scaleMatrix, Multiply(rotateMatrix, translateMatrix));
 	}
 
+	// ===== 透視投影の行列 =====
 	Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip) {
 		Matrix4x4 result = { 0 };
 		float cot = 1.0f / std::tan(fovY / 2.0f);
@@ -323,6 +362,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== 平行投影の行列 =====
 	Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip) {
 		Matrix4x4 result = { 0 };
 		result.m[0][0] = 2.0f / (right - left);
@@ -335,6 +375,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== ビューポート変換の行列 =====
 	Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, float minDepth, float maxDepth) {
 		Matrix4x4 result = { 0 };
 		result.m[0][0] = width / 2.0f;
@@ -347,6 +388,7 @@ namespace MyMath {
 		return result;
 	}
 
+	// ===== ある向きを別の向きへ回す行列 =====
 	Matrix4x4 DirectionToDirection(const Vector3& from, const Vector3& to) {
 		Vector3 u = Normalize(from);
 		Vector3 v = Normalize(to);
@@ -357,6 +399,7 @@ namespace MyMath {
 		if (dot >= 0.99999f) return MakeIdentity4x4();
 
 		if (dot <= -0.99999f) {
+			// 真逆の向き。外積が 0 になって軸が決まらないので、u と直交する軸（u の一番小さい成分の軸との外積）で 180 度回す
 			Vector3 crossAxis;
 			if (std::abs(u.x) < std::abs(u.y) && std::abs(u.x) < std::abs(u.z)) {
 				crossAxis = { 1.0f, 0.0f, 0.0f };
@@ -374,6 +417,7 @@ namespace MyMath {
 		return MakeRotateAxisMatrix(axis, angle);
 	}
 
+	// ===== 向きを行列で変換する（移動を入れない） =====
 	Vector3 TransformNormal(const Vector3& v, const Matrix4x4& m) {
 		return {
 			v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0],
@@ -382,10 +426,17 @@ namespace MyMath {
 		};
 	}
 
+	//=============================================================================
+	// ベクトル
+	//=============================================================================
+
+
+	// ===== 長さ =====
 	float Length(const Vector3& v) {
 		return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 	}
 
+	// ===== 長さ1にする（長さ0なら0） =====
 	Vector3 Normalize(const Vector3& v) {
 		float len = Length(v);
 		if (len != 0.0f) {
@@ -394,15 +445,19 @@ namespace MyMath {
 		return { 0.0f, 0.0f, 0.0f };
 	}
 
+	// ===== 数の線形補間 =====
 	float Lerp(const float& a, const float& b, float t) {
 		return a + (b - a) * t;
 	}
 
+	// ===== ベクトルの線形補間 =====
 	Vector3 Lerp(const Vector3& a, const Vector3& b, float t) {
 		return a + (b - a) * t;
 	}
 
+	// ===== 角度の補間（近い方へ回る） =====
 	float LerpShortAngle(float a, float b, float t) {
+		// 差を -π〜π に折りたたんでから補間する（350度 → 10度 を、逆回りの 340度ではなく 20度で回る）
 		float diff = b - a;
 		diff = std::fmod(diff + std::numbers::pi_v<float>, 2.0f * std::numbers::pi_v<float>);
 		if (diff < 0) diff += 2.0f * std::numbers::pi_v<float>;
@@ -410,12 +465,14 @@ namespace MyMath {
 		return a + diff * t;
 	}
 
+	// ===== 2D の距離 =====
 	float Distance(const Vector2& v1, const Vector2& v2) {
 		float dx = v2.x - v1.x;
 		float dy = v2.y - v1.y;
 		return std::sqrt(dx * dx + dy * dy);
 	}
 
+	// ===== 3D の距離 =====
 	float Distance(const Vector3& v1, const Vector3& v2) {
 		float dx = v2.x - v1.x;
 		float dy = v2.y - v1.y;
@@ -423,10 +480,12 @@ namespace MyMath {
 		return std::sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
+	// ===== 内積 =====
 	float Dot(const Vector3& v1, const Vector3& v2) {
 		return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
 	}
 
+	// ===== 外積 =====
 	Vector3 Cross(const Vector3& v1, const Vector3& v2) {
 		return {
 			v1.y * v2.z - v1.z * v2.y,
@@ -435,6 +494,7 @@ namespace MyMath {
 		};
 	}
 
+	// ===== 正射影（v1 を v2 の向きへ落とす） =====
 	Vector3 Project(const Vector3& v1, const Vector3& v2) {
 		float lengthSq = Dot(v2, v2);
 		if (lengthSq == 0.0f) {
@@ -444,11 +504,13 @@ namespace MyMath {
 		return t * v2;
 	}
 
+	// ===== 反射 =====
 	Vector3 Reflect(const Vector3& input, const Vector3& normal) {
 		float dot = Dot(input, normal);
 		return input - 2.0f * dot * normal;
 	}
 
+	// ===== 線分の上で一番近い点 =====
 	Vector3 ClosestPoint(const Vector3& point, const Segment& segment) {
 		Vector3 originToPoint = point - segment.origin;
 		float lengthSq = Dot(segment.diff, segment.diff);
@@ -459,6 +521,7 @@ namespace MyMath {
 		return segment.origin + (t * segment.diff);
 	}
 
+	// ===== 直交するベクトルを1つ =====
 	Vector3 Perpendicular(const Vector3& vector) {
 		if (vector.x != 0.0f || vector.y != 0.0f) {
 			return { -vector.y, vector.x, 0.0f };
@@ -466,6 +529,12 @@ namespace MyMath {
 		return { 0.0f, -vector.z, vector.y };
 	}
 
+	//=============================================================================
+	// 座標変換・スプライン
+	//=============================================================================
+
+
+	// ===== ワールドの点を画面の点へ =====
 	Vector3 Project(const Vector3& vector, float viewportX, float viewportY, float viewportWidth, float viewportHeight, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) {
 		Matrix4x4 matViewProj = Multiply(viewMatrix, projectionMatrix);
 		Matrix4x4 matViewport = MakeViewportMatrix(viewportX, viewportY, viewportWidth, viewportHeight, 0.0f, 1.0f);
@@ -473,7 +542,9 @@ namespace MyMath {
 		return TransformVectorByMatrix(vector, matTransform);
 	}
 
+	// ===== Catmull-Rom の1区間（p1 → p2） =====
 	Vector3 CatmullRomInterpolation(const Vector3& p0, const Vector3& p1, const Vector3& p2, const Vector3& p3, float t) {
+		// 3次式 s * (e3 t^3 + e2 t^2 + e1 t + e0) の係数。s = 0.5 が標準の Catmull-Rom
 		const float s = 0.5f;
 		float t2 = t * t;
 		float t3 = t2 * t;
@@ -486,9 +557,11 @@ namespace MyMath {
 		return s * (e3 * t3 + e2 * t2 + e1 * t + e0);
 	}
 
+	// ===== 制御点の並び全体での位置（t は 0〜1） =====
 	Vector3 CatmullRomPosition(const std::vector<Vector3>& points, float t) {
 		assert(points.size() >= 4 && "制御点は4点以上必要です");
 
+		// --- t がどの区間か、区間の中のどこか ---
 		size_t division = points.size() - 1;
 		float areaWidth = 1.0f / division;
 
@@ -498,6 +571,7 @@ namespace MyMath {
 		size_t index = static_cast<size_t>(t / areaWidth);
 		index = std::clamp(index, size_t(0), division - 1);
 
+		// --- 区間の前後の4点（端では端の点を繰り返す） ---
 		size_t index0 = (index == 0) ? index : index - 1;
 		size_t index1 = index;
 		size_t index2 = index + 1;
@@ -513,5 +587,4 @@ namespace MyMath {
 
 		return CatmullRomInterpolation(p0, p1, p2, p3, t_2);
 	}
-
 }

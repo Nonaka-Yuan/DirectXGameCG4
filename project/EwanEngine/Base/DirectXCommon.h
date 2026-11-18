@@ -1,13 +1,15 @@
 ﻿#pragma once
-#include <d3d12.h>
-#include <dxgi1_6.h>
-#include <dxgidebug.h>
-#include <wrl.h>
 #include <vector>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <array>
+
+#include <d3d12.h>
+#include <dxgi1_6.h>
+#include <dxgidebug.h>
+#include <wrl.h>
+
 #include "Graphics/FrameUploadRing.h"
 #include "Graphics/GpuResource.h"
 
@@ -17,6 +19,11 @@
 #pragma comment(lib, "dxguid.lib")
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// リークの確認（D3DResourceLeakChecker）
+	//=============================================================================
+
 
 	/// <summary>
 	/// アプリケーション終了時に DirectX12 関連リソースのメモリリークを検出し、
@@ -33,12 +40,18 @@ namespace EwanEngine {
 		}
 	};
 
+	//=============================================================================
+	// DirectX12 の土台（DirectXCommon）
+	//=============================================================================
+
+
 	/// <summary>
 	/// DirectX12 のデバイス生成、コマンド管理、スワップチェーン、および
 	/// ポストエフェクト用オフスクリーン描画基盤を一括管理する低レイヤグラフィックスコアクラス。
 	/// </summary>
 	class DirectXCommon {
 	public:
+		// --- 初期化・終了 ---
 		/// <summary>
 		/// DirectXCommon の唯一のインスタンスを取得します（シングルトンパターン）。
 		/// </summary>
@@ -71,6 +84,7 @@ namespace EwanEngine {
 		/// </summary>
 		static void Destroy();
 
+		// --- フレームの始まりと終わり ---
 		/// <summary>
 		/// 通常のバックバッファ描画を開始するための定型処理。
 		/// リソースバリアの遷移、RTV/DSVのバインド、画面クリア、ビューポートの設定を行います。
@@ -111,6 +125,7 @@ namespace EwanEngine {
 		/// <summary>前のフレームで使ったリングの量（リングは PostDraw の最後で空になるので、空にする直前の値）</summary>
 		size_t GetUploadBytesLastFrame() const { return uploadBytesLastFrame_; }
 
+		// --- GPU が使い終わってから捨てる ---
 		/// <summary>
 		/// GPU が使い終わるまで持っておいてから捨てます（モデル・描画の分身など、GPU の物を持つ物を消すとき）。
 		/// 今のフレームの GPU の仕事が終わったと分かった時点で解放されます
@@ -121,6 +136,7 @@ namespace EwanEngine {
 			if (object) { DeferDelete(std::shared_ptr<void>(std::move(object))); }
 		}
 
+		// --- デバイスが落ちたとき・絵の書き出し ---
 		/// <summary>
 		/// デバイスが落ちたときの理由と DRED（GPU が最後にどの命令まで進んでいたか・どこのメモリで落ちたか）をログに書きます。
 		/// EW_CHECK_HR から呼ばれます
@@ -148,6 +164,7 @@ namespace EwanEngine {
 			return CaptureResource(texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, path, error);
 		}
 
+		// --- 画面の大きさ ---
 		/// <summary>
 		/// ウィンドウサイズ変更の通知を受け、GPUの同期、既存バッファの一時解放、
 		/// スワップチェーンの再アロケーション、深度・オフスクリーン用テクスチャの再生成を安全に行います。
@@ -156,6 +173,7 @@ namespace EwanEngine {
 		/// <param name="height">新しい画面の縦幅解像度</param>
 		void ResizeBuffers(int32_t width, int32_t height);
 
+		// --- SRV の枠 ---
 		/// <summary>
 		/// 共通のSRVデスクリプタヒープから、新しくテクスチャやバッファを登録するための空きインデックスを自動で1つ確保します。
 		/// </summary>
@@ -174,7 +192,7 @@ namespace EwanEngine {
 		/// <remarks>
 		/// 返却された枠がすぐ再利用されると、GPUがまだ読んでいるディスクリプタを
 		/// 上書きしてしまいます。そのため実際に空き枠へ戻すのは次のフレーム以降です
-		/// （PostDraw のフェンス待ちでGPUが完全に停止した後に RecycleSrvIndices が回収）。
+		/// （その枠のフレームを GPU が終えた後に RecycleFrame が回収）。
 		/// </remarks>
 		void FreeSrvIndex(uint32_t index);
 
@@ -196,6 +214,7 @@ namespace EwanEngine {
 				- static_cast<uint32_t>(PendingSrvCount());
 		}
 
+		// --- バッファとビューを作る ---
 		/// <summary>
 		/// 汎用的なStructuredBufferなどのリソースに対して、指定されたヒープインデックス位置にShaderResourceView(SRV)を生成します。
 		/// </summary>
@@ -233,6 +252,7 @@ namespace EwanEngine {
 		/// <param name="structureByteStride">1要素あたりのバイトサイズ</param>
 		void CreateBufferUAV(ID3D12Resource* resource, uint32_t uavIndex, UINT numElements, UINT structureByteStride);
 
+		// --- 取得 ---
 		// 各種Getter群
 		Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() const { return device_.Get(); }
 		ID3D12GraphicsCommandList* GetCommandList() const { return commandList_.Get(); }
@@ -270,12 +290,13 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCPUHandle(uint32_t index) const;
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGPUHandle(uint32_t index) const;
 
+		// --- 描画先のテクスチャ（オフスクリーン・ポストエフェクト） ---
 		/// <summary>RenderTextureのクリア色。生成時のClearValueと、実際のクリアで必ず同じ値を使います。</summary>
 		/// <remarks>
 		/// D3D12はリソース生成時の ClearValue を見てハードウェア側のクリア最適化を仕込みます。
 		/// ClearRenderTargetView にこれと違う色を渡すと最適化が外れたうえ警告も出るので、定数で共有します。
 		/// </remarks>
-		static constexpr float kRenderTextureClearColor[4] = { 0.1f, 0.2f, 0.3f, 1.0f };
+		static constexpr std::array<float, 4> kRenderTextureClearColor = { 0.1f, 0.2f, 0.3f, 1.0f };
 
 		/// <summary>
 		/// RenderTexture（描画先にもテクスチャにもなるリソース）と、そのRTV・SRVをまとめて生成します。
@@ -351,6 +372,7 @@ namespace EwanEngine {
 		/// </remarks>
 		D3D12_GPU_DESCRIPTOR_HANDLE GetPostEffectSRV() const { return GetSrvGPUHandle(srvIndexPostEffect_); }
 
+		// --- 画面の情報・Present の設定 ---
 		int32_t GetWidth()  const { return width_; }
 		int32_t GetHeight() const { return height_; }
 
@@ -364,6 +386,7 @@ namespace EwanEngine {
 		bool IsTearingSupported() const { return tearingSupported_; }
 
 	private:
+		// --- 内部の処理 ---
 		/// <summary>描き終えたテクスチャを PNG に書く。写したあと `restore` の状態に戻す</summary>
 		bool CaptureResource(GpuResource& resource, D3D12_RESOURCE_STATES restore, const std::wstring& path, std::string& error);
 
@@ -374,6 +397,7 @@ namespace EwanEngine {
 		void InitializeDepthStencil();
 		void InitializeFence();
 
+		// --- 持っている物 ---
 		// 基盤オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Device> device_;
 		Microsoft::WRL::ComPtr<ID3D12Device5> device5_;
@@ -409,7 +433,7 @@ namespace EwanEngine {
 		uint32_t descriptorSizeSRV;
 
 		/// <summary>
-		/// SRVヒープの総枠数。InitializeDescriptorHeap の NumDescriptors と必ず一致させること。
+		/// SRVヒープの総枠数。Initialize の srvHeapDesc.NumDescriptors と必ず一致させること。
 		/// </summary>
 		/// <remarks>
 		/// テクスチャ1枚だけでなく、**インスタンシングを使う描画物が1つにつき1枠以上**取ります
@@ -428,8 +452,7 @@ namespace EwanEngine {
 		/// <summary>返却済みで、即座に再利用してよい枠</summary>
 		std::vector<uint32_t> freeSrvIndices_;
 
-		/// <summary>このフレーム中に返却された枠。GPUの完了を待ってから freeSrvIndices_ へ移す</summary>
-		/// <summary>フレームの枠ごとの「GPU が終わったら返す」SRV 枠</summary>
+		/// <summary>フレームの枠ごとの「GPU が終わったら返す」SRV 枠。GPUの完了を待ってから freeSrvIndices_ へ移す</summary>
 		std::array<std::vector<uint32_t>, kFramesInFlight> pendingSrvIndices_;
 		size_t PendingSrvCount() const { size_t n = 0; for (const auto& v : pendingSrvIndices_) { n += v.size(); } return n; }
 
@@ -484,6 +507,7 @@ namespace EwanEngine {
 		D3D12_VIEWPORT viewport_{};
 		D3D12_RECT scissorRect_{};
 
+		// --- シングルトン ---
 		// シングルトン化に伴うデストラクタの隠蔽。消せるのは instance（unique_ptr）だけ
 		~DirectXCommon() = default;
 		friend struct std::default_delete<DirectXCommon>;

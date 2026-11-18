@@ -1,27 +1,40 @@
 #include "AssetImport.h"
-#include "externals/nlohmann/json.hpp"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
+#include "externals/nlohmann/json.hpp"
+
 namespace fs = std::filesystem;
 
 namespace EwanEngine::AssetImport {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		using Kind = EditorDragDrop::AssetKind;
 
+		// ===== UTF-8 の文字からパスを作る =====
 		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+		// ===== パスを UTF-8 の文字にする =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
+
+		// ===== 小文字にする =====
 		std::string Lower(std::string s) {
 			std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			return s;
 		}
 
+		// ===== 拡張子から素材の種類を決める =====
 		bool KindOf(const std::string& ext, Kind& kind) {
 			if (ext == ".glb" || ext == ".gltf" || ext == ".obj") { kind = Kind::Model; return true; }
 			if (ext == ".wav" || ext == ".mp3" || ext == ".m4a") { kind = Kind::Sound; return true; }
@@ -30,6 +43,7 @@ namespace EwanEngine::AssetImport {
 			return false;
 		}
 
+		// ===== 一緒に写す参照を足す =====
 		/// <summary>モデルの元のファイルと同じ場所からの相対で書かれた参照（埋め込みの data: や、外を指す物は除く）</summary>
 		void AddReference(std::vector<std::string>& out, const std::string& uri) {
 			if (uri.empty() || uri.starts_with("data:") || uri.find("://") != std::string::npos) { return; }
@@ -38,6 +52,7 @@ namespace EwanEngine::AssetImport {
 			if (std::find(out.begin(), out.end(), uri) == out.end()) { out.push_back(uri); }
 		}
 
+		// ===== .gltf が参照しているファイル =====
 		/// <summary>.gltf の buffers と images の uri</summary>
 		std::vector<std::string> GltfReferences(const fs::path& file) {
 			std::vector<std::string> refs;
@@ -53,6 +68,7 @@ namespace EwanEngine::AssetImport {
 			return refs;
 		}
 
+		// ===== .obj が参照しているファイル =====
 		/// <summary>.obj の mtllib と、.mtl の map_ で始まる行の絵（最後の言葉をファイルの名前とみなす）</summary>
 		std::vector<std::string> ObjReferences(const fs::path& file) {
 			std::vector<std::string> refs;
@@ -79,6 +95,7 @@ namespace EwanEngine::AssetImport {
 			return refs;
 		}
 
+		// ===== 写す先を決める =====
 		/// <summary>写す先。モデルは 名前/名前.拡張子、ほかは種類ごとのフォルダ</summary>
 		fs::path DestinationFor(Kind kind, const fs::path& root, const std::string& stem, const std::string& ext) {
 			switch (kind) {
@@ -89,18 +106,27 @@ namespace EwanEngine::AssetImport {
 			}
 		}
 
+		// ===== 写す先にもう物があるか =====
 		/// <summary>モデルはフォルダが同じ名前、ほかはファイルがあれば「ある」</summary>
 		bool Exists(Kind kind, const fs::path& destination) {
 			std::error_code ec;
 			return kind == Kind::Model ? fs::exists(destination.parent_path(), ec) : fs::exists(destination, ec);
 		}
 
+		// ===== JSON の欄に書く値 =====
 		std::string ReferenceFor(Kind kind, const fs::path& destination, const std::string& stem) {
 			return kind == Kind::Model || kind == Kind::Sound ? stem : ToUtf8(destination);
 		}
 	}
 
+	//=============================================================================
+	// 取り込む
+	//=============================================================================
+
+
+	// ===== 取り込みの予定を立てる =====
 	Plan MakePlan(const std::string& source, const std::string& resourcesRoot) {
+		// --- 取り込める物か確かめる ---
 		Plan plan;
 		plan.source = source;
 		const fs::path file = ToPath(source);
@@ -114,6 +140,7 @@ namespace EwanEngine::AssetImport {
 			plan.error = "unsupported file type \"" + ext + "\" (models .glb .gltf .obj / sounds .wav .mp3 .m4a / pictures .png .jpg .dds / fonts .ttf .otf)";
 			return plan;
 		}
+		// --- 写す先 ---
 		const std::string stem = ToUtf8(file.stem());
 		const fs::path destination = DestinationFor(plan.kind, ToPath(resourcesRoot), stem, ext);
 		// すでにその場所にある物を落としても、何もしない（自分に上書きしない）
@@ -124,6 +151,7 @@ namespace EwanEngine::AssetImport {
 		plan.destination = ToUtf8(destination);
 		plan.exists = Exists(plan.kind, destination);
 
+		// --- 一緒に写すファイル ---
 		std::vector<std::string> refs;
 		if (ext == ".gltf") { refs = GltfReferences(file); }
 		if (ext == ".obj") { refs = ObjReferences(file); }
@@ -134,7 +162,9 @@ namespace EwanEngine::AssetImport {
 		return plan;
 	}
 
+	// ===== 予定どおりに写す =====
 	Result Import(const Plan& plan, Conflict conflict, const std::string& resourcesRoot) {
+		// --- 写さない場合 ---
 		Result result;
 		result.source = plan.source;
 		if (!plan.error.empty()) {
@@ -148,6 +178,7 @@ namespace EwanEngine::AssetImport {
 			return result;
 		}
 
+		// --- 写す先の名前（別の名前なら空いている名前を探す） ---
 		const fs::path source = ToPath(plan.source);
 		const std::string ext = Lower(ToUtf8(source.extension()));
 		std::string stem = ToUtf8(source.stem());
@@ -165,6 +196,7 @@ namespace EwanEngine::AssetImport {
 			}
 		}
 
+		// --- 写す ---
 		std::error_code ec;
 		fs::create_directories(destination.parent_path(), ec);
 		if (!fs::copy_file(source, destination, fs::copy_options::overwrite_existing, ec)) {
@@ -180,6 +212,7 @@ namespace EwanEngine::AssetImport {
 			if (fs::copy_file(ToPath(from), to, fs::copy_options::overwrite_existing, ec)) { result.files.push_back(ToUtf8(to)); }
 		}
 
+		// --- 結果 ---
 		result.destination = ToUtf8(destination);
 		result.reference = ReferenceFor(plan.kind, destination, stem);
 		result.status = !plan.exists ? "imported" : (conflict == Conflict::Overwrite ? "overwritten" : "renamed");

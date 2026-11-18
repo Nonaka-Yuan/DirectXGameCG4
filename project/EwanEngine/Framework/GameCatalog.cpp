@@ -1,15 +1,18 @@
 #include "GameCatalog.h"
+
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+#include "externals/nlohmann/json.hpp"
+#include <Windows.h>
+
 #include "Application.h"
 #include "DataDrivenGame.h"
 #include "LaunchOptions.h"
 #include "Base/AssetPath.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
-#include "externals/nlohmann/json.hpp"
-#include <Windows.h>
-#include <algorithm>
-#include <fstream>
-#include <sstream>
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -17,16 +20,25 @@ using nlohmann::json;
 namespace EwanEngine::GameCatalog {
 
 	namespace {
+		//=============================================================================
+		// 内部の状態と道具
+		//=============================================================================
+
+
 		/// <summary>選んでいるゲーム（空ならまだ決めていない）</summary>
 		std::string g_selected;
 		bool g_commandsRegistered = false;
 
+		// ===== パスを UTF-8 の文字列に =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
+
+		// ===== UTF-8 の文字列をパスに =====
 		fs::path FromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 
+		// ===== UTF-8 をワイド文字列に =====
 		std::wstring Widen(const std::string& utf8) {
 			if (utf8.empty()) { return {}; }
 			const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
@@ -35,9 +47,11 @@ namespace EwanEngine::GameCatalog {
 			return wide;
 		}
 
+		// ===== 前回のゲームを覚えるファイル =====
 		/// <summary>前回開いていたゲームを覚えるファイル（exe の隣。構成ごとに別。リポジトリには入らない）</summary>
 		fs::path LastGameFile() { return GetExecutableDirectory() / L"last_game.txt"; }
 
+		// ===== 前回のゲームを読む =====
 		std::string ReadLastGame() {
 			std::ifstream file(LastGameFile());
 			std::string name;
@@ -45,16 +59,19 @@ namespace EwanEngine::GameCatalog {
 			return name;
 		}
 
+		// ===== 前回のゲームを書く =====
 		void WriteLastGame(const std::string& name) {
 			std::ofstream file(LastGameFile(), std::ios::trunc);
 			file << name << "\n";
 		}
 
+		// ===== 名前でゲームを探す =====
 		const Entry* FindEntry(const std::vector<Entry>& entries, const std::string& name) {
 			for (const Entry& e : entries) { if (e.name == name) { return &e; } }
 			return nullptr;
 		}
 
+		// ===== 文字をファイルに書く =====
 		bool WriteText(const fs::path& path, const std::string& text, std::string* error) {
 			std::error_code ec;
 			fs::create_directories(path.parent_path(), ec);
@@ -64,6 +81,7 @@ namespace EwanEngine::GameCatalog {
 			return true;
 		}
 
+		// ===== エンジンのひな形を写す =====
 		bool CopyTemplate(const std::string& templateName, const fs::path& to, std::string* error) {
 			std::ifstream in(FromUtf8(EngineAsset("resources/templates/" + templateName)), std::ios::binary);
 			if (!in) { if (error) { *error = "engine template not found: " + templateName; } return false; }
@@ -73,6 +91,12 @@ namespace EwanEngine::GameCatalog {
 		}
 	}
 
+	//=============================================================================
+	// ゲームの一覧と選ぶ
+	//=============================================================================
+
+
+	// ===== Games/ のゲームを並べる =====
 	std::vector<Entry> List() {
 		std::vector<Entry> entries;
 		const fs::path games = FindGamesFolder();
@@ -80,6 +104,7 @@ namespace EwanEngine::GameCatalog {
 		if (games.empty() || !fs::is_directory(games, ec)) { return entries; }
 		for (const auto& dir : fs::directory_iterator(games, ec)) {
 			if (!dir.is_directory() || !fs::is_regular_file(dir.path() / L"game.json", ec)) { continue; }
+			// --- 名前とタイトル ---
 			Entry entry;
 			entry.name = ToUtf8(dir.path().filename());
 			entry.folder = dir.path();
@@ -87,6 +112,8 @@ namespace EwanEngine::GameCatalog {
 			std::ifstream file(dir.path() / L"game.json", std::ios::binary);
 			const json config = json::parse(file, nullptr, false, true);
 			if (config.is_object() && config.contains("title") && config["title"].is_string()) { entry.title = config["title"].get<std::string>(); }
+
+			// --- C# のプロジェクトの名前 ---
 			for (const auto& f : fs::directory_iterator(dir.path() / L"scripts", ec)) {
 				if (f.path().extension() == L".csproj") { entry.scriptProject = ToUtf8(f.path().stem()); break; }
 			}
@@ -108,6 +135,7 @@ namespace EwanEngine::GameCatalog {
 		return entries;
 	}
 
+	// ===== 開くゲームを決める =====
 	std::string Selected() {
 		if (!g_selected.empty()) { return g_selected; }
 		const std::vector<Entry> entries = List();
@@ -125,6 +153,7 @@ namespace EwanEngine::GameCatalog {
 		return g_selected;
 	}
 
+	// ===== ゲームを選ぶ =====
 	bool Select(const std::string& name) {
 		if (!FindEntry(List(), name)) { return false; }
 		g_selected = name;
@@ -132,6 +161,12 @@ namespace EwanEngine::GameCatalog {
 		return true;
 	}
 
+	//=============================================================================
+	// 新しいゲームを作る
+	//=============================================================================
+
+
+	// ===== 新しい名前を確かめる =====
 	std::string ValidateNewName(const std::string& name) {
 		if (name.empty()) { return "enter a name"; }
 		if (!std::isalpha(static_cast<unsigned char>(name.front()))) { return "start with a letter (A-Z a-z)"; }
@@ -145,21 +180,23 @@ namespace EwanEngine::GameCatalog {
 		return {};
 	}
 
+	// ===== ひな形からゲームのフォルダを作る =====
 	bool Create(const std::string& name, std::string* error) {
 		if (const std::string problem = ValidateNewName(name); !problem.empty()) { if (error) { *error = problem; } return false; }
 		const fs::path folder = FindGamesFolder() / FromUtf8(name);
 
-		// ゲームの目印
+		// --- ゲームの目印 ---
 		json config = json::object();
 		config["title"] = name;
 		config["startScene"] = "main";
 		if (!WriteText(folder / L"game.json", config.dump(2) + "\n", error)) { return false; }
 
-		// 基本のシーン（光・空・地面・カメラ）と、操作の割り当て
+		// --- 基本のシーン（光・空・地面・カメラ）と、操作の割り当て ---
 		if (!CopyTemplate("scene_basic.json", folder / L"resources" / L"scenes" / L"main.json", error)) { return false; }
 		if (!CopyTemplate("input_default.json", folder / L"resources" / L"input" / L"default.json", error)) { return false; }
 
-		// C# のプロジェクト。エンジンの C#（API）を相対パスで参照する
+		// --- C# のプロジェクト ---
+		// エンジンの C#（API）を相対パスで参照する
 		std::error_code ec;
 		const fs::path engineScripting = GetEngineRoot() / L"Scripting" / L"Managed" / L"EwanEngine.Scripting.csproj";
 		std::string reference = ToUtf8(fs::relative(engineScripting, folder / L"scripts", ec));
@@ -179,7 +216,7 @@ namespace EwanEngine::GameCatalog {
 			"</Project>\n";
 		if (!WriteText(folder / L"scripts" / FromUtf8(name + ".Scripts.csproj"), csproj, error)) { return false; }
 
-		// 最初のスクリプト（書き方の見本。付けなければ何もしない）
+		// --- 最初のスクリプト（書き方の見本。付けなければ何もしない） ---
 		const std::string spinner =
 			"using System.Numerics;\n"
 			"using EwanEngine;\n"
@@ -206,6 +243,12 @@ namespace EwanEngine::GameCatalog {
 		return true;
 	}
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== game.* の命令を載せる =====
 	void RegisterRemoteCommands() {
 		if (g_commandsRegistered) { return; }
 		g_commandsRegistered = true;
@@ -236,6 +279,12 @@ namespace EwanEngine::GameCatalog {
 		});
 	}
 
+	//=============================================================================
+	// ゲームを作る
+	//=============================================================================
+
+
+	// ===== 選んだゲームの作り方 =====
 	GameFactory Factory() {
 		return []() -> std::unique_ptr<IGame> {
 			RegisterRemoteCommands();

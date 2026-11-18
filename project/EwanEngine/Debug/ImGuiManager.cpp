@@ -1,14 +1,17 @@
 #include "ImGuiManager.h"
-#include "Base/WinApp.h"
-#include "Base/AssetPath.h"
-#include "Base/Logger.h"
-#include "Debug/EditorPanels.h"
-#include "externals/imgui/imgui_internal.h"
+
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
 #include <filesystem>
 #include <vector>
+
+#include "externals/imgui/imgui_internal.h"
+
+#include "Base/WinApp.h"
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "Debug/EditorPanels.h"
 
 namespace EwanEngine {
 
@@ -20,6 +23,12 @@ namespace EwanEngine {
 		bool g_srvSlot0Used = false;              // ヒープ先頭(0番)はImGui用の予約枠
 		std::vector<uint32_t> g_srvFreeIndices;   // 解放されたスロットの再利用プール
 
+		//=============================================================================
+		// ImGui の SRV の枠（バックエンドから呼ばれる）
+		//=============================================================================
+
+
+		// ===== CPU ハンドルから枠の番号を出す =====
 		// CPUハンドルからSRVヒープのインデックスを逆算する
 		uint32_t SrvIndexFromCPUHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) {
 			const SIZE_T start = g_srvAllocDxCommon->GetSrvCPUHandle(0).ptr;
@@ -27,6 +36,7 @@ namespace EwanEngine {
 			return static_cast<uint32_t>((handle.ptr - start) / stride);
 		}
 
+		// ===== 枠を借りる =====
 		// ImGuiがテクスチャ（フォントアトラス等）を作る際に呼ぶディスクリプタ確保処理
 		void ImGuiSrvDescriptorAlloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* outCpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* outGpuHandle) {
 			uint32_t index = 0;
@@ -43,6 +53,7 @@ namespace EwanEngine {
 			*outGpuHandle = g_srvAllocDxCommon->GetSrvGPUHandle(index);
 		}
 
+		// ===== 枠を返す =====
 		// ImGuiがテクスチャを破棄する際に呼ぶディスクリプタ解放処理
 		void ImGuiSrvDescriptorFree(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE) {
 			const uint32_t index = SrvIndexFromCPUHandle(cpuHandle);
@@ -60,19 +71,35 @@ namespace EwanEngine {
 		/// <summary>エディタの文字の大きさ。imgui.ini の [EwanEditor][Settings] に書く（ImGui の窓の並びと同じファイル）</summary>
 		float g_fontSize = 16.0f;
 
+		//=============================================================================
+		// imgui.ini の読み書き（[EwanEditor][Settings]）
+		//=============================================================================
+
+
+		// ===== 節の始まりを読む =====
 		void* SettingsReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name) {
 			return std::strcmp(name, "Settings") == 0 ? reinterpret_cast<void*>(1) : nullptr;
 		}
+
+		// ===== 1行（FontSize=）を読む =====
 		void SettingsReadLine(ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
 			float size = 0.0f;
 			if (sscanf_s(line, "FontSize=%f", &size) == 1) { ImGuiManager::SetFontSize(size); }
 		}
+
+		// ===== 文字の大きさを書く =====
 		void SettingsWriteAll(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out) {
 			out->appendf("[%s][Settings]\nFontSize=%g\n\n", handler->TypeName, g_fontSize);
 		}
 	}
 #endif
 
+	//=============================================================================
+	// 文字の大きさ
+	//=============================================================================
+
+
+	// ===== 文字の大きさを返す =====
 	float ImGuiManager::GetFontSize() {
 #ifdef USE_IMGUI
 		return g_fontSize;
@@ -81,6 +108,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== 文字の大きさを変える =====
 	void ImGuiManager::SetFontSize(float size) {
 #ifdef USE_IMGUI
 		g_fontSize = (std::clamp)(size, kMinFontSize, kMaxFontSize);
@@ -94,18 +122,24 @@ namespace EwanEngine {
 #endif
 	}
 
-	// インスタンスの取得
+	//=============================================================================
+	// 初期化
+	//=============================================================================
+
+
+	// ===== インスタンスの取得 =====
 	ImGuiManager* ImGuiManager::GetInstance() {
 		static ImGuiManager instance;
 		return &instance;
 	}
 
-	// 初期化
+	// ===== 初期化 =====
 	void ImGuiManager::Initialize() {
 #ifdef USE_IMGUI
 		// エンジンの最新インスタンスへの参照をローカルキャッシュに同期
 		dxCommon_ = DirectXCommon::GetInstance();
 
+		// --- コンテキストとバックエンド ---
 		// 1. ImGuiコンテキストの作成とバージョンチェック
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
@@ -137,6 +171,7 @@ namespace EwanEngine {
 		initInfo.SrvDescriptorFreeFn = ImGuiSrvDescriptorFree;
 		ImGui_ImplDX12_Init(&initInfo);
 
+		// --- フォントと設定 ---
 		// 5. フォント設定
 		// ※1.92以降のバックエンド（RendererHasTextures対応）ではアトラスは動的に構築されるため、
 		//   ここで Fonts->Build() を呼ぶ必要はない。
@@ -170,6 +205,12 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// 毎フレーム
+	//=============================================================================
+
+
+	// ===== フレームを始める =====
 	// フレーム開始処理
 	void ImGuiManager::Begin() {
 #ifdef USE_IMGUI
@@ -180,6 +221,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== フレームを終える =====
 	// UI受付の終了とジオメトリ構築
 	void ImGuiManager::End() {
 #ifdef USE_IMGUI
@@ -188,6 +230,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== 描画の命令を積む =====
 	// コマンドリストへの描画命令の記録
 	void ImGuiManager::Draw() {
 #ifdef USE_IMGUI
@@ -197,6 +240,12 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== 終了 =====
 	// 後始末とリソース解放
 	void ImGuiManager::Finalize() {
 #ifdef USE_IMGUI

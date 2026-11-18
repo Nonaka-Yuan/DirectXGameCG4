@@ -1,8 +1,11 @@
 #include "Application.h"
-#include "EwanEngine.h"
+
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+
+#include "EwanEngine.h"
 #include "EwanEngine/Debug/LivePP.h"
 #include "Debug/RemoteConsole.h"
 #include "Framework/EngineCommands.h"
@@ -12,7 +15,6 @@
 #include "Debug/PackageWindow.h"
 #include "Debug/CommandPalette.h"
 #include "Debug/EditorPanels.h"
-#include <fstream>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui_internal.h"
@@ -21,6 +23,11 @@
 namespace EwanEngine {
 
 	namespace {
+		//=============================================================================
+		// 内部の状態と道具
+		//=============================================================================
+
+
 		bool g_restartRequested = false;
 
 		GameViewRect g_gameViewRect;
@@ -33,6 +40,7 @@ namespace EwanEngine {
 		std::wstring g_titleOverride;
 		std::filesystem::path g_titleOverrideRoot;
 
+		// ===== カーソルが絵の中にあるか =====
 		/// <summary>カーソルがメインウィンドウのクライアント領域の rect の中にあるか</summary>
 		bool IsCursorInside(const GameViewRect& rect) {
 			POINT point{};
@@ -44,6 +52,7 @@ namespace EwanEngine {
 		}
 
 #ifdef USE_IMGUI
+		// ===== 既定のパネル配置を組む =====
 		/// <summary>
 		/// 既定のパネル配置。左に「Game」、右にそれ以外のパネルをタブで重ねます。
 		/// </summary>
@@ -76,6 +85,7 @@ namespace EwanEngine {
 		}
 #endif
 
+		// ===== ゲームが読んだ物を返す =====
 		/// <summary>
 		/// ゲームが読んだものと、ゲームを指したまま残る状態をエンジン側から全部返します。
 		/// </summary>
@@ -96,6 +106,7 @@ namespace EwanEngine {
 			PostEffect::GetInstance()->SetEffect(PostEffectType::kNone);
 		}
 
+		// ===== ゲームを始める =====
 		void StartGame(IGame& game) {
 			SetGameRoot(game.GetAssetFolder());
 			const bool overridden = !g_titleOverride.empty() && g_titleOverrideRoot == GetGameRoot();
@@ -105,6 +116,7 @@ namespace EwanEngine {
 			DirectXCommon::GetInstance()->WaitForGPU();
 		}
 
+		// ===== ゲームを終える =====
 		void EndGame(std::unique_ptr<IGame>& game) {
 			DirectXCommon::GetInstance()->WaitForGPU();
 			game->Finalize();
@@ -112,6 +124,7 @@ namespace EwanEngine {
 			UnloadGameResources();
 		}
 
+		// ===== Engine パネル =====
 		void DrawEngineImGui() {
 #ifdef USE_IMGUI
 			// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
@@ -133,7 +146,7 @@ namespace EwanEngine {
 			ImGui::SeparatorText("エディタ");
 			float fontSize = ImGuiManager::GetFontSize();
 			ImGui::SetNextItemWidth(160.0f);
-			if (ImGui::SliderFloat("文字の大きさ", &fontSize, ImGuiManager::kMinFontSize, ImGuiManager::kMaxFontSize, "%.0f")) {
+			if (ImGui::DragFloat("文字の大きさ", &fontSize, 0.1f, ImGuiManager::kMinFontSize, ImGuiManager::kMaxFontSize, "%.0f", ImGuiSliderFlags_AlwaysClamp)) {
 				ImGuiManager::SetFontSize(std::round(fontSize));
 			}
 			ImGui::SetItemTooltip("エディタの字の大きさ（画素）。imgui.ini に覚えます");
@@ -142,14 +155,22 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// ゲームから呼ぶ窓口
+	//=============================================================================
+
+
+	// ===== ゲームの作り直しを予約する =====
 	void RequestRestartGame() {
 		g_restartRequested = true;
 	}
 
+	// ===== ゲームの絵の場所 =====
 	const GameViewRect& GetGameViewRect() {
 		return g_gameViewRect;
 	}
 
+	// ===== 絵の中のカーソルの位置 =====
 	bool GetGameViewCursor(float& u, float& v) {
 		const GameViewRect& rect = g_gameViewRect;
 		if (rect.width <= 0.0f || rect.height <= 0.0f) { return false; }
@@ -161,20 +182,29 @@ namespace EwanEngine {
 		return rect.isHovered && u >= 0.0f && v >= 0.0f && u < 1.0f && v < 1.0f;
 	}
 
+	// ===== 絵の上でカーソルを出すか =====
 	void SetGameViewCursorVisible(bool visible) {
 		g_isGameViewCursorVisible = visible;
 	}
 
+	// ===== タイトルバーの文字を変える =====
 	void SetWindowTitle(const std::wstring& title) {
 		g_titleOverride = title;
 		g_titleOverrideRoot = GetGameRoot();
 		SetWindowTextW(WinApp::GetInstance()->GetHwnd(), title.c_str());
 	}
 
+	//=============================================================================
+	// メインループ
+	//=============================================================================
+
+
+	// ===== エンジンを起動してゲームを回す =====
 	int Run(const GameFactory& factory) {
 		// **最初に作り、最後に消える位置に置きます。** 消えるときに生き残っているD3Dの物を報告します
 		D3DResourceLeakChecker leakCheck;
 
+		// --- 起動の引数とゲームを作る ---
 		ParseLaunchOptions();
 		const LaunchOptions& options = GetLaunchOptions();
 
@@ -194,6 +224,7 @@ namespace EwanEngine {
 		ImGuiID dockspaceId = 0;
 #endif
 
+		// --- エンジンの初期化 ---
 		DirectXCommon::UseWarpAdapter(options.warp);
 		DirectXCommon::UseGpuValidation(options.gpuValidation);
 		// WARP（ソフトウェアの GPU）は描く画素の数でほぼ時間が決まる。CI の自動テストが時間内に終わるよう、縦横半分（画素は 1/4）で描く。
@@ -211,6 +242,7 @@ namespace EwanEngine {
 		if (buildsDefaultLayout && EditorPanels::LoadLayoutTemplateNow()) { buildsDefaultLayout = false; }
 #endif
 
+		// --- ゲームを始めて、窓口・テストを用意する ---
 		StartGame(*game);
 
 		// 外からの操作の窓口（Debug / Development だけ。Release では何もしない）
@@ -240,6 +272,7 @@ namespace EwanEngine {
 		// ウィンドウの×ボタンが押されるまでループ
 		while (Update()) {
 
+			// --- フレームの頭（差し替え・作り直し・外からの命令） ---
 			// Live++ の差し替えはフレームの頭で（前のフレームのGPUの仕事は PostDraw で待ち終わっている）
 			LivePP::Update();
 
@@ -262,11 +295,9 @@ namespace EwanEngine {
 			// コマンドパレットで前のフレームに選んだ命令も、ここで実行する（窓口の命令と同じ所）
 			CommandPalette::RunPending();
 
-			// -------------------------------------------------
-			// ウィンドウリサイズ処理（フルスクリーン切り替え含む）
+			// --- ウィンドウの大きさの変更（フルスクリーン切り替え含む） ---
 			// WM_SIZE が来たタイミングでフラグが立つので、
 			// フレームの先頭でスワップチェーンを再構築する
-			// -------------------------------------------------
 			if (winApp->IsSizeDirty()) {
 				dxCommon->ResizeBuffers(
 					winApp->GetPendingWidth(),
@@ -274,13 +305,13 @@ namespace EwanEngine {
 				winApp->ClearSizeDirty();
 			}
 
+			// --- 更新 ---
 			// 今回の描画までに回す更新の回数（60Hz固定）。
 			// 144Hzのモニタなら0回の描画もあり、そのときは同じ状態をもう一度描くだけです
 			// 自動テストの間はちょうど1回（台本の wait: N を、機械の速さによらず N 回の更新にするため）
 			const int timedUpdates = frameTimer->BeginFrame();
 			const int updateCount = testing ? 1 : timedUpdates;
 
-			///=== 更新処理 ===///
 			// 配置のテンプレの保存・戻すは、フレームの間（NewFrame の前）に
 			EditorPanels::ApplyLayoutRequests();
 			imGuiManager->Begin();
@@ -347,8 +378,8 @@ namespace EwanEngine {
 				break;
 			}
 
-#ifdef _DEBUG
 			// --- ゲーム画面を表示するビューポートウィンドウ ---
+#ifdef _DEBUG
 			// 前のフレームでギズモがマウスを使っていたら、絵の上のクリックをギズモに渡す（下の見えないボタンを参照）
 			const bool overlayWantsMouse = game->GameViewOverlayWantsMouse();
 			// Game は閉じられない（ゲームの絵の置き場）
@@ -396,8 +427,8 @@ namespace EwanEngine {
 					const ImVec2 imageMax = ImGui::GetItemRectMax();
 					ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
 					ImGui::GetWindowDrawList()->AddImage(texId, imageMin, imageMax);
-				// エディタのギズモなどを絵の上に重ねる（ゲームが決める）
-				game->DrawGameViewOverlay(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
+					// エディタのギズモなどを絵の上に重ねる（ゲームが決める）
+					game->DrawGameViewOverlay(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
 
 					// 次のフレームのゲームが、カーソルを絵の中の位置に直せるように残す
 					g_gameViewRect = { imageMin.x, imageMin.y, imageSize.x, imageSize.y, isImageHovered };
@@ -429,8 +460,7 @@ namespace EwanEngine {
 
 			imGuiManager->End();
 
-			///=== 描画処理 ===///
-			// -------------------------------------------------
+			// --- 描画 ---
 			// DebugでもReleaseでも同じ経路を通します。経路が分かれていると
 			// 「Debugで見えていたのにReleaseでは違う」が原理的に起こるためです。
 			//
@@ -441,7 +471,6 @@ namespace EwanEngine {
 			// ImGuiの「Game」ビューも②の結果(B)を貼るので、パネルの中にも効果が乗ります。
 			// Debugでは③のコピーがImGuiのドックスペースに隠れて見えませんが、
 			// 経路を1本に保つほうが値打ちがあるので毎フレーム通しています
-			// -------------------------------------------------
 
 			// ① ゲームの絵をRenderTextureへ
 			dxCommon->PreDrawToOffscreen();
@@ -483,6 +512,7 @@ namespace EwanEngine {
 			if (options.smoke && EngineCommands::GetRenderedFrames() >= options.smokeFrames) { break; }
 		}
 
+		// --- 後片付けと、起動テスト・自動テストの結果 ---
 		EndGame(game);
 
 		// 起動テストの結果。片付けで出た問題も数に入れる

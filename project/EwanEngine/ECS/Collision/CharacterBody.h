@@ -1,11 +1,17 @@
 #pragma once
-#include "ECS/IComponent.h"
-#include "ECS/ISystem.h"
-#include "Math/MyMath.h"
 #include <string>
 #include <vector>
 
+#include "ECS/IComponent.h"
+#include "ECS/ISystem.h"
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// CharacterBody 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 歩く物（キャラ）の体。重力で落ち、床に立ち、壁で止まり、坂を上り、低い段差を越えます。同じエンティティの Collider の形を使います。
@@ -65,6 +71,11 @@ namespace EwanEngine {
 		};
 		static Diagnosis Diagnose(World& world, const Entity& self);
 	};
+
+	//=============================================================================
+	// CharacterBody システム
+	//=============================================================================
+
 
 	/// <summary>
 	/// CharacterBody を動かします。**順番: 動かすもの（CommandMove・Behaviours）→ CharacterBody → Transform → Collision。**

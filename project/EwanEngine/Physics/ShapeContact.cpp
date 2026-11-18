@@ -1,4 +1,5 @@
 #include "ShapeContact.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -9,7 +10,12 @@ using MyMath::Vector3;
 namespace EwanEngine::Physics {
 
 	namespace {
-		constexpr float kEpsilon = 1e-6f;
+		//=============================================================================
+		// 内部の道具（重なり）
+		//=============================================================================
+
+
+		constexpr float kEpsilon = 1e-6f; // 0 とみなす長さ（の2乗）
 		/// <summary>箱の向きの外積がこれより短ければ平行とみなして、その軸は調べない</summary>
 		constexpr float kParallelEpsilon = 1e-4f;
 		/// <summary>箱×箱で、辺どうしの軸は面の軸よりこれだけ浅くないと選ばない（ほぼ同じ深さで軸が毎フレーム入れ替わり、押す向きが震えるのを防ぐ）</summary>
@@ -17,10 +23,16 @@ namespace EwanEngine::Physics {
 		/// <summary>カプセル×箱で、線分のどこが箱にいちばん近いかを探す回数（固定。黄金分割で 1/10^6 程度まで絞れる）</summary>
 		constexpr int kSearchIterations = 32;
 
+		// ===== ベクトルの i 番目の成分 =====
 		float Get(const Vector3& v, int i) { return i == 0 ? v.x : (i == 1 ? v.y : v.z); }
+
+		// ===== 0〜1 に収める =====
 		float Clamp01(float v) { return (std::clamp)(v, 0.0f, 1.0f); }
+
+		// ===== 長さの2乗 =====
 		float LengthSq(const Vector3& v) { return MyMath::Dot(v, v); }
 
+		// ===== 2本の線分のいちばん近い点 =====
 		/// <summary>2本の線分のいちばん近い点（Ericson「Real-Time Collision Detection」5.1.9）</summary>
 		void ClosestSegmentSegment(const Vector3& p1, const Vector3& q1, const Vector3& p2, const Vector3& q2,
 			Vector3& c1, Vector3& c2) {
@@ -59,16 +71,19 @@ namespace EwanEngine::Physics {
 			c2 = p2 + d2 * t;
 		}
 
+		// ===== 点を箱のローカルへ =====
 		/// <summary>点を箱のローカル（向き3本の成分）で見たもの</summary>
 		Vector3 ToBoxLocal(const Shape& box, const Vector3& p) {
 			const Vector3 d = p - box.center;
 			return { MyMath::Dot(d, box.axes[0]), MyMath::Dot(d, box.axes[1]), MyMath::Dot(d, box.axes[2]) };
 		}
 
+		// ===== 箱のローカルの点をワールドへ =====
 		Vector3 FromBoxLocal(const Shape& box, const Vector3& local) {
 			return box.center + box.axes[0] * local.x + box.axes[1] * local.y + box.axes[2] * local.z;
 		}
 
+		// ===== ローカルの点を箱の中に収める =====
 		Vector3 ClampToBox(const Shape& box, const Vector3& local) {
 			return {
 				(std::clamp)(local.x, -box.half.x, box.half.x),
@@ -77,12 +92,14 @@ namespace EwanEngine::Physics {
 			};
 		}
 
+		// ===== 点から箱までの距離の2乗 =====
 		/// <summary>点から箱までの距離の2乗（中なら 0）</summary>
 		float DistanceSqToBox(const Shape& box, const Vector3& p) {
 			const Vector3 local = ToBoxLocal(box, p);
 			return LengthSq(local - ClampToBox(box, local));
 		}
 
+		// ===== 球と箱 =====
 		/// <summary>球×箱。`out.normal` は**箱から球へ**</summary>
 		bool SphereBox(const Vector3& c, float r, const Shape& box, Contact& out, float slop) {
 			const Vector3 local = ToBoxLocal(box, c);
@@ -113,6 +130,7 @@ namespace EwanEngine::Physics {
 			return true;
 		}
 
+		// ===== カプセルとカプセル =====
 		bool CapsuleCapsule(const Shape& a, const Shape& b, Contact& out, float slop) {
 			Vector3 ca, cb;
 			ClosestSegmentSegment(a.a, a.b, b.a, b.b, ca, cb);
@@ -133,12 +151,14 @@ namespace EwanEngine::Physics {
 			return true;
 		}
 
+		// ===== カプセルと箱 =====
 		/// <summary>カプセル×箱。`out.normal` は**箱からカプセルへ**</summary>
 		bool CapsuleBox(const Shape& cap, const Shape& box, Contact& out, float slop) {
 			const Vector3 d = cap.b - cap.a;
 			if (LengthSq(d) <= kEpsilon) { return SphereBox(cap.a, cap.radius, box, out, slop); }
 
-			// 線分の上で箱にいちばん近い所を探す。箱までの距離は線分に沿って凸なので、黄金分割で絞れる
+			// --- 線分の上で箱にいちばん近い所を探す ---
+			// 箱までの距離は線分に沿って凸なので、黄金分割で絞れる
 			constexpr float kGolden = 0.6180339887f;
 			float lo = 0.0f;
 			float hi = 1.0f;
@@ -158,6 +178,8 @@ namespace EwanEngine::Physics {
 				}
 			}
 			float t = (lo + hi) * 0.5f;
+
+			// --- 端と、突き抜けているときの選び直し ---
 			// 端のほうが近いこともある（凸でも、絞った区間の外に最小があるとき）
 			const float fa = DistanceSqToBox(box, cap.a);
 			const float fb = DistanceSqToBox(box, cap.b);
@@ -174,13 +196,16 @@ namespace EwanEngine::Physics {
 			return SphereBox(cap.a + d * t, cap.radius, box, out, slop);
 		}
 
+		// ===== 箱の中でいちばん近い点 =====
 		/// <summary>箱の中で `p` にいちばん近い点</summary>
 		Vector3 ClosestInBox(const Shape& box, const Vector3& p) {
 			return FromBoxLocal(box, ClampToBox(box, ToBoxLocal(box, p)));
 		}
 
+		// ===== 箱と箱 =====
 		/// <summary>箱×箱（分離軸: 面の向き 6 本と辺どうしの外積 9 本）</summary>
 		bool BoxBox(const Shape& a, const Shape& b, Contact& out, float slop) {
+			// --- 1本の軸で調べる（離れていれば false。重なりがいちばん浅い軸を覚える） ---
 			const Vector3 t = b.center - a.center;
 			float bestScore = 0.0f;
 			float bestDepth = 0.0f;
@@ -210,13 +235,16 @@ namespace EwanEngine::Physics {
 				return true;
 			};
 
-			for (int i = 0; i < 3; ++i) { if (!test(a.axes[i], false)) { return false; } }
-			for (int i = 0; i < 3; ++i) { if (!test(b.axes[i], false)) { return false; } }
-			for (int i = 0; i < 3; ++i) {
-				for (int j = 0; j < 3; ++j) {
-					if (!test(MyMath::Cross(a.axes[i], b.axes[j]), true)) { return false; }
+			// --- 15 本の軸を順に調べる（面の向き → 辺どうしの外積） ---
+			for (const Vector3& axisA : a.axes) { if (!test(axisA, false)) { return false; } }
+			for (const Vector3& axisB : b.axes) { if (!test(axisB, false)) { return false; } }
+			for (const Vector3& axisA : a.axes) {
+				for (const Vector3& axisB : b.axes) {
+					if (!test(MyMath::Cross(axisA, axisB), true)) { return false; }
 				}
 			}
+
+			// --- いちばん浅い軸で押し離す ---
 			out.normal = bestAxis;
 			out.depth = bestDepth;
 			// 当たった位置はだいたいでよいので、互いの中心にいちばん近い点の真ん中
@@ -225,12 +253,19 @@ namespace EwanEngine::Physics {
 		}
 	}
 
+	//=============================================================================
+	// 形と重なり
+	//=============================================================================
+
+
+	// ===== 形を動かす =====
 	void Shape::Translate(const Vector3& delta) {
 		a += delta;
 		b += delta;
 		center += delta;
 	}
 
+	// ===== 2つの形が重なっているか（組み合わせで振り分ける） =====
 	bool Intersect(const Shape& a, const Shape& b, Contact& out, float slop) {
 		using Kind = Shape::Kind;
 		if (a.kind == Kind::Capsule && b.kind == Kind::Capsule) { return CapsuleCapsule(a, b, out, slop); }
@@ -244,6 +279,7 @@ namespace EwanEngine::Physics {
 		return CapsuleBox(b, a, out, slop);
 	}
 
+	// ===== 形を囲む AABB =====
 	MyMath::AABB Bounds(const Shape& shape) {
 		if (shape.kind == Shape::Kind::Capsule) {
 			const Vector3 r = { shape.radius, shape.radius, shape.radius };
@@ -261,13 +297,20 @@ namespace EwanEngine::Physics {
 		return { shape.center - extent, shape.center + extent };
 	}
 
+	// ===== AABB どうしが重なっているか =====
 	bool Overlaps(const MyMath::AABB& a, const MyMath::AABB& b, float slop) {
 		return a.min.x <= b.max.x + slop && b.min.x <= a.max.x + slop
 			&& a.min.y <= b.max.y + slop && b.min.y <= a.max.y + slop
 			&& a.min.z <= b.max.z + slop && b.min.z <= a.max.z + slop;
 	}
 
+	//=============================================================================
+	// 光線
+	//=============================================================================
+
+
 	namespace {
+		// ===== 光線と球 =====
 		/// <summary>球の外から当たる距離（始点が中のときは呼ばない）</summary>
 		bool RaySphere(const Vector3& origin, const Vector3& direction, const Vector3& center, float radius, float& t) {
 			const Vector3 m = origin - center;
@@ -279,12 +322,13 @@ namespace EwanEngine::Physics {
 			return t >= 0.0f;
 		}
 
+		// ===== 光線とカプセル =====
 		bool RayCapsule(const Shape& capsule, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
 			const Vector3 axis = capsule.b - capsule.a;
 			const float axisSq = LengthSq(axis);
 			const Vector3 fromA = origin - capsule.a;
 
-			// 始点が中か（線分までの距離が半径以下）
+			// --- 始点が中か（線分までの距離が半径以下） ---
 			const float along = axisSq > kEpsilon ? Clamp01(MyMath::Dot(fromA, axis) / axisSq) : 0.0f;
 			const Vector3 closest = capsule.a + axis * along;
 			if (LengthSq(origin - closest) <= capsule.radius * capsule.radius) {
@@ -297,7 +341,8 @@ namespace EwanEngine::Physics {
 			float nearest = maxDistance;
 			Vector3 normal = { 0.0f, 1.0f, 0.0f };
 
-			// 筒の横腹（両端の丸は下の球で調べる）
+			// --- 筒の横腹（両端の丸は下の球で調べる） ---
+			// 光線の点から軸までの距離 = 半径、を t の2次式にして解く（手前側の解）
 			if (axisSq > kEpsilon) {
 				const float axisDir = MyMath::Dot(axis, direction);
 				const float axisFrom = MyMath::Dot(axis, fromA);
@@ -316,6 +361,7 @@ namespace EwanEngine::Physics {
 				}
 			}
 
+			// --- 両端の丸 ---
 			for (const Vector3* center : { &capsule.a, &capsule.b }) {
 				float t = 0.0f;
 				if (RaySphere(origin, direction, *center, capsule.radius, t) && t <= nearest) {
@@ -331,6 +377,7 @@ namespace EwanEngine::Physics {
 			return found;
 		}
 
+		// ===== 光線と箱 =====
 		/// <summary>箱のローカルで、軸ごとの「入る距離・出る距離」を重ねていく（スラブ法）</summary>
 		bool RayBox(const Shape& box, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
 			const Vector3 from = ToBoxLocal(box, origin);
@@ -375,6 +422,7 @@ namespace EwanEngine::Physics {
 		}
 	}
 
+	// ===== 光線が形に当たるか（形で振り分ける） =====
 	bool Raycast(const Shape& shape, const Vector3& origin, const Vector3& direction, float maxDistance, RayContact& out) {
 		return shape.kind == Shape::Kind::Capsule
 			? RayCapsule(shape, origin, direction, maxDistance, out)

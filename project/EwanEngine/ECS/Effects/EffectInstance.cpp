@@ -1,4 +1,5 @@
 #include "EffectInstance.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -8,9 +9,15 @@ using MyMath::Vector3;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		constexpr float kFramesPerSecond = 60.0f;
 
+		// ===== 点を行列で動かす =====
 		/// <summary>点を行列で動かす（行ベクトルの流儀）</summary>
 		Vector3 TransformPoint(const Vector3& v, const Matrix4x4& m) {
 			return {
@@ -20,11 +27,13 @@ namespace EwanEngine {
 			};
 		}
 
+		// ===== 長さ1に（長さが無ければ代わりの向き） =====
 		Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
 			const float length = MyMath::Length(v);
 			return length > 1e-6f ? v / length : fallback;
 		}
 
+		// ===== 枠の向きを取り出す =====
 		/// <summary>枠の向き（行列の行。伸びは落とす）</summary>
 		void FrameAxes(const Matrix4x4& m, Vector3& x, Vector3& y, Vector3& z) {
 			x = SafeNormalize({ m.m[0][0], m.m[0][1], m.m[0][2] }, { 1.0f, 0.0f, 0.0f });
@@ -32,8 +41,10 @@ namespace EwanEngine {
 			z = SafeNormalize({ m.m[2][0], m.m[2][1], m.m[2][2] }, { 0.0f, 0.0f, 1.0f });
 		}
 
+		// ===== 乱数の種を混ぜる =====
 		/// <summary>種を混ぜる（出口の種・粒の種を、親と番号から作る）</summary>
 		uint32_t Mix(uint32_t a, uint32_t b) {
+			// boost の hash_combine と同じ形で混ぜ、xorshift と掛け算でビットをかき回す（近い番号でも違う種になる）
 			uint32_t h = a ^ (b + 0x9E3779B9u + (a << 6) + (a >> 2));
 			h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
 			return h;
@@ -43,24 +54,28 @@ namespace EwanEngine {
 		constexpr uint32_t kSaltShape = 0x40000000u;
 		constexpr uint32_t kSaltDirection = 0x40000010u;
 
+		// ===== 球の面の上の向きを一様に選ぶ =====
 		/// <summary>球の中（surface なら面）に一様に</summary>
 		Vector3 RandomDirection(uint32_t seed, uint32_t salt) {
+			// 高さ z と回りの角 phi をそれぞれ一様に選ぶと、球の面の上で一様になる（アルキメデスの定理）
 			const float z = 1.0f - 2.0f * EffectRandom01(seed, salt);
 			const float phi = 2.0f * std::numbers::pi_v<float> * EffectRandom01(seed, salt + 1);
 			const float r = std::sqrt((std::max)(0.0f, 1.0f - z * z));
 			return { r * std::cos(phi), z, r * std::sin(phi) };
 		}
 
+		// ===== 出る形の中の1点を選ぶ =====
 		Vector3 ShapePoint(const EffectShape& shape, uint32_t seed) {
 			Vector3 p = { 0.0f, 0.0f, 0.0f };
 			switch (shape.type) {
 			case EffectShape::Type::kSphere: {
+				// 半径に立方根を掛けると、球の中で一様になる（外ほど体積が大きいため）
 				const float u = shape.surface ? 1.0f : std::cbrt(EffectRandom01(seed, kSaltShape + 2));
 				p = RandomDirection(seed, kSaltShape) * (shape.radius * u);
 				break;
 			}
 			case EffectShape::Type::kCircle: {
-				// 地面と平行な円（XZ）
+				// 地面と平行な円（XZ）。半径に平方根を掛けると、円の中で一様になる
 				const float angle = 2.0f * std::numbers::pi_v<float> * EffectRandom01(seed, kSaltShape);
 				const float u = shape.surface ? 1.0f : std::sqrt(EffectRandom01(seed, kSaltShape + 1));
 				p = { std::cos(angle) * shape.radius * u, 0.0f, std::sin(angle) * shape.radius * u };
@@ -79,9 +94,12 @@ namespace EwanEngine {
 			return p;
 		}
 
+		// ===== 円すいの中の向きを選ぶ =====
 		/// <summary>direction を軸に、開き spreadDegrees の円すいの中から一様に</summary>
 		Vector3 ConeDirection(const Vector3& axis, float spreadDegrees, uint32_t seed) {
 			if (spreadDegrees <= 0.0f) { return axis; }
+			// cosθ を [cosMax, 1] で一様に選ぶと、球の面の一部（円すいの先）で一様になる。
+			// 軸に直交する u・v を作り、軸の回りに phi だけ回した向きを組み立てる
 			const float cosMax = std::cos(spreadDegrees * std::numbers::pi_v<float> / 180.0f);
 			const float cosTheta = 1.0f - EffectRandom01(seed, kSaltDirection) * (1.0f - cosMax);
 			const float sinTheta = std::sqrt((std::max)(0.0f, 1.0f - cosTheta * cosTheta));
@@ -93,11 +111,18 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る
+	//=============================================================================
+
+
+	// ===== 根のノードの出口を作る =====
 	EffectInstance::EffectInstance(std::shared_ptr<const EffectAsset> asset, uint32_t seed, const Matrix4x4& rootFrame)
 		: asset_(std::move(asset)), seed_(seed) {
 		for (uint32_t root : asset_->roots) { AddEmitter(root, -1, 0, Mix(seed_, root), rootFrame); }
 	}
 
+	// ===== 出口を1つ足す（空きがあれば使い回す） =====
 	uint32_t EffectInstance::AddEmitter(uint32_t node, int parent, uint32_t parentGeneration, uint32_t seed, const Matrix4x4& frame) {
 		uint32_t index;
 		if (!freeEmitters_.empty()) {
@@ -118,8 +143,15 @@ namespace EwanEngine {
 		return index;
 	}
 
+	//=============================================================================
+	// やめる・終わったか
+	//=============================================================================
+
+
+	// ===== 新しく出すのをやめる =====
 	void EffectInstance::Stop() { stopping_ = true; }
 
+	// ===== 全部終わったか =====
 	bool EffectInstance::IsFinished() const {
 		if (aliveCount_ > 0 || time_ < gpuEndFrames_) { return false; }
 		for (const Emitter& e : emitters_) {
@@ -128,6 +160,12 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// 粒を出す・動かす
+	//=============================================================================
+
+
+	// ===== 粒の速さ（velocity の値）をワールドの向きで =====
 	Vector3 EffectInstance::VelocityOf(const Particle& p, const EffectNode& node, float t) {
 		const Vector3 v = node.velocity.Evaluate(t, p.seed);
 		if (node.followAlways) { return v; }
@@ -139,6 +177,7 @@ namespace EwanEngine {
 		};
 	}
 
+	// ===== 粒のワールドの場所と速さを出す =====
 	void EffectInstance::UpdateWorld(Particle& p) {
 		const EffectNode& node = asset_->nodes[p.node];
 		const Emitter& e = emitters_[p.emitter];
@@ -154,10 +193,12 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 粒を1つ出す =====
 	void EffectInstance::Spawn(uint32_t emitterIndex, float overshootFrames) {
 		Emitter& e = emitters_[emitterIndex];
 		const EffectNode& node = asset_->nodes[e.node];
 
+		// --- GPU の粒は頼みを書くだけ ---
 		// GPU で動かすノードは頼みを書くだけ。同じ出口の同じ時刻の粒は1つにまとめる
 		if (node.gpu) {
 			gpuEndFrames_ = (std::max)(gpuEndFrames_, time_ + node.lifeFrames.MaxConstant());
@@ -181,6 +222,7 @@ namespace EwanEngine {
 			return;
 		}
 
+		// --- 空きの場所を取る ---
 		if (aliveCount_ >= kMaxParticles) { hitLimit_ = true; return; }
 
 		uint32_t index;
@@ -201,6 +243,7 @@ namespace EwanEngine {
 		p.alive = true;
 		p.life = (std::max)(node.lifeFrames.Evaluate(0.0f, p.seed), 0.001f);
 
+		// --- 出る場所と向き ---
 		// 場所と向きは親の枠のローカルで決める
 		const Vector3 local = node.shape.offset + ShapePoint(node.shape, p.seed);
 		Vector3 direction = node.shape.radial
@@ -222,6 +265,7 @@ namespace EwanEngine {
 		++e.alive;
 		++aliveCount_;
 
+		// --- 刻みの途中の分を進める ---
 		// 刻みの途中で出た粒は、その分だけ進めておく（細かい間隔で出しても、同じ所に重ならない）
 		if (overshootFrames > 0.0f) {
 			p.age = overshootFrames;
@@ -231,6 +275,7 @@ namespace EwanEngine {
 		}
 		UpdateWorld(p);
 
+		// --- 子のノードの出口 ---
 		// 子のノードは、この粒1つごとに出口を持つ
 		for (uint32_t child : node.children) {
 			Matrix4x4 frame = MyMath::MakeIdentity4x4();
@@ -241,10 +286,12 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 時間を進める（動かす・枠を写す・出す） =====
 	void EffectInstance::Advance(float frames, const Matrix4x4& rootFrame) {
 		frames = (std::max)(frames, 0.0f);
 		const float seconds = frames / kFramesPerSecond;
 
+		// --- 粒を動かす ---
 		// 1. 粒を動かす（毎秒の値 × 秒。場所は自分の持ち方のまま）。寿命が来たら消す
 		if (frames > 0.0f) {
 			for (uint32_t i = 0; i < particles_.size(); ++i) {
@@ -265,6 +312,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 親の枠を写す ---
 		// 2. 親の枠を写してから、ワールドの場所を出す。ノードは親が先に並んでいるので、番号の順に回せば
 		//    親の粒のワールドの場所が先に決まる（孫まで同じ更新で付いてくる）。親の粒が消えた出口は、もう出さない
 		for (uint32_t nodeIndex = 0; nodeIndex < asset_->nodes.size(); ++nodeIndex) {
@@ -289,6 +337,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 出す ---
 		// 3. 出す。出す時刻（遅れ＋間隔×回数）が今の時刻までに来た分。
 		//    出すと出口と粒の配列が伸びる（参照が外れる）ので、番号で引き直す
 		for (uint32_t i = 0; i < emitters_.size(); ++i) {

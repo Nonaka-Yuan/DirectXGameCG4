@@ -1,17 +1,26 @@
 #include "AxisIndicator.h"
+
+#include <numbers>
+
 #include "EwanEngine\Base\DirectXCommon.h"
 #include "Base/AssetPath.h"
-#include <numbers>
 
 using namespace EwanEngine;
 using namespace MyMath;
 
 namespace EwanEngine {
+    //=============================================================================
+    // 初期化・終了
+    //=============================================================================
+
+
+    // ===== ただ1つの置き場所を返す =====
     AxisIndicator* AxisIndicator::GetInstance() {
         static AxisIndicator instance;
         return &instance;
     }
 
+    // ===== 軸のモデルと専用カメラを用意する =====
     void AxisIndicator::Initialize() {
         // エンジンの素材なので、ゲームの resources/ ではなくエンジンのフォルダから読む
         model_ = Model::CreateFromFile(EngineAsset("resources/axis"), "axis.obj");
@@ -29,12 +38,19 @@ namespace EwanEngine {
         camera_->TransferMatrix();
     }
 
+    // ===== 持っている物を捨てる =====
     void AxisIndicator::Finalize() {
         model_.reset();
         worldTransform_.reset();
         camera_.reset();
     }
 
+    //=============================================================================
+    // 描画
+    //=============================================================================
+
+
+    // ===== 画面の右上に軸を描く =====
     void AxisIndicator::Draw() {
         if (!isVisible_ || !targetCamera_) return;
 
@@ -42,6 +58,8 @@ namespace EwanEngine {
         worldTransform_->UpdateMatrix();
         worldTransform_->TransferMatrix();
 
+        // メインカメラのビュー行列から平行移動（4 行目）を消し、向きだけを写す。
+        // そのうえで軸の前に kCameraDistance だけ離して置くと、軸はいつも画面の中央に、カメラと同じ向きで見える
         MyMath::Matrix4x4 viewRotOnly = targetCamera_->matView;
         viewRotOnly.m[3][0] = 0.0f;
         viewRotOnly.m[3][1] = 0.0f;

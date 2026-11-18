@@ -1,6 +1,4 @@
 #pragma once
-#include "IComponent.h"
-#include "Registry.h"
 #include <cassert>
 #include <cstdint>
 #include <memory>
@@ -8,6 +6,9 @@
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
+
+#include "IComponent.h"
+#include "Registry.h"
 
 namespace EwanEngine {
 
@@ -28,10 +29,12 @@ namespace EwanEngine {
 	public:
 		Entity(EntityId id, std::string name) : id_(id), name_(std::move(name)) {}
 
+		// --- 番号と名前 ---
 		EntityId GetId() const { return id_; }
 		const std::string& GetName() const { return name_; }
 		void SetName(std::string name) { name_ = std::move(name); }
 
+		// --- 部品（型で） ---
 		/// <summary>付けます。もう付いていれば作り直さずに今のものを返します。**T は登録済みであること**</summary>
 		template <class T>
 		T& Add() {
@@ -55,6 +58,7 @@ namespace EwanEngine {
 		template <class T>
 		void Remove() { RemoveRaw(ComponentRegistry::IdOf<T>()); }
 
+		// --- 部品（番号で） ---
 		/// <summary>
 		/// 番号で付け外しする版。シーンの読み込みとインスペクタ、C# の部品はこちら
 		/// </summary>
@@ -65,6 +69,7 @@ namespace EwanEngine {
 		/// <summary>付いている種類。付けた順（保存とインスペクタの並びがこの順になる）</summary>
 		const std::vector<ComponentTypeId>& GetComponentTypes() const { return order_; }
 
+		// --- 登録されていない部品 ---
 		/// <summary>
 		/// シーンの JSON に書いてあったが、登録されていない名前のコンポーネント（名前と中身そのまま）。
 		/// </summary>
@@ -76,6 +81,7 @@ namespace EwanEngine {
 		std::vector<std::pair<std::string, nlohmann::json>>& GetUnregistered() { return unregistered_; }
 		const std::vector<std::pair<std::string, nlohmann::json>>& GetUnregistered() const { return unregistered_; }
 
+		// --- プレハブの印 ---
 		/// <summary>
 		/// プレハブから作られたものの印（Prefab.h）。`prefab` が空なら、プレハブとは関係ない。
 		/// </summary>

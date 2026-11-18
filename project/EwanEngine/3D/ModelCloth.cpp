@@ -1,4 +1,13 @@
 ﻿// Model の布のシミュレーション。Model.cpp から担当ごとに分けたもの（クラスは同じ）
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+#include <numbers>
+#include <unordered_map>
+
 #include "Model.h"
 #include "Base/FrameTimer.h"
 #include "ModelResource.h"
@@ -14,19 +23,17 @@
 #include "SpotLight.h"
 #include "ObjectColor.h"
 #include "PrimitiveDrawer.h"
-#include <fstream>
-#include <sstream>
-#include <cassert>
-#include <cmath>
-#include <cstring>
-#include <algorithm>
-#include <numbers>
-#include <unordered_map>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る
+	//=============================================================================
+
+
+	// ===== 布を作る =====
 	std::unique_ptr<Model> Model::CreateCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
@@ -38,7 +45,7 @@ namespace EwanEngine {
 		return model;
 	}
 
-
+	// ===== 布の質点とバネを並べる =====
 	void Model::InitializeCloth(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 		clothDiv_ = div;
@@ -47,7 +54,7 @@ namespace EwanEngine {
 		clothPoints_.clear();
 		clothConstraints_.clear();
 
-		// 1. 各質点の初期グリッド配置（一番上の行は重み0.0で完全固定）
+		// --- 1. 各質点の初期グリッド配置（一番上の行は重み0.0で完全固定） ---
 		for (uint32_t y = 0; y <= div; ++y) {
 			for (uint32_t x = 0; x <= div; ++x) {
 				ClothPoint p;
@@ -58,7 +65,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// 2. 制約（バネ）を接続するラムダ関数
+		// --- 2. 制約（バネ）を接続するラムダ関数 ---
 		auto AddConstraint = [&](int x, int y, int offsetX, int offsetY, ConstraintType type) {
 			int targetX = x + offsetX;
 			int targetY = y + offsetY;
@@ -73,7 +80,8 @@ namespace EwanEngine {
 			}
 			};
 
-		// 3. 構成バネ、せん断バネ、曲げバネをグリッド全体に網羅
+		// --- 3. 構成バネ、せん断バネ、曲げバネをグリッド全体に網羅 ---
+		// 構成＝上下左右の隣（伸び縮み）、せん断＝斜めの隣（ゆがみ）、曲げ＝1つ飛ばしの隣（折れ曲がり）
 		for (int y = 0; y <= (int)div; ++y) {
 			for (int x = 0; x <= (int)div; ++x) {
 				AddConstraint(x, y, -1, 0, ConstraintType::kStructural);
@@ -85,7 +93,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// 4. リソース生成とマテリアルの初期化
+		// --- 4. リソース生成とマテリアルの初期化 ---
 		vertexCount = div * div * 6;
 		// 布の頂点は毎更新で書き直すので CPU 側に持ち、描く直前にそのフレームのリングへ写す（DrawBound）
 		clothVertices_.assign(vertexCount, VertexData{});
@@ -107,7 +115,7 @@ namespace EwanEngine {
 		UpdateCloth(0.0f, { 0.0f, 0.0f, 0.0f });
 	}
 
-
+	// ===== 簡易マントを作る =====
 	std::unique_ptr<Model> Model::CreateSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
@@ -119,7 +127,7 @@ namespace EwanEngine {
 		return model;
 	}
 
-
+	// ===== 簡易マントの質点と縦のバネを並べる =====
 	void Model::InitializeSimpleCape(const Vector2& size, uint32_t div, uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 		clothDiv_ = div;
@@ -128,7 +136,7 @@ namespace EwanEngine {
 		clothPoints_.clear();
 		clothConstraints_.clear();
 
-		// 1. 質点の生成（位置関係は従来のグリッドと同じ）
+		// --- 1. 質点の生成（位置関係は従来のグリッドと同じ） ---
 		for (uint32_t y = 0; y <= div; ++y) {
 			for (uint32_t x = 0; x <= div; ++x) {
 				ClothPoint p;
@@ -140,7 +148,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// 2. 制約（バネ）の生成：【縦方向のバネのみ】追加する
+		// --- 2. 制約（バネ）の生成：【縦方向のバネのみ】追加する ---
 		for (uint32_t y = 0; y < div; ++y) {
 			for (uint32_t x = 0; x <= div; ++x) {
 				ClothConstraint c;
@@ -154,7 +162,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// 描画用リソース生成処理
+		// --- 3. 描画用リソース生成処理 ---
 		vertexCount = div * div * 6;
 		// 布の頂点は毎更新で書き直すので CPU 側に持ち、描く直前にそのフレームのリングへ写す（DrawBound）
 		clothVertices_.assign(vertexCount, VertexData{});
@@ -173,7 +181,12 @@ namespace EwanEngine {
 		UpdateCloth(0.0f, { 0.0f, 0.0f, 0.0f });
 	}
 
+	//=============================================================================
+	// 更新（シミュレーション）
+	//=============================================================================
 
+
+	// ===== 布を動かす（Verlet の質量バネ） =====
 	void Model::UpdateCloth(float dt, const Vector3& gravity, const ClothWindField* windField, const std::function<void(MyMath::Vector3&)>& collisionResolver) {
 		// PBD方式が指定されている場合はそちらへ分岐
 		if (clothParams_.simType == ClothSimType::kPBD) {
@@ -232,7 +245,8 @@ namespace EwanEngine {
 						}
 
 						// ベルレ積分
-						Vector3 v = (p.pos - p.pre_pos) * clothParams_.damping;
+						// 速度は持たず「今の位置 − 前の位置」から求める。新しい位置 = 今 + その差 × 減衰 + 力 × dt²
+						Vector3 v =(p.pos - p.pre_pos) * clothParams_.damping;
 						p.pre_pos = p.pos;
 						p.pos += v + force * (subDt * subDt);
 					}
@@ -318,6 +332,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 頂点を作り直す ---
 		// 計算された質点座標から描画用の三角形頂点バッファを再構築する
 		VertexData* mapped = clothVertices_.data();
 
@@ -349,6 +364,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 面の法線 ---
 		// 面法線の自動再計算
 		for (uint32_t i = 0; i < vertexCount; i += 3) {
 			Vector3 v0 = { mapped[i].position.x, mapped[i].position.y, mapped[i].position.z };
@@ -363,7 +379,7 @@ namespace EwanEngine {
 		}
 	}
 
-
+	// ===== 布を動かす（PBD：位置の制約を解いてから速度を求める） =====
 	void Model::UpdateClothPBD(float dt, const Vector3& gravity, const ClothWindField* windField,
 		const std::function<void(Vector3&)>& collisionResolver) {
 
@@ -373,7 +389,7 @@ namespace EwanEngine {
 
 			for (int step = 0; step < clothParams_.subSteps; ++step) {
 
-				// ---- Step 1: 外力を速度に加算 → 速度を減衰 → 予測位置を計算 ----
+				// --- Step 1: 外力を速度に加算 → 速度を減衰 → 予測位置を計算 ---
 				for (uint32_t y = 0; y <= clothDiv_; ++y) {
 					for (uint32_t x = 0; x <= clothDiv_; ++x) {
 						int index = y * (clothDiv_ + 1) + x;
@@ -422,7 +438,7 @@ namespace EwanEngine {
 					}
 				}
 
-				// ---- Step 2: 距離制約を反復的に射影 ----
+				// --- Step 2: 距離制約を反復的に射影 ---
 				for (int i = 0; i < clothParams_.relaxationCount; ++i) {
 					for (auto& c : clothConstraints_) {
 						ClothPoint& p1 = clothPoints_[c.p1_index];
@@ -463,13 +479,13 @@ namespace EwanEngine {
 					}
 				}
 
-				// ---- Step 3: 制約射影後の位置変化から速度を再計算（PBDの核心）----
+				// --- Step 3: 制約射影後の位置変化から速度を再計算（PBDの核心） ---
 				for (auto& p : clothPoints_) {
 					if (p.weight == 0.0f) continue;
 					p.velocity = (p.pos - p.pre_pos) / subDt;
 				}
 
-				// ---- 簡易マントモードの横方向ブレンド ----
+				// --- 簡易マントモードの横方向ブレンド ---
 				if (isSimpleCape_ && clothParams_.horizontalBlend > 0.0f) {
 					for (uint32_t y = 1; y <= clothDiv_; ++y) {
 						for (uint32_t x = 0; x <= clothDiv_; ++x) {
@@ -494,7 +510,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 頂点バッファの更新 ----
+		// --- 頂点バッファの更新 ---
 		VertexData* mapped = clothVertices_.data();
 
 		int index = 0;
@@ -520,6 +536,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 面の法線 ---
 		for (uint32_t i = 0; i < vertexCount; i += 3) {
 			Vector3 v0 = { mapped[i].position.x, mapped[i].position.y, mapped[i].position.z };
 			Vector3 v1 = { mapped[i + 1].position.x, mapped[i + 1].position.y, mapped[i + 1].position.z };
@@ -532,7 +549,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// デバッグ表示
+	//=============================================================================
 
+
+	// ===== バネを種類ごとの色の線で描く =====
 	void Model::DrawWireframe(const WorldTransform& worldTransform, bool drawStructural, bool drawShear, bool drawBending) {
 		auto primitiveDrawer = PrimitiveDrawer::GetInstance();
 

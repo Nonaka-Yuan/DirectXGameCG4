@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include <wrl.h>
 
 struct IDWriteFactory5;
@@ -27,6 +28,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class Font {
 	public:
+		// --- 字1つの寸法 ---
 		/// <summary>描いた字1つ。置き場の中の位置と、並べるときの寸法（ピクセル）</summary>
 		struct Glyph {
 			/// <summary>置き場の中の左上と大きさ（0〜1）</summary>
@@ -44,6 +46,7 @@ namespace EwanEngine {
 			float advance = 0.0f;
 		};
 
+		// --- 読み込み・作る・壊す ---
 		/// <summary>
 		/// フォントファイルを読みます。読めなければ nullptr（理由はログに出します）。
 		/// </summary>
@@ -53,16 +56,24 @@ namespace EwanEngine {
 		/// <param name="atlasSize">置き場の一辺（ピクセル）。0 なら字の大きさから決めます</param>
 		static std::unique_ptr<Font> Load(const std::string& path, float pixelSize, int weight = 400, uint32_t atlasSize = 0);
 
+		/// <summary>Load の中でだけ作れるようにする鍵（make_unique から呼べるよう、作る関数は public に置く）</summary>
+		class Key {
+			friend class Font;
+			Key() = default;
+		};
+		explicit Font(Key);
 		~Font();
 		Font(const Font&) = delete;
 		Font& operator=(const Font&) = delete;
 
+		// --- 字を引く・送る ---
 		/// <summary>字の形。まだ描いていなければここで描きます。フォントに無い字は豆腐（□）になります</summary>
 		const Glyph& GetGlyph(char32_t codepoint);
 
 		/// <summary>描いた字がまだ送られていなければ、テクスチャへ送ります。**その字を使う描画より前に呼んでください**</summary>
 		void Flush();
 
+		// --- 値を見る ---
 		/// <summary>字の置き場のテクスチャ</summary>
 		uint32_t GetTexture() const { return texture_; }
 
@@ -75,14 +86,14 @@ namespace EwanEngine {
 		float GetLineHeight() const { return ascent_ + descent_ + lineGap_; }
 
 	private:
-		Font() = default;
-
 		/// <summary>字を描いて置き場に置く。置けなければ空の字</summary>
 		Glyph Rasterize(char32_t codepoint);
 
+		// --- DirectWrite ---
 		Microsoft::WRL::ComPtr<IDWriteFactory5> factory_;
 		Microsoft::WRL::ComPtr<IDWriteFontFace> face_;
 
+		// --- 寸法 ---
 		float pixelSize_ = 0.0f;
 		/// <summary>フォントの設計単位からピクセルへの倍率</summary>
 		float designScale_ = 0.0f;
@@ -90,6 +101,7 @@ namespace EwanEngine {
 		float descent_ = 0.0f;
 		float lineGap_ = 0.0f;
 
+		// --- 描いた字と置き場 ---
 		std::unordered_map<char32_t, Glyph> glyphs_;
 
 		/// <summary>置き場のピクセル（RGBA。色は白で、字の濃さを A に入れる）</summary>

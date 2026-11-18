@@ -1,18 +1,26 @@
 #include "CollisionSystem.h"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+
 #include "ColliderComponent.h"
 #include "ECS/Components.h"
 #include "ECS/Systems.h"
 #include "ECS/World.h"
 #include "Base/Logger.h"
-#include <algorithm>
-#include <cmath>
-#include <unordered_map>
 
 using MyMath::Vector3;
 
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
 		/// <summary>これだけ離れていても「触れている」。押し離した直後（距離がちょうど半径の和）も当たり続けるように</summary>
 		constexpr float kContactSlop = 1e-3f;
 		/// <summary>押し離しの繰り返し。3体以上の団子は1回で解けない（数フレームかけて解ける）ので、2〜3で足りる</summary>
@@ -30,6 +38,7 @@ namespace EwanEngine {
 			bool canMove = false;
 		};
 
+		// ===== 値を確かめる =====
 		/// <summary>
 		/// 値がおかしければ1回だけ問題として報告します。判定できない値なら false（この Collider は今回は無いものとする）
 		/// </summary>
@@ -61,7 +70,14 @@ namespace EwanEngine {
 
 	}
 
+	//=============================================================================
+	// Collision システム
+	//=============================================================================
+
+
+	// ===== 当たりを調べて押し離す =====
 	void CollisionSystem::Update(World& world) {
+		// --- 止めている間は形だけ作る ---
 		// 止めている間（編集中・一時停止）は形だけ作る。当たり（runtime.hits）と sweep の前の位置はそのまま残す
 		if (!world.IsSimulating()) {
 			world.ForEach<TransformComponent, ColliderComponent>([&](Entity& entity, TransformComponent& transform, ColliderComponent& collider) {
@@ -71,13 +87,14 @@ namespace EwanEngine {
 			return;
 		}
 
+		// --- 形を作る ---
 		// 前の判定で触れていた相手（Enter / Exit を付けるため）。ここで覚えてから runtime.hits を作り直す
 		std::unordered_map<ColliderComponent*, std::vector<ColliderHit>> previous;
 		std::vector<Body> bodies;
 
 		world.ForEach<TransformComponent, ColliderComponent>([&](Entity& entity, TransformComponent& transform, ColliderComponent& collider) {
 			auto& hits = collider.runtime.hits;
-			std::erase_if(hits, [](const ColliderHit& h) { return h.phase == HitPhase::Exit; });
+			std::erase_if(hits, [](const ColliderHit& h) { return h.phase == HitPhase::Exit; }); // erase_if は条件に合う要素を全部取り除く
 			previous[&collider] = std::move(hits);
 			hits.clear();
 			collider.runtime.hasShape = false;
@@ -101,7 +118,7 @@ namespace EwanEngine {
 			bodies.push_back(body);
 		});
 
-		// ---- 当たりを調べる（押す前の位置で）。作った順に i < j の組を1回ずつ ----
+		// --- 当たりを調べる（押す前の位置で）。作った順に i < j の組を1回ずつ ---
 		for (size_t i = 0; i < bodies.size(); ++i) {
 			const MyMath::AABB boundsI = Physics::Bounds(bodies[i].probe);
 			for (size_t j = i + 1; j < bodies.size(); ++j) {
@@ -120,7 +137,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- solid どうしを押し離す ----
+		// --- solid どうしを押し離す ---
 		bool moved = false;
 		for (int iteration = 0; iteration < kPushIterations; ++iteration) {
 			for (size_t i = 0; i < bodies.size(); ++i) {
@@ -155,7 +172,7 @@ namespace EwanEngine {
 			TransformSystem().Update(world);
 		}
 
-		// ---- Enter / Stay / Exit を付ける ----
+		// --- Enter / Stay / Exit を付ける ---
 		for (Body& body : bodies) {
 			ColliderComponent& c = *body.collider;
 			c.runtime.shape = body.shape;

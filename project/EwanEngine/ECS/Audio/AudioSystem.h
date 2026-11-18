@@ -1,13 +1,19 @@
 #pragma once
-#include "GameAudio.h"
-#include "ECS/Entity.h"
-#include "ECS/IComponent.h"
-#include "ECS/ISystem.h"
 #include <cstdint>
 #include <string>
 #include <unordered_map>
 
+#include "GameAudio.h"
+#include "ECS/Entity.h"
+#include "ECS/IComponent.h"
+#include "ECS/ISystem.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// AudioSource 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// シーンに置く音（`resources/sounds/` の `sound` という名前）。場所は同じエンティティの Transform で、動くと音も付いて動く。
@@ -37,6 +43,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// Audio システム
+	//=============================================================================
+
 
 	/// <summary>
 	/// AudioSource を鳴らし、ゲームの状態（止めているか・スロー・ヒットストップ）を GameAudio へ渡す。シーンの `"systems"` では Effects の後。

@@ -1,10 +1,12 @@
 #pragma once
-#include "AssetImport.h"
-#include "EditorDragDrop.h"
-#include "Entity.h"
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
+
+#include "AssetImport.h"
+#include "EditorDragDrop.h"
+#include "Entity.h"
 
 namespace EwanEngine {
 
@@ -21,6 +23,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class AssetBrowser {
 	public:
+		// --- 型 ---
 		struct Asset {
 			EditorDragDrop::AssetKind kind;
 			/// <summary>JSON の欄に書く値</summary>
@@ -38,7 +41,10 @@ namespace EwanEngine {
 			std::function<void(EntityId)> saveAsPrefab;
 		};
 
+		// --- パネル ---
 		void Draw(const Actions& actions);
+
+		// --- 一覧 ---
 		/// <summary>次に描くときに一覧を読み直す</summary>
 		void Refresh() { scanned_ = false; }
 		/// <summary>今すぐ読み直す（ImGui を使わない。窓口の asset.list から）</summary>
@@ -46,6 +52,7 @@ namespace EwanEngine {
 
 		const std::vector<Asset>& GetAssets() const { return assets_; }
 
+		// --- 取り込み ---
 		/// <summary>
 		/// 外のファイルを取り込む（ImGui を使わない。窓口の asset.import から）。同じ名前の物があれば `conflict` に従う。
 		/// `resourcesRoot` が "resources" なら、取り込んだ後に一覧を読み直し、上書きしたモデルを読み直させる
@@ -54,12 +61,14 @@ namespace EwanEngine {
 			const std::string& resourcesRoot = "resources");
 
 	private:
+		// --- 内部の道具 ---
 		/// <summary>ウィンドウに落とされたファイルを取り込む。同じ名前の物があるものは確認の窓に回す</summary>
 		void ImportDropped(const std::vector<std::string>& paths);
 		/// <summary>取り込んだ後（ログ・上書きしたモデルの読み直し）</summary>
 		void AfterImport(const AssetImport::Result& result, const std::string& resourcesRoot);
 		void DrawConflictPopup();
 
+		// --- 持っている値 ---
 		std::vector<Asset> assets_;
 		bool scanned_ = false;
 		/// <summary>同じ名前の物があって、どうするか聞いている取り込み（前から順に聞く）</summary>
@@ -69,6 +78,6 @@ namespace EwanEngine {
 		bool panelVisible_ = false;
 		/// <summary>読んだときの ScriptFiles::Generation（新しいスクリプトを作ったら読み直す）</summary>
 		uint32_t scriptGeneration_ = 0;
-		char filter_[64] = {};
+		std::array<char, 64> filter_{}; // 絞り込みの欄の文字（ImGui の InputText に渡す）
 	};
 }

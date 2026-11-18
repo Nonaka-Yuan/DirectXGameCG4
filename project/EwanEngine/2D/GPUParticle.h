@@ -1,10 +1,13 @@
 ﻿#pragma once
-#include "Graphics/FrameConstant.h"
-#include "Graphics/GpuResource.h"
-#include <d3d12.h>
-#include <wrl.h>
+#include <array>
 #include <memory>
 #include <cstdint>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/FrameConstant.h"
+#include "Graphics/GpuResource.h"
 #include "3D/Camera.h"
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -18,6 +21,7 @@ namespace EwanEngine {
 	// 続けてUpdateParticle.CS.hlslでtranslate移動・寿命に応じたalpha減衰を行うところまで実装済み。
 	class GPUParticle {
 	public:
+		// --- GPU に送る形（HLSL 側と並びをそろえる） ---
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
@@ -59,7 +63,7 @@ namespace EwanEngine {
 
 			float minLifeTime = 0.5f;
 			float maxLifeTime = 1.5f;
-			float padLifeTime[2] = { 0.0f, 0.0f };
+			std::array<float, 2> padLifeTime = { 0.0f, 0.0f };
 
 			MyMath::Vector3 minColor = { 1.0f, 1.0f, 1.0f };
 			float padColor0 = 0.0f;
@@ -101,10 +105,11 @@ namespace EwanEngine {
 			float colorRate = 0.0f;
 			/// <summary>1フレームあたりの大きさの倍率。1で変わらない</summary>
 			float scalePerFrame = 1.0f;
-			float padding[3] = { 0.0f, 0.0f, 0.0f };
+			std::array<float, 3> padding = { 0.0f, 0.0f, 0.0f };
 		};
 		static_assert(sizeof(LifeCurve) == 32, "GPUParticle::LifeCurve のレイアウトがHLSL側(cbuffer)と一致していません");
 
+		// --- 作る・更新・描画 ---
 		static std::unique_ptr<GPUParticle> Create(uint32_t textureHandle, uint32_t maxParticleCount = 1024);
 		void Initialize(uint32_t textureHandle, uint32_t maxParticleCount);
 
@@ -131,10 +136,11 @@ namespace EwanEngine {
 		/// </remarks>
 		void Clear();
 
+		// --- 見た目の設定 ---
 		void SetTextureHandle(uint32_t textureHandle) { textureHandle_ = textureHandle; }
 		void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
 
-		// ---- Emitterの見た目・挙動を調整するための設定用API ----
+		// --- Emitterの見た目・挙動を調整するための設定用API ---
 		void SetEmitCount(uint32_t count) {
 			defaultEmitCount_ = count;
 			if (emitterData_) emitterData_->count = count;
@@ -170,7 +176,7 @@ namespace EwanEngine {
 			if (lifeCurveData_) { lifeCurveData_->endColor = endColor; lifeCurveData_->colorRate = rate; }
 		}
 
-		// ---- 発生モードの制御 ----
+		// --- 発生モードの制御 ---
 		// trueの間だけfrequency間隔で自動発生し続ける（デフォルトtrue＝これまでの挙動）。
 		// falseにするとfrequencyTimeの蓄積も止まり、発生も止まる。
 		void SetActive(bool active) { isActive_ = active; }
@@ -184,11 +190,13 @@ namespace EwanEngine {
 			pendingBurstCount_ = count;
 		}
 
+		// --- 作る・壊す ---
 		GPUParticle() = default;
 		/// <summary>確保したSRV/UAVの枠（4つ）を返します</summary>
 		~GPUParticle();
 
 	private:
+		// --- GPU の入れ物を作る ---
 		void CreateVertexResource();
 		void CreateParticleResource();
 		void CreateParticleUAV();
@@ -208,6 +216,7 @@ namespace EwanEngine {
 		// 生成直後でも Clear() からの撃ち直しでも呼べる（前の状態は GpuResource が覚えている）
 		void InitializeParticlesOnGPU();
 
+		// --- 更新 ---
 		void UpdatePerViewData(const Camera& camera);
 		void UpdateEmitterData();
 

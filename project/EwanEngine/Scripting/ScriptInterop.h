@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 
 /// C++ と C# の境目。**ここの並びと型は Managed/Interop.cs と1対1です。片方だけ変えると壊れます。**
@@ -6,6 +7,11 @@
 /// 文字列は、C++ → C# は UTF-8（終端 0）、ファイルのパスだけ UTF-16（wchar_t）。
 
 namespace EwanEngine::ScriptInterop {
+
+	//=============================================================================
+	// 境目を渡る値
+	//=============================================================================
+
 
 	struct TransformData {
 		float px, py, pz;
@@ -31,7 +37,7 @@ namespace EwanEngine::ScriptInterop {
 	/// <summary>ボタンを押した控え1つ（UIEvents）。action は UTF-8 で、終わりに 0。長い名前は切る</summary>
 	struct UIActionData {
 		uint64_t source;
-		char action[64];
+		std::array<char, 64> action; // C# 側は 64 バイトの固定の並び（大きさと並びは char[64] と同じ）
 	};
 
 	/// <summary>ゲームの時間（GameClock）。秒は float（境目を渡るのは int / float だけ）</summary>
@@ -56,8 +62,14 @@ namespace EwanEngine::ScriptInterop {
 		int32_t grounded;
 	};
 
+	//=============================================================================
+	// C# から呼ぶ C++ の関数の表
+	//=============================================================================
+
+
 	/// <summary>C# から呼ばれる C++ の関数の表。`world` は World* を void* にしたもの</summary>
 	struct NativeApi {
+		// --- ログ・エンティティ・部品・当たり・出す消す・時間 ---
 		void (*Log)(const char* utf8);
 		int32_t (*EntityCount)(void* world);
 		uint64_t (*EntityAt)(void* world, int32_t index);
@@ -86,7 +98,7 @@ namespace EwanEngine::ScriptInterop {
 		/// <summary>実際のフレームで frames の間、ゲームの時間を止める</summary>
 		void (*HitStop)(void* world, float frames);
 
-		// ---- シーンの切り替えと、シーンをまたいで残る値（SceneFlow・GameState） ----
+		// --- シーンの切り替えと、シーンをまたいで残る値（SceneFlow・GameState） ---
 
 		/// <summary>名前のシーンへ切り替える予約（fade が 0 以外なら暗転）。見つからない・切り替えの途中なら 0（理由は問題として報告）</summary>
 		int32_t (*LoadScene)(const char* name, int32_t fade);
@@ -98,14 +110,14 @@ namespace EwanEngine::ScriptInterop {
 		int32_t (*SetGameState)(const char* key, const char* json);
 		void (*ClearGameState)();
 
-		// ---- エフェクト（EffectSystem） ----
+		// --- エフェクト（EffectSystem） ---
 
 		/// <summary>名前のエフェクトを今すぐ出す（終わったら消えるエンティティ）。at が null なら原点。見つからなければ 0（理由は問題として報告）</summary>
 		uint64_t (*PlayEffect)(void* world, const char* name, const TransformData* at);
 		/// <summary>エフェクトを新しく出すのをやめる（出ている粒は寿命まで）。EffectEmitter が無ければ 0</summary>
 		int32_t (*StopEffect)(void* world, uint64_t id);
 
-		// ---- 音（GameAudio） ----
+		// --- 音（GameAudio） ---
 
 		/// <summary>名前の音を鳴らす。position（3つの float）が null なら場所なし。見つからなければ 0（理由は問題として報告）</summary>
 		uint32_t (*PlayAudio)(const char* name, const float* position, float volume, float pitch);
@@ -116,7 +128,7 @@ namespace EwanEngine::ScriptInterop {
 		void (*SetAudioGroupVolume)(const char* group, float volume);
 		float (*GetAudioGroupVolume)(const char* group);
 
-		// ---- 部品どうし・探す ----
+		// --- 部品どうし・探す ---
 
 		/// <summary>エンティティに付いた C# の部品の番号を最大 `max` 個書き、全部の数を返す。無いエンティティは -1。out が null なら数だけ</summary>
 		int32_t (*GetBehaviours)(void* world, uint64_t id, int32_t* out, int32_t max);
@@ -127,19 +139,20 @@ namespace EwanEngine::ScriptInterop {
 		/// <summary>親の番号（無ければ 0）</summary>
 		uint64_t (*GetParent)(void* world, uint64_t id);
 
-		// ---- 問い合わせ（PhysicsQuery）。layers は "," で区切った層の名前。null か空で全部 ----
+		// --- 問い合わせ（PhysicsQuery） ---
+		// layers は "," で区切った層の名前。null か空で全部
 
 		/// <summary>origin と direction は3つの float。ignore は除く物（0 で除かない）。当たれば 1</summary>
 		int32_t (*Raycast)(void* world, const float* origin, const float* direction, float maxDistance, const char* layers, uint64_t ignore, RayHitData* out);
 		/// <summary>球に重なる物を最大 `max` 個書き、全部の数を返す。out が null なら数だけ</summary>
 		int32_t (*OverlapSphere)(void* world, const float* center, float radius, const char* layers, uint64_t ignore, uint64_t* out, int32_t max);
 
-		// ---- AI の入力元 ----
+		// --- AI の入力元 ---
 
 		/// <summary>InputCommand の操作に生の値を書く（人の入力元と同じ所）。次の InputCommand の判定に効く。無い名前なら 0（1回だけ問題として報告）</summary>
 		int32_t (*SetActionSource)(void* world, uint64_t id, const char* action, int32_t down, float axisX, float axisY);
 
-		// ---- CharacterBody ----
+		// --- CharacterBody ---
 
 		/// <summary>CharacterBody が無ければ 0</summary>
 		int32_t (*GetCharacter)(void* world, uint64_t id, CharacterData* out);
@@ -148,34 +161,40 @@ namespace EwanEngine::ScriptInterop {
 		/// <summary>この更新だけの移動を足す（m/秒）</summary>
 		int32_t (*MoveCharacter)(void* world, uint64_t id, float x, float y, float z);
 
-		// ---- UI ----
+		// --- UI ---
 
 		/// <summary>このエンティティに届いたボタンの控え（押した物と、その親・祖先に届く）を最大 max 個書き、全部の数を返す。out が null なら数だけ</summary>
 		int32_t (*GetUIActions)(void* world, uint64_t id, UIActionData* out, int32_t max);
 		/// <summary>UI への頼み。command: 0 動きを流す（flag 1 で頭から）・1 動きをやめる・2 ShowUI・3 HideUI・4 FocusUI（パッド・キーで選ぶ）・5 選ぶのをやめる。name は 0 と 1 だけ使う。できなければ 0</summary>
 		int32_t (*UICommand)(void* world, uint64_t id, int32_t command, const char* name, int32_t flag);
 
-		// ---- ポストエフェクトの上乗せ（World::PostEffectKicks） ----
+		// --- ポストエフェクトの上乗せ（World::PostEffectKicks） ---
 
 		/// <summary>effect の強さを strength 足し、ゲームの時間で seconds 秒かけて消す。color（3つの float・sRGB）は flash だけ。知らない名前なら 0（問題として報告）</summary>
 		int32_t (*PostKick)(void* world, const char* effect, float strength, float seconds, const float* color);
 		void (*ClearPostKicks)(void* world);
 
-		// ---- カメラ（docs/design/camera.md） ----
+		// --- カメラ（docs/design/camera.md） ---
 
 		/// <summary>使っているカメラを揺らす（strength 0〜1 の目安。足して 1 で止める。本当の時間で seconds 秒かけて消える）</summary>
 		void (*CameraShake)(float strength, float seconds);
 		/// <summary>使っているカメラの見せる姿勢（前の更新の値）を out[0..2] 場所・out[3..5] 前・out[6] 視野角（度）に書く。カメラが無ければ 0</summary>
 		int32_t (*GetCamera)(void* world, float* out);
 
-		// ---- ゲームの流れ（GameFlow。docs/design/game_flow.md） ----
+		// --- ゲームの流れ（GameFlow。docs/design/game_flow.md） ---
 
 		/// <summary>今のシーンの名前の出口を通って移る予約（行き先と暗転は resources/game_flow.json）。無ければ 0（理由は問題として報告）</summary>
 		int32_t (*ExitScene)(const char* exit);
 	};
 
+	//=============================================================================
+	// C++ から呼ぶ C# の関数の表
+	//=============================================================================
+
+
 	/// <summary>C++ から呼ぶ C# の関数の表。C# の Host.Initialize が埋める</summary>
 	struct ManagedApi {
+		// --- ゲームの C# とシステム（ScriptSystem） ---
 		int32_t (*LoadGame)(const wchar_t* dllPath);
 		void (*UnloadGame)();
 		int32_t (*GetSystemCount)();
@@ -185,7 +204,7 @@ namespace EwanEngine::ScriptInterop {
 		void (*UpdateSystem)(int32_t handle, void* world);
 		void (*DrawSystem)(int32_t handle, void* world);
 
-		// ---- C# の部品（Behaviour） ----
+		// --- C# の部品（Behaviour） ---
 		int32_t (*GetComponentTypeCount)();
 		int32_t (*GetComponentTypeName)(int32_t index, char* buffer, int32_t size);
 		/// <summary>キー → 型名の JSON（インスペクタ用）。必要な長さを返す</summary>

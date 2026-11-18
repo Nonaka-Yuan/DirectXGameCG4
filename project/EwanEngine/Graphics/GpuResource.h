@@ -1,10 +1,16 @@
 #pragma once
-#include <d3d12.h>
-#include <wrl.h>
 #include <cassert>
 #include <vector>
 
+#include <d3d12.h>
+#include <wrl.h>
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// リソースと今の状態
+	//=============================================================================
+
 
 	/// <summary>
 	/// GPU のリソースと「今どの状態か」のひと組（参考記事の ResourceStateTracker の役目を、リソース側に持たせた形）。
@@ -29,6 +35,11 @@ namespace EwanEngine {
 		ID3D12Resource* Get() const { return resource.Get(); }
 		explicit operator bool() const { return resource != nullptr; }
 	};
+
+	//=============================================================================
+	// バリアをためて出す
+	//=============================================================================
+
 
 	/// <summary>
 	/// バリアをためて1回で出すもの。**遷移したい先だけ言えば、前の状態は自動で埋まり、同じ状態なら何も出しません。**
@@ -86,6 +97,11 @@ namespace EwanEngine {
 	private:
 		std::vector<D3D12_RESOURCE_BARRIER> pending_;
 	};
+
+	//=============================================================================
+	// 近道
+	//=============================================================================
+
 
 	/// <summary>1つだけ遷移してすぐ出す近道</summary>
 	inline void TransitionNow(ID3D12GraphicsCommandList* commandList, GpuResource& target, D3D12_RESOURCE_STATES after) {

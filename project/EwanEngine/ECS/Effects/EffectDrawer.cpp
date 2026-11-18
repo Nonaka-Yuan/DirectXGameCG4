@@ -1,4 +1,13 @@
 #include "EffectDrawer.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <numbers>
+
 #include "EffectAsset.h"
 #include "EffectGpuParticles.h"
 #include "EffectInstance.h"
@@ -10,12 +19,6 @@
 #include "Base/Logger.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/TextureManager.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <filesystem>
-#include <map>
-#include <numbers>
 
 using MyMath::Matrix4x4;
 using MyMath::Vector2;
@@ -23,6 +26,12 @@ using MyMath::Vector3;
 using MyMath::Vector4;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		constexpr std::string_view kEnginePrefix = "engine:";
 		/// <summary>1回の描画で描く物の上限（板・輪・モデルの数、帯の頂点の数）。フレームのリングは 4MB</summary>
@@ -32,7 +41,7 @@ namespace EwanEngine {
 		constexpr uint32_t kRingSegments = 48;
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 
-		// ---- GPU へ送る並び。EffectCommon.hlsli と各 VS と同じ（16 バイトずつ）。**片方を変えたらもう片方も** ----
+		// --- GPU へ送る並び。EffectCommon.hlsli と各 VS と同じ（16 バイトずつ）。**片方を変えたらもう片方も** ---
 		struct SurfaceGpu {
 			Vector4 color;       // 線形の色 × 明るさ、a は不透明度
 			Vector4 uvRect;      // 絵の使う所（左上 xy・大きさ zw）
@@ -92,17 +101,21 @@ namespace EwanEngine {
 		constexpr uint32_t kFlagRimAlpha = 8u;
 		constexpr uint32_t kFlagHasNormal = 16u;
 
+		// ===== sRGB の色を線形に =====
 		/// <summary>JSON の色は sRGB。光の足し算は線形で</summary>
 		float ToLinear(float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); }
 
+		// ===== ファイルがあるか（UTF-8 のパス） =====
 		bool FileExists(const std::string& utf8Path) {
 			const std::u8string u8(utf8Path.begin(), utf8Path.end());
 			std::error_code ec;
 			return std::filesystem::exists(std::filesystem::path(u8), ec);
 		}
 
+		// ===== 粒の見た目の値を GPU の並びにする =====
 		/// <summary>見た目の項目を、この粒のこの時の値にする。shapeFlag は絵が無いときの形</summary>
 		SurfaceGpu MakeSurface(const EffectNode& node, const EffectInstance::Particle& p, uint32_t shapeFlag) {
+			// --- 色 ---
 			const EffectRenderer& rd = node.renderer;
 			const float t = p.LifeRatio();
 			const Vector4 c = node.color.Evaluate(t, p.seed);
@@ -112,6 +125,7 @@ namespace EwanEngine {
 			SurfaceGpu s{};
 			s.color = { ToLinear(c.x) * intensity, ToLinear(c.y) * intensity, ToLinear(c.z) * intensity, (std::clamp)(c.w, 0.0f, 1.0f) };
 
+			// --- 絵の使う所 ---
 			// パラパラ漫画: 寿命の間に1回通すか、決めた速さで繰り返す
 			s.uvRect = { 0.0f, 0.0f, 1.0f, 1.0f };
 			if (rd.IsFlipbook()) {
@@ -128,6 +142,7 @@ namespace EwanEngine {
 			s.uvRect.x += std::fmod(rd.uvScroll.x * seconds, 1.0f);
 			s.uvRect.y += std::fmod(rd.uvScroll.y * seconds, 1.0f);
 
+			// --- ディゾルブ・縁の光・形の印 ---
 			s.dissolve = (std::clamp)(node.dissolve.Evaluate(t, p.seed), 0.0f, 1.0f);
 			s.edgeWidth = rd.dissolveEdgeWidth;
 			const Vector3& e = rd.dissolveEdgeColor;
@@ -138,10 +153,12 @@ namespace EwanEngine {
 			return s;
 		}
 
+		// ===== 粒の向きの回転 =====
 		/// <summary>粒の向き: ノードの angles（度）を親の向き（粒の軸）に重ねた回転（行ベクトルの流儀の 3x3 を 4x4 で）</summary>
 		Matrix4x4 ParticleRotation(const EffectNode& node, const EffectInstance::Particle& p) {
 			const Vector3 a = node.angles.Evaluate(p.LifeRatio(), p.seed) * kDegToRad;
 			const Matrix4x4 local = MyMath::MakeRotateMatrix(MyMath::MakeQuaternionFromEuler(a));
+			// 親の軸を行に並べた行列（行ベクトルなので、ローカルの X・Y・Z をそれぞれ親の軸へ写す）。local → 親の順に掛ける
 			Matrix4x4 basis = MyMath::MakeIdentity4x4();
 			basis.m[0][0] = p.axisX.x; basis.m[0][1] = p.axisX.y; basis.m[0][2] = p.axisX.z;
 			basis.m[1][0] = p.axisY.x; basis.m[1][1] = p.axisY.y; basis.m[1][2] = p.axisY.z;
@@ -149,6 +166,7 @@ namespace EwanEngine {
 			return MyMath::Multiply(local, basis);
 		}
 
+		// ===== 粒のワールド行列 =====
 		/// <summary>伸び × 回転 × 場所</summary>
 		Matrix4x4 ParticleWorld(const Matrix4x4& rotation, const Vector3& scale, const Vector3& position) {
 			Matrix4x4 m = MyMath::Multiply(MyMath::MakeScaleMatrix(scale), rotation);
@@ -158,13 +176,21 @@ namespace EwanEngine {
 			return m;
 		}
 
+		// ===== 長さ1に（長さが無ければ代わりの向き） =====
 		Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
 			const float length = MyMath::Length(v);
 			return length > 1e-6f ? v / length : fallback;
 		}
 	}
 
+	//=============================================================================
+	// カメラ
+	//=============================================================================
+
+
+	// ===== ビューと射影の行列から作る =====
 	EffectCamera EffectCamera::FromMatrices(const Matrix4x4& view, const Matrix4x4& projection) {
+		// ビューの逆＝カメラのワールド行列。行ベクトルの流儀なので1行目が右、2行目が上、4行目が場所
 		const Matrix4x4 world = MyMath::Inverse(view);
 		EffectCamera camera;
 		camera.viewProjection = MyMath::Multiply(view, projection);
@@ -174,8 +200,15 @@ namespace EwanEngine {
 		return camera;
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る =====
 	EffectDrawer::EffectDrawer() = default;
 
+	// ===== 壊す（GPU の物は使い終わってから捨てる） =====
 	EffectDrawer::~EffectDrawer() {
 		// 前のフレームはまだ GPU が描いているかもしれない。モデルは GPU が使い終わってから捨てる
 		DirectXCommon* dx = DirectXCommon::GetInstance();
@@ -183,6 +216,12 @@ namespace EwanEngine {
 		dx->DeferDelete(std::move(gpu_));
 	}
 
+	//=============================================================================
+	// 更新の側（読み込みと GPU の粒の頼み）
+	//=============================================================================
+
+
+	// ===== エフェクトが使う絵とモデルを読んでおく =====
 	void EffectDrawer::Prepare(const EffectAsset& asset) {
 		if (whiteTexture_ == UINT32_MAX) { Texture(""); }
 		for (const EffectNode& node : asset.nodes) {
@@ -203,6 +242,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== GPU の粒の頼みを受け取る =====
 	void EffectDrawer::CollectGpu(EffectInstance& instance) {
 		std::vector<EffectInstance::GpuEmit> emits = instance.TakeGpuEmits();
 		if (emits.empty() || !gpu_) { return; }
@@ -213,16 +253,25 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 更新1回ぶんの区切り =====
 	void EffectDrawer::EndGpuStep(float gameFrames, float ignoreHitStopFrames, float unscaledFrames) {
 		if (gpu_) { gpu_->EndStep(gameFrames, ignoreHitStopFrames, unscaledFrames); }
 	}
 
+	// ===== GPU の粒を全部消す =====
 	void EffectDrawer::ClearGpu() {
 		if (gpu_) { gpu_->Clear(); }
 	}
 
+	// ===== GPU で生きている粒の数 =====
 	uint32_t EffectDrawer::GetGpuAlive() const { return gpu_ ? gpu_->GetAlive() : 0u; }
 
+	//=============================================================================
+	// 絵とモデルを読む
+	//=============================================================================
+
+
+	// ===== 名前で絵を読む（無ければ白） =====
 	uint32_t EffectDrawer::Texture(const std::string& name) {
 		TextureManager* textures = TextureManager::GetInstance();
 		if (whiteTexture_ == UINT32_MAX) { whiteTexture_ = textures->Load(EngineAsset("resources/white1x1.png")); }
@@ -239,6 +288,7 @@ namespace EwanEngine {
 		return handle;
 	}
 
+	// ===== 名前でモデルを読む =====
 	Model* EffectDrawer::LoadModel(const std::string& name) {
 		if (auto it = models_.find(name); it != models_.end()) { return it->second.get(); }
 		std::unique_ptr<Model> model = name.empty() ? nullptr : LoadEcsModel(name);
@@ -248,8 +298,15 @@ namespace EwanEngine {
 		return models_.emplace(name, std::move(model)).first->second.get();
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 描き方ごとにまとめて描く =====
 	int EffectDrawer::Draw(const std::vector<const EffectInstance*>& instances, const EffectCamera& view, const std::vector<bool>* hiddenNodes) {
 		int drawn = 0;
+		// --- GPU の粒 ---
 		// GPU の粒が先。エンティティが消えた後の粒は instances に無いので、CPU の物より前で描く（GPU と CPU の粒の間は並ばない）
 		if (gpu_) {
 			for (const EffectInstance* instance : instances) {
@@ -259,6 +316,7 @@ namespace EwanEngine {
 		}
 		if (whiteTexture_ == UINT32_MAX || instances.empty()) { return 0; } // まだ何も Prepare していない
 
+		// --- カメラ ---
 		CameraGpu camera{};
 		camera.viewProjection = view.viewProjection;
 		camera.right = view.right;
@@ -413,7 +471,8 @@ namespace EwanEngine {
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		const auto cameraUpload = dx->AllocateUpload(sizeof(CameraGpu));
 		std::memcpy(cameraUpload.cpu, &camera, sizeof(CameraGpu));
-		static constexpr const char* kPipelines[] = { "EffectSprite", "EffectRing", "EffectModel", "EffectRibbon" };
+		// Kind の並びと同じ順
+		static constexpr std::array<const char*, 4> kPipelines = { "EffectSprite", "EffectRing", "EffectModel", "EffectRibbon" };
 
 		int boundKind = -1;
 		size_t begin = 0;

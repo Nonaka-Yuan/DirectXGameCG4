@@ -1,16 +1,26 @@
 #include "Text.h"
-#include "2D/Font.h"
-#include "2D/Sprite.h"
+
 #include <algorithm>
 #include <cmath>
+
+#include "2D/Font.h"
+#include "2D/Sprite.h"
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
+		// ===== UTF-8 から1字取り出す =====
 		/// <summary>UTF-8 から1字取り出して、i を次の字の頭へ進める。壊れたバイトは U+FFFD にする</summary>
 		char32_t NextCodepoint(const std::string& text, size_t& i) {
+			// UTF-8 は頭のバイトの上の方のビットで字のバイト数が分かる
+			// （0xxxxxxx = 1、110xxxxx = 2、1110xxxx = 3、11110xxx = 4）。続きのバイトは 10xxxxxx で、下の6ビットずつ足していく
 			const unsigned char lead = static_cast<unsigned char>(text[i]);
 			int length = 1;
 			char32_t codepoint = 0xFFFD;
@@ -46,9 +56,23 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る =====
 	Text::Text() = default;
+
+	// ===== 壊す =====
 	Text::~Text() = default;
 
+	//=============================================================================
+	// 並べる・描く
+	//=============================================================================
+
+
+	// ===== 字を並べて大きさを出す =====
 	void Text::Layout() {
 		placed_.clear();
 		size_ = { 0.0f, 0.0f };
@@ -56,6 +80,7 @@ namespace EwanEngine {
 			return;
 		}
 
+		// --- 1行ずつ並べる ---
 		// 1行ずつ並べて、行の幅を覚えておく（揃えは全部並べてから）
 		struct Line {
 			size_t first = 0;
@@ -91,13 +116,14 @@ namespace EwanEngine {
 		}
 		lines.back().width = (std::max)(0.0f, penX - letterSpacing_);
 
+		// --- 全体の大きさ ---
 		float width = 0.0f;
 		for (const Line& line : lines) {
 			width = (std::max)(width, line.width);
 		}
 		const float height = font_->GetAscent() + font_->GetDescent() + lineAdvance * static_cast<float>(lines.size() - 1);
 
-		// 行を揃える
+		// --- 行を揃える ---
 		if (align_ != Align::kLeft) {
 			const float rate = align_ == Align::kCenter ? 0.5f : 1.0f;
 			for (size_t l = 0; l < lines.size(); ++l) {
@@ -112,6 +138,7 @@ namespace EwanEngine {
 		size_ = { width * scale_, height * scale_ };
 	}
 
+	// ===== 字を描く Sprite を引く（足りなければ作る） =====
 	Sprite* Text::GetSprite(size_t index) {
 		while (sprites_.size() <= index) {
 			auto sprite = Sprite::Create(font_->GetTexture(), { 0.0f, 0.0f });
@@ -122,7 +149,9 @@ namespace EwanEngine {
 		return sprites_[index].get();
 	}
 
+	// ===== 並べ直して Sprite に置く =====
 	void Text::Update() {
+		// --- 並べ直して、新しい字を送る ---
 		Layout();
 		drawCount_ = 0;
 		if (!font_) {
@@ -131,6 +160,7 @@ namespace EwanEngine {
 		// 新しく描いた字を、描画より前に送っておく
 		font_->Flush();
 
+		// --- 字ごとに Sprite を置く（影 → 本体の順） ---
 		const Vector2 origin = { position_.x - size_.x * anchor_.x, position_.y - size_.y * anchor_.y };
 
 		auto place = [&](const Vector2& offset, const Vector4& color) {
@@ -156,6 +186,7 @@ namespace EwanEngine {
 		place({ 0.0f, 0.0f }, color_);
 	}
 
+	// ===== 置いた Sprite を描く =====
 	void Text::Draw() {
 		if (!font_) {
 			return;

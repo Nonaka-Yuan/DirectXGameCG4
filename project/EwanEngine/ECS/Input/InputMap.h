@@ -1,10 +1,16 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// InputControl（読める物1つ）
+	//=============================================================================
+
 
 	/// <summary>キー1つ・パッドのボタン1つ・スティック1本など、読める物1つ</summary>
 	struct InputControl {
@@ -15,6 +21,11 @@ namespace EwanEngine {
 		bool IsValid() const { return kind != Kind::None; }
 	};
 
+	//=============================================================================
+	// InputBinding（割り当て1つ）
+	//=============================================================================
+
+
 	/// <summary>
 	/// 割り当て1つ。ボタンなら `control`、2軸なら `control`（スティック）か上下左右の4つ。
 	/// </summary>
@@ -23,6 +34,11 @@ namespace EwanEngine {
 		InputControl up, down, left, right;
 		bool isComposite = false;
 	};
+
+	//=============================================================================
+	// InputActionDef（操作1つぶんの定義）
+	//=============================================================================
+
 
 	enum class InputActionType { Button, Axis2 };
 
@@ -40,6 +56,11 @@ namespace EwanEngine {
 		/// </summary>
 		float doubleTapSeconds = 0.0f;
 	};
+
+	//=============================================================================
+	// InputMap（入力の割り当ての表）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 入力の割り当ての表（`resources/input/*.json`）。形はこう:
@@ -70,6 +91,11 @@ namespace EwanEngine {
 	private:
 		std::vector<InputActionDef> actions_;
 	};
+
+	//=============================================================================
+	// デバイスから読む
+	//=============================================================================
+
 
 	/// <summary>デバイスから読みます。ボタンは押していれば true、2軸は長さ1までに丸めた値</summary>
 	bool ReadButton(const InputBinding& binding, int padIndex);

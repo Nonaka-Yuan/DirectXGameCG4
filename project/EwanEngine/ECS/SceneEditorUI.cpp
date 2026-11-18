@@ -1,13 +1,16 @@
+#include <optional>
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <format>
+
 #include "SceneEditor.h"
 #include "Hierarchy.h"
 #include "UI/UIComponents.h"
 #include "UI/UISystem.h"
 #include "UI/UIStates.h"
-#include <optional>
 #include "Debug/EditorPanels.h"
-#include <algorithm>
-#include <cctype>
-#include <cmath>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -22,6 +25,12 @@ using MyMath::Vector4;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// UI パネルの見え方と編集の入れ替え
+	//=============================================================================
+
+
+	// ===== 縦横比の候補 =====
 	const std::vector<std::pair<std::string, float>>& SceneEditor::UIAspects() {
 		static const std::vector<std::pair<std::string, float>> kAspects = {
 			{ "ウィンドウ", 0.0f }, { "16:9", 16.0f / 9.0f }, { "16:10", 16.0f / 10.0f }, { "4:3", 4.0f / 3.0f },
@@ -30,6 +39,7 @@ namespace EwanEngine {
 		return kAspects;
 	}
 
+	// ===== 今の縦横比での根の横幅 =====
 	float SceneEditor::UIRootWidth() const {
 		const auto& aspects = UIAspects();
 		const int index = (std::clamp)(uiView_.aspect, 0, static_cast<int>(aspects.size()) - 1);
@@ -37,6 +47,7 @@ namespace EwanEngine {
 		return aspect > 0.0f ? UILayout::kReferenceHeight * aspect : UILayout::RootWidthForScreen();
 	}
 
+	// ===== UI の編集の入れ先を入れ替える（録画・状態） =====
 	std::unique_ptr<UIEditRedirect> SceneEditor::BeginUIEdit(World& world, Entity& entity) {
 		if (!entity.Has<UIRectComponent>()) { return nullptr; }
 		// 録画が先（動きを作っている間は、状態の欄より録画）
@@ -45,17 +56,22 @@ namespace EwanEngine {
 		return nullptr;
 	}
 
+	// ===== 編集の入れ先の説明 =====
 	std::string SceneEditor::UIEditTarget(World& world, const Entity& entity) const {
 		if (!entity.Has<UIRectComponent>()) { return {}; }
 		if (uiMotion_.CanRecord(world, entity)) {
-			char text[160];
-			snprintf(text, sizeof(text), "録画: 動き %s の %.2f 秒にキーを打っています", uiMotion_.Name().c_str(), uiMotion_.Time());
-			return text;
+			return "録画: 動き " + uiMotion_.Name() + " の " + std::format("{:.2f}", uiMotion_.Time()) + " 秒にキーを打っています";
 		}
 		if (uiView_.state != "normal") { return "「" + uiView_.state + "」の見た目を直しています（UIStates へ）"; }
 		return {};
 	}
 
+	//=============================================================================
+	// 描画（UI パネルの絵）
+	//=============================================================================
+
+
+	// ===== UI だけの絵を描く =====
 	bool SceneEditor::RenderUIPreview(World& world, UISystem* ui) {
 #ifdef USE_IMGUI
 		uiHasSystem_ = ui != nullptr;
@@ -71,12 +87,17 @@ namespace EwanEngine {
 	}
 
 #ifdef USE_IMGUI
+	//=============================================================================
+	// 内部の道具（つかむ所）
+	//=============================================================================
+
+
 	namespace {
-		constexpr float kHandleSize = 8.0f;
-		constexpr ImU32 kSelectColor = IM_COL32(255, 210, 60, 255);
-		constexpr ImU32 kParentColor = IM_COL32(120, 200, 255, 140);
-		constexpr ImU32 kGuideColor = IM_COL32(255, 80, 200, 230);
-		constexpr ImU32 kCanvasColor = IM_COL32(255, 255, 255, 90);
+		constexpr float kHandleSize = 8.0f;                                // つかむ所の四角の大きさ（画素）
+		constexpr ImU32 kSelectColor = IM_COL32(255, 210, 60, 255);       // 選んだ四角
+		constexpr ImU32 kParentColor = IM_COL32(120, 200, 255, 140);      // 親の四角
+		constexpr ImU32 kGuideColor = IM_COL32(255, 80, 200, 230);        // 吸い付いた線
+		constexpr ImU32 kCanvasColor = IM_COL32(255, 255, 255, 90);       // 基準の画面の枠
 
 		/// <summary>つかむ所の点（画面の座標）と、その名前</summary>
 		struct HandlePoint {
@@ -84,6 +105,7 @@ namespace EwanEngine {
 			ImVec2 position;
 		};
 
+		// ===== 四角の角と辺のつかむ所 =====
 		std::vector<HandlePoint> HandlePoints(const ImVec2& a, const ImVec2& b) {
 			const float cx = (a.x + b.x) * 0.5f, cy = (a.y + b.y) * 0.5f;
 			return {
@@ -93,6 +115,7 @@ namespace EwanEngine {
 			};
 		}
 
+		// ===== つかむ所に合うカーソル =====
 		ImGuiMouseCursor CursorFor(UIEdit::Handle handle) {
 			switch (handle) {
 			case UIEdit::Handle::Left: case UIEdit::Handle::Right: return ImGuiMouseCursor_ResizeEW;
@@ -105,8 +128,15 @@ namespace EwanEngine {
 	}
 #endif
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== UI パネル =====
 	void SceneEditor::DrawUIPanel(World& world) {
 #ifdef USE_IMGUI
+		// --- 開く前の準備・パネルを開く ---
 		bool contentVisible = false;
 		// 初めて開くとき（imgui.ini に配置が無く、Engine の隣にも重ねられなかったとき）は、真ん中に広めに出す
 		const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -132,7 +162,7 @@ namespace EwanEngine {
 		}
 		ImGuiIO& io = ImGui::GetIO();
 
-		// ---- 帯: 縦横比・拡大・背景・グリッド ----
+		// --- 帯: 縦横比・拡大・背景・グリッド ---
 		const auto& aspects = UIAspects();
 		ImGui::SetNextItemWidth(120.0f);
 		if (ImGui::BeginCombo("##UIAspect", aspects[(std::clamp)(uiView_.aspect, 0, static_cast<int>(aspects.size()) - 1)].first.c_str())) {
@@ -150,8 +180,8 @@ namespace EwanEngine {
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(110.0f);
 		int background = uiView_.gameBackground ? 1 : 0;
-		const char* kBackgrounds[] = { "単色", "ゲームの絵" };
-		if (ImGui::Combo("##UIBackground", &background, kBackgrounds, 2)) { uiView_.gameBackground = background == 1; }
+		constexpr std::array<const char*, 2> kBackgrounds = { "単色", "ゲームの絵" };
+		if (ImGui::Combo("##UIBackground", &background, kBackgrounds.data(), static_cast<int>(kBackgrounds.size()))) { uiView_.gameBackground = background == 1; }
 		ImGui::SetItemTooltip("背景。ゲームの絵は前のフレームの絵で、UI が二重に見えないよう、その間は Game パネルの絵に UI を描かない");
 		if (!uiView_.gameBackground) {
 			ImGui::SameLine();
@@ -191,7 +221,7 @@ namespace EwanEngine {
 			ImGui::TextColored({ 1.0f, 0.6f, 0.3f, 1.0f }, "このシーンの \"systems\" に UI が無い（UI の部品を付けると入る）");
 		}
 
-		// ---- 絵の場所: 枠に収まる大きさ × 拡大、真ん中 + 移動（タイムラインを出すなら、下にその分を空ける） ----
+		// --- 絵の場所: 枠に収まる大きさ × 拡大、真ん中 + 移動（タイムラインを出すなら、下にその分を空ける） ---
 		const ImVec2 whole = ImGui::GetContentRegionAvail();
 		const float timelineHeight = uiView_.timeline ? (std::clamp)(whole.y * 0.42f, 140.0f, 320.0f) : 0.0f;
 		const ImVec2 available = { whole.x, whole.y - timelineHeight };
@@ -235,7 +265,7 @@ namespace EwanEngine {
 		// キャンバスの枠（基準の画面）
 		drawList->AddRect(toScreen({ 0.0f, 0.0f }), toScreen({ rootWidth, UILayout::kReferenceHeight }), kCanvasColor);
 
-		// ---- 拡大（ホイール。カーソルの下の点はそのまま）と移動（中ボタン） ----
+		// --- 拡大（ホイール。カーソルの下の点はそのまま）と移動（中ボタン） ---
 		if (hovered && io.MouseWheel != 0.0f && !uiDragging_) {
 			const float newZoom = (std::clamp)(uiView_.zoom * std::pow(1.15f, io.MouseWheel), 0.1f, 16.0f);
 			const float ratio = newZoom / uiView_.zoom;
@@ -253,8 +283,9 @@ namespace EwanEngine {
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle)) { uiPanning_ = false; }
 		if (uiPanning_) { uiView_.pan = { uiView_.pan.x + io.MouseDelta.x, uiView_.pan.y + io.MouseDelta.y }; }
 
-		// ---- 状態を直している間: 選んでいる物の部品に、その状態の値を入れておく（いつもの操作が、その状態の値を動かす）。
-		// 下の End で、変わった値を UIStates へ写して元に戻す。履歴の写しは、入れ替える前に取る ----
+		// --- 状態を直している間の入れ替え ---
+		// 状態を直している間: 選んでいる物の部品に、その状態の値を入れておく（いつもの操作が、その状態の値を動かす）。
+		// 下の End で、変わった値を UIStates へ写して元に戻す。履歴の写しは、入れ替える前に取る
 		Entity* stateEntity = world.Find(selected_);
 		if (stateEntity && !stateEntity->Has<UIRectComponent>()) { stateEntity = nullptr; }
 		std::vector<EditorHistory::Snapshot> stateBefore;
@@ -268,7 +299,7 @@ namespace EwanEngine {
 		bool recordMove = false;
 		std::string moveLabel;
 
-		// ---- 選んでいる UI の四角 ----
+		// --- 選んでいる UI の四角 ---
 		Entity* selected = world.Find(selected_);
 		UILayout::Rect selectedRect, parentRect;
 		const bool hasSelection = selected && selected->Has<UIRectComponent>() && UILayout::Find(world, *selected, rootWidth, selectedRect, &parentRect);
@@ -293,7 +324,7 @@ namespace EwanEngine {
 			if (overHandle) { ImGui::SetMouseCursor(CursorFor(hoverHandle)); }
 		}
 
-		// ---- 左クリック: つかむ所なら動かし始める。そうでなければ選ぶ（同じ点をもう一度で奥の物）して、そのまま動かせる ----
+		// --- 左クリック: つかむ所なら動かし始める。そうでなければ選ぶ（同じ点をもう一度で奥の物）して、そのまま動かせる ---
 		if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
 			Entity* target = nullptr;
 			UIEdit::Handle handle = hoverHandle;
@@ -321,7 +352,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- つかんでいる間 ----
+		// --- つかんでいる間 ---
 		if (uiDragging_) {
 			Entity* target = world.Find(uiDragEntity_);
 			if (!target) {
@@ -354,7 +385,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 重ねて描く: 親の四角・選んだ四角・つかむ所・アンカーの印・吸い付いた線 ----
+		// --- 重ねて描く: 親の四角・選んだ四角・つかむ所・アンカーの印・吸い付いた線 ---
 		if (selected && selected->Has<UIRectComponent>() && UILayout::Find(world, *selected, rootWidth, selectedRect, &parentRect)) {
 			const ImVec2 pa = toScreen(parentRect.min);
 			const ImVec2 pb = toScreen({ parentRect.min.x + parentRect.size.x, parentRect.min.y + parentRect.size.y });
@@ -370,7 +401,7 @@ namespace EwanEngine {
 			// アンカー: 親の四角の中の anchorMin と anchorMax の点（同じなら1つ）に、小さな三角
 			const UIRectComponent& rect = *selected->Get<UIRectComponent>();
 			auto anchorPoint = [&](const Vector2& t) { return toScreen({ parentRect.min.x + parentRect.size.x * t.x, parentRect.min.y + parentRect.size.y * t.y }); };
-			const Vector2 corners[4] = { rect.anchorMin, { rect.anchorMax.x, rect.anchorMin.y }, { rect.anchorMin.x, rect.anchorMax.y }, rect.anchorMax };
+			const std::array<Vector2, 4> corners = { { rect.anchorMin, { rect.anchorMax.x, rect.anchorMin.y }, { rect.anchorMin.x, rect.anchorMax.y }, rect.anchorMax } };
 			for (const Vector2& c : corners) {
 				const ImVec2 p = anchorPoint(c);
 				drawList->AddTriangleFilled({ p.x, p.y - 7.0f }, { p.x - 5.0f, p.y + 3.0f }, { p.x + 5.0f, p.y + 3.0f }, IM_COL32(255, 255, 255, 220));
@@ -390,9 +421,9 @@ namespace EwanEngine {
 		if (stateEntity) {
 			const ImU32 stateColor = IM_COL32(255, 170, 60, 255);
 			drawList->AddRect(imageMin, { imageMin.x + available.x, imageMin.y + available.y }, stateColor, 0.0f, 0, 3.0f);
-			char banner[160];
-			snprintf(banner, sizeof(banner), "%s: %s", stateEntity->GetName().c_str(), redirectLabel.c_str());
-			drawList->AddText({ imageMin.x + 8.0f, imageMin.y + 6.0f }, stateColor, banner);
+			std::array<char, 160> banner = {};
+			snprintf(banner.data(), banner.size(), "%s: %s", stateEntity->GetName().c_str(), redirectLabel.c_str());
+			drawList->AddText({ imageMin.x + 8.0f, imageMin.y + 6.0f }, stateColor, banner.data());
 		}
 		drawList->PopClipRect();
 		if (stateScope) { stateScope->End(); }
@@ -401,11 +432,11 @@ namespace EwanEngine {
 			uiBefore_.clear();
 		}
 
-		// 下の端に、今の四角の値
+		// --- 下の端に、今の四角の値 ---
 		if (hasSelection) {
-			char text[160];
-			snprintf(text, sizeof(text), "%s  x %.0f  y %.0f  w %.0f  h %.0f", selected->GetName().c_str(), selectedRect.min.x, selectedRect.min.y, selectedRect.size.x, selectedRect.size.y);
-			drawList->AddText({ imageMin.x + 8.0f, imageMin.y + available.y - 22.0f }, IM_COL32(255, 255, 255, 200), text);
+			std::array<char, 160> text = {};
+			snprintf(text.data(), text.size(), "%s  x %.0f  y %.0f  w %.0f  h %.0f", selected->GetName().c_str(), selectedRect.min.x, selectedRect.min.y, selectedRect.size.x, selectedRect.size.y);
+			drawList->AddText({ imageMin.x + 8.0f, imageMin.y + available.y - 22.0f }, IM_COL32(255, 255, 255, 200), text.data());
 		} else {
 			drawList->AddText({ imageMin.x + 8.0f, imageMin.y + available.y - 22.0f }, IM_COL32(255, 255, 255, 140),
 				"クリックで選ぶ（もう一度で奥の物）・つかんで動かす・角と辺で伸ばす（Shift で縦横比）・ホイールで拡大・中ボタンで移動");
@@ -417,6 +448,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== UI パネルの下のタイムライン =====
 	void SceneEditor::DrawUITimeline(World& world, float height) {
 #ifdef USE_IMGUI
 		ImGuiIO& io = ImGui::GetIO();
@@ -425,7 +457,7 @@ namespace EwanEngine {
 		Entity* selectedEntity = world.Find(selected_);
 		const bool selectedIsUI = selectedEntity && selectedEntity->Has<UIRectComponent>();
 
-		// ---- 1 段目: 動きを開く・作る・対象 ----
+		// --- 1 段目: 動きを開く・作る・対象 ---
 		const std::vector<std::string> names = UIMotionLibrary::List();
 		ImGui::SetNextItemWidth(170.0f);
 		if (ImGui::BeginCombo("##UIMotionOpen", uiMotion_.IsOpen() ? uiMotion_.Name().c_str() : "（動きを開く）")) {
@@ -440,9 +472,9 @@ namespace EwanEngine {
 		ImGui::SetItemTooltip("resources/ui/motions/ の .uimotion.json。開くと、選んでいる UI を対象（流す物）にして見せる");
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(150.0f);
-		ImGui::InputTextWithHint("##UIMotionNew", "新しい動きの名前", uiNewMotion_, sizeof(uiNewMotion_));
+		ImGui::InputTextWithHint("##UIMotionNew", "新しい動きの名前", uiNewMotion_.data(), uiNewMotion_.size());
 		ImGui::SameLine();
-		const std::string newName = uiNewMotion_;
+		const std::string newName = uiNewMotion_.data();
 		const bool validName = !newName.empty() && std::all_of(newName.begin(), newName.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-'; });
 		const bool exists = std::find(names.begin(), names.end(), newName) != names.end();
 		ImGui::BeginDisabled(!validName || exists);
@@ -477,7 +509,7 @@ namespace EwanEngine {
 		if (ImGui::RadioButton("カーブ", uiView_.curve)) { uiView_.curve = true; }
 		ImGui::SetItemTooltip("選んだ行の値を時間のグラフで（緩急の形が見える。点をつかんで時刻と値を動かす）");
 
-		// ---- 2 段目: 再生・録画・時刻・長さ・保存 ----
+		// --- 2 段目: 再生・録画・時刻・長さ・保存 ---
 		// ▶ / ‖ は同じボタン（## の後ろが同じなので、絵が替わっても同じ物として扱われる）。■ は止めて頭へ（Game ビューの停止と同じ）
 		const bool playing = uiMotion_.IsPlaying();
 		if (ImGui::Button(playing ? "‖##UIMotionPlay" : "▶##UIMotionPlay", { 28.0f, 0.0f })) {
@@ -533,7 +565,7 @@ namespace EwanEngine {
 		}
 		if (!uiMotionError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", uiMotionError_.c_str()); }
 
-		// ---- 時間軸: 左に行の名前、右にルーラーとキー（カーブの表示なら、右は値のグラフ）。いちばん下に選んだキーの欄 ----
+		// --- 時間軸: 左に行の名前、右にルーラーとキー（カーブの表示なら、右は値のグラフ）。いちばん下に選んだキーの欄 ---
 		constexpr float kLabelWidth = 230.0f, kRowHeight = 22.0f, kRulerHeight = 22.0f, kKeyRowHeight = 40.0f;
 		const ImVec2 origin = ImGui::GetCursorScreenPos();
 		const ImVec2 area = ImGui::GetContentRegionAvail();
@@ -567,7 +599,7 @@ namespace EwanEngine {
 		const float graphBottom = (std::max)(origin.y + kRulerHeight + 90.0f, origin.y + area.y - kKeyRowHeight);
 		const float bottom = curveMode ? graphBottom : rowsBottom;
 
-		// ルーラー（クリック・ドラッグで時刻）
+		// --- ルーラー（クリック・ドラッグで時刻） ---
 		drawList->AddRectFilled({ origin.x + kLabelWidth, origin.y }, { origin.x + kLabelWidth + trackWidth, origin.y + kRulerHeight }, kRulerBg);
 		const float step = pxPerSecond * 0.1f >= 10.0f ? 0.1f : (pxPerSecond * 0.5f >= 10.0f ? 0.5f : 1.0f);
 		for (int i = 0; i * step <= shownLength; ++i) {
@@ -577,9 +609,9 @@ namespace EwanEngine {
 			drawList->AddLine({ x, origin.y + (major ? 4.0f : 12.0f) }, { x, origin.y + kRulerHeight }, kTick);
 			// 間が広ければ、全部の目盛りに数を書く
 			if (major || pxPerSecond * step >= 36.0f) {
-				char label[16];
-				snprintf(label, sizeof(label), "%.1f", s);
-				drawList->AddText({ x + 2.0f, origin.y + 2.0f }, kTick, label);
+				std::array<char, 16> label = {};
+				snprintf(label.data(), label.size(), "%.1f", s);
+				drawList->AddText({ x + 2.0f, origin.y + 2.0f }, kTick, label.data());
 			}
 		}
 		ImGui::SetCursorScreenPos({ origin.x + kLabelWidth, origin.y });
@@ -591,7 +623,7 @@ namespace EwanEngine {
 		}
 		ImGui::SetItemTooltip("クリック・ドラッグで時刻を合わせる");
 
-		// ---- 行（左の名前。キーの表示なら右に菱形） ----
+		// --- 行（左の名前。キーの表示なら右に菱形） ---
 		bool changed = false;
 		for (int t = 0; t < trackCount && !changed; ++t) {
 			const UIMotionAsset::Track& track = asset->tracks[t];
@@ -599,9 +631,9 @@ namespace EwanEngine {
 			if (t % 2 == 0) { drawList->AddRectFilled({ origin.x, y }, { origin.x + (curveMode ? kLabelWidth : kLabelWidth + trackWidth), y + kRowHeight }, IM_COL32(255, 255, 255, 10)); }
 			if (t == uiKeyTrack_) { drawList->AddRectFilled({ origin.x, y }, { origin.x + kLabelWidth, y + kRowHeight }, IM_COL32(80, 120, 200, 90)); }
 			const UIChannel::Info& info = UIChannel::Get(track.channel);
-			char label[160];
-			snprintf(label, sizeof(label), "%s%s%s（%s）", track.target.c_str(), track.target.empty() ? "" : " / ", info.label, UIMotionAsset::ModeName(track.mode));
-			drawList->AddText({ origin.x + 6.0f, y + 3.0f }, IM_COL32(220, 220, 220, 255), label);
+			std::array<char, 160> label = {};
+			snprintf(label.data(), label.size(), "%s%s%s（%s）", track.target.c_str(), track.target.empty() ? "" : " / ", info.label, UIMotionAsset::ModeName(track.mode));
+			drawList->AddText({ origin.x + 6.0f, y + 3.0f }, IM_COL32(220, 220, 220, 255), label.data());
 			ImGui::PushID(t);
 			ImGui::SetCursorScreenPos({ origin.x, y });
 			ImGui::InvisibleButton("##trackLabel", { kLabelWidth, kRowHeight });
@@ -668,7 +700,7 @@ namespace EwanEngine {
 				"キーが無い。● 録画を入れて、時刻を決めてから、パネルで動かす・Inspector で値を変える");
 		}
 
-		// ---- カーブ: 選んだトラックの値を時間のグラフに（緩急の形がそのまま見える）。点をつかんで時刻と値を動かす ----
+		// --- カーブ: 選んだトラックの値を時間のグラフに（緩急の形がそのまま見える）。点をつかんで時刻と値を動かす ---
 		if (curveMode && !changed) {
 			const float gx0 = origin.x + kLabelWidth, gx1 = gx0 + trackWidth;
 			const float gy0 = origin.y + kRulerHeight, gy1 = graphBottom;
@@ -683,8 +715,8 @@ namespace EwanEngine {
 				uiCurveComponent_ = (std::clamp)(uiCurveComponent_, 0, count - 1);
 				const int edit = uiCurveComponent_;
 				// 動かす成分（左の行の下）
-				static const char* kVectorNames[] = { "X", "Y" };
-				static const char* kColorNames[] = { "R", "G", "B", "A" };
+				static constexpr std::array<const char*, 2> kVectorNames = { "X", "Y" };
+				static constexpr std::array<const char*, 4> kColorNames = { "R", "G", "B", "A" };
 				ImGui::SetCursorScreenPos({ origin.x + 6.0f, (std::min)(rowsBottom + 6.0f, gy1 - 26.0f) });
 				for (int c = 0; c < count && count > 1; ++c) {
 					if (c > 0) { ImGui::SameLine(); }
@@ -725,14 +757,14 @@ namespace EwanEngine {
 					const float v = lo + (hi - lo) * static_cast<float>(i) / 4.0f;
 					const float y = yOf(v);
 					drawList->AddLine({ gx0, y }, { gx1, y }, IM_COL32(55, 55, 62, 255));
-					char text[32];
-					snprintf(text, sizeof(text), "%.2f", v);
-					drawList->AddText({ gx0 + 3.0f, y - 14.0f }, IM_COL32(130, 130, 140, 255), text);
+					std::array<char, 32> text = {};
+					snprintf(text.data(), text.size(), "%.2f", v);
+					drawList->AddText({ gx0 + 3.0f, y - 14.0f }, IM_COL32(130, 130, 140, 255), text.data());
 				}
 				if (lo < 0.0f && hi > 0.0f) { drawList->AddLine({ gx0, yOf(0.0f) }, { gx1, yOf(0.0f) }, IM_COL32(95, 95, 105, 255)); }
 
 				// 線: 緩急を入れた本当の値を 2 画素ごとに。X/R 赤・Y/G 緑・B 青・A 白、動かす成分を濃く
-				const ImU32 kColors[4] = { IM_COL32(235, 95, 95, 255), IM_COL32(110, 215, 110, 255), IM_COL32(100, 150, 245, 255), IM_COL32(230, 230, 230, 255) };
+				const std::array<ImU32, 4> kColors = { IM_COL32(235, 95, 95, 255), IM_COL32(110, 215, 110, 255), IM_COL32(100, 150, 245, 255), IM_COL32(230, 230, 230, 255) };
 				for (int c = 0; c < count; ++c) {
 					const ImU32 color = count == 1 ? IM_COL32(235, 235, 235, 255) : (c == edit ? kColors[c] : (kColors[c] & 0x00FFFFFF) | 0x60000000);
 					std::vector<ImVec2> points;
@@ -818,7 +850,7 @@ namespace EwanEngine {
 			ImGui::EndPopup();
 		}
 
-		// 長さの終わりと今の時刻
+		// --- 長さの終わりと今の時刻・Delete で消す ---
 		drawList->AddLine({ xOf(asset->lengthSeconds), origin.y }, { xOf(asset->lengthSeconds), bottom }, IM_COL32(120, 160, 255, 160), 1.0f);
 		drawList->AddLine({ xOf(uiMotion_.Time()), origin.y }, { xOf(uiMotion_.Time()), bottom }, kPlayhead, 2.0f);
 		// 選んでいるキーを Delete で消す（タイムラインに触っているときだけ）
@@ -828,7 +860,7 @@ namespace EwanEngine {
 			changed = true;
 		}
 
-		// ---- 選んだキーを数で（時刻・値・緩急）。数でない値（文字・絵）もここで直す ----
+		// --- 選んだキーを数で（時刻・値・緩急）。数でない値（文字・絵）もここで直す ---
 		ImGui::SetCursorScreenPos({ origin.x + 4.0f, bottom + 4.0f });
 		const bool keyValid = !changed && uiKeyTrack_ >= 0 && uiKey_ >= 0 && uiKeyTrack_ < static_cast<int>(asset->tracks.size())
 			&& uiKey_ < static_cast<int>(asset->tracks[uiKeyTrack_].keys.size());
@@ -852,13 +884,13 @@ namespace EwanEngine {
 				ImGui::SetNextItemWidth(260.0f);
 				switch (info.kind) {
 				case UIChannel::Kind::Float: valueChanged = ImGui::DragFloat("値##UIMotionKey", &key.value.v[0], 0.01f); break;
-				case UIChannel::Kind::Vector2: valueChanged = ImGui::DragFloat2("値##UIMotionKey", key.value.v, info.id == UIChannel::Id::Scale ? 0.01f : 1.0f); break;
-				case UIChannel::Kind::Color: valueChanged = ImGui::ColorEdit4("値##UIMotionKey", key.value.v); break;
+				case UIChannel::Kind::Vector2: valueChanged = ImGui::DragFloat2("値##UIMotionKey", &key.value.v[0], info.id == UIChannel::Id::Scale ? 0.01f : 1.0f); break;
+				case UIChannel::Kind::Color: valueChanged = ImGui::ColorEdit4("値##UIMotionKey", &key.value.v[0]); break;
 				case UIChannel::Kind::Bool: valueChanged = ImGui::Checkbox("値##UIMotionKey", &key.value.flag); break;
 				case UIChannel::Kind::String: {
-					char buffer[256] = {};
-					key.value.text.copy(buffer, sizeof(buffer) - 1);
-					if (ImGui::InputText("値##UIMotionKey", buffer, sizeof(buffer))) { key.value.text = buffer; valueChanged = true; }
+					std::array<char, 256> buffer = {};
+					key.value.text.copy(buffer.data(), buffer.size() - 1);
+					if (ImGui::InputText("値##UIMotionKey", buffer.data(), buffer.size())) { key.value.text = buffer.data(); valueChanged = true; }
 					break;
 				}
 				}

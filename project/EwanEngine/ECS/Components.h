@@ -1,8 +1,10 @@
 #pragma once
+#include <array>
+#include <string>
+
 #include "IComponent.h"
 #include "Entity.h"
 #include "Math/MyMath.h"
-#include <string>
 
 /// エンジンが最初から持っているコンポーネント。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
@@ -11,6 +13,11 @@
 /// そのため、このヘッダは DX12 にも assimp にも依存しません。
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// Transform 部品
+	//=============================================================================
+
 
 	/// <summary>位置・回転・大きさと親子関係（参考記事の Transform＋シーングラフ）</summary>
 	/// <remarks>
@@ -51,8 +58,13 @@ namespace EwanEngine {
 		MyMath::Vector3 eulerHintDegrees_ = { 0.0f, 0.0f, 0.0f };
 	};
 
+	//=============================================================================
+	// 描き方と塗り方の名前
+	//=============================================================================
+
+
 	/// <summary>MeshRendererの"shading"に書ける名前。並びはRenderSystemのパイプラインの表とおなじ</summary>
-	inline constexpr const char* kShadingNames[] = {
+	inline constexpr std::array<const char*, 4> kShadingNames = {
 		"pbr",
 		"toon",
 		"phong",
@@ -60,11 +72,16 @@ namespace EwanEngine {
 	};
 
 	/// <summary>Material の "toonBandFills" に書ける名前。並びが GPU へ送る番号（0 = solid, 1 = halftone, 2 = hatch。Toon.PS.hlsl の kFill*）</summary>
-	inline constexpr const char* kBandFillNames[] = {
+	inline constexpr std::array<const char*, 3> kBandFillNames = {
 		"solid",
 		"halftone",
 		"hatch"
 	};
+
+	//=============================================================================
+	// MeshRenderer 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// モデルを描く。`model` は "engine:cube" でエンジンの素材、"Glaze" でゲームの resources/Glaze/
@@ -87,6 +104,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// Material 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// 物の材質（PBR）。同じエンティティの MeshRenderer のモデルを、この値で描く。
 	/// </summary>
@@ -106,12 +128,13 @@ namespace EwanEngine {
 	/// </remarks>
 	class MaterialComponent : public IComponent {
 	public:
+		// --- PBR ---
 		float metallic = 0.0f;
 		float roughness = 0.5f;
 		MyMath::Vector3 emissive = { 0.0f, 0.0f, 0.0f };
 		float emissiveIntensity = 1.0f;
 
-		// トゥーン
+		// --- トゥーン ---
 		int toonSteps = 2;
 		MyMath::Vector3 toonShadowColor = { 0.55f,0.55f,0.7f };
 		float toonSmoothness = 0.05f;
@@ -119,12 +142,11 @@ namespace EwanEngine {
 		float rimIntensity = 0.3f;
 		float rimPower = 3.0f;
 
-		// Phong
+		// --- Phong ---
 		float shininess = 32.0f;
 		float specularStrength = 0.5f;
 
-
-		// ---- 網点・ハッチング（shading が "toon" のときだけ使う） ----
+		// --- 網点・ハッチング（shading が "toon" のときだけ使う） ---
 		std::vector<std::string> toonBandFills;
 		MyMath::Vector3 toonInkColor = { 0.17f, 0.1f, 0.22f };
 		float halftoneSize = 8.0f;
@@ -134,15 +156,21 @@ namespace EwanEngine {
 		float hatchWidth = 0.35f;
 		float hatchAngle = -35.0f;
 
-		// ---- 輪郭線（どの shading でも。outlineWidth が 0 なら無し） ----
+		// --- 輪郭線（どの shading でも。outlineWidth が 0 なら無し） ---
 		float outlineWidth = 0.0f;
 		MyMath::Vector3 outlineColor = { 0.06f, 0.05f, 0.08f };
 		bool outlineFromCenter = false;
 
+		// --- 読み書き・Inspector ---
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
 	};
+
+	//=============================================================================
+	// Animation 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 同じエンティティの MeshRenderer のモデルに入っているアニメーションを流す。
@@ -186,6 +214,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// BoneAttachment 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// 親の骨に付いて動く（武器・銃口）。親（Transform の parent）は骨を持つモデルのエンティティ。Transform の値は骨からのずれ。
 	/// </summary>
@@ -200,6 +233,12 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// Camera 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// カメラ。同じエンティティの Transform の位置と向き（CameraFollow があれば、追った姿勢）から見ます。
 	/// `active` のうち `priority` がいちばん大きい物が使われます（同じなら先に並んでいる物）。docs/design/camera.md
@@ -239,6 +278,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// DirectionalLight 部品
+	//=============================================================================
+
+
 	/// <summary>平行光源（太陽）。最初の1つがモデルに当たります。無ければ描画側の既定の光</summary>
 	/// <remarks>
 	/// `shadows` でレイトレの影（DXR 1.1 が使える GPU だけ。使えなければ影なし）。
@@ -258,6 +302,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// PointLight 部品
+	//=============================================================================
+
+
 	/// <summary>点光源（電球）。同じエンティティの Transform の位置から、まわり全部を照らす</summary>
 	/// <remarks>
 	/// 明るさは距離の2乗で弱まり、`range` で 0 になる（そこから先は計算しない）。
@@ -274,6 +323,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// SpotLight 部品
+	//=============================================================================
+
 
 	/// <summary>スポットライト。同じエンティティの Transform の位置から、Transform の前（+Z）へ円すいの形に照らす</summary>
 	/// <remarks>
@@ -292,6 +346,11 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 	};
 
+	//=============================================================================
+	// AmbientOcclusion 部品
+	//=============================================================================
+
+
 	/// <summary>物の影になって暗くなる所（AO）をレイトレで出す。最初の1つが使われます（DXR 1.1 が使えなければ何もしない）</summary>
 	/// <remarks>
 	/// 画面の点ごとに、法線のまわりへ `radius` の長さの光線を `samples` 本飛ばし、物に当たった割合だけ環境光（空の光と映り込み）を暗くする。
@@ -306,6 +365,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// Fog 部品
+	//=============================================================================
+
 
 	/// <summary>霧。遠いほど・低い所ほど濃くなる。最初の1つが使われます</summary>
 	/// <remarks>
@@ -337,6 +401,11 @@ namespace EwanEngine {
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 	};
+
+	//=============================================================================
+	// PostProcess 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 画面に出す前の仕上げ（露出・トーンマップ・ブルームと、画面の効果）。最初の1つが使われます。

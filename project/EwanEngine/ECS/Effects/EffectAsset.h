@@ -1,12 +1,14 @@
 #pragma once
-#include "Math/MyMath.h"
-#include "externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <type_traits>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "Math/MyMath.h"
 
 /// エフェクトのファイル（`resources/effects/**/名前.effect.json`）の中身。**読むだけで GPU を知らない**（MVC の Model）。
 ///
@@ -16,11 +18,21 @@
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 緩急と乱数
+	//=============================================================================
+
+
 	/// <summary>寿命の中での緩急（始め→終わりの形で使う）</summary>
 	enum class EffectEase { kLinear, kIn, kOut, kInOut };
 
 	/// <summary>粒ごとに決まる乱数。種（粒の種 × 値の番号）から作るので、同じ種なら何度でも同じ値になる</summary>
 	float EffectRandom01(uint32_t seed, uint32_t salt);
+
+	//=============================================================================
+	// EffectValue（値の4つの形）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 値の4つの形。大きさ・色・速さなど、ノードの値は全部これで書く。
@@ -64,6 +76,11 @@ namespace EwanEngine {
 		float MaxConstant() const requires std::is_same_v<T, float> { return kind == Kind::kRandom ? (std::max)(a, b) : a; }
 	};
 
+	//=============================================================================
+	// EffectSpawn（出方）
+	//=============================================================================
+
+
 	/// <summary>出方（いつから・何個・どの間隔で）。時間はフレーム</summary>
 	struct EffectSpawn {
 		float delayFrames = 0.0f;
@@ -74,6 +91,11 @@ namespace EwanEngine {
 		/// <summary>1回の間隔に出す数</summary>
 		int perSpawn = 1;
 	};
+
+	//=============================================================================
+	// EffectShape（出る場所と向き）
+	//=============================================================================
+
 
 	/// <summary>出る場所と向き。場所は親（エンティティか親の粒）のローカル</summary>
 	struct EffectShape {
@@ -93,6 +115,11 @@ namespace EwanEngine {
 		/// <summary>true なら向きは「出た場所の中心から外へ」（円に広がる火花）</summary>
 		bool radial = false;
 	};
+
+	//=============================================================================
+	// EffectRenderer（描き方と見た目）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 描き方と見た目の項目。描き方は sprite（板の粒）・ring（広がる輪）・model（glb を粒として）・ribbon（粒をつないだ帯）・none（描かない）。
@@ -120,7 +147,7 @@ namespace EwanEngine {
 		EffectValue<float> outerRadius{ 0.5f };
 		EffectValue<float> arcDegrees{ 360.0f };
 
-		// ---- 見た目の項目（どの描き方にも効く） ----
+		// --- 見た目の項目（どの描き方にも効く） ---
 		/// <summary>絵を流す速さ（1 秒に絵の何枚分）。帯の絵を流して炎や斬撃の勢いを出す</summary>
 		MyMath::Vector2 uvScroll = { 0.0f, 0.0f };
 		/// <summary>パラパラ漫画。絵を columns × rows に切り、count 枚（0 なら全部）を順に出す</summary>
@@ -142,6 +169,11 @@ namespace EwanEngine {
 
 		bool IsFlipbook() const { return flipbookColumns > 1 || flipbookRows > 1; }
 	};
+
+	//=============================================================================
+	// EffectForces（粒に掛かる力）
+	//=============================================================================
+
 
 	/// <summary>粒に掛かる力（GPU のノードだけ。CPU には無い）。全部 0 なら何も起きない</summary>
 	struct EffectForces {
@@ -166,6 +198,11 @@ namespace EwanEngine {
 		float floorBounce = 0.5f;
 		float floorFriction = 0.2f;
 	};
+
+	//=============================================================================
+	// EffectNode（ノード1つ）
+	//=============================================================================
+
 
 	/// <summary>ノード1つ（＝出口1つ）</summary>
 	struct EffectNode {
@@ -208,6 +245,11 @@ namespace EwanEngine {
 		int parent = -1;
 	};
 
+	//=============================================================================
+	// EffectAsset（エフェクトのファイル1つ）
+	//=============================================================================
+
+
 	/// <summary>エフェクトのファイル1つ</summary>
 	struct EffectAsset {
 		std::string name;
@@ -224,6 +266,11 @@ namespace EwanEngine {
 		static std::shared_ptr<EffectAsset> Parse(const nlohmann::json& json, const std::string& name, const std::string& path,
 			std::vector<std::string>& problems);
 	};
+
+	//=============================================================================
+	// EffectLibrary（エフェクトを名前で引く表）
+	//=============================================================================
+
 
 	/// <summary>
 	/// エフェクトを名前で引く表（`resources/effects/` の中の `名前.effect.json`。フォルダは名前に含めない）。

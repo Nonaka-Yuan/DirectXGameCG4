@@ -1,15 +1,16 @@
 #pragma once
-#include <wrl.h>
-#include <xaudio2.h>
-#include <mfapi.h>
-#include <mfidl.h>
-#include <mfreadwrite.h>
 #include <cstdint>
 #include <string>
 #include <vector>
 #include <atomic>
 #include <map>
 #include <memory>
+
+#include <wrl.h>
+#include <xaudio2.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
 
 #pragma comment(lib, "Mf.lib")
 #pragma comment(lib, "mfplat.lib")
@@ -24,6 +25,7 @@ namespace EwanEngine {
     /// </summary>
     class Audio {
     public:
+        // --- 番号と音のデータ ---
         /// <summary>
         /// 再生中の音を指す番号。**0は「無効」**です。
         /// </summary>
@@ -50,6 +52,7 @@ namespace EwanEngine {
             unsigned int bufferSize = 0;         /// <summary>オーディオデータバッファの全体サイズ（バイト数）</summary>
         };
 
+        // --- 初期化・終了 ---
         /// <summary>
         /// Audioクラスの唯一のインスタンスを取得します（シングルトンパターン）。
         /// </summary>
@@ -68,6 +71,7 @@ namespace EwanEngine {
         /// </summary>
         void Finalize();
 
+        // --- 音のデータの読み込み・解放 ---
         /// <summary>
         /// MediaFoundationのソースリーダーを利用して音声ファイルを読み込み、PCM形式にデコードしてSoundData構造体に格納します。
         /// </summary>
@@ -81,6 +85,7 @@ namespace EwanEngine {
         /// <param name="soundData">解放対象のSoundData構造体へのポインタ</param>
         void SoundUnload(SoundData* soundData);
 
+        // --- 再生と、鳴っている音の操作 ---
         /// <summary>
         /// 指定された音声データを再生します。内部でXAudio2のソースボイスをその都度生成し、バッファをキューイングして即座に再生を開始します。
         /// </summary>
@@ -145,6 +150,7 @@ namespace EwanEngine {
         /// <summary>全体の音量</summary>
         void SetMasterVolume(float volume);
 
+        // --- 状態・片付け ---
         /// <summary>音を出せる環境か（出力デバイスがあるか）</summary>
         bool HasDevice() const { return xAudio2_ != nullptr && masterVoice_ != nullptr; }
 
@@ -169,6 +175,7 @@ namespace EwanEngine {
         void Update();
 
     private:
+        // --- 再生の終わりを知る ---
         /// <summary>
         /// ソースボイスの再生終了をメインスレッド側で検知するためのコールバック。
         /// OnStreamEnd自体はXAudio2の内部（オーディオ）スレッドから呼ばれるため、
@@ -210,6 +217,7 @@ namespace EwanEngine {
             void OnVoiceError(void*, HRESULT) noexcept override {}
         };
 
+        // --- シングルトン ---
         // シングルトン設計のためコンストラクタ・デストラクタを隠蔽
         Audio() = default;
         ~Audio() = default;
@@ -218,6 +226,7 @@ namespace EwanEngine {
         Audio(const Audio&) = delete;
         Audio& operator=(const Audio&) = delete;
 
+        // --- 内部の処理と持っている物 ---
         /// <summary>
         /// MediaFoundationのAPI（LPCWSTR要求）に適合させるため、UTF-8のマルチバイト文字列をワイド文字列（std::wstring）に変換する内部ヘルパー関数。
         /// </summary>

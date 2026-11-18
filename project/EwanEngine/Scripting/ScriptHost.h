@@ -4,6 +4,11 @@
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 入れ替えの知らせを受ける側
+	//=============================================================================
+
+
 	/// <summary>
 	/// スクリプトの入れ替えの前後に呼ばれたいもの（C# の部品やシステムを持っている画面）。
 	/// </summary>
@@ -17,6 +22,11 @@ namespace EwanEngine {
 		virtual void OnBeforeScriptReload() = 0;
 		virtual void OnAfterScriptReload() = 0;
 	};
+
+	//=============================================================================
+	// C# のスクリプトを動かす窓口
+	//=============================================================================
+
 
 	/// <summary>
 	/// C# のスクリプトを動かす窓口。hostfxr（.NET 公式の組み込み方）で .NET を起動し、ゲームの C# の dll を読みます。
@@ -34,6 +44,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class ScriptHost {
 	public:
+		// --- 読む・捨てる ---
 		/// <summary>
 		/// ゲームの C# を読んで、システムと部品を登録します。前に読んだものは捨てます。
 		/// </summary>
@@ -46,6 +57,7 @@ namespace EwanEngine {
 		/// </summary>
 		static void UnloadGame();
 
+		// --- 更新とエディタ ---
 		/// <summary>
 		/// 更新1回ごとに、更新の頭で呼びます（GPU の仕事が終わっていて、物を捨ててよい所）。
 		/// .cs の見張り、裏のビルドの進み具合の確認、ビルドが通っていたら入れ替えをします。
@@ -55,9 +67,11 @@ namespace EwanEngine {
 		/// <summary>入れ替えの状態と「今ビルド」のボタン</summary>
 		static void DrawImGui();
 
+		// --- 入れ替えの知らせ ---
 		static void AddReloadListener(IScriptReloadListener* listener);
 		static void RemoveReloadListener(IScriptReloadListener* listener);
 
+		// --- 読んでいる名前 ---
 		/// <summary>今登録している C# のシステムの名前</summary>
 		static const std::vector<std::string>& GetSystemNames();
 		/// <summary>読んでいる C# の部品の名前（エディタの「開く」ボタンは、これに入っている部品だけに出す）</summary>

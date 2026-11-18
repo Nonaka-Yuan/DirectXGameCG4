@@ -1,12 +1,18 @@
 #pragma once
-#include "ECS/IComponent.h"
-#include "InputMap.h"
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "ECS/IComponent.h"
+#include "InputMap.h"
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// InputActionState（操作1つぶんの状態）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 操作1つぶんの、このフレームの状態。
@@ -22,7 +28,7 @@ namespace EwanEngine {
 			MyMath::Vector2 axis = { 0.0f, 0.0f };
 		} source;
 
-		// ---- ここから下は InputCommandSystem が作る ----
+		// --- ここから下は InputCommandSystem が作る ---
 		/// <summary>押している（2軸は半分より倒している）</summary>
 		bool down = false;
 		/// <summary>2軸の値（長さ1まで）。ボタンは押していれば (0, 1)</summary>
@@ -54,6 +60,11 @@ namespace EwanEngine {
 		} counts;
 	};
 
+	//=============================================================================
+	// InputCommand 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// そのフレームの操作（AIも人間もここにだけ書く）。どの操作があるかは `map` の JSON が決めます。
 	/// </summary>
@@ -84,23 +95,32 @@ namespace EwanEngine {
 			std::vector<std::string> reportedUnknown;
 		} runtime;
 
+		// --- 保存と Inspector ---
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
 
+		// --- 名前で引く ---
 		/// <summary>名前で引きます。無い名前なら nullptr（JSON の書き間違いでも落ちない）</summary>
 		const InputActionState* Find(const std::string& name) const;
 		InputActionState* Find(const std::string& name);
 
+		// --- 使う側が読む ---
 		/// <summary>無い名前なら既定値（押していない）</summary>
 		bool Down(const std::string& name) const;
 		bool Pressed(const std::string& name) const;
 		MyMath::Vector2 Axis(const std::string& name) const;
 
+		// --- 入力元が書く ---
 		/// <summary>入力元が使う。無い名前は無視</summary>
 		void WriteDown(const std::string& name, bool down);
 		void WriteAxis(const std::string& name, const MyMath::Vector2& axis);
 	};
+
+	//=============================================================================
+	// PlayerInput 部品
+	//=============================================================================
+
 
 	/// <summary>キーボードとパッドから同じエンティティの InputCommand に書く（人間の入力元）</summary>
 	class PlayerInputComponent : public IComponent {
@@ -113,6 +133,11 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 		void Inspect() override;
 	};
+
+	//=============================================================================
+	// CommandMove 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// InputCommand の2軸で地面の上を動く。CharacterBody があれば、それに速さを頼む（壁で止まる・坂を上る）。

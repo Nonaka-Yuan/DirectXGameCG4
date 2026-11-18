@@ -1,9 +1,10 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include <unordered_set>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -18,17 +19,19 @@ namespace EwanEngine {
     /// </summary>
     class BodyPartsManager {
     public:
+        // --- 部位1つ ---
         /// <summary>
         /// 単一の構成部位を表す内部データ構造体。
         /// </summary>
         struct BodyPart {
-            std::string name;                                          /// <summary>部位の識別用の固有名称（"Head", "Arm" など）</summary>
-            std::string modelName;                                     /// <summary>ロード対象となる3Dモデルのファイル名/リソース名</summary>
-            std::string parentName;                                    /// <summary>親となる部位の固有名称（空、または自身の名前の場合はルートに直結）</summary>
-            std::unique_ptr<EwanEngine::Model> model;                  /// <summary>部位に紐づく描画用3Dモデルオブジェクト</summary>
-            std::unique_ptr<EwanEngine::WorldTransform> worldTransform; /// <summary>部位ごとのトランスフォーム。コピー禁止リソースを内部で安全に保持</summary>
+            std::string name;                                          // 部位の識別用の固有名称（"Head", "Arm" など）
+            std::string modelName;                                     // ロード対象となる3Dモデルのファイル名/リソース名
+            std::string parentName;                                    // 親となる部位の固有名称（空、または自身の名前の場合はルートに直結）
+            std::unique_ptr<EwanEngine::Model> model;                  // 部位に紐づく描画用3Dモデルオブジェクト
+            std::unique_ptr<EwanEngine::WorldTransform> worldTransform; // 部位ごとのトランスフォーム。コピー禁止リソースを内部で安全に保持
         };
 
+        // --- 初期化 ---
         BodyPartsManager();
         ~BodyPartsManager() = default;
 
@@ -39,6 +42,7 @@ namespace EwanEngine {
         /// <param name="configPath">パーツ配置が記述されたJSONファイルのロードパス</param>
         void Initialize(EwanEngine::WorldTransform* rootTransform, const std::string& configPath);
 
+        // --- 更新・描画 ---
         /// <summary>
         /// 各部位のアフィン行列をトポロジー（親から子への順序）に従って再帰的に更新・同期し、GPU定数バッファへ転送します。
         /// </summary>
@@ -50,11 +54,13 @@ namespace EwanEngine {
         /// <param name="camera">描画に使用するビュー・プロジェクションカメラ</param>
         void Draw(const EwanEngine::Camera& camera);
 
+        // --- エディタ（ImGui） ---
         /// <summary>
         /// デバッグおよび開発ビルド時に、ImGuiを用いて各パーツのSRTパラメータや親子関係を動的に編集するウィンドウを提供します。
         /// </summary>
         void DrawEditor();
 
+        // --- 保存・読み込み ---
         /// <summary>
         /// 指定された configPath_ からJSONファイルを解析し、パーツ情報を動的に再構築します。
         /// </summary>
@@ -65,12 +71,14 @@ namespace EwanEngine {
         /// </summary>
         void SaveConfig() const;
 
+        // --- 見た目 ---
         /// <summary>
         /// 管理下のすべての3Dモデルに対して一括で乗算カラー（頂点カラー補正）を設定します。
         /// </summary>
         /// <param name="color">RGBAの補正色ベクトル</param>
         void SetColor(const MyMath::Vector4& color);
 
+        // --- 探す・取る ---
         /// <summary>
         /// 部位の固有名称を検索し、一致するオブジェクトの書き込み用ポインタを取得します。
         /// </summary>
@@ -99,11 +107,13 @@ namespace EwanEngine {
         const std::vector<BodyPart>& GetBodyParts() const { return bodyParts_; }
 
     private:
+        // --- 内部の道具 ---
         /// <summary>コンフィグの読み込みに失敗、または中身が空の場合に予備として最小構成を構築する内部関数。</summary>
         void BuildDefaultBodyParts();
         /// <summary>パーツの parentName を手がかりに、各 WorldTransform の parent_ ポインタを正しく配線し直す内部関数。</summary>
         void ResolveBodyPartParents();
 
+        // --- 持っている物 ---
         std::vector<BodyPart> bodyParts_;
         EwanEngine::WorldTransform* rootTransform_ = nullptr;
         std::string configPath_;

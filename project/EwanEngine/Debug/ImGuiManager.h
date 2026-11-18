@@ -17,6 +17,7 @@ namespace EwanEngine {
 	/// </summary>
 	class ImGuiManager {
 	public:
+		// --- 初期化・終了 ---
 		/// <summary>
 		/// ImGuiManager の唯一のインスタンスを取得します（シングルトンパターン）。
 		/// </summary>
@@ -34,6 +35,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Finalize();
 
+		// --- 毎フレーム ---
 		/// <summary>
 		/// 1フレームの始まりに呼び出し、各種入力デバイスの状態を同期してImGuiの新フレームを開始します。
 		/// 本関数を呼んだ後から End() を呼ぶまでの間に ImGui::Begin() などのUI定義を行います。
@@ -52,6 +54,7 @@ namespace EwanEngine {
 		/// </summary>
 		void Draw();
 
+		// --- 文字の大きさ ---
 		/// <summary>エディタの文字の大きさ（画素）。imgui.ini に覚える。既定 16</summary>
 		static float GetFontSize();
 		static void SetFontSize(float size);
@@ -59,12 +62,14 @@ namespace EwanEngine {
 		static constexpr float kMaxFontSize = 28.0f;
 
 	private:
+		// --- シングルトン ---
 		// シングルトン運用のための隠蔽
 		ImGuiManager() = default;
 		~ImGuiManager() = default;
 		ImGuiManager(const ImGuiManager&) = delete;
 		ImGuiManager& operator=(const ImGuiManager&) = delete;
 
+		// --- 持っている物 ---
 #ifdef USE_IMGUI
 		// エンジン更新用のキャッシュ参照ポインタ
 		DirectXCommon* dxCommon_ = nullptr;

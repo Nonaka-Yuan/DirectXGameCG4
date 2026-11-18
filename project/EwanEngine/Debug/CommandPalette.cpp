@@ -1,12 +1,15 @@
 #include "CommandPalette.h"
+
+#include <algorithm>
+#include <array>
+#include <cfloat>
+#include <cstring>
+
 #include "EditorPanels.h"
 #include "HelpMenu.h"
 #include "RemoteConsole.h"
 #include "Base/Logger.h"
 #include "Framework/Application.h"
-#include <algorithm>
-#include <cfloat>
-#include <cstring>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -27,14 +30,14 @@ namespace EwanEngine::CommandPalette {
 		/// <summary>エンジンの命令の持ち主の印</summary>
 		const int kEngineOwner = 0;
 
-		// ---- 開いている間の状態 ----
+		// --- 開いている間の状態 ---
 		bool g_open = false;
 		/// <summary>開くのは次のフレーム（P を押したフレームの字が検索欄に入らないように）</summary>
 		bool g_openNextFrame = false;
 		bool g_focusInput = false;
 		/// <summary>窓口から入れた検索の文字（開いた後・検索欄の中の写しより後に入れる）</summary>
 		std::optional<std::string> g_pendingQuery;
-		char g_query[256] = {};
+		std::array<char, 256> g_query{}; // 検索欄の文字（ImGui の InputText に渡す箱）
 		int g_selected = 0;
 		bool g_scrollToSelected = false;
 
@@ -47,12 +50,19 @@ namespace EwanEngine::CommandPalette {
 		constexpr size_t kHistoryMax = 12;
 		std::vector<std::string> g_history;
 
+		//=============================================================================
+		// 内部の道具（履歴と探し方）
+		//=============================================================================
+
+
+		// ===== 使った命令を履歴の先頭へ =====
 		void PushHistory(const std::string& id) {
-			std::erase(g_history, id);
+			std::erase(g_history, id); // std::erase: id と同じ要素を全部取り除く
 			g_history.insert(g_history.begin(), id);
 			if (g_history.size() > kHistoryMax) { g_history.resize(kHistoryMax); }
 		}
 
+		// ===== 最近使った命令ほど上へ（点を下げる） =====
 		int HistoryBonus(const std::string& id) {
 			for (size_t i = 0; i < g_history.size(); ++i) {
 				if (g_history[i] == id) { return i == 0 ? -2 : -1; }
@@ -60,12 +70,14 @@ namespace EwanEngine::CommandPalette {
 			return 0;
 		}
 
+		// ===== 英字を小文字にする =====
 		std::string Lower(std::string_view text) {
 			std::string out(text);
 			for (char& c : out) { if (c >= 'A' && c <= 'Z') { c = static_cast<char>(c - 'A' + 'a'); } }
 			return out;
 		}
 
+		// ===== 1語の当たり方の点 =====
 		/// <summary>
 		/// 1語の当たり方（小さいほど上）。無ければ -1。頭から = 0、区切りの後 = 1、途中 = 2（TomoEngine の PaletteMatchScore と同じ考え方）
 		/// </summary>
@@ -78,13 +90,14 @@ namespace EwanEngine::CommandPalette {
 			return 2;
 		}
 
+		// ===== 命令の当たり方の点 =====
 		/// <summary>空白で分けた語が全部どこかに入っていれば、いちばん悪い語の点。1つでも無ければ -1</summary>
 		int MatchScore(const Command& command, const std::vector<std::string>& words) {
-			const std::string fields[] = { Lower(command.label), Lower(command.id), Lower(command.category) };
+			const std::array<std::string, 3> fields = { Lower(command.label), Lower(command.id), Lower(command.category) };
 			int worst = 0;
 			for (const std::string& word : words) {
 				int best = -1;
-				for (int i = 0; i < 3; ++i) {
+				for (int i = 0; i < static_cast<int>(fields.size()); ++i) {
 					const int score = WordScore(fields[i], word);
 					// 見える名前で当たるのを先に（id・分類は 1 つ下げる）
 					if (score >= 0) { best = best < 0 ? score + i : (std::min)(best, score + i); }
@@ -95,6 +108,7 @@ namespace EwanEngine::CommandPalette {
 			return worst;
 		}
 
+		// ===== 検索の文字を空白で語に分ける =====
 		std::vector<std::string> SplitWords(const std::string& query) {
 			std::vector<std::string> words;
 			std::string current;
@@ -109,8 +123,10 @@ namespace EwanEngine::CommandPalette {
 			return words;
 		}
 
+		// ===== 命令が今使えるか =====
 		bool IsEnabled(const Command& command) { return !command.enabled || command.enabled(); }
 
+		// ===== 候補を当たり方の順に並べる =====
 		/// <summary>候補を並べる。打っていなければ、使った順 → 表の順</summary>
 		std::vector<Command> Candidates(const std::string& query) {
 			const std::vector<Command> all = All();
@@ -134,6 +150,12 @@ namespace EwanEngine::CommandPalette {
 			return result;
 		}
 
+		//=============================================================================
+		// 命令を載せる
+		//=============================================================================
+
+
+		// ===== エンジンの命令をパレットに載せる =====
 		void RegisterEngineCommands() {
 			Register(&kEngineOwner, {
 				.id = "engine.restart", .label = "ゲームを作り直す", .category = "エンジン",
@@ -150,6 +172,7 @@ namespace EwanEngine::CommandPalette {
 			});
 		}
 
+		// ===== 窓口の命令（palette.* と editor.*）を載せる =====
 		void RegisterRemoteCommands() {
 			using Result = std::optional<json>;
 			RemoteConsole::Register("palette.list", "commands the command palette lists (id, label, category, shortcut, enabled). args: {query?} (filtered and ordered like the palette)",
@@ -175,7 +198,7 @@ namespace EwanEngine::CommandPalette {
 					if (args.contains("query")) {
 						g_pendingQuery = args["query"].get<std::string>();
 					}
-					return json{ { "visible", g_open || g_openNextFrame }, { "query", g_pendingQuery.value_or(g_query) } };
+					return json{ { "visible", g_open || g_openNextFrame }, { "query", g_pendingQuery.value_or(g_query.data()) } };
 				});
 			RemoteConsole::Register("editor.layout", "the panel layout template (engine resources/templates/editor_layout.ini). args: {save?: true (write the current layout), restore?: true (go back to it)} (omit to read)",
 				[](const json& args, uint64_t) -> Result {
@@ -202,15 +225,24 @@ namespace EwanEngine::CommandPalette {
 		}
 	}
 
+	//=============================================================================
+	// 命令の表
+	//=============================================================================
+
+
+	// ===== 命令を足す =====
 	void Register(const void* owner, Command command) {
+		// std::erase_if: 条件に合う要素を全部取り除く（同じ id の古い命令を消す）
 		std::erase_if(g_commands, [&](const Owned& o) { return o.command.id == command.id; });
 		g_commands.push_back({ owner, std::move(command) });
 	}
 
+	// ===== 持ち主の命令を全部外す =====
 	void UnregisterOwner(const void* owner) {
-		std::erase_if(g_commands, [&](const Owned& o) { return o.owner == owner; });
+		std::erase_if(g_commands, [&](const Owned& o) { return o.owner == owner; }); // 持ち主が同じ物を全部取り除く
 	}
 
+	// ===== 窓口の命令をその場で呼ぶ =====
 	std::optional<json> Call(const std::string& name, const json& args) {
 		const uint64_t request = RemoteConsole::Invoke(name, args);
 		std::optional<RemoteConsole::LocalResult> result = RemoteConsole::TakeLocal(request);
@@ -223,10 +255,12 @@ namespace EwanEngine::CommandPalette {
 		return std::move(result->value);
 	}
 
+	// ===== 窓口の命令を呼ぶ run を作る =====
 	std::function<void()> Remote(std::string name, json args) {
 		return [name = std::move(name), args = std::move(args)] { Call(name, args); };
 	}
 
+	// ===== 並ぶ命令の全部 =====
 	std::vector<Command> All() {
 		std::vector<Command> all;
 		for (const Owned& o : g_commands) { all.push_back(o.command); }
@@ -242,6 +276,7 @@ namespace EwanEngine::CommandPalette {
 		return all;
 	}
 
+	// ===== id の命令をすぐ実行する =====
 	bool Run(const std::string& id, std::string* error) {
 		std::vector<Command> all = All();
 		if (id.starts_with("help.")) {
@@ -267,27 +302,43 @@ namespace EwanEngine::CommandPalette {
 		return true;
 	}
 
+	//=============================================================================
+	// 開く・閉じる
+	//=============================================================================
+
+
+	// ===== 開く =====
 	void Open() {
 		if (g_open) { g_focusInput = true; return; }
 		g_openNextFrame = true;
 	}
 
+	// ===== 閉じる =====
 	void Close() {
 		g_open = false;
 		g_openNextFrame = false;
 	}
 
+	// ===== 開いていれば閉じ、閉じていれば開く =====
 	void Toggle() {
 		if (g_open || g_openNextFrame) { Close(); } else { Open(); }
 	}
 
+	// ===== 開いているか =====
 	bool IsOpen() { return g_open || g_openNextFrame; }
 
+	//=============================================================================
+	// 初期化・毎フレーム
+	//=============================================================================
+
+
+	// ===== 初期化 =====
 	void Initialize() {
 		RegisterEngineCommands();
 		RegisterRemoteCommands();
 	}
 
+	// ===== 選んだ命令をフレームの頭で実行する =====
 	void RunPending() {
 		if (g_pending.empty()) { return; }
 		const std::string id = std::move(g_pending);
@@ -299,8 +350,15 @@ namespace EwanEngine::CommandPalette {
 		}
 	}
 
+	//=============================================================================
+	// 描画（ImGui）
+	//=============================================================================
+
+
+	// ===== パレットの窓を描く =====
 	void Draw() {
 #ifdef USE_IMGUI
+		// --- 開く・窓口から入れた検索の文字 ---
 		if (g_openNextFrame) {
 			g_openNextFrame = false;
 			g_open = true;
@@ -310,7 +368,7 @@ namespace EwanEngine::CommandPalette {
 		}
 		if (!g_open) { return; }
 		if (g_pendingQuery) {
-			strncpy_s(g_query, g_pendingQuery->c_str(), _TRUNCATE);
+			strncpy_s(g_query.data(), g_query.size(), g_pendingQuery->c_str(), _TRUNCATE);
 			g_pendingQuery.reset();
 			g_selected = 0;
 			// 打っている最中の検索欄は自分の写しを持つので、いったん外してから入れ直す
@@ -318,6 +376,7 @@ namespace EwanEngine::CommandPalette {
 			g_focusInput = true;
 		}
 
+		// --- 窓を開く ---
 		// メインの画面の上の真ん中に重ねる（VSCode・TomoEngine と同じ）
 		const ImGuiViewport* viewport = ImGui::GetMainViewport();
 		const float width = (std::min)(640.0f, viewport->WorkSize.x - 40.0f);
@@ -332,19 +391,20 @@ namespace EwanEngine::CommandPalette {
 			return;
 		}
 
+		// --- 検索欄と候補 ---
 		if (g_focusInput) {
 			ImGui::SetKeyboardFocusHere();
 			g_focusInput = false;
 		}
 		ImGui::SetNextItemWidth(-FLT_MIN);
 		const bool enter = ImGui::InputTextWithHint("##PaletteQuery", "命令・パネルを探す（例: 保存 / hier / 再生）",
-			g_query, sizeof(g_query), ImGuiInputTextFlags_EnterReturnsTrue);
+			g_query.data(), g_query.size(), ImGuiInputTextFlags_EnterReturnsTrue);
 		if (ImGui::IsItemEdited()) { g_selected = 0; g_scrollToSelected = true; }
 
-		std::vector<Command> candidates = Candidates(g_query);
+		std::vector<Command> candidates = Candidates(g_query.data());
 		// 打っているときだけ、手引きの章も探す（ファイルを読むので）
 		if (g_query[0] != '\0') {
-			const std::vector<std::string> words = SplitWords(g_query);
+			const std::vector<std::string> words = SplitWords(g_query.data());
 			for (const std::string& title : HelpMenu::ChapterTitles()) {
 				Command chapter{ .id = "help." + title, .label = "手引き: " + title, .category = "ヘルプ" };
 				if (MatchScore(chapter, words) >= 0) { candidates.push_back(std::move(chapter)); }
@@ -359,6 +419,7 @@ namespace EwanEngine::CommandPalette {
 		}
 		g_selected = count == 0 ? 0 : (std::clamp)(g_selected, 0, count - 1);
 
+		// --- 候補の一覧 ---
 		std::string chosen;
 		ImGui::Separator();
 		const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
@@ -387,6 +448,7 @@ namespace EwanEngine::CommandPalette {
 		}
 		ImGui::TextDisabled("↑↓ で選ぶ・Enter で実行・Esc で閉じる");
 
+		// --- 選んだ命令を預ける・閉じる ---
 		if (enter && count > 0 && IsEnabled(candidates[g_selected])) { chosen = candidates[g_selected].id; }
 		const bool clickedOutside = !ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
 		if (!chosen.empty()) {

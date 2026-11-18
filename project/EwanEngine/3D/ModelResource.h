@@ -1,12 +1,14 @@
 #pragma once
-#include "Model.h"
-#include "Animation/Skeleton.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Model.h"
+#include "Animation/Skeleton.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -41,7 +43,7 @@ namespace EwanEngine {
 		};
 		static constexpr uint32_t kNoTexture = UINT32_MAX;
 
-		// ---- GPUリソース（共有） ----
+		// --- GPUリソース（共有） ---
 
 		/// <summary>バインドポーズの頂点。スキニングの入力であって、書き換わることはありません</summary>
 		Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
@@ -60,7 +62,7 @@ namespace EwanEngine {
 		D3D12_GPU_DESCRIPTOR_HANDLE inputVertexSrvHandle{};
 		D3D12_GPU_DESCRIPTOR_HANDLE influenceSrvHandle{};
 
-		// ---- CPUデータ（インスタンス生成の種） ----
+		// --- CPUデータ（インスタンス生成の種） ---
 
 		/// <summary>読んだ元の頂点とインデックス（Model::LoadModelFile のキャッシュ。アプリが終わるまで生きる）。エディタのクリックの当たりに使う</summary>
 		const ModelData* source = nullptr;
@@ -86,6 +88,7 @@ namespace EwanEngine {
 		uint32_t indexCount = 0;
 		bool hasSkeleton = false;
 
+		// --- 作る・探す・捨てる ---
 		~ModelResource();
 
 		/// <summary>キャッシュ済みの共有リソースを探します。無ければ nullptr。</summary>

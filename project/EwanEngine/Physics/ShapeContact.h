@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+
 #include "Math/MyMath.h"
 
 /// 当たり判定の形どうしの「重なっているか・どちら向きにどれだけ」。ECS にも描画にも依存しない計算だけ。
@@ -10,24 +12,34 @@
 
 namespace EwanEngine::Physics {
 
+	//=============================================================================
+	// 形
+	//=============================================================================
+
+
 	struct Shape {
 		enum class Kind { Capsule, Box };
 		Kind kind = Kind::Capsule;
 
-		// ---- カプセル（球は a == b） ----
+		// --- カプセル（球は a == b） ---
 		MyMath::Vector3 a = { 0.0f, 0.0f, 0.0f };
 		MyMath::Vector3 b = { 0.0f, 0.0f, 0.0f };
 		float radius = 0.5f;
 
-		// ---- 箱 ----
+		// --- 箱 ---
 		MyMath::Vector3 center = { 0.0f, 0.0f, 0.0f };
 		/// <summary>長さ1の向き（ローカルの X / Y / Z がワールドでどちらか）</summary>
-		MyMath::Vector3 axes[3] = { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+		std::array<MyMath::Vector3, 3> axes = { { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } } };
 		MyMath::Vector3 half = { 0.5f, 0.5f, 0.5f };
 
 		/// <summary>全体を `delta` だけ動かす（押し出しのあと形を作り直さずに済ませる）</summary>
 		void Translate(const MyMath::Vector3& delta);
 	};
+
+	//=============================================================================
+	// 重なり
+	//=============================================================================
+
 
 	/// <summary>重なりの結果。`normal` は **A から B へ向かう**長さ1の向き（B を +normal、A を -normal に動かすと離れる）</summary>
 	struct Contact {
@@ -50,6 +62,11 @@ namespace EwanEngine::Physics {
 	MyMath::AABB Bounds(const Shape& shape);
 
 	bool Overlaps(const MyMath::AABB& a, const MyMath::AABB& b, float slop = 0.0f);
+
+	//=============================================================================
+	// 光線
+	//=============================================================================
+
 
 	/// <summary>光線の当たり。`normal` は当たった面の外向き（長さ1）</summary>
 	struct RayContact {

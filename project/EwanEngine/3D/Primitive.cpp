@@ -1,16 +1,24 @@
 ﻿#include "Primitive.h"
-#include "Base/DirectXCommon.h"
-#include "Base/FrameTimer.h"
-#include "Graphics/TextureManager.h"
+
 #include <numbers>
 #include <cmath>
 #include <cassert>
 #include <algorithm>
 
+#include "Base/DirectXCommon.h"
+#include "Base/FrameTimer.h"
+#include "Graphics/TextureManager.h"
+
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 壊す（GPU の物は持ち主が後で手放す） =====
 	Primitive::~Primitive() {
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
 		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
@@ -18,6 +26,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 輪を作る =====
 	// リング形状のPrimitiveインスタンスを生成
 	std::unique_ptr<Primitive> Primitive::CreateRing(const RingDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();
@@ -25,6 +34,7 @@ namespace EwanEngine {
 		return primitive;
 	}
 
+	// ===== 筒を作る =====
 	// シリンダー形状のPrimitiveインスタンスを生成
 	std::unique_ptr<Primitive> Primitive::CreateCylinder(const CylinderDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();
@@ -32,6 +42,7 @@ namespace EwanEngine {
 		return primitive;
 	}
 
+	// ===== 輪として用意する =====
 	// リング形状として初期化処理を行います
 	void Primitive::Initialize(const RingDesc& desc, uint32_t textureHandle) {
 		shapeType_ = ShapeType::kRing;
@@ -39,6 +50,7 @@ namespace EwanEngine {
 		InitializeCommon(textureHandle);
 	}
 
+	// ===== 筒として用意する =====
 	// シリンダー形状として初期化処理を行います
 	void Primitive::Initialize(const CylinderDesc& desc, uint32_t textureHandle) {
 		shapeType_ = ShapeType::kCylinder;
@@ -46,12 +58,14 @@ namespace EwanEngine {
 		InitializeCommon(textureHandle);
 	}
 
+	// ===== 球を作る =====
 	std::unique_ptr<Primitive> Primitive::CreateSphere(const SphereDesc& desc, uint32_t textureHandle) {
 		auto primitive = std::make_unique<Primitive>();
 		primitive->Initialize(desc, textureHandle);
 		return primitive;
 	}
 
+	// ===== 球として用意する =====
 	// 球形状として初期化処理を行います
 	void Primitive::Initialize(const SphereDesc& desc, uint32_t textureHandle) {
 		shapeType_ = ShapeType::kSphere;
@@ -59,6 +73,7 @@ namespace EwanEngine {
 		InitializeCommon(textureHandle);
 	}
 
+	// ===== 形に関わらず同じ用意をする =====
 	// 各形状に共通する初期化プロセスのまとめ
 	void Primitive::InitializeCommon(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
@@ -75,6 +90,12 @@ namespace EwanEngine {
 		objectColor_->SetColor(baseColor_);
 	}
 
+	//=============================================================================
+	// 形を作る
+	//=============================================================================
+
+
+	// ===== 形の種類ごとに頂点を作る =====
 	// 現在の形状タイプに応じてローカルメッシュを分岐生成
 	void Primitive::GenerateMesh() {
 		switch (shapeType_) {
@@ -90,6 +111,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 球の頂点と三角形 =====
 	// 球形状用のメッシュを計算し、配列に展開
 	void Primitive::GenerateSphereMesh() {
 		vertices_.clear();
@@ -102,6 +124,7 @@ namespace EwanEngine {
 
 		vertices_.reserve(static_cast<size_t>(segments + 1) * (rings + 1));
 
+		// --- 頂点 ---
 		// 極を含めて緯度を rings 段に割る。極の行も頂点を並べておくと、
 		// UVが経度ごとに違う値を持てるので、極の周りでテクスチャが捻れない
 		for (uint32_t y = 0; y <= rings; ++y) {
@@ -127,6 +150,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 三角形（隣り合う2行の四角を2枚の三角形に） ---
 		const uint32_t stride = segments + 1;
 		for (uint32_t y = 0; y < rings; ++y) {
 			for (uint32_t x = 0; x < segments; ++x) {
@@ -151,6 +175,7 @@ namespace EwanEngine {
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
+	// ===== 輪の頂点と三角形 =====
 	// リング形状用のメッシュを計算し、配列に展開
 	void Primitive::GenerateRingMesh() {
 		vertices_.clear();
@@ -162,6 +187,7 @@ namespace EwanEngine {
 
 		vertices_.reserve((segments + 1) * 2);
 
+		// --- 頂点（外周と内周を交互に並べる） ---
 		for (uint32_t i = 0; i <= segments; ++i) {
 			float t = static_cast<float>(i) / static_cast<float>(segments);
 			float angle = t * std::numbers::pi_v<float> *2.0f;
@@ -189,6 +215,7 @@ namespace EwanEngine {
 			vertices_.push_back(innerVertex);
 		}
 
+		// --- 三角形 ---
 		for (uint32_t i = 0; i < segments; ++i) {
 			uint32_t outerCurrent = i * 2;
 			uint32_t innerCurrent = i * 2 + 1;
@@ -208,6 +235,7 @@ namespace EwanEngine {
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
+	// ===== 筒の頂点と三角形 =====
 	// シリンダー形状用のメッシュを計算し、配列に展開
 	void Primitive::GenerateCylinderMesh() {
 		vertices_.clear();
@@ -220,6 +248,7 @@ namespace EwanEngine {
 
 		vertices_.reserve((segments + 1) * 2);
 
+		// --- 頂点（上と下を交互に並べる） ---
 		for (uint32_t i = 0; i <= segments; ++i) {
 			float t = static_cast<float>(i) / static_cast<float>(segments);
 			float angle = t * std::numbers::pi_v<float> *2.0f;
@@ -241,6 +270,7 @@ namespace EwanEngine {
 			vertices_.push_back(bottomVertex);
 		}
 
+		// --- 三角形 ---
 		for (uint32_t i = 0; i < segments; ++i) {
 			uint32_t topCurrent = i * 2;
 			uint32_t bottomCurrent = i * 2 + 1;
@@ -260,6 +290,12 @@ namespace EwanEngine {
 		indexCount_ = static_cast<uint32_t>(indices_.size());
 	}
 
+	//=============================================================================
+	// GPU の物を作る
+	//=============================================================================
+
+
+	// ===== 頂点バッファを作る =====
 	// 頂点バッファリソースを作成し、頂点データをGPUへ転送
 	void Primitive::CreateVertexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
@@ -275,6 +311,7 @@ namespace EwanEngine {
 		vertexResource_->Unmap(0, nullptr);
 	}
 
+	// ===== インデックスバッファを作る =====
 	// インデックスバッファリソースを作成し、インデックスデータをGPUへ転送
 	void Primitive::CreateIndexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
@@ -290,7 +327,8 @@ namespace EwanEngine {
 		indexResource_->Unmap(0, nullptr);
 	}
 
-	// マテリアル用の定数バッファリソースを作成し、初期マップを行う
+	// ===== マテリアルの値を用意する =====
+	// マテリアルの値を用意する（専用の定数バッファは作らない）
 	void Primitive::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -301,6 +339,7 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	// ===== インスタンスの値の入れ物を作る =====
 	// インスタンシング用の構造化バッファリソースを作成し、マッピングを行う
 	void Primitive::CreateInstancingResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
@@ -313,6 +352,7 @@ namespace EwanEngine {
 		instancingData_[0].color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	}
 
+	// ===== インスタンスの値の SRV を作る =====
 	// インスタンシングバッファ用のShaderResourceView（SRV）を作成・登録
 	void Primitive::CreateInstancingSRV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
@@ -322,6 +362,12 @@ namespace EwanEngine {
 		(void)dxCommon;
 	}
 
+	//=============================================================================
+	// 設定
+	//=============================================================================
+
+
+	// ===== 輪の向きの決め方を替える =====
 	// モード切り替え（Ring限定。形状が変わるため頂点バッファを再生成する）
 	void Primitive::SetMode(RingMode mode) {
 		if (shapeType_ != ShapeType::kRing) {
@@ -336,6 +382,7 @@ namespace EwanEngine {
 		CreateIndexResource();
 	}
 
+	// ===== 基準の色を決める =====
 	// 基準となるカラーを設定
 	void Primitive::SetColor(const MyMath::Vector4& color) {
 		baseColor_ = color;
@@ -345,11 +392,13 @@ namespace EwanEngine {
 		UpdateObjectColor();
 	}
 
+	// ===== 今の色を聞く =====
 	// 現在設定されているカラーを取得
 	MyMath::Vector4 Primitive::GetColor() const {
 		return objectColor_ ? objectColor_->GetColor() : baseColor_;
 	}
 
+	// ===== 基準の色と今の透明度を合わせて写す =====
 	// 基準色と現在のアニメーションアルファ値を統合し、ObjectColorクラスを介してGPUへ即時転送
 	void Primitive::UpdateObjectColor() {
 		if (!objectColor_) {
@@ -358,6 +407,12 @@ namespace EwanEngine {
 		objectColor_->SetColor({ baseColor_.x, baseColor_.y, baseColor_.z, currentAlpha_ });
 	}
 
+	//=============================================================================
+	// 再生・更新
+	//=============================================================================
+
+
+	// ===== 大きさと透明度の変化を始める =====
 	// 指定した時間をかけてスケールとアルファ値を補間しながらアニメーションを再生
 	void Primitive::Play(int durationFrames, float startScale, float endScale, float startAlpha, float endAlpha) {
 		durationFrames_ = (std::max)(1, durationFrames);
@@ -375,8 +430,10 @@ namespace EwanEngine {
 		finished_ = false;
 	}
 
+	// ===== UV を流し、変化を1フレーム進める =====
 	// 毎フレームの更新処理を行います
 	void Primitive::Update() {
+		// UV のずれは 0〜1 に収める（小数部だけ残す）。大きくなり続けて精度が落ちないように
 		uvOffset_.x += uvScrollSpeed_.x * kFixedDeltaTime;
 		uvOffset_.y += uvScrollSpeed_.y * kFixedDeltaTime;
 		uvOffset_.x = uvOffset_.x - std::floor(uvOffset_.x);
@@ -400,6 +457,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== UV の行列を作り直す =====
 	// マテリアルの定数バッファデータ（主にUVスクロール行列）を更新
 	void Primitive::UpdateMaterialData() {
 		if (materialData_ == nullptr) {
@@ -408,6 +471,7 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeTranslateMatrix({ uvOffset_.x, uvOffset_.y, 0.0f });
 	}
 
+	// ===== ワールド行列を作る（輪はカメラへ向ける） =====
 	// カメラ情報と自身のトランスフォームから、ワールド行列を計算
 	MyMath::Matrix4x4 Primitive::MakeWorldMatrix(const Camera& camera) const {
 		Matrix4x4 matScale = MakeScaleMatrix({
@@ -419,6 +483,8 @@ namespace EwanEngine {
 		if (useBillboard) {
 			Matrix4x4 matRotate = MakeRotateZMatrix(rotation_.z);
 
+			// ビュー行列の回転部分（左上 3x3）を転置して入れる。回転行列の転置は逆回転なので、
+			// カメラの回転を打ち消し、板がいつもカメラの方を向く
 			Matrix4x4 matBillboard = MakeIdentity4x4();
 			matBillboard.m[0][0] = camera.matView.m[0][0];
 			matBillboard.m[0][1] = camera.matView.m[1][0];
@@ -443,12 +509,14 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== ワールド・ビュー・射影を掛けた行列を作る =====
 	// ワールド、ビュー、プロジェクションを掛け合わせたWVP行列を算出
 	MyMath::Matrix4x4 Primitive::MakeWVP(const Camera& camera) const {
 		Matrix4x4 matWorld = MakeWorldMatrix(camera);
 		return Multiply(matWorld, Multiply(camera.matView, camera.matProjection));
 	}
 
+	// ===== このフレームのインスタンスの値を書く =====
 	// インスタンシングデータ（WVP行列や色）を更新・マッピング領域へ書き込み
 	void Primitive::UpdateInstancingData(const Camera& camera) {
 		// 今のフレームの複製に書く
@@ -457,11 +525,14 @@ namespace EwanEngine {
 		instancingData_[0].color = objectColor_ ? objectColor_->GetColor() : baseColor_;
 	}
 
+	// ===== 描く =====
 	// プリミティブを描画します
 	void Primitive::Draw(const Camera& camera) {
+		// --- 今のフレームの値を書く ---
 		UpdateMaterialData();
 		UpdateInstancingData(camera);
 
+		// --- パイプラインと形と値を積んで描く ---
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(

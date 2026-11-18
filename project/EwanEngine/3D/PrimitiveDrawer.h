@@ -1,15 +1,17 @@
 ﻿#pragma once
+#include <array>
+#include <memory>
+#include <string>
+#include <cstdint>
+
+#include <d3d12.h>
+#include <wrl.h>
+
 #include "Graphics/PerFrameBuffer.h"
 #include "Graphics/FrameConstant.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "3D/Camera.h"
 #include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
-#include <array>
-#include <memory>
-#include <string>
-#include <cstdint>
 
 namespace EwanEngine {
 
@@ -21,6 +23,7 @@ namespace EwanEngine {
     class PrimitiveDrawer {
 
     public:
+        // --- 定数と型 ---
         /// <summary>1フレーム内に描画可能な最大線分本数（頂点バッファの確保サイズに影響）</summary>
         static const UINT kMaxLineCount = 32768;
         /// <summary>1つの線分を構成する頂点数（始点・終点の2頂点固定）</summary>
@@ -57,6 +60,7 @@ namespace EwanEngine {
             MyMath::Matrix4x4 WVP; /// <summary>ビュー・プロジェクション合成行列</summary>
         };
 
+        // --- 初期化・終了 ---
         /// <summary>
         /// シングルトンインスタンスを取得します。
         /// </summary>
@@ -64,7 +68,7 @@ namespace EwanEngine {
         static PrimitiveDrawer* GetInstance();
 
         /// <summary>
-        /// 初期化処理を行います。頂点バッファの確保、定数バッファ生成、全パイプラインの構築を行います。
+        /// 初期化処理を行います。頂点バッファ（フレームごとの複製）の確保、WVP の値の用意、全パイプラインの構築を行います。
         /// </summary>
         /// <param name="device">リソースやパイプライン生成に使用するDirectX12デバイス</param>
         void Initialize(ID3D12Device* device);
@@ -74,6 +78,7 @@ namespace EwanEngine {
         /// </summary>
         void Finalize();
 
+        // --- 線を積む ---
         /// <summary>
         /// 1フレームの描画蓄積本数をゼロにリセットします。毎フレーム描画処理の先頭等で呼び出します。
         /// </summary>
@@ -108,6 +113,7 @@ namespace EwanEngine {
         /// <param name="color">円のRGBAカラー</param>
         void DrawSphere(const MyMath::Vector3& center, float radius, const MyMath::Vector4& color);
 
+        // --- 描画 ---
         /// <summary>
         /// 蓄積された線分データを確定させ、GPUコマンドリストを積んで一括描画を実行します。
         /// </summary>
@@ -137,6 +143,7 @@ namespace EwanEngine {
         PrimitiveDrawer(const PrimitiveDrawer&) = delete;
         PrimitiveDrawer& operator=(const PrimitiveDrawer&) = delete;
 
+        // --- 内部の道具 ---
         /// <summary>
         /// アップロードヒープ上にバッファリソースを作成します（内部ユーティリティ）。
         /// </summary>

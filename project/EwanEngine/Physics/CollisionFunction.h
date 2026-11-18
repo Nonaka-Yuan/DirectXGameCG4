@@ -6,6 +6,7 @@
 /// </summary>
 class CollisionFunction {
 public:
+	// --- 球と平面 ---
 	/// <summary>
 	/// 球（Sphere）同士の衝突判定
 	/// </summary>
@@ -31,11 +32,13 @@ public:
 	/// </summary>
 	static bool IsCollisionPlaneToLine(const MyMath::Line& line, const MyMath::Plane& plane);
 
+	// --- 三角形 ---
 	/// <summary>
 	/// 三角形（Triangle）と線分（Segment）の交差判定
 	/// </summary>
 	static bool IsCollisionTriangleToSegment(const MyMath::Triangle& triangle, const MyMath::Segment& segment);
 
+	// --- AABB ---
 	/// <summary>
 	/// AABB（軸平行境界ボックス）と点（Vector3）の包含判定
 	/// </summary>
@@ -56,6 +59,7 @@ public:
 	/// </summary>
 	static bool IsCollisionAABBToSegment(const MyMath::AABB& aabb, const MyMath::Segment& segment);
 
+	// --- OBB ---
 	/// <summary>
 	/// OBB（有向境界ボックス）同士の衝突判定（分離軸定理: SAT）
 	/// </summary>

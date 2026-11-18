@@ -1,10 +1,12 @@
 #pragma once
-#include "Graphics/GpuResource.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <memory>
 #include <string>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/GpuResource.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -38,11 +40,13 @@ namespace EwanEngine {
 			MyMath::Vector4 color = { 0.18f, 0.2f, 0.24f, 1.0f };
 		};
 
+		// --- 作る・壊す ---
 		UIPreview();
 		~UIPreview();
 		UIPreview(const UIPreview&) = delete;
 		UIPreview& operator=(const UIPreview&) = delete;
 
+		// --- 描く・描いた絵 ---
 		/// <summary>描く。ui が null なら背景だけ（シーンに UI システムが無い）</summary>
 		void Render(UISystem* ui, World& world, const Params& params);
 
@@ -55,6 +59,7 @@ namespace EwanEngine {
 		bool Capture(const std::wstring& path, std::string& error);
 
 	private:
+		// --- 描き先 ---
 		void Ensure(int width, int height);
 		void Release();
 

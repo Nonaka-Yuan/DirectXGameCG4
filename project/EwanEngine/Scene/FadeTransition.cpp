@@ -1,21 +1,37 @@
 #include "FadeTransition.h"
+
+#include <algorithm>
+
 #include "2D/Sprite.h"
 #include "Base/AssetPath.h"
 #include "Base/DirectXCommon.h"
 #include "Graphics/TextureManager.h"
-#include <algorithm>
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 長さと色を決める =====
 	FadeTransition::FadeTransition(int outFrames, int inFrames, MyMath::Vector4 color)
 		: outFrames_((std::max)(outFrames, 0)), inFrames_((std::max)(inFrames, 0)), color_(color) {}
 
+	// ===== 覆いの絵を GPU の後で捨てる =====
 	FadeTransition::~FadeTransition() {
 		// 最後の覆いをまだ GPU が描いているかもしれない
 		DirectXCommon::GetInstance()->DeferDelete(std::move(sprite_));
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 画面を色で覆う =====
 	void FadeTransition::Draw(Stage stage, int frame) {
+		// --- 覆う割合を決める ---
 		// Out は 0 → 1、In は 1 → 0（In の 0 フレーム目は覆ったまま）
 		float cover = 1.0f;
 		if (stage == Stage::Out) {
@@ -26,6 +42,7 @@ namespace EwanEngine {
 		cover = std::clamp(cover, 0.0f, 1.0f);
 		if (cover <= 0.0f) { return; }
 
+		// --- 覆いの絵を用意して描く ---
 		if (!sprite_) {
 			// エンジンの白（ゲームを片付けても残る）を画面いっぱいに伸ばす
 			textureHandle_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));

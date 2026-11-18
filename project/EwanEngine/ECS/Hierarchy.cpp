@@ -1,9 +1,12 @@
 #include "Hierarchy.h"
+
+#include <array>
+#include <cmath>
+#include <unordered_set>
+
 #include "Components.h"
 #include "UI/UIComponents.h"
 #include "UI/UILayout.h"
-#include <cmath>
-#include <unordered_set>
 
 using MyMath::Matrix4x4;
 using MyMath::Quaternion;
@@ -11,11 +14,17 @@ using MyMath::Vector3;
 
 namespace EwanEngine::Hierarchy {
 
+	//=============================================================================
+	// 内部の道具（行列を分け直す）
+	//=============================================================================
+
+
 	namespace {
+		// ===== 回転の行列からクォータニオンを作る =====
 		/// <summary>
 		/// 回転の行列 → クォータニオン。**MyMath::MakeRotateMatrix の逆**（あちらは行ベクトルの流儀なので、教科書の式の転置になっている）
 		/// </summary>
-		Quaternion FromRotationRows(const Vector3 rows[3]) {
+		Quaternion FromRotationRows(const std::array<Vector3, 3>& rows) {
 			const float m00 = rows[0].x, m01 = rows[0].y, m02 = rows[0].z;
 			const float m10 = rows[1].x, m11 = rows[1].y, m12 = rows[1].z;
 			const float m20 = rows[2].x, m21 = rows[2].y, m22 = rows[2].z;
@@ -51,11 +60,13 @@ namespace EwanEngine::Hierarchy {
 			return length > 0.0f ? Quaternion{ q.x / length, q.y / length, q.z / length, q.w / length } : Quaternion{ 0.0f, 0.0f, 0.0f, 1.0f };
 		}
 
+		// ===== 行列を大きさ・回転・位置に分ける =====
 		/// <summary>
 		/// 行列（MakeAffineMatrix = 大きさ × 回転 × 位置）を分け直す。1〜3行目が「大きさ × 回転の行」、4行目が位置
 		/// </summary>
 		void Decompose(const Matrix4x4& m, Vector3& scale, Quaternion& rotation, Vector3& position) {
-			Vector3 rows[3];
+			// 各行の長さが大きさ、長さで割った向きが回転の行
+			std::array<Vector3, 3> rows;
 			float* s = &scale.x;
 			for (int i = 0; i < 3; ++i) {
 				rows[i] = { m.m[i][0], m.m[i][1], m.m[i][2] };
@@ -71,12 +82,19 @@ namespace EwanEngine::Hierarchy {
 			position = { m.m[3][0], m.m[3][1], m.m[3][2] };
 		}
 
+		// ===== 今のワールド行列 =====
 		/// <summary>今のワールド行列（Transform が回った後の値。親が付いていなければ自分の値から作る）</summary>
 		Matrix4x4 WorldOf(const TransformComponent& t) {
 			return t.runtime.computed ? t.runtime.world : MyMath::MakeAffineMatrix(t.scale, t.rotation, t.position);
 		}
 	}
 
+	//=============================================================================
+	// 親子を辿る
+	//=============================================================================
+
+
+	// ===== 親の名前 =====
 	const std::string& ParentName(const Entity& entity) {
 		static const std::string kNone;
 		if (const UIRectComponent* r = entity.Get<UIRectComponent>()) { return r->parent; }
@@ -84,6 +102,7 @@ namespace EwanEngine::Hierarchy {
 		return t ? t->parent : kNone;
 	}
 
+	// ===== 直接の子 =====
 	std::vector<Entity*> ChildrenOf(const World& world, const Entity& entity) {
 		std::vector<Entity*> children;
 		for (const auto& e : world.GetEntities()) {
@@ -92,10 +111,12 @@ namespace EwanEngine::Hierarchy {
 		return children;
 	}
 
+	// ===== 子・孫を全部集める =====
 	std::vector<Entity*> CollectTree(const World& world, Entity& root) {
 		std::vector<Entity*> tree = { &root };
 		std::unordered_set<std::string> names = { root.GetName() };
 		std::unordered_set<const Entity*> taken = { &root };
+		// 親が集めた名前の中にある物を足す。子が親より先に並んでいることもあるので、増えなくなるまで回す
 		bool grew = true;
 		while (grew) {
 			grew = false;
@@ -113,6 +134,7 @@ namespace EwanEngine::Hierarchy {
 		return tree;
 	}
 
+	// ===== 自分か祖先か =====
 	bool IsSelfOrAncestor(const World& world, const Entity& ancestor, const Entity& entity) {
 		const Entity* current = &entity;
 		// 輪になっていても止まるよう、辿る回数を数で縛る
@@ -124,9 +146,16 @@ namespace EwanEngine::Hierarchy {
 		return false;
 	}
 
+	//=============================================================================
+	// 親子と名前を変える
+	//=============================================================================
+
+
+	// ===== 親を変える（見た目の位置はそのまま） =====
 	bool SetParent(World& world, Entity& child, Entity* parent) {
 		if (parent && IsSelfOrAncestor(world, child, *parent)) { return false; }
 
+		// --- UI ---
 		// UI: 画面の上の四角を保つ（親の四角の中で position と size を決め直す）
 		if (UIRectComponent* r = child.Get<UIRectComponent>()) {
 			if (parent && !parent->Has<UIRectComponent>()) { return false; }
@@ -139,6 +168,8 @@ namespace EwanEngine::Hierarchy {
 			r->parent = parent ? parent->GetName() : std::string();
 			return true;
 		}
+
+		// --- 3D ---
 		if (parent && parent->Has<UIRectComponent>()) { return false; }
 		TransformComponent& t = child.Has<TransformComponent>() ? *child.Get<TransformComponent>() : child.Add<TransformComponent>();
 
@@ -156,6 +187,7 @@ namespace EwanEngine::Hierarchy {
 		return true;
 	}
 
+	// ===== ワールド行列を決めて書く =====
 	bool SetWorldMatrix(World& world, Entity& entity, const Matrix4x4& worldMatrix) {
 		TransformComponent* t = entity.Get<TransformComponent>();
 		if (!t) { return false; }
@@ -172,6 +204,7 @@ namespace EwanEngine::Hierarchy {
 		return true;
 	}
 
+	// ===== 名前を変える（子の parent も） =====
 	void Rename(World& world, Entity& entity, const std::string& name) {
 		const std::string old = entity.GetName();
 		if (old == name) { return; }

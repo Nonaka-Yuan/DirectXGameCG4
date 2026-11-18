@@ -1,17 +1,27 @@
 #include "UIEdit.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
 #include "UIComponents.h"
 #include "UIStates.h"
 #include "ECS/Prefab.h"
 #include "ECS/World.h"
-#include <algorithm>
-#include <cmath>
 
 using MyMath::Vector2;
 
 namespace EwanEngine::UIEdit {
 
 	namespace {
-		constexpr float kAnchorValues[3] = { 0.0f, 0.5f, 1.0f };
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		/// <summary>アンカーのプリセットの 0〜2 番の割合（左 / 上・真ん中・右 / 下）</summary>
+		constexpr std::array kAnchorValues = { 0.0f, 0.5f, 1.0f };
 
 		struct Context {
 			std::vector<UILayout::Node> nodes;
@@ -19,6 +29,7 @@ namespace EwanEngine::UIEdit {
 			UILayout::Rect parent;
 		};
 
+		// ===== 自分と親の四角を探す =====
 		/// <summary>今の四角を全部解き、自分と親の四角を探す</summary>
 		bool Find(World& world, const Entity& entity, float rootWidth, Context& out) {
 			out.nodes = UILayout::Resolve(world, rootWidth);
@@ -35,6 +46,7 @@ namespace EwanEngine::UIEdit {
 			return true;
 		}
 
+		// ===== 候補の線へ吸い付ける =====
 		/// <summary>動く辺の値を、候補の線へ吸い付ける。いちばん近い物が threshold 以内なら、ずらす量を返す（無ければ 0 と false）</summary>
 		bool Snap(const std::vector<float>& moving, const std::vector<float>& candidates, float threshold, float& shift, float& line) {
 			float best = threshold;
@@ -48,22 +60,31 @@ namespace EwanEngine::UIEdit {
 			return found;
 		}
 
+		// ===== グリッドに合わせる =====
 		float SnapToGrid(float value, float grid) { return std::round(value / grid) * grid; }
 	}
 
+	//=============================================================================
+	// つかんで動かす
+	//=============================================================================
+
+
+	// ===== 名前からつかむ所に =====
 	bool HandleFromName(const std::string& name, Handle& out) {
-		static const std::pair<const char*, Handle> kNames[] = {
+		static const std::array<std::pair<const char*, Handle>, 9> kNames = { {
 			{ "move", Handle::Move }, { "left", Handle::Left }, { "right", Handle::Right }, { "top", Handle::Top }, { "bottom", Handle::Bottom },
 			{ "top-left", Handle::TopLeft }, { "top-right", Handle::TopRight }, { "bottom-left", Handle::BottomLeft }, { "bottom-right", Handle::BottomRight },
-		};
+		} };
 		for (const auto& [n, h] : kNames) {
 			if (name == n) { out = h; return true; }
 		}
 		return false;
 	}
 
+	// ===== つかんで動かす・伸ばす =====
 	std::vector<Guide> Drag(World& world, Entity& entity, const UILayout::Rect& start, Handle handle, const Vector2& delta,
 		const DragOptions& options, float rootWidth) {
+		// --- 動く辺を決めて動かす ---
 		std::vector<Guide> guides;
 		UIRectComponent* rect = entity.Get<UIRectComponent>();
 		Context context;
@@ -81,7 +102,7 @@ namespace EwanEngine::UIEdit {
 		if (moveTop) { top += delta.y; }
 		if (moveBottom) { bottom += delta.y; }
 
-		// 角で縦横比を保つ: 大きく変わった向きに、もう一方を合わせる
+		// --- 角で縦横比を保つ: 大きく変わった向きに、もう一方を合わせる ---
 		const bool corner = handle == Handle::TopLeft || handle == Handle::TopRight || handle == Handle::BottomLeft || handle == Handle::BottomRight;
 		if (options.keepAspect && corner && start.size.x > 0.0f && start.size.y > 0.0f) {
 			const float aspect = start.size.x / start.size.y;
@@ -95,7 +116,7 @@ namespace EwanEngine::UIEdit {
 			}
 		}
 
-		// 吸い付き: グリッドが先。無ければ親と兄弟の端・真ん中（スマートガイド）
+		// --- 吸い付き: グリッドが先。無ければ親と兄弟の端・真ん中（スマートガイド） ---
 		const bool xMoves = moveLeft || moveRight;
 		const bool yMoves = moveTop || moveBottom;
 		if (options.grid > 0.0f) {
@@ -155,15 +176,22 @@ namespace EwanEngine::UIEdit {
 			}
 		}
 
-		// 裏返らないように（動かした辺を止める）
+		// --- 裏返らないように（動かした辺を止める） ---
 		constexpr float kMinSize = 1.0f;
 		if (right - left < kMinSize) { if (moveLeft && !moveRight) { left = right - kMinSize; } else { right = left + kMinSize; } }
 		if (bottom - top < kMinSize) { if (moveTop && !moveBottom) { top = bottom - kMinSize; } else { bottom = top + kMinSize; } }
 
+		// --- アンカーを変えずに position と size へ書き戻す ---
 		UILayout::PlaceIn(context.parent, { { left, top }, { right - left, bottom - top } }, *rect);
 		return guides;
 	}
 
+	//=============================================================================
+	// 選ぶ
+	//=============================================================================
+
+
+	// ===== 点の下の UI を選ぶ =====
 	Entity* Pick(World& world, const Vector2& point, float rootWidth, EntityId behind) {
 		const std::vector<UILayout::Node> nodes = UILayout::Resolve(world, rootWidth);
 		std::vector<Entity*> hits;
@@ -180,6 +208,12 @@ namespace EwanEngine::UIEdit {
 		return hits.front();
 	}
 
+	//=============================================================================
+	// アンカーのプリセット
+	//=============================================================================
+
+
+	// ===== 名前からプリセットの番号に =====
 	int AnchorIndexFromName(const std::string& name, bool vertical) {
 		if (name == "stretch") { return 3; }
 		if (name == (vertical ? "top" : "left")) { return 0; }
@@ -188,6 +222,7 @@ namespace EwanEngine::UIEdit {
 		return -1;
 	}
 
+	// ===== プリセットのアンカーにする =====
 	bool ApplyAnchorPreset(World& world, Entity& entity, int x, int y, bool match, float rootWidth) {
 		UIRectComponent* rect = entity.Get<UIRectComponent>();
 		Context context;
@@ -207,17 +242,25 @@ namespace EwanEngine::UIEdit {
 		return true;
 	}
 
+	//=============================================================================
+	// ひな形から作る（+ UI）
+	//=============================================================================
+
+
+	// ===== 名前からひな形に =====
 	bool TemplateFromName(const std::string& name, Template& out) {
-		static const std::pair<const char*, Template> kNames[] = {
+		static const std::array<std::pair<const char*, Template>, 5> kNames = { {
 			{ "panel", Template::Panel }, { "image", Template::Image }, { "text", Template::Text }, { "button", Template::Button }, { "gauge", Template::Gauge },
-		};
+		} };
 		for (const auto& [n, t] : kNames) {
 			if (name == n) { out = t; return true; }
 		}
 		return false;
 	}
 
+	// ===== ひな形のエンティティを作る =====
 	std::vector<Entity*> Create(World& world, Template kind, Entity* parent) {
+		// --- 四角の作り方 ---
 		const std::string parentName = parent && parent->Has<UIRectComponent>() ? parent->GetName() : std::string();
 		auto makeRect = [&](const std::string& parentOf, const Vector2& size) {
 			UIRectComponent rect;
@@ -245,6 +288,7 @@ namespace EwanEngine::UIEdit {
 			return e;
 		};
 
+		// --- ひな形ごとに作る ---
 		switch (kind) {
 		case Template::Panel: {
 			Entity& e = create("Panel");

@@ -1,19 +1,29 @@
 ﻿#include "ClothUtility.h"
+
+#include <algorithm>
+#include <array>
+#include <string>
+#include <fstream>
+#include <numbers>
+
+#include "externals/nlohmann/json.hpp"
+
 #include "2D/Particle2D.h"
 #include "3D/PrimitiveDrawer.h"
 #include "3D/Model.h"
 #include "3D/WorldTransform.h"
 #include "Debug/ImGuiManager.h"
-#include <algorithm>
-#include <string>
-#include "externals/nlohmann/json.hpp"
-#include <fstream>
-#include <numbers>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+    //=============================================================================
+    // 衝突
+    //=============================================================================
+
+
+    // ===== 1点を全コライダーから押し出す（球・AABB） =====
     void ClothUtility::ResolveCollision(Vector3& worldPos, const ClothColliderData& colliders, const Matrix4x4& matWorld, const Matrix4x4& matInverse, const PartMatrixProvider& matrixProvider) {
         // --- 複数のスフィアとの衝突解決 ---
         for (const auto& c : colliders.spheres) {
@@ -55,6 +65,7 @@ namespace EwanEngine {
                 float dNear = checkPos.z - c.aabb.min.z;
                 float dFar = c.aabb.max.z - checkPos.z;
 
+                // いちばん近い面へ押し出す
                 float minD = (std::min)({ dLeft, dRight, dBottom, dTop, dNear, dFar });
                 if (minD == dLeft) {
                     checkPos.x = c.aabb.min.x;
@@ -80,17 +91,18 @@ namespace EwanEngine {
         }
     }
 
+    // ===== 頂点ごとに呼ぶ衝突解決を作る（OBB を先にワールドへ直しておく） =====
     std::function<void(MyMath::Vector3&)> ClothUtility::CreateCollisionResolver(
         const ClothColliderData& colliders,
         const MyMath::Matrix4x4& matWorld,
         const MyMath::Matrix4x4& matInverse,
         const PartMatrixProvider& matrixProvider) {
 
-        // ＝＝＝ 事前計算フェーズ（毎フレーム1回だけ実行） ＝＝＝
+        // --- 事前計算（毎フレーム1回だけ実行） ---
         // 重い「文字列検索」と「行列計算」をここで済ませておく
         struct OBBWorldData {
             MyMath::Vector3 center;
-            MyMath::Vector3 axes[3];
+            std::array<MyMath::Vector3, 3> axes; // ワールドでの箱の向き3本（長さ1）
             MyMath::Vector3 size;
         };
         std::vector<OBBWorldData> obbWorldDataList;
@@ -119,7 +131,7 @@ namespace EwanEngine {
             obbWorldDataList.push_back(wd);
         }
 
-        // ＝＝＝ ラムダ式（全頂点×反復回数分、毎フレーム数千回呼ばれる） ＝＝＝
+        // --- ラムダ式（全頂点×反復回数分、毎フレーム数千回呼ばれる） ---
         return [=](MyMath::Vector3& pos) {
             // ローカル座標をワールド座標に変換
             MyMath::Vector3 worldPos = TransformVectorByMatrix(pos, matWorld);
@@ -160,6 +172,12 @@ namespace EwanEngine {
             };
     }
 
+    //=============================================================================
+    // 風
+    //=============================================================================
+
+
+    // ===== 風のパーティクルを作る =====
     std::unique_ptr<Particle2D> ClothUtility::CreateWindParticleEffect(
         uint32_t textureHandle,
         Particle2D::Emitter& windEmitter,
@@ -189,6 +207,7 @@ namespace EwanEngine {
         return windParticleEffect;
     }
 
+    // ===== 風に合わせてパーティクルの出し方を変える =====
     void ClothUtility::UpdateWindParticle(
         const ClothWindField& windField,
         const Matrix4x4& clothWorldMatrix,
@@ -200,6 +219,7 @@ namespace EwanEngine {
         }
 
         if (windField.isActive) {
+            // --- 出す場所と向き ---
             // AABBとdirectionは布のローカル空間の値なので
             // clothWorldMatrix でワールド空間に変換してから使う
             const Vector3& aMin = windField.area.min;
@@ -218,6 +238,7 @@ namespace EwanEngine {
                 ? Vector3{ dirLocal.x / dirLocalLen, dirLocal.y / dirLocalLen, dirLocal.z / dirLocalLen }
             : Vector3{ 0.0f, 0.0f, 1.0f };
 
+            // 向きは移動を入れずに回転・拡縮だけ掛ける（行列の左上 3x3）
             const Matrix4x4& wm = clothWorldMatrix;
             const Vector3 normDir = {
                 normDirLocal.x * wm.m[0][0] + normDirLocal.y * wm.m[1][0] + normDirLocal.z * wm.m[2][0],
@@ -225,6 +246,7 @@ namespace EwanEngine {
                 normDirLocal.x * wm.m[0][2] + normDirLocal.y * wm.m[1][2] + normDirLocal.z * wm.m[2][2],
             };
 
+            // --- 速さと出す間隔 ---
             // 速度範囲：baseStrength ± gustiness で風速のゆらぎを表現
             const float minStr = (std::max)(0.0f, windField.baseStrength - windField.gustiness);
             const float maxStr = windField.baseStrength + windField.gustiness;
@@ -254,6 +276,7 @@ namespace EwanEngine {
         windParticleEffect->Update();
     }
 
+    // ===== 風の範囲と向きを線で描く =====
     void ClothUtility::DrawDebugWindField(
         const ClothWindField& windField,
         const Matrix4x4& clothWorldMatrix,
@@ -268,14 +291,15 @@ namespace EwanEngine {
         const Vector3& aMax = windField.area.max;
         const Matrix4x4& wm = clothWorldMatrix;
 
-        Vector3 v[8] = {
+        // --- 範囲の箱（8つの角をワールドへ直して 12 本の辺） ---
+        std::array<Vector3, 8> v = { {
             {aMin.x, aMin.y, aMin.z}, {aMax.x, aMin.y, aMin.z},
             {aMin.x, aMax.y, aMin.z}, {aMax.x, aMax.y, aMin.z},
             {aMin.x, aMin.y, aMax.z}, {aMax.x, aMin.y, aMax.z},
             {aMin.x, aMax.y, aMax.z}, {aMax.x, aMax.y, aMax.z},
-        };
-        for (int i = 0; i < 8; ++i) {
-            v[i] = TransformVectorByMatrix(v[i], wm);
+        } };
+        for (Vector3& corner : v) {
+            corner = TransformVectorByMatrix(corner, wm);
         }
         const Vector4 aabbColor = { 0.3f, 0.75f, 1.0f, 1.0f };
         primitiveDrawer->DrawLine3d(v[0], v[1], aabbColor); primitiveDrawer->DrawLine3d(v[1], v[5], aabbColor);
@@ -285,6 +309,7 @@ namespace EwanEngine {
         primitiveDrawer->DrawLine3d(v[0], v[2], aabbColor); primitiveDrawer->DrawLine3d(v[1], v[3], aabbColor);
         primitiveDrawer->DrawLine3d(v[4], v[6], aabbColor); primitiveDrawer->DrawLine3d(v[5], v[7], aabbColor);
 
+        // --- 中心の印 ---
         const Vector3 localCenter = {
             (aMin.x + aMax.x) * 0.5f,
             (aMin.y + aMax.y) * 0.5f,
@@ -297,6 +322,7 @@ namespace EwanEngine {
         primitiveDrawer->DrawLine3d({ worldCenter.x, worldCenter.y - markerSize, worldCenter.z }, { worldCenter.x, worldCenter.y + markerSize, worldCenter.z }, centerColor);
         primitiveDrawer->DrawLine3d({ worldCenter.x, worldCenter.y, worldCenter.z - markerSize }, { worldCenter.x, worldCenter.y, worldCenter.z + markerSize }, centerColor);
 
+        // --- 風向きの矢印 ---
         const Vector3& dirLocal = windField.direction;
         const float dLen = std::sqrt(dirLocal.x * dirLocal.x + dirLocal.y * dirLocal.y + dirLocal.z * dirLocal.z);
         if (dLen > 1e-6f) {
@@ -319,6 +345,12 @@ namespace EwanEngine {
 #endif
     }
 
+    //=============================================================================
+    // デバッグの表示（ImGui・線）
+    //=============================================================================
+
+
+    // ===== 布の調整の窓 =====
     void ClothUtility::DrawDebugUI(
         const char* windowName,
         std::unique_ptr<Model>& clothModel,
@@ -336,12 +368,12 @@ namespace EwanEngine {
             ImGui::DragFloat3("Gravity", &simData.gravity.x, 0.1f);
 
             if (clothModel) {
-                // ---- シミュレーション方式の切り替え ----
+                // --- シミュレーション方式の切り替え ---
                 {
                     auto& params = clothModel->GetClothParams();
                     int simTypeInt = static_cast<int>(params.simType);
-                    const char* simTypeNames[] = { "Verlet (Mass-Spring)", "PBD (Position-Based)" };
-                    if (ImGui::Combo("Sim Method", &simTypeInt, simTypeNames, IM_ARRAYSIZE(simTypeNames))) {
+                    constexpr std::array simTypeNames = { "Verlet (Mass-Spring)", "PBD (Position-Based)" };
+                    if (ImGui::Combo("Sim Method", &simTypeInt, simTypeNames.data(), static_cast<int>(simTypeNames.size()))) {
                         params.simType = static_cast<ClothSimType>(simTypeInt);
                         // 切り替え時は速度・予測位置をリセットして状態をクリーンにする
                         for (auto& p : clothModel->GetClothPoints()) {
@@ -352,11 +384,12 @@ namespace EwanEngine {
                 }
                 ImGui::Separator();
 
+                // --- バネの強さ ---
                 if (ImGui::TreeNode("Spring Stiffness")) {
                     auto& params = clothModel->GetClothParams();
 
-                    ImGui::SliderInt("Sub Steps", &params.subSteps, 1, 10);
-                    ImGui::SliderInt("Relaxation Count", &params.relaxationCount, 1, 50);
+                    ImGui::DragInt("Sub Steps", &params.subSteps, 0.1f, 1, 10, "%d", ImGuiSliderFlags_AlwaysClamp);
+                    ImGui::DragInt("Relaxation Count", &params.relaxationCount, 0.1f, 1, 50, "%d", ImGuiSliderFlags_AlwaysClamp);
                     ImGui::DragFloat("Damping", &params.damping, 0.001f, 0.800f, 1.000f, "%.3f");
                     ImGui::Separator();
 
@@ -378,12 +411,13 @@ namespace EwanEngine {
                     ImGui::TreePop();
                 }
 
+                // --- 布の点を選んで動かす・固定する ---
                 if (ImGui::TreeNode("Manipulate Cloth Points")) {
                     uint32_t maxDiv = clothModel->GetClothDiv();
                     auto& points = clothModel->GetClothPoints();
 
-                    ImGui::SliderInt("Target X", &simData.selectedX, 0, static_cast<int>(maxDiv));
-                    ImGui::SliderInt("Target Y", &simData.selectedY, 0, static_cast<int>(maxDiv));
+                    ImGui::DragInt("Target X", &simData.selectedX, 0.1f, 0, static_cast<int>(maxDiv), "%d", ImGuiSliderFlags_AlwaysClamp);
+                    ImGui::DragInt("Target Y", &simData.selectedY, 0.1f, 0, static_cast<int>(maxDiv), "%d", ImGuiSliderFlags_AlwaysClamp);
 
                     int index = simData.selectedY * (maxDiv + 1) + simData.selectedX;
                     if (index >= 0 && index < static_cast<int>(points.size())) {
@@ -404,10 +438,10 @@ namespace EwanEngine {
                             ImGui::Indent();
 
                             // パーツ名入力用のバッファ
-                            char nameBuffer[128];
-                            snprintf(nameBuffer, sizeof(nameBuffer), "%s", p.anchorPartName.c_str());
-                            if (ImGui::InputText("Anchor Part Name", nameBuffer, sizeof(nameBuffer))) {
-                                p.anchorPartName = nameBuffer;
+                            std::array<char, 128> nameBuffer{};
+                            snprintf(nameBuffer.data(), nameBuffer.size(), "%s", p.anchorPartName.c_str());
+                            if (ImGui::InputText("Anchor Part Name", nameBuffer.data(), nameBuffer.size())) {
+                                p.anchorPartName = nameBuffer.data();
                             }
 
                             // パーツのローカル空間における配置オフセット
@@ -469,6 +503,7 @@ namespace EwanEngine {
                     ImGui::TreePop();
                 }
 
+                // --- 描き方 ---
                 if (ImGui::TreeNode("Cloth Rendering Mode")) {
                     ImGui::Checkbox("Draw Polygon ", &simData.drawPolygon);
                     ImGui::Separator();
@@ -479,6 +514,7 @@ namespace EwanEngine {
                 }
             }
 
+            // --- コライダー ---
             if (ImGui::TreeNode("Cloth Colliders (Multiple)")) {
 
                 // Sphereの管理
@@ -529,7 +565,7 @@ namespace EwanEngine {
 
                 ImGui::Separator();
 
-                // --- OBBの管理 ---
+                // OBBの管理
                 if (ImGui::Button("Add OBB Collider")) {
                     ClothOBBCollider newOBB;
                     newOBB.obb.center = { 0.0f, -2.0f, 0.0f };
@@ -545,19 +581,20 @@ namespace EwanEngine {
                         ImGui::Checkbox("Is Local (Follow Cloth)", &colliders.obbs[i].isLocal);
 
                         // パーツ名を入力するテキストボックス
-                        char partNameBuf[64] = "";
+                        std::array<char, 64> partNameBuf{};
                         // 現在の文字列をバッファにコピー
-                        strncpy_s(partNameBuf, sizeof(partNameBuf), colliders.obbs[i].targetPartName.c_str(), _TRUNCATE);
+                        strncpy_s(partNameBuf.data(), partNameBuf.size(), colliders.obbs[i].targetPartName.c_str(), _TRUNCATE);
                         // ImGuiで入力
-                        if (ImGui::InputText("Target Part", partNameBuf, sizeof(partNameBuf))) {
+                        if (ImGui::InputText("Target Part", partNameBuf.data(), partNameBuf.size())) {
                             // 変更があれば文字列に戻す
-                            colliders.obbs[i].targetPartName = partNameBuf;
+                            colliders.obbs[i].targetPartName = partNameBuf.data();
                         }
 
                         ImGui::DragFloat3("Center", &colliders.obbs[i].obb.center.x, 0.1f);
                         ImGui::DragFloat3("Size (Half-Extents)", &colliders.obbs[i].obb.size.x, 0.1f);
 
                         // OBBの回転をいじった場合、基底ベクトル（orientations）を再計算する
+                        // （X → Y → Z の順に回した回転行列の各行が、箱の向き3本になる）
                         if (ImGui::DragFloat3("Rotation", &colliders.obbs[i].rotation.x, 0.05f)) {
                             float sx = std::sin(colliders.obbs[i].rotation.x);
                             float cx = std::cos(colliders.obbs[i].rotation.x);
@@ -585,6 +622,7 @@ namespace EwanEngine {
                 ImGui::TreePop();
             }
 
+            // --- 布の置き方 ---
             if (ImGui::TreeNode("Cloth Transform")) {
                 ImGui::DragFloat3("Position", &transform.translation_.x, 0.1f);
                 ImGui::DragFloat3("Rotation", &transform.rotation_.x, 0.05f);
@@ -592,6 +630,7 @@ namespace EwanEngine {
                 ImGui::TreePop();
             }
 
+            // --- 風 ---
             if (ImGui::TreeNode("Cloth Wind Field")) {
                 ImGui::Checkbox("Is Active", &windField.isActive);
                 ImGui::DragFloat3("Direction", &windField.direction.x, 0.05f);
@@ -615,10 +654,11 @@ namespace EwanEngine {
                 ImGui::DragInt("Max Life (frames)", &windEmitter.maxLifeFrames, 1, 1, 600);
                 ImGui::TreePop();
             }
+            // --- 布の作り直し ---
             ImGui::Separator();
             ImGui::Text("Regenerate Grid Settings");
             ImGui::DragFloat2("Size", &simData.size.x, 0.1f, 0.5f, 20.0f);
-            ImGui::SliderInt("Division", &simData.div, 2, 64);
+            ImGui::DragInt("Division", &simData.div, 0.1f, 2, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
             if (ImGui::Button("Recreate Cloth")) {
                 clothModel = Model::CreateCloth(simData.size, static_cast<uint32_t>(simData.div));
             }
@@ -628,6 +668,7 @@ namespace EwanEngine {
 #endif
     }
 
+    // ===== 選んだ点とコライダーを線で描く =====
     void ClothUtility::DrawDebugPrimitives(
         const Model* clothModel,
         const WorldTransform& transform,
@@ -639,7 +680,7 @@ namespace EwanEngine {
 
         auto primitiveDrawer = PrimitiveDrawer::GetInstance();
 
-        // 選択マーカーの描画
+        // --- 選択マーカーの描画 ---
         if (simData.drawPolygon) {
             uint32_t maxDiv = clothModel->GetClothDiv();
             auto points = const_cast<Model*>(clothModel)->GetClothPoints();
@@ -661,7 +702,7 @@ namespace EwanEngine {
         // コライダーの描画 (AABB, Sphere)
         Vector4 colliderColor = { 0.0f, 1.0f, 0.0f, 1.0f }; // 緑色
 
-        // スフィア描画
+        // --- スフィア描画 ---
         for (const auto& c : colliders.spheres) {
             Vector3 center;
             if (c.isLocal) {
@@ -672,18 +713,18 @@ namespace EwanEngine {
             primitiveDrawer->DrawSphere(center, c.sphere.radius, colliderColor);
         }
 
-        // AABB描画
+        // --- AABB描画 ---
         for (const auto& c : colliders.aabbs) {
             if (c.isLocal) {
                 // ローカルAABBの場合、布が回転しているとワールド上ではOBBになるため、8頂点を計算して描画
-                Vector3 v[8] = {
+                std::array<Vector3, 8> v = { {
                     {c.aabb.min.x, c.aabb.min.y, c.aabb.min.z}, {c.aabb.max.x, c.aabb.min.y, c.aabb.min.z},
                     {c.aabb.min.x, c.aabb.max.y, c.aabb.min.z}, {c.aabb.max.x, c.aabb.max.y, c.aabb.min.z},
                     {c.aabb.min.x, c.aabb.min.y, c.aabb.max.z}, {c.aabb.max.x, c.aabb.min.y, c.aabb.max.z},
                     {c.aabb.min.x, c.aabb.max.y, c.aabb.max.z}, {c.aabb.max.x, c.aabb.max.y, c.aabb.max.z}
-                };
-                for (int i = 0; i < 8; ++i) {
-                    v[i] = TransformVectorByMatrix(v[i], transform.matWorld_);
+                } };
+                for (Vector3& corner : v) {
+                    corner = TransformVectorByMatrix(corner, transform.matWorld_);
                 }
 
                 primitiveDrawer->DrawLine3d(v[0], v[1], colliderColor); primitiveDrawer->DrawLine3d(v[1], v[5], colliderColor);
@@ -698,8 +739,9 @@ namespace EwanEngine {
             }
         }
 
+        // --- OBB描画 ---
         for (const auto& c : colliders.obbs) {
-            Vector3 v[8];
+            std::array<Vector3, 8> v; // 8つの角（番号のビット 1/2/4 が X/Y/Z の +側）
 
             Matrix4x4 targetMatWorld = transform.matWorld_;
             if (c.isLocal && !c.targetPartName.empty() && matrixProvider) {
@@ -732,33 +774,43 @@ namespace EwanEngine {
         }
     }
 
+    //=============================================================================
+    // 保存・読み込み
+    //=============================================================================
+
+
     using json = nlohmann::json;
 
-    // --- 内部ヘルパー関数 (Vector型の変換) ---
+    // ===== Vector3 を JSON の {x, y, z} に =====
     static json Vector3ToJson(const MyMath::Vector3& v) {
         return json{ {"x", v.x}, {"y", v.y}, {"z", v.z} };
     }
+
+    // ===== JSON の {x, y, z} から Vector3 を読む =====
     static MyMath::Vector3 JsonToVector3(const json& j) {
         return MyMath::Vector3{ j.at("x").get<float>(), j.at("y").get<float>(), j.at("z").get<float>() };
     }
 
+    // ===== Vector2 を JSON の {x, y} に =====
     static json Vector2ToJson(const MyMath::Vector2& v) {
         return json{ {"x", v.x}, {"y", v.y} };
     }
+
+    // ===== JSON の {x, y} から Vector2 を読む =====
     static MyMath::Vector2 JsonToVector2(const json& j) {
         return MyMath::Vector2{ j.at("x").get<float>(), j.at("y").get<float>() };
     }
 
-    // --- 保存処理 ---
+    // ===== JSON に書く =====
     void ClothUtility::SaveConfig(const std::string& filePath, const ClothSimulationData& simData, const ClothColliderData& colliderData, const WorldTransform& transform, Model* clothModel) {
         json root;
 
-        // トランスフォームの保存
+        // --- トランスフォームの保存 ---
         root["transform"]["translation"] = Vector3ToJson(transform.translation_);
         root["transform"]["rotation"] = Vector3ToJson(transform.rotation_);
         root["transform"]["scale"] = Vector3ToJson(transform.scale_);
 
-        // SimulationData の保存
+        // --- SimulationData の保存 ---
         root["simData"]["gravity"] = Vector3ToJson(simData.gravity);
         root["simData"]["size"] = Vector2ToJson(simData.size);
         root["simData"]["div"] = simData.div;
@@ -767,7 +819,7 @@ namespace EwanEngine {
         root["simData"]["drawWireShear"] = simData.drawWireShear;
         root["simData"]["drawWireBend"] = simData.drawWireBend;
 
-        // ColliderData (Spheres) の保存
+        // --- ColliderData (Spheres) の保存 ---
         root["colliders"]["spheres"] = json::array();
         for (const auto& c : colliderData.spheres) {
             json sJson;
@@ -777,7 +829,7 @@ namespace EwanEngine {
             root["colliders"]["spheres"].push_back(sJson);
         }
 
-        // ColliderData (OBBs) の保存 
+        // --- ColliderData (OBBs) の保存 ---
         root["colliders"]["obbs"] = json::array();
         for (const auto& c : colliderData.obbs) {
             json oJson;
@@ -792,7 +844,7 @@ namespace EwanEngine {
             root["colliders"]["obbs"].push_back(oJson);
         }
 
-        // ColliderData (AABBs) の保存
+        // --- ColliderData (AABBs) の保存 ---
         root["colliders"]["aabbs"] = json::array();
         for (const auto& c : colliderData.aabbs) {
             json aJson;
@@ -802,6 +854,7 @@ namespace EwanEngine {
             root["colliders"]["aabbs"].push_back(aJson);
         }
 
+        // --- 布の点（位置・固定・付ける先） ---
         if (clothModel) {
             root["points"] = json::array();
             for (const auto& p : clothModel->GetClothPoints()) {
@@ -816,14 +869,14 @@ namespace EwanEngine {
             }
         }
 
-        // ファイル書き込み
+        // --- ファイル書き込み ---
         std::ofstream file(filePath);
         if (file.is_open()) {
             file << root.dump(4); // インデント4で整形して出力
         }
     }
 
-    // --- 読み込み処理 ---
+    // ===== JSON から読む =====
     bool ClothUtility::LoadConfig(const std::string& filePath, ClothSimulationData& simData, ClothColliderData& colliderData, WorldTransform& transform, Model* clothModel) {
         std::ifstream file(filePath);
         if (!file.is_open()) {
@@ -834,7 +887,7 @@ namespace EwanEngine {
             json root;
             file >> root;
 
-            // トランスフォームの読み込み
+            // --- トランスフォームの読み込み ---
             if (root.contains("transform")) {
                 const auto& t = root["transform"];
                 if (t.contains("translation")) transform.translation_ = JsonToVector3(t["translation"]);
@@ -842,7 +895,7 @@ namespace EwanEngine {
                 if (t.contains("scale")) transform.scale_ = JsonToVector3(t["scale"]);
             }
 
-            // SimulationData の読み込み
+            // --- SimulationData の読み込み ---
             if (root.contains("simData")) {
                 const auto& s = root["simData"];
                 if (s.contains("gravity")) simData.gravity = JsonToVector3(s["gravity"]);
@@ -854,7 +907,7 @@ namespace EwanEngine {
                 if (s.contains("drawWireBend")) simData.drawWireBend = s["drawWireBend"].get<bool>();
             }
 
-            // ColliderData の読み込み
+            // --- ColliderData の読み込み ---
             if (root.contains("colliders")) {
                 const auto& cData = root["colliders"];
 
@@ -901,6 +954,7 @@ namespace EwanEngine {
                 }
             }
 
+            // --- 布の点 ---
             if (clothModel && root.contains("points")) {
                 auto& points = clothModel->GetClothPoints();
                 const auto& pointsJson = root["points"];
@@ -931,5 +985,4 @@ namespace EwanEngine {
             return false; // パースエラーなどの対策
         }
     }
-
 }

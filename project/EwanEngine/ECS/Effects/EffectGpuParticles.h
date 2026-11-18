@@ -1,15 +1,17 @@
 #pragma once
-#include "EffectInstance.h"
-#include "Graphics/GpuResource.h"
-#include "Math/MyMath.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "EffectInstance.h"
+#include "Graphics/GpuResource.h"
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
 
@@ -33,11 +35,13 @@ namespace EwanEngine {
 		/// <summary>プールの大きさ。超えた分は出ない（ログに1回）</summary>
 		static constexpr uint32_t kMaxParticles = 1u << 18;
 
+		// --- 作る・壊す ---
 		EffectGpuParticles();
 		~EffectGpuParticles();
 		EffectGpuParticles(const EffectGpuParticles&) = delete;
 		EffectGpuParticles& operator=(const EffectGpuParticles&) = delete;
 
+		// --- 更新の側（頼みを覚えるだけ） ---
 		/// <summary>shape の "model" で使う形の表面に点を撒いて覚える（名前ごとに1回）</summary>
 		void AddModelPoints(const std::string& name, const ModelData& data);
 
@@ -50,6 +54,7 @@ namespace EwanEngine {
 		/// <summary>エディタの目のアイコン。hiddenNodes の番号のノードを描かない</summary>
 		void SetHidden(const EffectAsset& asset, const std::vector<bool>* hiddenNodes);
 
+		// --- 描画 ---
 		/// <summary>たまった計算を流して、描く。描画先とビューポートを設定してから呼ぶ</summary>
 		void Draw(const EffectCamera& camera);
 
@@ -57,6 +62,7 @@ namespace EwanEngine {
 		uint32_t GetAlive() const { return alive_; }
 
 	private:
+		// --- 中で使う型（中身は .cpp） ---
 		struct EmitRecordGpu;
 		struct NodeParamsGpu;
 		struct DrawParamsGpu;
@@ -65,12 +71,13 @@ namespace EwanEngine {
 		/// <summary>更新1回ぶんの計算</summary>
 		struct Step;
 
+		// --- 内部の道具 ---
 		uint32_t FindOrAddSlot(const std::shared_ptr<const EffectAsset>& asset, uint32_t node, uint32_t textureIndex);
 		void CreateResources();
 		void CreatePipelines();
 		void ReadCounters();
 
-		// ---- GPU の物 ----
+		// --- GPU の物 ---
 		GpuResource particles_;
 		std::array<GpuResource, 2> aliveLists_;
 		GpuResource deadList_;
@@ -99,7 +106,7 @@ namespace EwanEngine {
 		Microsoft::WRL::ComPtr<ID3D12CommandSignature> dispatchSignature_;
 		Microsoft::WRL::ComPtr<ID3D12CommandSignature> drawSignature_;
 
-		// ---- CPU の物 ----
+		// --- CPU の物 ---
 		std::vector<Slot> slots_;
 		std::map<std::pair<const EffectAsset*, uint32_t>, uint32_t> slotIndex_;
 		std::vector<Step> steps_;

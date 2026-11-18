@@ -1,7 +1,8 @@
 #pragma once
-#include "Base/DirectXCommon.h"
 #include <array>
 #include <cstdint>
+
+#include "Base/DirectXCommon.h"
 
 namespace EwanEngine {
 
@@ -18,6 +19,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class PerFrameBuffer {
 	public:
+		// --- 作る・手放す ---
 		PerFrameBuffer() = default;
 		PerFrameBuffer(const PerFrameBuffer&) = delete;
 		PerFrameBuffer& operator=(const PerFrameBuffer&) = delete;
@@ -30,6 +32,7 @@ namespace EwanEngine {
 		/// <summary>GPU が使い終わってから手放す（ReleaseAfterGpu / FreeSrvIndex に渡す）</summary>
 		void Release();
 
+		// --- 今のフレームの複製を引く ---
 		bool IsCreated() const { return copies_[0].resource != nullptr; }
 		size_t GetSize() const { return size_; }
 
@@ -42,6 +45,7 @@ namespace EwanEngine {
 		D3D12_GPU_DESCRIPTOR_HANDLE SrvGpu() const { return copies_[Index()].srvGpu; }
 
 	private:
+		// --- 複製 ---
 		static uint32_t Index() { return DirectXCommon::GetInstance()->GetFrameIndex(); }
 
 		struct Copy {

@@ -1,33 +1,43 @@
 ﻿#include "SceneSerializer.h"
-#include "Prefab.h"
-#include "Registry.h"
-#include "Base/Logger.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
+
+#include "Prefab.h"
+#include "Registry.h"
+#include "Base/Logger.h"
 
 using nlohmann::json;
 using nlohmann::ordered_json;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 保存の形（小数の丸め・ファイルに書く文字）
+	//=============================================================================
+
+
+	// ===== 小数を有効数字6桁に丸める =====
 	/// <summary>
 	/// 小数を有効数字6桁に丸めます。float を double で書き出すと 0.3 が 0.30000001192092896 になり、
 	/// 手で読み書きする JSON として読めなくなるため（float の精度は7桁弱なので、6桁なら値は変わらない）
 	/// </summary>
 	void SceneSerializer::RoundFloats(json& j) {
 		if (j.is_number_float()) {
-			char buffer[32];
-			std::snprintf(buffer, sizeof(buffer), "%.6g", j.get<double>());
-			j = std::strtod(buffer, nullptr);
+			// 6桁の文字にしてから読み戻す（"{:.6g}" は printf の "%.6g" と同じ形）
+			const std::string text = std::format("{:.6g}", j.get<double>());
+			j = std::strtod(text.c_str(), nullptr);
 		} else if (j.is_structured()) {
 			for (json& child : j) { RoundFloats(child); }
 		}
 	}
 
 	namespace {
+		// ===== 数・文字・真偽だけの配列か =====
 		bool IsScalarArray(const ordered_json& j) {
 			if (!j.is_array()) { return false; }
 			for (const ordered_json& e : j) {
@@ -36,9 +46,11 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== JSON を手で書いた形の文字にする（入れ子は呼び直す） =====
 		void WriteText(const ordered_json& j, int indent, std::string& out) {
 			const std::string pad(static_cast<size_t>(indent) * 2, ' ');
 			const std::string inner(static_cast<size_t>(indent + 1) * 2, ' ');
+			// --- オブジェクト: 1行に1つのキー ---
 			if (j.is_object()) {
 				if (j.empty()) { out += "{}"; return; }
 				out += "{\n";
@@ -50,6 +62,7 @@ namespace EwanEngine {
 				}
 				out += pad + "}";
 			} else if (j.is_array()) {
+				// --- 配列: 中身が数・文字・真偽だけなら1行、そうでなければ1行に1つ ---
 				if (j.empty()) { out += "[]"; return; }
 				if (IsScalarArray(j)) {
 					// 数・文字・真偽だけなら1行に（位置・色・層の一覧など）
@@ -69,11 +82,13 @@ namespace EwanEngine {
 				}
 				out += pad + "]";
 			} else {
+				// --- 数・文字・真偽 ---
 				out += j.dump();
 			}
 		}
 	}
 
+	// ===== ファイルに書く文字 =====
 	std::string SceneSerializer::ToText(const ordered_json& j) {
 		std::string out;
 		WriteText(j, 0, out);
@@ -81,6 +96,12 @@ namespace EwanEngine {
 		return out;
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== 部品を書いた順に付ける =====
 	void SceneSerializer::LoadComponents(Entity& entity, const ordered_json& components, const std::vector<std::string>& skip) {
 		if (!components.is_object()) { return; }
 		for (const auto& [typeName, ordered] : components.items()) {
@@ -101,6 +122,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== シーンのファイルを読む =====
 	bool SceneSerializer::Load(const std::string& path, World& world, Scene& scene) {
 		world.Clear();
 		scene.systemNames.clear();
@@ -122,12 +144,14 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== JSON の中身で World と Scene を作り直す =====
 	void SceneSerializer::FromJson(const ordered_json& root, World& world, Scene& scene) {
 		world.Clear();
 		scene.systemNames.clear();
 		scene.systems.clear();
 		if (!root.is_object()) { return; }
 
+		// --- システム ---
 		// value() はコピーを返す。**範囲 for に直接書かず、いったん変数に受けます**
 		// （`x.value(...).items()` と書くと、items() を呼んだ時点で元の json が消え、消えた map を辿って落ちる）
 		const ordered_json systems = root.value("systems", ordered_json::array());
@@ -143,6 +167,7 @@ namespace EwanEngine {
 			scene.systems.push_back(info->create());
 		}
 
+		// --- エンティティ（プレハブは出してから違う所を重ねる） ---
 		const ordered_json entities = root.value("entities", ordered_json::array());
 		for (const ordered_json& e : entities) {
 			if (!e.is_object()) { continue; }
@@ -165,6 +190,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 保存
+	//=============================================================================
+
+
+	// ===== シーンのファイルに書く =====
 	bool SceneSerializer::Save(const std::string& path, const World& world, const Scene& scene) {
 		const ordered_json root = ToJson(world, scene);
 		std::filesystem::create_directories(std::filesystem::path(path).parent_path());
@@ -177,6 +208,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== World と Scene を JSON にする =====
 	ordered_json SceneSerializer::ToJson(const World& world, const Scene& scene) {
 		// 並びを書いた順のまま残したいので ordered_json（json だとキーが辞書順に並び替わる）
 		ordered_json root;

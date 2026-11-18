@@ -1,4 +1,13 @@
 #include "SceneFlow.h"
+
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include <Windows.h>
+
 #include "EcsScene.h"
 #include "GameState.h"
 #include "GameFlow.h"
@@ -11,35 +20,39 @@
 #include "Framework/LaunchOptions.h"
 #include "Scene/FadeTransition.h"
 #include "Scene/SceneManager.h"
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <sstream>
-#include <Windows.h>
 
 using nlohmann::json;
 using nlohmann::ordered_json;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具（ファイル）
+	//=============================================================================
+
+
 	namespace {
-		SceneFlow* g_active = nullptr;
+		SceneFlow* g_active = nullptr; // 今動いている SceneFlow（Active() が返す）
 
-		constexpr const char* kEditorStatePath = "editor_scenes.json";
-		constexpr const char* kTemplatePath = "resources/templates/scene_basic.json";
+		constexpr const char* kEditorStatePath = "editor_scenes.json";                   // 最近開いたシーンの記録
+		constexpr const char* kTemplatePath = "resources/templates/scene_basic.json";    // 新しいシーンのひな形（エンジンの物）
 
-		constexpr const char* kCommandNames[] = {
+		// ここが載せる窓口の命令（壊すときに外す）
+		constexpr std::array kCommandNames = {
 			"scene.list", "scene.new", "scene.startup", "gamestate.get", "gamestate.set", "gamestate.clear",
 			"flow.get","flow.exit"
 		};
 
+		// ===== UTF-8 の文字列をパスにする =====
 		std::filesystem::path ToPath(const std::string& utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
 
+		// ===== ファイルがあるか =====
 		bool FileExists(const std::string& path) {
 			std::error_code ec;
 			return std::filesystem::is_regular_file(ToPath(path), ec);
 		}
 
+		// ===== JSON のファイルを読む =====
 		/// <summary>JSON のファイルを読む。無い・壊れていれば discarded</summary>
 		ordered_json ReadJson(const std::string& path) {
 			std::ifstream file(ToPath(path));
@@ -49,6 +62,12 @@ namespace EwanEngine {
 
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 作る（前回の記録・ゲームの流れ・窓口の命令） =====
 	SceneFlow::SceneFlow(SceneManager& scenes, std::string fallbackStartPath)
 		: scenes_(scenes), fallbackStartPath_(std::move(fallbackStartPath)) {
 		g_active = this;
@@ -58,15 +77,18 @@ namespace EwanEngine {
 		RegisterRemoteCommands();
 	}
 
+	// ===== 壊す（窓口の命令を外す） =====
 	SceneFlow::~SceneFlow() {
 		for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
 		if (g_active == this) { g_active = nullptr; }
 	}
 
+	// ===== 今動いている物 =====
 	SceneFlow* SceneFlow::Active() {
 		return g_active;
 	}
 
+	// ===== 最近のシーンを覚えるか =====
 	bool SceneFlow::RemembersScenes() const {
 #ifdef USE_IMGUI
 		const LaunchOptions& options = GetLaunchOptions();
@@ -76,10 +98,17 @@ namespace EwanEngine {
 #endif
 	}
 
+	//=============================================================================
+	// 開く
+	//=============================================================================
+
+
+	// ===== 起動するシーンを決めて開く =====
 	void SceneFlow::Start() {
 		// 同じ名前のシーンが2つあると、名前で呼べない。起動したときに1回だけ知らせる
 		SceneCatalog::ReportDuplicates();
 
+		// --- 起動するシーンを決める（-scene ＞ 前回のシーン ＞ game.json ＞ 既定） ---
 		std::string path;
 		std::string error;
 		if (const std::string& launch = GetLaunchOptions().scene; !launch.empty()) {
@@ -101,20 +130,24 @@ namespace EwanEngine {
 		}
 		if (path.empty()) { path = fallbackStartPath_; }
 
+		// --- 開く ---
 		// 宣言した値の初期値
 		GameFlow::ApplyDefaults(false);
 		Log("[Scene] start: " + path + "\n");
 		scenes_.Start(MakeScene(path));
 	}
 
+	// ===== シーンを作る（いつも EcsScene） =====
 	std::unique_ptr<IScene> SceneFlow::MakeScene(const std::string& path) {
 		return std::make_unique<EcsScene>(path);
 	}
 
+	// ===== 名前のシーンへ切り替える予約 =====
 	bool SceneFlow::Open(const std::string& nameOrPath, bool fade, std::string* error) {
 		return OpenWith(nameOrPath, fade ? std::make_unique<FadeTransition>() : nullptr, error);
 	}
 
+	// ===== 遷移の演出を渡して切り替える予約 =====
 	bool SceneFlow::OpenWith(const std::string& nameOrPath, std::unique_ptr<ISceneTransition> transition, std::string* error) {
 		if (changing_ || scenes_.IsTransitioning()) {
 			if (error) { *error = "another scene change is in progress"; }
@@ -128,6 +161,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 停止で再生を始めたシーンへ戻る =====
 	void SceneFlow::ReturnToOrigin(std::unique_ptr<PlayOrigin> origin) {
 		if (!origin) { return; }
 		// 停止はすぐ効いてほしいので暗転しない
@@ -139,25 +173,35 @@ namespace EwanEngine {
 		scenes_.Change(MakeScene(path), nullptr);
 	}
 
+	//=============================================================================
+	// EcsScene からの受け渡し
+	//=============================================================================
+
+
+	// ===== 出るシーンから戻り先を預かる =====
 	void SceneFlow::HandOver(std::unique_ptr<PlayOrigin> origin) {
 		// 切り替えの途中でなければ、ゲームの終わり（作り直し）なので捨てる
 		if (changing_ && !restore_) { continuing_ = std::move(origin); }
 	}
 
+	// ===== 再生したまま移ってきた戻り先を渡す =====
 	std::unique_ptr<PlayOrigin> SceneFlow::TakeContinuingPlay() {
 		changing_ = false;
 		return std::move(continuing_);
 	}
 
+	// ===== 停止で戻ってきた戻り先を渡す =====
 	std::unique_ptr<PlayOrigin> SceneFlow::TakeRestore() {
 		changing_ = false;
 		return std::move(restore_);
 	}
 
+	// ===== シーンを開いた（最近開いたシーンに足す） =====
 	void SceneFlow::OnSceneOpened(const std::string& path) {
 		currentPath_ = path;
 		if (!RemembersScenes()) { return; }
 		const std::string name = SceneCatalog::NameOf(path);
+		// std::erase: 同じ名前を全部取り除く（先頭に入れ直すため）
 		std::erase(recent_, name);
 		recent_.insert(recent_.begin(), name);
 		if (recent_.size() > kMaxRecent) { recent_.resize(kMaxRecent); }
@@ -165,18 +209,28 @@ namespace EwanEngine {
 		SaveEditorState();
 	}
 
+	//=============================================================================
+	// 一覧・起動シーン・新しいシーン
+	//=============================================================================
+
+
+	// ===== 今のシーンの名前 =====
 	std::string SceneFlow::CurrentName() const {
 		return currentPath_.empty() ? std::string() : SceneCatalog::NameOf(currentPath_);
 	}
 
+	// ===== 起動シーンの名前 =====
 	std::string SceneFlow::StartupScene() const {
 		return ReadStartupScene(false);
 	}
 
+	// ===== game.json の startScene を読む =====
 	std::string SceneFlow::ReadStartupScene(bool report) {
 		auto problem = [report](const std::string& message) {
 			if (report) { ReportProblem(std::string("[Scene] ") + kGameConfigPath + ": " + message + "\n"); }
 		};
+
+		// --- ファイルを読む ---
 		const ordered_json config = ReadJson(kGameConfigPath);
 		if (config.is_discarded()) {
 			// ファイルが無いのは既定で動く。あるのに読めないのは直してほしい
@@ -187,10 +241,13 @@ namespace EwanEngine {
 			problem("must be an object");
 			return {};
 		}
+		// --- 知らないキーを知らせる ---
 		// キーの打ち間違いは黙って既定値になるので知らせる
 		for (const auto& [key, value] : config.items()) {
 			if (key != "startScene" && key != "title" && key != "description" && key != "audio" && key != "scripts") { problem("unknown key \"" + key + "\""); }
 		}
+
+		// --- startScene ---
 		if (!config.contains("startScene")) { return {}; }
 		if (!config["startScene"].is_string()) {
 			problem("startScene must be a scene name (string)");
@@ -199,6 +256,7 @@ namespace EwanEngine {
 		return config["startScene"].get<std::string>();
 	}
 
+	// ===== game.json の startScene を書き換える =====
 	bool SceneFlow::SetStartupScene(const std::string& name, std::string* error) {
 		if (!name.empty() && !SceneCatalog::Find(name, error)) { return false; }
 		ordered_json config = ReadJson(kGameConfigPath);
@@ -214,17 +272,22 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== ひな形から新しいシーンのファイルを作る =====
 	bool SceneFlow::CreateScene(const std::string& nameWithFolder, std::string* createdPath, std::string* error) {
 		if (const std::string problem = SceneCatalog::ValidateNewName(nameWithFolder); !problem.empty()) {
 			if (error) { *error = problem; }
 			return false;
 		}
+
+		// --- ひな形を読む ---
 		ordered_json content = ReadJson(EngineAsset(kTemplatePath));
 		if (content.is_discarded() || !content.is_object()) {
 			// ひな形が無くても作れるようにする（空のシーン）。エンジンのファイルが欠けているのは直してほしい
 			ReportProblem(std::string("[Scene] scene template missing or broken: ") + kTemplatePath + "\n");
 			content = ordered_json{ { "systems", ordered_json::array() }, { "entities", ordered_json::array() } };
 		}
+
+		// --- ファイルに書く ---
 		const std::string path = SceneCatalog::PathForNewName(nameWithFolder);
 		std::error_code ec;
 		std::filesystem::create_directories(ToPath(path).parent_path(), ec);
@@ -239,6 +302,12 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// 保存・読み込み（最近開いたシーンの記録）
+	//=============================================================================
+
+
+	// ===== 記録を読む =====
 	void SceneFlow::LoadEditorState() {
 		if (!RemembersScenes()) { return; }
 		const ordered_json state = ReadJson(kEditorStatePath);
@@ -250,6 +319,7 @@ namespace EwanEngine {
 		lastScenePath_ = state.value("lastScene", std::string());
 	}
 
+	// ===== 記録を書く =====
 	void SceneFlow::SaveEditorState() const {
 		ordered_json state;
 		state["lastScene"] = lastScenePath_;
@@ -258,9 +328,16 @@ namespace EwanEngine {
 		if (file.is_open()) { file << SceneSerializer::ToText(state); }
 	}
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== 窓口の命令を載せる =====
 	void SceneFlow::RegisterRemoteCommands() {
 		using Result = std::optional<json>;
 
+		// --- シーン（scene.*） ---
 		RemoteConsole::Register("scene.list", "scenes under resources/scenes (name, path, group, current, startup, duplicate) and names (just the names, to check that one exists)", [this](const json&, uint64_t) -> Result {
 			const std::string startup = StartupScene();
 			json list = json::array();
@@ -289,6 +366,7 @@ namespace EwanEngine {
 			return json{ { "startup", StartupScene() } };
 		});
 
+		// --- シーンをまたぐ値（gamestate.*） ---
 		RemoteConsole::Register("gamestate.get", "values kept across scenes. args: {key?} (omit for all)", [](const json& args, uint64_t) -> Result {
 			if (args.contains("key")) { return json{ { "value", GameState::Get(args["key"].get<std::string>()) } }; }
 			return GameState::All();
@@ -301,6 +379,8 @@ namespace EwanEngine {
 			GameState::Clear();
 			return GameState::All();
 		});
+
+		// --- ゲームの流れ（flow.*） ---
 		RemoteConsole::Register("flow.get", "the game flow (resources/game_flow.json): current scene, graph, values (GameState), last exit taken, problems", [this](const json&, uint64_t) -> Result {
 			json problems = json::array();
 			for (const std::string& p : GameFlow::Validate(GameFlow::Get())) { problems.push_back(p); }

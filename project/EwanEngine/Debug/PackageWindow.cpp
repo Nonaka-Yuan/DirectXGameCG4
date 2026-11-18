@@ -1,16 +1,11 @@
 #include "PackageWindow.h"
-#include "CommandPalette.h"
-#include "RemoteConsole.h"
-#include "Base/AssetPath.h"
-#include "Base/Logger.h"
-#include "Framework/Application.h"
-#include "externals/nlohmann/json.hpp"
-#include <Windows.h>
-#include <shellapi.h>
+
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -19,6 +14,16 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "externals/nlohmann/json.hpp"
+#include <Windows.h>
+#include <shellapi.h>
+
+#include "CommandPalette.h"
+#include "RemoteConsole.h"
+#include "Base/AssetPath.h"
+#include "Base/Logger.h"
+#include "Framework/Application.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -31,15 +36,25 @@ namespace EwanEngine::PackageWindow {
 		using nlohmann::json;
 		using Clock = std::chrono::steady_clock;
 
-		const char* const kConfigs[] = { "Debug", "Development", "Release" };
+		constexpr std::array<const char*, 3> kConfigs = { "Debug", "Development", "Release" };
 		const int kOwner = 0; // コマンドパレットの持ち主の目印
 
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		// ===== パスを UTF-8 の文字列にする =====
 		std::string Utf8(const fs::path& path) {
 			const std::u8string u8 = path.u8string();
 			return std::string(u8.begin(), u8.end());
 		}
 
-		// ---- 子のプロセス（出力を裏の糸で読む。子の子までジョブに入れて、やめるとき・閉じるときに全部止める） ----
+		//=============================================================================
+		// 子のプロセス（出力を裏の糸で読む。子の子までジョブに入れて、やめるとき・閉じるときに全部止める）
+		//=============================================================================
+
+
 		struct Child {
 			std::mutex mutex;
 			std::string pending;   // まだ行に分けていない出力
@@ -49,13 +64,16 @@ namespace EwanEngine::PackageWindow {
 			HANDLE job = nullptr;
 		};
 
+		// ===== 子のプロセスを始める =====
 		std::shared_ptr<Child> StartChild(const std::wstring& commandLine, const fs::path& cwd, std::string* error) {
+			// --- 出力を受けるパイプ ---
 			SECURITY_ATTRIBUTES inherit{ sizeof(inherit), nullptr, TRUE };
 			HANDLE readPipe = nullptr, writePipe = nullptr;
 			if (!CreatePipe(&readPipe, &writePipe, &inherit, 0)) { *error = "CreatePipe failed"; return nullptr; }
 			SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
 			HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
 
+			// --- 止めたまま起こす ---
 			STARTUPINFOW startup{ sizeof(startup) };
 			startup.dwFlags = STARTF_USESTDHANDLES;
 			startup.hStdInput = nul;
@@ -74,6 +92,7 @@ namespace EwanEngine::PackageWindow {
 				return nullptr;
 			}
 
+			// --- ジョブに入れてから動かす（子の子まで一緒に止められるように） ---
 			auto child = std::make_shared<Child>();
 			child->process = info.hProcess;
 			child->job = CreateJobObjectW(nullptr, nullptr);
@@ -86,13 +105,14 @@ namespace EwanEngine::PackageWindow {
 			ResumeThread(info.hThread);
 			CloseHandle(info.hThread);
 
+			// --- 出力を読む糸 ---
 			// 読む糸は Child を持ったまま切り離す（エディタを閉じるときに待たない。ジョブのハンドルはプロセスの終わりで閉じ、子も止まる）
 			std::thread([child, readPipe] {
-				char buffer[4096];
+				std::array<char, 4096> buffer;
 				DWORD got = 0;
-				while (ReadFile(readPipe, buffer, sizeof(buffer), &got, nullptr) && got > 0) {
+				while (ReadFile(readPipe, buffer.data(), static_cast<DWORD>(buffer.size()), &got, nullptr) && got > 0) {
 					std::lock_guard lock(child->mutex);
-					child->pending.append(buffer, got);
+					child->pending.append(buffer.data(), got);
 				}
 				CloseHandle(readPipe);
 				WaitForSingleObject(child->process, INFINITE);
@@ -105,6 +125,7 @@ namespace EwanEngine::PackageWindow {
 			return child;
 		}
 
+		// ===== たまった出力を行に分ける =====
 		/// <summary>たまった出力を行に分けて足す。終わっていれば true</summary>
 		bool Drain(Child& child, std::vector<std::string>& lines, DWORD* exitCode) {
 			std::lock_guard lock(child.mutex);
@@ -121,8 +142,14 @@ namespace EwanEngine::PackageWindow {
 			return true;
 		}
 
-		// ---- 状態 ----
+		//=============================================================================
+		// 状態
+		//=============================================================================
+
+
 		enum class State { Idle, Running, Succeeded, Failed, Canceled };
+
+		// ===== 状態の名前（窓口の答え用） =====
 		const char* StateName(State s) {
 			switch (s) {
 			case State::Running: return "running";
@@ -159,22 +186,43 @@ namespace EwanEngine::PackageWindow {
 		std::vector<std::string> g_gitLines;
 		std::optional<std::vector<std::string>> g_dirty;
 
+		//=============================================================================
+		// 場所
+		//=============================================================================
+
+
+		// ===== リポジトリ直下 =====
 		fs::path RepoRoot() { return (GetEngineRoot() / L".." / L"..").lexically_normal(); }
+
+		// ===== package.mjs の場所 =====
 		fs::path Script() { return RepoRoot() / L"project" / L"tools" / L"package" / L"package.mjs"; }
+
+		// ===== ビルドした exe の場所 =====
 		fs::path BuiltExe(const std::string& config) {
 			return RepoRoot() / L"generated" / L"outputs" / L"EwanEditor" / ConvertString(config) / L"EwanEditor.exe";
 		}
+
+		// ===== 出力のフォルダ =====
 		fs::path OutDir(const std::string& game, const std::string& config) {
 			return RepoRoot() / L"generated" / L"package" / ConvertString(game + "_" + config);
 		}
+
+		// ===== 動いている exe の構成 =====
 		/// <summary>この exe の構成（exe のフォルダの名前）</summary>
 		std::string RunningConfig() { return ConvertString(GetExecutableDirectory().filename().wstring()); }
 
+		// ===== PATH から exe を探す =====
 		std::wstring FindOnPath(const wchar_t* exe) {
-			wchar_t found[MAX_PATH]{};
-			return SearchPathW(nullptr, exe, nullptr, MAX_PATH, found, nullptr) ? std::wstring(found) : std::wstring();
+			std::array<wchar_t, MAX_PATH> found{};
+			return SearchPathW(nullptr, exe, nullptr, static_cast<DWORD>(found.size()), found.data(), nullptr) ? std::wstring(found.data()) : std::wstring();
 		}
 
+		//=============================================================================
+		// 使えるか・ゲームの一覧・git の変更・子の出力
+		//=============================================================================
+
+
+		// ===== 使えないわけ =====
 		/// <summary>使えないわけ（使えれば空）</summary>
 		std::string Unavailable() {
 			std::error_code ec;
@@ -183,6 +231,7 @@ namespace EwanEngine::PackageWindow {
 			return {};
 		}
 
+		// ===== ゲームの一覧 =====
 		std::vector<std::string> ListGames() {
 			std::vector<std::string> games;
 			std::error_code ec;
@@ -194,6 +243,7 @@ namespace EwanEngine::PackageWindow {
 			return games;
 		}
 
+		// ===== git の変更を調べ始める =====
 		void CheckGit() {
 			if (g_gitChild) { return; }
 			const std::wstring git = FindOnPath(L"git.exe");
@@ -203,8 +253,10 @@ namespace EwanEngine::PackageWindow {
 			g_gitChild = StartChild(L"\"" + git + L"\" status --porcelain", RepoRoot(), &error);
 		}
 
+		// ===== 子の出力を受け取る =====
 		/// <summary>子の出力を受け取る（Draw と窓口の命令から）</summary>
 		void Poll() {
+			// --- git の変更 ---
 			if (g_gitChild) {
 				DWORD code = 0;
 				if (Drain(*g_gitChild, g_gitLines, &code)) {
@@ -214,6 +266,7 @@ namespace EwanEngine::PackageWindow {
 					g_dirty = code == 0 ? std::optional(files) : std::nullopt;
 				}
 			}
+			// --- 配布物を作る子の出力 ---
 			if (!g_child) { return; }
 			const size_t before = g_lines.size();
 			DWORD code = 0;
@@ -224,6 +277,8 @@ namespace EwanEngine::PackageWindow {
 			}
 			if (g_lines.size() != before) { g_scrollToEnd = true; }
 			if (!done) { return; }
+
+			// --- 終わった ---
 			if (g_child->job) { CloseHandle(g_child->job); }
 			CloseHandle(g_child->process);
 			g_child.reset();
@@ -234,12 +289,18 @@ namespace EwanEngine::PackageWindow {
 			CheckGit();
 		}
 
-		// ---- タイトルバーの文字（game.json の "title"） ----
+		//=============================================================================
+		// タイトルバーの文字（game.json の "title"）
+		//=============================================================================
+
+
+		// ===== game.json の場所 =====
 		fs::path GameJson(const std::string& game) {
 			const fs::path folder = FindGamesFolder();
 			return folder.empty() ? fs::path() : folder / ConvertString(game) / L"game.json";
 		}
 
+		// ===== game.json を読む =====
 		json ReadGameJson(const std::string& game) {
 			std::ifstream file(GameJson(game), std::ios::binary);
 			if (!file) { return json::object(); }
@@ -247,11 +308,13 @@ namespace EwanEngine::PackageWindow {
 			return config.is_object() ? config : json::object();
 		}
 
+		// ===== タイトルを読む =====
 		std::string ReadTitle(const std::string& game) {
 			const json config = ReadGameJson(game);
 			return config.contains("title") && config["title"].is_string() ? config["title"].get<std::string>() : game;
 		}
 
+		// ===== タイトルを書く =====
 		/// <summary>game.json の "title" を書き換える。今のゲームなら、タイトルバーへもすぐ映す</summary>
 		bool WriteTitle(const std::string& game, const std::string& title, std::string* error) {
 			if (title.empty()) { *error = "title is empty"; return false; }
@@ -268,15 +331,24 @@ namespace EwanEngine::PackageWindow {
 			return true;
 		}
 
+		//=============================================================================
+		// 作る・やめる
+		//=============================================================================
+
+
+		// ===== package.mjs を始める =====
 		bool StartPackage(const Options& options, std::string* error) {
+			// --- 始められるか ---
 			if (g_child) { *error = "already running"; return false; }
 			if (const std::string why = Unavailable(); !why.empty()) { *error = why; return false; }
 			if (options.game.empty()) { *error = "no game"; return false; }
-			if (std::find(std::begin(kConfigs), std::end(kConfigs), options.config) == std::end(kConfigs)) { *error = "unknown config: " + options.config; return false; }
+			if (std::find(kConfigs.begin(), kConfigs.end(), options.config) == kConfigs.end()) { *error = "unknown config: " + options.config; return false; }
 			if (options.build && options.config == RunningConfig()) {
 				*error = options.config + " is the running editor (its exe is in use, it cannot be rebuilt)";
 				return false;
 			}
+
+			// --- 命令の行を組み立てる ---
 			std::wstring command = L"\"" + FindOnPath(L"node.exe") + L"\" \"" + Script().wstring() + L"\""
 				+ L" --game \"" + ConvertString(options.game) + L"\" --config " + ConvertString(options.config);
 			if (options.build) { command += L" --build"; }
@@ -290,6 +362,8 @@ namespace EwanEngine::PackageWindow {
 				if (options.game == Utf8(GetGameRoot().filename()) && ImGui::GetCurrentContext()) { ImGui::SaveIniSettingsToDisk("imgui.ini"); }
 #endif
 			}
+
+			// --- 子を始めて、状態を覚える ---
 			std::shared_ptr<Child> child = StartChild(command, RepoRoot(), error);
 			if (!child) { return false; }
 			g_child = child;
@@ -304,44 +378,50 @@ namespace EwanEngine::PackageWindow {
 			return true;
 		}
 
+		// ===== やめる =====
 		void Cancel() {
 			if (!g_child) { return; }
 			g_state = State::Canceled;
 			if (g_child->job) { TerminateJobObject(g_child->job, 1); } else { TerminateProcess(g_child->process, 1); }
 		}
 
+		// ===== 始めてからの秒数 =====
 		double Seconds() {
 			const Clock::time_point end = g_state == State::Running ? Clock::now() : g_ended;
 			return std::chrono::duration<double>(end - g_started).count();
 		}
 
+		// ===== エクスプローラー・既定のアプリで開く =====
 		void OpenInShell(const fs::path& path) {
 			const HINSTANCE result = ShellExecuteW(nullptr, L"open", path.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 			if (reinterpret_cast<INT_PTR>(result) <= 32) { Log("[Package] cannot open " + Utf8(path) + "\n"); }
 		}
 
+		// ===== ファイルを書いた日時（月/日 時:分） =====
 		std::string FileTime(const fs::path& path) {
 			std::error_code ec;
 			const fs::file_time_type time = fs::last_write_time(path, ec);
 			if (ec) { return {}; }
+			// ファイルの時計（file_clock）の値を system_clock へ写してから、この PC の地方時に直す
 			const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::clock_cast<std::chrono::system_clock>(time));
 			std::tm local{};
 			localtime_s(&local, &t);
-			char text[32];
-			std::strftime(text, sizeof(text), "%m/%d %H:%M", &local);
-			return text;
+			// strftime の "%m/%d %H:%M" と同じ形
+			return std::format("{:02}/{:02} {:02}:{:02}", local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min);
 		}
 
+		// ===== 選ぶ物の既定値（今のゲーム・今の構成） =====
 		void EnsureDefaults() {
 			if (g_options.game.empty()) { g_options.game = Utf8(GetGameRoot().filename()); }
 			static bool configSet = false;
 			if (!configSet) {
 				configSet = true;
 				const std::string running = RunningConfig();
-				if (std::find(std::begin(kConfigs), std::end(kConfigs), running) != std::end(kConfigs)) { g_options.config = running; }
+				if (std::find(kConfigs.begin(), kConfigs.end(), running) != kConfigs.end()) { g_options.config = running; }
 			}
 		}
 
+		// ===== 窓口に返す状態 =====
 		json Status(int lineCount) {
 			Poll();
 			json lines = json::array();
@@ -365,6 +445,12 @@ namespace EwanEngine::PackageWindow {
 		const ImVec4 kYellow(1.0f, 0.8f, 0.3f, 1.0f);
 		const ImVec4 kGreen(0.45f, 0.9f, 0.5f, 1.0f);
 
+		//=============================================================================
+		// 描画の道具（ImGui）
+		//=============================================================================
+
+
+		// ===== 出力の行を色分けして並べる =====
 		void DrawLog() {
 			ImGui::BeginChild("##PackageLog", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
 			const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f;
@@ -392,18 +478,27 @@ namespace EwanEngine::PackageWindow {
 #endif
 	}
 
+	//=============================================================================
+	// 開く・初期化
+	//=============================================================================
+
+
+	// ===== 窓を開く =====
 	void Open() {
 		g_visible = true;
 		EnsureDefaults();
 		CheckGit();
 	}
 
+	// ===== パレットと窓口の命令を載せる =====
 	void Initialize() {
+		// --- コマンドパレット ---
 		CommandPalette::Register(&kOwner, {
 			.id = "package.open", .label = "配布物を作る...", .category = "ファイル",
 			.run = [] { Open(); },
 		});
 
+		// --- 窓口の命令（package.*） ---
 		using Result = std::optional<json>;
 		RemoteConsole::Register("package.show", "the window that makes the distributable (generated/package). args: {visible?: bool} (omit to read)",
 			[](const json& args, uint64_t) -> Result {
@@ -450,9 +545,16 @@ namespace EwanEngine::PackageWindow {
 			});
 	}
 
+	//=============================================================================
+	// 描画（ImGui）
+	//=============================================================================
+
+
+	// ===== 配布物を作る窓 =====
 	void Draw() {
 		Poll();
 #ifdef USE_IMGUI
+		// --- 窓を開く・使えるか ---
 		if (!g_visible) { return; }
 		EnsureDefaults();
 		ImGui::SetNextWindowSize(ImVec2(780, 640), ImGuiCond_FirstUseEver);
@@ -477,7 +579,7 @@ namespace EwanEngine::PackageWindow {
 		const bool running = g_child != nullptr;
 		ImGui::BeginDisabled(running);
 
-		// ---- 何を作る ----
+		// --- 何を作る ---
 		ImGui::SeparatorText("何を作る");
 		static std::vector<std::string> games;
 		if (ImGui::IsWindowAppearing() || games.empty()) { games = ListGames(); }
@@ -491,21 +593,21 @@ namespace EwanEngine::PackageWindow {
 
 		// タイトルバーの文字（選んだゲームの game.json の "title"）。ゲームを変えたら読み直す
 		static std::string titleGame;
-		static char titleBuffer[256] = {};
+		static std::array<char, 256> titleBuffer{}; // タイトルの入力欄の文字（ImGui の InputText に渡す箱）
 		static std::string savedTitle;
 		if (titleGame != g_options.game || ImGui::IsWindowAppearing()) {
 			titleGame = g_options.game;
 			savedTitle = ReadTitle(titleGame);
-			strncpy_s(titleBuffer, savedTitle.c_str(), _TRUNCATE);
+			strncpy_s(titleBuffer.data(), titleBuffer.size(), savedTitle.c_str(), _TRUNCATE);
 		}
 		ImGui::SetNextItemWidth(220.0f);
-		ImGui::InputText("タイトルバーの文字", titleBuffer, sizeof(titleBuffer));
+		ImGui::InputText("タイトルバーの文字", titleBuffer.data(), titleBuffer.size());
 		ImGui::SetItemTooltip("窓の上に出る文字。game.json の \"title\" に書きます（配布物にもそのまま入ります）");
 		ImGui::SameLine();
-		ImGui::BeginDisabled(savedTitle == titleBuffer || titleBuffer[0] == '\0');
+		ImGui::BeginDisabled(savedTitle == titleBuffer.data() || titleBuffer[0] == '\0');
 		if (ImGui::Button("決める")) {
 			std::string error;
-			if (WriteTitle(titleGame, titleBuffer, &error)) { savedTitle = titleBuffer; } else { Log("[Package] " + error + "\n"); }
+			if (WriteTitle(titleGame, titleBuffer.data(), &error)) { savedTitle = titleBuffer.data(); } else { Log("[Package] " + error + "\n"); }
 		}
 		ImGui::EndDisabled();
 
@@ -531,7 +633,7 @@ namespace EwanEngine::PackageWindow {
 		}
 		ImGui::Unindent();
 
-		// ---- 選ぶこと ----
+		// --- 入れる物 ---
 		ImGui::SeparatorText("入れる物");
 		ImGui::BeginDisabled(isRunningConfig);
 		ImGui::Checkbox("先にビルドする", &g_options.build);
@@ -553,7 +655,7 @@ namespace EwanEngine::PackageWindow {
 
 		ImGui::EndDisabled();
 
-		// ---- 気をつけること ----
+		// --- 気をつけること ---
 		const fs::path out = OutDir(g_options.game, g_options.config);
 		ImGui::TextDisabled("出力: %s", Utf8(out).c_str());
 		if (g_gitChild) {
@@ -574,7 +676,7 @@ namespace EwanEngine::PackageWindow {
 		if (ImGui::SmallButton("確かめ直す")) { CheckGit(); }
 		ImGui::EndDisabled();
 
-		// ---- 押す ----
+		// --- 押す ---
 		ImGui::Spacing();
 		ImGui::BeginDisabled(running || (!haveExe && !g_options.build));
 		if (ImGui::Button("作る", ImVec2(120, 0))) {
@@ -599,7 +701,7 @@ namespace EwanEngine::PackageWindow {
 		if (ImGui::Button("起動テストの絵")) { OpenInShell(picture); }
 		ImGui::EndDisabled();
 
-		// ---- 流れ ----
+		// --- 流れ ---
 		switch (g_state) {
 		case State::Running:
 			ImGui::Text("%c 作っています（%.0f 秒）: %s", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3], Seconds(), g_step.c_str());

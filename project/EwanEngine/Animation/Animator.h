@@ -1,10 +1,16 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <map>
 #include <string>
 #include <vector>
 
+#include "Math/MyMath.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// キーフレーム
+	//=============================================================================
+
 
 	/// <summary>
 	/// アニメーションの特定の時間における状態を保持するキーフレーム構造体。
@@ -12,8 +18,8 @@ namespace EwanEngine {
 	/// <typeparam name="tValue">補間対象の型（Vector3やQuaternionなど）</typeparam>
 	template <typename tValue>
 	struct Keyframe {
-		float time;   /// <summary>キーフレームの配置時間（秒）</summary>
-		tValue value; /// <summary>その時間における設定値</summary>
+		float time;   // キーフレームの配置時間（秒）
+		tValue value; // その時間における設定値
 	};
 
 	/// <summary>Vector3型のキーフレームエイリアス（位置・スケール用）</summary>
@@ -21,31 +27,46 @@ namespace EwanEngine {
 	/// <summary>Quaternion型のキーフレームエイリアス（回転用）</summary>
 	using KeyframeQuaternion = Keyframe<MyMath::Quaternion>;
 
+	//=============================================================================
+	// アニメーションカーブ
+	//=============================================================================
+
+
 	/// <summary>
 	/// 1つの要素（位置、回転、またはスケール）に対する時系列のキーフレーム集合（アニメーションカーブ）。
 	/// </summary>
 	/// <typeparam name="tValue">補間対象の型</typeparam>
 	template <typename tValue>
 	struct AnimationCurve {
-		std::vector<Keyframe<tValue>> keyframes; /// <summary>時間順にソートされたキーフレームのリスト</summary>
+		std::vector<Keyframe<tValue>> keyframes; // 時間順にソートされたキーフレームのリスト
 	};
+
+	//=============================================================================
+	// ノード1本分のアニメーション
+	//=============================================================================
+
 
 	/// <summary>
 	/// 3Dモデルを構成する特定のノード（ボーン）1本分のアニメーションデータ。
 	/// 位置・回転・縮尺の3つのカーブを持ちます。
 	/// </summary>
 	struct NodeAnimation {
-		AnimationCurve<MyMath::Vector3> translate; /// <summary>位置のアニメーションカーブ</summary>
-		AnimationCurve<MyMath::Quaternion> rotate;  /// <summary>回転のアニメーションカーブ</summary>
-		AnimationCurve<MyMath::Vector3> scale;     /// <summary>スケールのアニメーションカーブ</summary>
+		AnimationCurve<MyMath::Vector3> translate; // 位置のアニメーションカーブ
+		AnimationCurve<MyMath::Quaternion> rotate;  // 回転のアニメーションカーブ
+		AnimationCurve<MyMath::Vector3> scale;     // スケールのアニメーションカーブ
 	};
+
+	//=============================================================================
+	// クリップ
+	//=============================================================================
+
 
 	/// <summary>
 	/// 1つのアニメーションファイルから読み込まれた、全体のデータを管理する構造体。
 	/// </summary>
 	struct Animation {
-		float duration;	                                     /// <summary>アニメーション全体の総再生時間（秒）</summary>
-		std::map<std::string, NodeAnimation> nodeAnimations; /// <summary>ノード名をキーとした、各ボーンのアニメーション連想配列</summary>
+		float duration;	                                     // アニメーション全体の総再生時間（秒）
+		std::map<std::string, NodeAnimation> nodeAnimations; // ノード名をキーとした、各ボーンのアニメーション連想配列
 	};
 
 	/// <summary>
@@ -57,6 +78,11 @@ namespace EwanEngine {
 	/// 1ファイル1クリップの運用でもそのまま動きます（名前を省略すれば先頭が選ばれます）。
 	/// </remarks>
 	using AnimationSet = std::map<std::string, Animation>;
+
+	//=============================================================================
+	// 読み込みと補間
+	//=============================================================================
+
 
 	/// <summary>
 	/// 外部のアニメーションファイルをロードし、指定時間に対応するキーフレーム間の補間値を算出するアニメーション管理クラス。

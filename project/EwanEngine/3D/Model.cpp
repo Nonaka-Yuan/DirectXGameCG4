@@ -1,4 +1,14 @@
 ﻿#include "Model.h"
+
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
+#include <cstring> 
+#include <algorithm>
+#include <numbers>
+#include <unordered_map>
+
 #include "Base/FrameTimer.h"
 #include "ModelResource.h"
 #include "ModelInternal.h"
@@ -13,14 +23,6 @@
 #include "SpotLight.h"
 #include "ObjectColor.h"
 #include "PrimitiveDrawer.h"
-#include <fstream>
-#include <sstream>
-#include <cassert>
-#include <cmath>
-#include <cstring> 
-#include <algorithm>
-#include <numbers>
-#include <unordered_map>
 
 using namespace MyMath;
 
@@ -31,11 +33,17 @@ namespace EwanEngine {
 	SpotLight* Model::defaultSpotLight_ = nullptr;
 	std::unique_ptr<SpotLight> Model::dummySpotLight_ = nullptr;
 
+	//=============================================================================
+	// 共有の値・ゲームを替えたときの片付け
+	//=============================================================================
+
+
+	// ===== 既定の映り込みの絵のパス =====
 	std::string DefaultEnvironmentMapPath() {
 		return EngineAsset("resources/skybox/sky_city.dds");
 	}
 
-
+	// ===== ゲームを替えたときにキャッシュを空にする =====
 	void Model::ClearGameCaches() {
 		// どれもキーが "resources/..." の相対パスです。**残すと、次のゲームの同じ名前のファイルに前のゲームの中身が返ります**
 		detail::ModelDataCache().clear();
@@ -48,6 +56,12 @@ namespace EwanEngine {
 		defaultSpotLight_ = nullptr;
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== この体だけの SRV 枠を返す =====
 	Model::~Model() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		if (!dxCommon) {
@@ -62,6 +76,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== resources/ の OBJ から作る =====
 	std::unique_ptr<Model> Model::CreateFromOBJ(const std::string& modelName) {
 		// 1. メモリを確保
 		std::unique_ptr<Model> model = std::make_unique<Model>();
@@ -75,12 +90,14 @@ namespace EwanEngine {
 		return model;
 	}
 
+	// ===== フォルダとファイル名から作る =====
 	std::unique_ptr<Model> Model::CreateFromFile(const std::string& directoryPath, const std::string& filename) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		model->Initialize(directoryPath, filename);
 		return model;
 	}
 
+	// ===== resources/ の glTF / glb から作る =====
 	std::unique_ptr<Model> Model::CreateFromGLTF(const std::string& modelName) {
 		// 1. メモリを確保
 		std::unique_ptr<Model> model = std::make_unique<Model>();
@@ -100,10 +117,12 @@ namespace EwanEngine {
 		return model;
 	}
 
+	// ===== 読んだ元のデータを聞く =====
 	const ModelData* Model::GetModelData() const {
 		return resource_ ? resource_->source : nullptr;
 	}
 
+	// ===== 共有部を借りて、この体の状態を用意する =====
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
 
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
@@ -137,6 +156,7 @@ namespace EwanEngine {
 			InitializeComputeSkinning();
 		}
 
+		// --- マテリアル ---
 		// マテリアルバッファの初期化。機体ごとに色やUVを変えられるよう個別に持つ
 		materialData = materialConstant.Data();
 
@@ -155,6 +175,7 @@ namespace EwanEngine {
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 
+		// --- サブメッシュ ---
 		// ★追加：マルチメッシュ・マルチマテリアル対応（メッシュが複数ある場合のみサブメッシュを構築）
 		// 形状とテクスチャは共有リソースから借り、マテリアル定数バッファだけ個別に確保する
 		if (resource_->subMeshes.size() > 1) {
@@ -181,6 +202,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 球を作る =====
 	std::unique_ptr<Model> Model::CreateSphere(uint32_t textureHandle) {
 		std::unique_ptr<Model> model = std::make_unique<Model>();
 		if (textureHandle == 0) {
@@ -193,7 +215,9 @@ namespace EwanEngine {
 		return model;
 	}
 
+	// ===== 球の頂点とマテリアルを用意する =====
 	void Model::InitializeSphere(uint32_t textureHandle) {
+		// --- 頂点を作る ---
 		textureHandle_ = textureHandle;
 		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
@@ -236,6 +260,7 @@ namespace EwanEngine {
 
 		vertexCount = static_cast<UINT>(vertices.size());
 
+		// --- 頂点バッファ ---
 		// 頂点バッファの割り当て
 		vertexResource = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount);
 		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
@@ -247,6 +272,7 @@ namespace EwanEngine {
 		std::memcpy(vertexData, vertices.data(), sizeof(VertexData) * vertexCount);
 		vertexResource->Unmap(0, nullptr);
 
+		// --- マテリアル ---
 		// マテリアルの割り当て
 		materialData = materialConstant.Data();
 		materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -258,18 +284,25 @@ namespace EwanEngine {
 			TextureManager::GetInstance()->Load(DefaultEnvironmentMapPath());
 		environmentTextureHandle_ = defaultEnvironmentTextureHandle;
 
-
 		defaultObjectColor_ = std::make_unique<ObjectColor>();
 		defaultObjectColor_->Initialize();
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== アニメーションを進めて描く準備をする =====
 	void Model::Update(WorldTransform& worldTransform, const Camera& camera) {
 		(void)camera;
 		AdvanceAnimation();
 		PrepareDraw(worldTransform);
 	}
 
+	// ===== アニメーションを進めて姿勢を作る =====
 	void Model::AdvanceAnimation(float seconds) {
+		// --- 時刻を進める ---
 		// アニメーション時間の進行。再生時刻は体ごとに独立しているので、
 		// 同じクリップを共有していても各機体は別々のポーズになる
 		if (hasAnimation_) {
@@ -289,6 +322,7 @@ namespace EwanEngine {
 				isAnimationFinished_ = true;
 			}
 
+			// --- 姿勢を作る ---
 			if (hasSkeleton_) {
 				ApplyAnimation(skeleton_, *animation_, animationTime_);
 
@@ -296,7 +330,7 @@ namespace EwanEngine {
 				if (fadeDuration_ > 0.0f) {
 					fadeElapsed_ += seconds;
 					const float t = (std::min)(fadeElapsed_ / fadeDuration_, 1.0f);
-					const float w = t * t * (3.0f - 2.0f * t);
+					const float w = t * t * (3.0f - 2.0f * t); // smoothstep。始めと終わりをゆっくりにして、切り替えの継ぎ目を目立たせない
 					for (Joint& joint : skeleton_.joints) {
 						const QuaternionTransform& from = fadeFrom_[joint.index];
 						joint.transform.translate = Lerp(from.translate, joint.transform.translate, w);
@@ -322,6 +356,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 骨の行列を作ってスキニングし、ワールド行列を写す =====
 	void Model::PrepareDraw(WorldTransform& worldTransform) {
 		// スケルトンの有無によってワールド行列の適用方法やスキニングの実行を分ける
 		if (hasSkeleton_) {
@@ -337,6 +372,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 描く前にパイプラインを積む =====
 	void Model::PreDraw(BlendMode blendMode) {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
@@ -351,26 +392,31 @@ namespace EwanEngine {
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	}
 
+	// ===== 描いた後（今は何もしない） =====
 	void Model::PostDraw() {
 		// 空でOK
 	}
 
+	// ===== 自分のテクスチャで描く =====
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor) {
 		Draw(worldTransform, camera, textureHandle_, objectColor);
 	}
 
+	// ===== 使うパイプラインを選ぶ =====
 	PipelineType Model::GetPipelineType() const {
 		// 布か通常の3Dオブジェクトかでパイプラインを分ける
 		return clothPoints_.empty() ? PipelineType::kObject3d : PipelineType::kCloth3d;
 	}
 
 	namespace {
+		// ===== 影を光線で調べる版で描くか =====
 		/// <summary>TLAS があるときの普通の3Dモデルは、影を光線で調べる版のパイプライン（表の "Object3dRT"）で描く</summary>
 		bool UsesRaytracedPipeline(PipelineType type, D3D12_GPU_VIRTUAL_ADDRESS tlas) {
 			return tlas != 0 && type == PipelineType::kObject3d && GraphicsPipeline::GetInstance()->GetRootSignature("Object3dRT");
 		}
 	}
 
+	// ===== パイプラインを積む =====
 	void Model::BindPipeline() const {
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 		const PipelineType pipelineType = GetPipelineType();
@@ -385,6 +431,7 @@ namespace EwanEngine {
 		commandList->SetPipelineState(pipelines->GetPipelineState(pipelineType, blendMode_));
 	}
 
+	// ===== 頂点とインデックスを積む =====
 	bool Model::BindGeometry(ID3D12GraphicsCommandList* commandList) const {
 		if (!clothVertices_.empty() || vertexCount == 0) { return false; }
 		const D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
@@ -393,6 +440,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 見えているサブメッシュを PBR の形で順に渡す =====
 	void Model::ForEachVisibleSubMesh(const std::function<void(const PbrSubMesh&)>& function) const {
 		if (subMeshes_.empty()) {
 			PbrSubMesh whole;
@@ -431,6 +479,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== レイトレの BLAS の材料を渡す =====
 	bool Model::GetRayGeometry(RayGeometry& out) const {
 		if (!clothVertices_.empty() || vertexCount == 0) { return false; }
 		out = {};
@@ -454,16 +503,20 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== テクスチャを決めて描く =====
 	void Model::Draw(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
 		BindPipeline();
 		DrawBound(worldTransform, camera, textureHandle, objectColor);
 	}
 
+	// ===== 積んだパイプラインのまま、自分のテクスチャで描く =====
 	void Model::DrawBound(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor) {
 		DrawBound(worldTransform, camera, textureHandle_, objectColor);
 	}
 
+	// ===== 積んだパイプラインのまま描く =====
 	void Model::DrawBound(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
+		// --- 光が無いとき用の消えた光を用意する ---
 		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		// ダミー用静的ライトオブジェクトの初期生成
@@ -478,7 +531,7 @@ namespace EwanEngine {
 			dummySpotLight_->data->active = 0;
 		}
 
-
+		// --- 頂点とインデックスを積む ---
 		// スキニング有効時はCompute Skinningの出力バッファを、それ以外は標準の頂点バッファをセット
 		D3D12_VERTEX_BUFFER_VIEW vbv = hasSkeleton_ ? outputVertexBufferView_ : vertexBufferView;
 		if (!clothVertices_.empty()) {
@@ -491,6 +544,7 @@ namespace EwanEngine {
 		commandList->IASetVertexBuffers(0, 1, &vbv);
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
+		// --- 共通の定数を積む ---
 		// ★共通の定数バッファ（Transform/Light/Camera/ObjectColor/環境マップ）は
 		//   サブメッシュ間で共有するので、ループの外で1回だけセットする
 		commandList->SetGraphicsRootConstantBufferView(1, worldTransform.GetGpuAddress());
@@ -523,6 +577,7 @@ namespace EwanEngine {
 			commandList->SetGraphicsRootShaderResourceView(9, raytracingScene_);
 		}
 
+		// --- 描く ---
 		if (!subMeshes_.empty()) {
 			// マルチメッシュ・マルチマテリアル：サブメッシュごとにマテリアル/テクスチャを切り替えて描画
 			// 呼び出し側が明示的に別テクスチャを渡した場合（textureHandle != textureHandle_）は全サブメッシュに強制適用
@@ -550,6 +605,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== 共有の物を全部捨てる =====
 	void Model::Finalize() {
 		dummyPointLight_.reset();
 		dummySpotLight_.reset();

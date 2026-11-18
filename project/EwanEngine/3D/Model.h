@@ -1,4 +1,11 @@
 ﻿#pragma once
+#include <vector>
+#include <string>
+#include <memory>
+
+#include <d3d12.h>
+#include <wrl.h>
+
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/GpuResource.h"
@@ -7,11 +14,6 @@
 #include "Graphics/FrameConstant.h"
 #include "Animation/Animator.h"
 #include "Animation/Skeleton.h"
-#include <d3d12.h>
-#include <wrl.h>
-#include <vector>
-#include <string>
-#include <memory>
 // assimp は ModelLoader.cpp だけで使う（公開ヘッダに出すと、Model を使う所すべてに assimp が入る）
 struct aiNode;
 #include <functional>
@@ -28,6 +30,11 @@ namespace EwanEngine {
 	class ObjectColor;
 	struct ModelResource;
 
+	//=============================================================================
+	// 既定の映り込みの絵
+	//=============================================================================
+
+
 	/// <summary>
 	/// 既定の環境マップ（映り込み用キューブマップ）のパス。**エンジンの素材**です。
 	/// </summary>
@@ -36,6 +43,11 @@ namespace EwanEngine {
 	/// ゲーム側の Skybox::Initialize もこれを渡してください。食い違うと、映り込みだけ別の空になります。
 	/// </remarks>
 	std::string DefaultEnvironmentMapPath();
+
+	//=============================================================================
+	// 材質（テクスチャ・PBR）
+	//=============================================================================
+
 
 	/// <summary>テクスチャの参照（ファイルか、.glb に埋め込まれたバイト列）。path が空なら無し</summary>
 	struct TextureSource {
@@ -65,6 +77,7 @@ namespace EwanEngine {
 		TextureSource occlusion;
 	};
 
+	/// <summary>1つの材質（色のテクスチャ・UV の拡大・PBR）</summary>
 	struct MaterialData {
 		/// <summary>PBR の値と、色以外のテクスチャ</summary>
 		PbrMaterialData pbr;
@@ -77,6 +90,12 @@ namespace EwanEngine {
 		std::vector<uint8_t> embeddedTexture;
 	};
 
+	//=============================================================================
+	// 読んだモデルの形（サブメッシュ・ノード）
+	//=============================================================================
+
+
+	/// <summary>連結したインデックスのうち、1つのメッシュが使う範囲と材質</summary>
 	struct SubMeshData {
 		uint32_t indexOffset = 0; // 連結後indices配列内での開始位置
 		uint32_t indexCount = 0;  // このサブメッシュのインデックス数
@@ -88,6 +107,7 @@ namespace EwanEngine {
 		std::string name;
 	};
 
+	/// <summary>ファイルのノードの木（姿勢と子）</summary>
 	struct Node {
 		MyMath::QuaternionTransform transform;
 		MyMath::Matrix4x4 localMatrix;
@@ -96,22 +116,31 @@ namespace EwanEngine {
 		std::vector<Node> children;
 	};
 
+	//=============================================================================
+	// スキニング（重み・骨の行列）
+	//=============================================================================
+
+
+	/// <summary>1つの骨が1つの頂点に効く重み</summary>
 	struct VertexWeightData {
 		float weight;
 		uint32_t vertexIndex;
 	};
 
+	/// <summary>1つの骨の逆バインド行列と、効く頂点の一覧</summary>
 	struct JointWeightData {
 		MyMath::Matrix4x4 inverseBindPoseMatrix;
 		std::vector<VertexWeightData> vertexWeights;
 	};
 
-	const uint32_t kNumMaxInfluence = 4;
+	const uint32_t kNumMaxInfluence = 4; // 1つの頂点に効く骨の数の上限
+	/// <summary>頂点ごとの骨の重みと番号（GPU へ送る形）</summary>
 	struct VertexInfluence {
 		std::array<float, kNumMaxInfluence> weights;
 		std::array<int32_t, kNumMaxInfluence> jointIndices;
 	};
 
+	/// <summary>骨1本ぶんの行列（GPU へ送る形。スキニングのパレットの1要素）</summary>
 	struct WellForGPU {
 		MyMath::Matrix4x4 skeletonSpaceMatrix; // 位置用
 		MyMath::Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
@@ -142,12 +171,19 @@ namespace EwanEngine {
 		std::span<WellForGPU> mappedPalette;
 		std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
 
+		/// <summary>今のフレームのパレットに切り替えます（描く前に毎フレーム）</summary>
 		void SelectFrame(uint32_t frameIndex) {
 			mappedPalette = palettes[frameIndex].mapped;
 			paletteSrvHandle = palettes[frameIndex].srvHandle;
 		}
 	};
 
+	//=============================================================================
+	// 読んだモデル全体
+	//=============================================================================
+
+
+	/// <summary>1つのファイルから読んだ物の全部（頂点・インデックス・サブメッシュ・骨の重み・ノードの木）</summary>
 	struct ModelData {
 		struct VertexData {
 			MyMath::Vector4 position;
@@ -161,6 +197,11 @@ namespace EwanEngine {
 		MaterialData material;                  // 後方互換用（subMeshes[0]と同じ内容が入る）
 		Node rootNode;
 	};
+
+	//=============================================================================
+	// 布（バネ・質点・風）
+	//=============================================================================
+
 
 	// バネの種類
 	enum class ConstraintType {
@@ -197,6 +238,7 @@ namespace EwanEngine {
 		ClothSimType simType = ClothSimType::kVerlet; // シミュレーション方式
 	};
 
+	// 布の質点
 	struct ClothPoint {
 		MyMath::Vector3 pos;      // 現在位置
 		MyMath::Vector3 pre_pos;  // 前回の位置（Verlet用）/ 制約射影前の予測位置（PBD用）
@@ -206,6 +248,7 @@ namespace EwanEngine {
 		MyMath::Vector3 velocity = {};          // 明示的な速度（PBD用、Verletでは未使用）
 	};
 
+	// 2つの質点をつなぐバネ
 	struct ClothConstraint {
 		int p1_index;       // 繋ぐ質点1のインデックス
 		int p2_index;       // 繋ぐ質点2のインデックス
@@ -213,6 +256,7 @@ namespace EwanEngine {
 		ConstraintType type; // バネの種類
 	};
 
+	// 布に当てる風（箱の中だけ効く）
 	struct ClothWindField {
 		bool isActive = false;
 		MyMath::Vector3 direction = { 0.0f, 0.0f, 1.0f }; // 風の基本方向
@@ -221,6 +265,11 @@ namespace EwanEngine {
 		float frequency = 2.0f;                           // ゆらぎの速さ
 		MyMath::AABB area = { {-10.0f, -10.0f, -10.0f}, {10.0f, 10.0f, 10.0f} }; // 効果範囲
 	};
+
+	//=============================================================================
+	// モデル
+	//=============================================================================
+
 
 	/// <summary>
 	/// 3D空間の描画に使用するモデルクラス。
@@ -231,28 +280,32 @@ namespace EwanEngine {
 	/// </summary>
 	class Model {
 	public:
-
+		// --- 壊す・元のデータ ---
 		~Model();
 
 		/// <summary>読んだ元の頂点とインデックス（CPU 側。バインドポーズ）。エディタでクリックした物を当てるのに使う。無ければ nullptr</summary>
 		const ModelData* GetModelData() const;
 
+		// --- 型 ---
+		/// <summary>描く頂点（GPU へ送る形）</summary>
 		struct VertexData {
 			MyMath::Vector4 position;
 			MyMath::Vector2 texcoord;
 			MyMath::Vector3 normal;
 		};
 
+		/// <summary>マテリアルの定数（GPU へ送る形。シェーダの並びと同じ）</summary>
 		struct Material {
 			MyMath::Vector4 color;
 			int lightingMode; // (0=なし, 1=Lambert, 2=HalfLambert)
 			float shininess;
-			float padding0[2];
+			std::array<float, 2> padding0; // 16 バイト境界合わせ
 			MyMath::Matrix4x4 uvTransform;
 			float environmentCoefficient;
-			float padding1[3];
+			std::array<float, 3> padding1; // 16 バイト境界合わせ
 		};
 
+		/// <summary>この体のサブメッシュ（範囲・テクスチャ・自分のマテリアル）</summary>
 		struct SubMesh {
 			uint32_t indexOffset = 0;
 			uint32_t indexCount = 0;
@@ -290,6 +343,7 @@ namespace EwanEngine {
 			kHalfLambert = 2,  // ハーフランバート反射
 		};
 
+		// --- 作る・初期化 ---
 		/// <summary>
 		/// OBJファイルから3Dモデルのインスタンスを生成します。
 		/// </summary>
@@ -367,6 +421,7 @@ namespace EwanEngine {
 		/// <param name="textureHandle">マントに適用するテクスチャのハンドル</param>
 		void InitializeSimpleCape(const MyMath::Vector2& size, uint32_t div, uint32_t textureHandle);
 
+		// --- 更新 ---
 		/// <summary>
 		/// 設定されたシミュレーション方式（Verlet / PBD）に応じてクロスシミュレーションを更新し、頂点バッファを書き換えます。
 		/// </summary>
@@ -401,6 +456,7 @@ namespace EwanEngine {
 		/// <summary>骨（スキニング）を持っているか</summary>
 		bool HasSkeleton() const { return hasSkeleton_; }
 
+		// --- 描画 ---
 		/// <summary>
 		/// 3Dオブジェクト描画前の共通パイプライン設定（ルートシグネチャ、パイプラインステート、トポロジの設定）を行います。
 		/// </summary>
@@ -440,6 +496,7 @@ namespace EwanEngine {
 		/// `BindPipeline` を変わり目だけで呼び、残りはこちらで描きます（設定し直しの無駄を省く）
 		/// </summary>
 		void DrawBound(const WorldTransform& worldTransform, const Camera& camera, ObjectColor* objectColor = nullptr);
+		/// <summary>DrawBound のテクスチャを差し替える版</summary>
 		void DrawBound(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor = nullptr);
 
 		/// <summary>形とテクスチャの共有リソース（同じファイルのモデルは同じものを指す）。描画キューで同じものをまとめるのに使います</summary>
@@ -494,8 +551,10 @@ namespace EwanEngine {
 		/// 描き終わったら 0 に戻してください（他の描き手が古い TLAS を引かないように）
 		/// </summary>
 		static void SetRaytracingScene(D3D12_GPU_VIRTUAL_ADDRESS tlas) { raytracingScene_ = tlas; }
+		/// <summary>このフレームの TLAS（無ければ 0）</summary>
 		static D3D12_GPU_VIRTUAL_ADDRESS GetRaytracingScene() { return raytracingScene_; }
 
+		// --- 光 ---
 		/// <summary>
 		/// 全てのインスタンスに共通で適用されるデフォルトの平行光源を設定します。
 		/// </summary>
@@ -532,6 +591,7 @@ namespace EwanEngine {
 		/// <param name="light">使用するスポットライトへのポインタ</param>
 		void SetSpotLight(SpotLight* light) { spotLight_ = light; }
 
+		// --- 材質（色・光の当たり方・ブレンド・UV・映り込み） ---
 		/// <summary>
 		/// デフォルトのオブジェクトカラーを設定します。
 		/// </summary>
@@ -625,7 +685,7 @@ namespace EwanEngine {
 		/// <param name="coefficient">環境マップ係数（0.0fで無効、1.0fで最大）</param>
 		void SetEnvironmentCoefficient(float coefficient);
 
-
+		// --- サブメッシュ ---
 		// サブメッシュ数（1以下ならマルチメッシュではない従来モデル）
 		size_t GetSubMeshCount() const { return subMeshes_.size(); }
 
@@ -683,12 +743,14 @@ namespace EwanEngine {
 			return index < subMeshes_.size() ? subMeshes_[index].uvRotate : MyMath::Vector3{ 0.0f, 0.0f, 0.0f };
 		}
 
+		// --- 色 ---
 		/// <summary>
 		/// マテリアルのベースカラー（RGBA）を取得します。
 		/// </summary>
 		/// <returns>カラーベクトルへの参照</returns>
 		const MyMath::Vector4& GetColor() const { return materialData->color; }
 
+		// --- 布 ---
 		/// <summary>
 		/// クロスシミュレーションの物理パラメータ構造体を取得します。
 		/// </summary>
@@ -707,6 +769,7 @@ namespace EwanEngine {
 		/// <returns>分割数</returns>
 		uint32_t GetClothDiv() const { return clothDiv_; }
 
+		// --- 終了・片付け ---
 		/// <summary>
 		/// システム終了時にダミー光源などの静的リソースを解放します。
 		/// </summary>
@@ -718,6 +781,7 @@ namespace EwanEngine {
 		/// <remarks>ゲームの Model が全部消えた後（ゲームを片付けた後）に呼んでください。</remarks>
 		static void ClearGameCaches();
 
+		// --- 布のデバッグ表示 ---
 		/// <summary>
 		/// クロスシミュレーションの構造体をワイヤーフレーム（線画）として描画します。
 		/// </summary>
@@ -727,6 +791,7 @@ namespace EwanEngine {
 		/// <param name="drawBending">曲げバネ（水色）を描画するかどうか</param>
 		void DrawWireframe(const WorldTransform& worldTransform, bool drawStructural = true, bool drawShear = false, bool drawBending = false);
 
+		// --- アニメーション ---
 		/// <summary>アニメーションの再生方法</summary>
 		enum class AnimationPlayback {
 			/// <summary>末尾まで来たら頭へ戻る（歩行・待機など）</summary>
@@ -774,6 +839,7 @@ namespace EwanEngine {
 		bool IsAnimationFading() const { return fadeDuration_ > 0.0f; }
 		/// <summary>上半身レイヤーの再生位置（秒）と長さ。流していなければ 0</summary>
 		float GetLayerTime() const { return upperLayer_.time; }
+		/// <summary>上半身レイヤーを流しているか（止めている途中は false）</summary>
 		bool IsLayerActive() const { return upperLayer_.animation != nullptr && !upperLayer_.stopping; }
 		/// <summary>骨の名前の一覧（親が先）</summary>
 		std::vector<std::string> GetJointNames() const;
@@ -786,11 +852,13 @@ namespace EwanEngine {
 		/// クリップごとに速さを変えたいときは、PlayAnimation の前後で毎回入れてください。
 		/// </remarks>
 		void SetAnimationSpeed(float speed) { animationSpeed_ = speed; }
+		/// <summary>全身のクリップの再生速度</summary>
 		float GetAnimationSpeed() const { return animationSpeed_; }
 
 		/// <summary>重ねているレイヤーの再生速度。考え方は SetAnimationSpeed と同じ。既定は 1</summary>
 		void SetAnimationLayerSpeed(float speed) { layerAnimationSpeed_ = speed; }
 
+		// --- 関節（足す回転・行列） ---
 		/// <summary>
 		/// ボーンにアニメーションの上から追加の回転を掛けます（上半身の追従など）。
 		/// </summary>
@@ -828,6 +896,7 @@ namespace EwanEngine {
 		/// </remarks>
 		bool TryGetJointMatrix(const std::string& jointName, MyMath::Matrix4x4& out) const;
 
+		// --- 上半身などのレイヤー ---
 		/// <summary>
 		/// 指定したボーン以下の部分木にだけ、別のクリップを重ねて流します。
 		/// </summary>
@@ -864,6 +933,7 @@ namespace EwanEngine {
 		/// </summary>
 		bool IsAnimationFinished() const { return isAnimationFinished_; }
 
+		// --- デバッグ表示 ---
 		/// <summary>
 		/// デバッグ用にスケルトンの骨組み（ジョイント球、ボーン接続線）を3D空間に描画します。
 		/// </summary>
@@ -871,6 +941,7 @@ namespace EwanEngine {
 		void DrawSkeleton(const WorldTransform& worldTransform) const;
 
 	private:
+		// --- 形と GPU の物 ---
 		/// <summary>
 		/// ファイルから読み込んだモデルの共有部（頂点・インデックス・ウェイト・テクスチャ）。
 		/// </summary>
@@ -898,6 +969,7 @@ namespace EwanEngine {
 		UINT vertexCount = 0;
 		uint32_t textureHandle_ = 0;
 
+		// --- 読み込み ---
 		/// <summary>
 		/// Assimpライブラリを使用して外部3Dモデルファイルをパースし、各種頂点・ボーンデータを抽出します。
 		/// </summary>
@@ -918,6 +990,7 @@ namespace EwanEngine {
 		/// <returns>読み込まれたMaterialData構造体</returns>
 		MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
 
+		// --- 光・色 ---
 		static DirectionalLight* defaultDirectionalLight_;
 		DirectionalLight* directionalLight_ = nullptr;
 
@@ -934,6 +1007,7 @@ namespace EwanEngine {
 
 		static std::unique_ptr<SpotLight> dummySpotLight_;
 
+		// --- UV とサブメッシュ ---
 		MyMath::Vector3 uvTranslate_ = { 0.0f, 0.0f, 0.0f };
 		MyMath::Vector3 uvScale_ = { 1.0f, 1.0f, 1.0f };
 		MyMath::Vector3 uvRotate_ = { 0.0f, 0.0f, 0.0f };
@@ -946,6 +1020,7 @@ namespace EwanEngine {
 
 		std::vector<SubMesh> subMeshes_;
 
+		// --- 布 ---
 		std::vector<ClothPoint> clothPoints_;             // 質点の配列
 		std::vector<ClothConstraint> clothConstraints_;   // バネ制約の配列
 		uint32_t clothDiv_ = 0;                           // 分割数
@@ -966,6 +1041,7 @@ namespace EwanEngine {
 		/// <param name="collisionResolver">衝突解決用のコールバック関数</param>
 		void UpdateClothPBD(float dt, const MyMath::Vector3& gravity, const ClothWindField* windField, const std::function<void(MyMath::Vector3&)>& collisionResolver);
 
+		// --- ノードとアニメーション ---
 		Node rootNode_;
 
 		/// <summary>
@@ -1038,21 +1114,23 @@ namespace EwanEngine {
 		float fadeDuration_ = 0.0f;
 		bool hasSkeleton_ = false;
 
+		// --- スキニング ---
 		/// <summary>
 		/// パレットのみこの機体専用。ウェイト（influence）と逆バインド行列は resource_ から借ります。
 		/// </summary>
 		SkinCluster skinCluster_;
-
 
 		/// <summary>
 		/// この機体専用のパレットバッファとそのSRVを作り、共有部を resource_ から借りた SkinCluster を返します。
 		/// </summary>
 		SkinCluster CreateInstanceSkinCluster();
 
+		// --- 描き方 ---
 		uint32_t environmentTextureHandle_ = 0;
 		/// <summary>このモデルの合成方法。既定は不透明と同じ kNormal</summary>
 		BlendMode blendMode_ = BlendMode::kNormal;
 
+		// --- スキニング（コンピュート） ---
 		GpuResource outputVerticesResource_;
 		D3D12_VERTEX_BUFFER_VIEW outputVertexBufferView_{};
 		uint32_t outputUavIndex_ = 0;
@@ -1066,15 +1144,15 @@ namespace EwanEngine {
 		/// </summary>
 		void InitializeComputeSkinning();
 
-		/// <summary>
-		/// Compute Pipelineにリソースをバインドし、GPU上でスキニング計算を行うCompute Shader（Dispatch）を実行します。
-		/// </summary>
-		/// <summary>jointAdditiveRotations_ をスケルトンへ反映します（ApplyAnimation の直後）。</summary>
 		/// <summary>レイヤーの時間を進め、部分木へ適用します（ApplyAnimation の直後）。</summary>
 		void UpdateAnimationLayer(float seconds);
 
+		/// <summary>jointAdditiveRotations_ をスケルトンへ反映します（ApplyAnimation の直後）。</summary>
 		void ApplyJointAdditiveRotations();
 
+		/// <summary>
+		/// Compute Pipelineにリソースをバインドし、GPU上でスキニング計算を行うCompute Shader（Dispatch）を実行します。
+		/// </summary>
 		void DispatchSkinning();
 	};
 }

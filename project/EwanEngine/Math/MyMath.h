@@ -1,8 +1,13 @@
 #pragma once
+#include <array>
 #include <vector>
 
 namespace MyMath {
-	// --- 基本構造体 --- //
+	//=============================================================================
+	// 行列とベクトル
+	//=============================================================================
+
+
 	struct Matrix3x3 {
 		float m[3][3];
 	};
@@ -35,12 +40,20 @@ namespace MyMath {
 		Vector4& operator/=(float scalar) { x /= scalar; y /= scalar; z /= scalar; w /= scalar; return *this; }
 	} Vector4;
 
-	// --- クォータニオン --- //
+	//=============================================================================
+	// クォータニオン
+	//=============================================================================
+
+
 	typedef struct Quaternion {
 		float x, y, z, w;
 	} Quaternion;
 
-	// --- 幾何学（図形）構造体 --- //
+	//=============================================================================
+	// 図形
+	//=============================================================================
+
+
 	typedef struct Sphere {
 		Vector3 center;
 		float radius;
@@ -67,7 +80,7 @@ namespace MyMath {
 	} Plane;
 
 	typedef struct Triangle {
-		Vector3 vertices[3];
+		std::array<Vector3, 3> vertices; // 3つの頂点
 	} Triangle;
 
 	typedef struct AABB {
@@ -82,9 +95,14 @@ namespace MyMath {
 
 	typedef struct OBB {
 		Vector3 center;
-		Vector3 orientations[3];
+		std::array<Vector3, 3> orientations; // 箱の向きの3本の軸（長さ1）
 		Vector3 size;
 	} OBB;
+
+	//=============================================================================
+	// トランスフォーム（拡縮・回転・移動）
+	//=============================================================================
+
 
 	struct EulerTransform {
 		Vector3 scale;
@@ -98,12 +116,17 @@ namespace MyMath {
 		Vector3 translate;
 	};
 
-	// --- 演算子オーバーロード (Vector2) --- //
+	//=============================================================================
+	// 演算子と関数
+	//=============================================================================
+
+
+	// --- 演算子オーバーロード (Vector2) ---
 	inline Vector2 operator*(const Vector2& v, float scalar) { return { v.x * scalar, v.y * scalar }; }
 	inline Vector2 operator*(float scalar, const Vector2& v) { return { v.x * scalar, v.y * scalar }; }
 	inline Vector2 operator+(const Vector2& v1, const Vector2& v2) { return { v1.x + v2.x, v1.y + v2.y }; }
 
-	// --- 演算子オーバーロード (Vector3) --- //
+	// --- 演算子オーバーロード (Vector3) ---
 	inline Vector3 operator+(const Vector3& v1, const Vector3& v2) { return { v1.x + v2.x, v1.y + v2.y, v1.z + v2.z }; }
 	inline Vector3 operator-(const Vector3& v1, const Vector3& v2) { return { v1.x - v2.x, v1.y - v2.y, v1.z - v2.z }; }
 	inline Vector3 operator*(const Vector3& v, float scalar) { return { v.x * scalar, v.y * scalar, v.z * scalar }; }
@@ -114,19 +137,17 @@ namespace MyMath {
 	inline Vector3 operator*(int scalar, const Vector3& v) { return { v.x * static_cast<float>(scalar), v.y * static_cast<float>(scalar), v.z * static_cast<float>(scalar) }; }
 	inline Vector3 operator*(const Vector3& v, int scalar) { return { v.x * static_cast<float>(scalar), v.y * static_cast<float>(scalar), v.z * static_cast<float>(scalar) }; }
 
-
-	// 行列の加法・減法・積関数
+	// --- 行列の加法・減法・積関数 ---
 	Matrix4x4 Add(const Matrix4x4& m1, const Matrix4x4& m2);
 	Matrix4x4 Subtract(const Matrix4x4& m1, const Matrix4x4& m2);
 	Matrix4x4 Multiply(const Matrix4x4& m1, const Matrix4x4& m2);
 
-	// --- 演算子オーバーロード (Matrix4x4) --- //
+	// --- 演算子オーバーロード (Matrix4x4) ---
 	inline Matrix4x4 operator+(const Matrix4x4& m1, const Matrix4x4& m2) { return Add(m1, m2); }
 	inline Matrix4x4 operator-(const Matrix4x4& m1, const Matrix4x4& m2) { return Subtract(m1, m2); }
 	inline Matrix4x4 operator*(const Matrix4x4& m1, const Matrix4x4& m2) { return Multiply(m1, m2); }
 
-
-	// --- クォータニオン関数 --- //
+	// --- クォータニオン関数 ---
 	Quaternion MakeIdentityQuaternion();
 	Quaternion Conjugate(const Quaternion& q);
 	float Norm(const Quaternion& q);
@@ -151,8 +172,7 @@ namespace MyMath {
 	/// </summary>
 	Vector3 MakeEulerFromQuaternion(const Quaternion& q);
 
-
-	// --- ベクトル・行列関数 --- //
+	// --- ベクトル・行列関数 ---
 	Vector3 TransformVectorByMatrix(const Vector3& vector, const Matrix4x4& matrix);
 	Matrix4x4 Inverse(const Matrix4x4& m);
 	Matrix4x4 Transpose(const Matrix4x4& m);
@@ -175,7 +195,7 @@ namespace MyMath {
 	Vector3 Lerp(const Vector3& a, const Vector3& b, float t);
 	float LerpShortAngle(float a, float b, float t);
 
-	// --- 距離・ベクトル演算 --- //
+	// --- 距離・ベクトル演算 ---
 	float Distance(const Vector2& v1, const Vector2& v2);
 	float Distance(const Vector3& v1, const Vector3& v2);
 	float Dot(const Vector3& v1, const Vector3& v2);
@@ -185,7 +205,7 @@ namespace MyMath {
 	Vector3 ClosestPoint(const Vector3& point, const Segment& segment); // 最近接点
 	Vector3 Perpendicular(const Vector3& vector); // 垂直ベクトル
 
-	// --- 座標変換・スプライン --- //
+	// --- 座標変換・スプライン ---
 	Vector3 Project(const Vector3& vector, float viewportX, float viewportY, float viewportWidth, float viewportHeight, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix);
 	Vector3 CatmullRomInterpolation(const Vector3& p0, const Vector3& p1, const Vector3& p2, const Vector3& p3, float t);
 	Vector3 CatmullRomPosition(const std::vector<Vector3>& points, float t);

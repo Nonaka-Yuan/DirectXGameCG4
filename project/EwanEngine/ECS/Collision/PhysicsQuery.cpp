@@ -1,25 +1,41 @@
 #include "PhysicsQuery.h"
-#include "ColliderComponent.h"
-#include "ECS/World.h"
+
 #include <algorithm>
 #include <cmath>
+
+#include "ColliderComponent.h"
+#include "ECS/World.h"
 
 using MyMath::Vector3;
 
 namespace EwanEngine::PhysicsQuery {
 
 	namespace {
+
+		//=============================================================================
+		// 内部の道具
+		//=============================================================================
+
+
+		// ===== 調べる層に入っているか =====
 		bool LayerMatches(const std::vector<std::string>& layers, const std::string& layer) {
 			if (layers.empty()) { return true; }
 			return std::any_of(layers.begin(), layers.end(), [&](const std::string& l) { return l == "*" || l == layer; });
 		}
 
+		// ===== 調べる相手にするか =====
 		/// <summary>判定に使える Collider か（無効な物・まだ判定していない物は当たらない）</summary>
 		bool IsCandidate(const Entity& entity, const ColliderComponent& collider, const std::vector<std::string>& layers, EntityId ignore) {
 			return entity.GetId() != ignore && collider.enabled && collider.runtime.hasShape && LayerMatches(layers, collider.layer);
 		}
 	}
 
+	//=============================================================================
+	// 光線と範囲の問い合わせ
+	//=============================================================================
+
+
+	// ===== 光線でいちばん近い物を探す =====
 	bool Raycast(World& world, const Vector3& origin, const Vector3& direction, float maxDistance,
 		const std::vector<std::string>& layers, EntityId ignore, RayHit& out) {
 		const float length = std::sqrt(MyMath::Dot(direction, direction));
@@ -44,6 +60,7 @@ namespace EwanEngine::PhysicsQuery {
 		return found;
 	}
 
+	// ===== 球に重なっている物を集める =====
 	std::vector<EntityId> OverlapSphere(World& world, const Vector3& center, float radius,
 		const std::vector<std::string>& layers, EntityId ignore) {
 		std::vector<EntityId> result;

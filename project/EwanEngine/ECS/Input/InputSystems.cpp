@@ -1,22 +1,30 @@
 #include "InputSystems.h"
+
+#include <cmath>
+#include <numbers>
+
 #include "InputComponents.h"
 #include "ECS/Collision/CharacterBody.h"
 #include "ECS/Components.h"
 #include "ECS/CameraRig.h"
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
-#include <cmath>
-#include <numbers>
 
 using MyMath::Vector2;
 using MyMath::Vector3;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具（判定）
+	//=============================================================================
+
+
 	namespace {
 		/// <summary>秒を引き算で数えるときの端数の許し</summary>
 		constexpr float kTimeEpsilon = 1e-5f;
 
+		// ===== 割り当ての表を読む（変わったときだけ） =====
 		/// <summary>map の名前が変わった・読み直しを頼まれたときに読みます。状態は全部まっさらに戻る</summary>
 		void EnsureMap(InputCommandComponent& command) {
 			auto& rt = command.runtime;
@@ -27,6 +35,7 @@ namespace EwanEngine {
 			rt.actions.assign(rt.map ? rt.map->GetActions().size() : 0, InputActionState{});
 		}
 
+		// ===== 2軸を8方向の番号に丸める =====
 		/// <summary>8方向に丸めた番号（右が0、反時計回り）。倒していなければ -1</summary>
 		int QuantizeDirection(const Vector2& v) {
 			if (v.x * v.x + v.y * v.y < 0.25f) { return -1; }
@@ -35,28 +44,33 @@ namespace EwanEngine {
 			return (index % 8 + 8) % 8;
 		}
 
+		// ===== 方向の番号を単位ベクトルに戻す =====
 		Vector2 DirectionVector(int index) {
 			if (index < 0) { return { 0.0f, 0.0f }; }
 			const float angle = static_cast<float>(index) * std::numbers::pi_v<float> / 4.0f;
 			return { std::cos(angle), std::sin(angle) };
 		}
 
+		// ===== 操作1つの判定 =====
 		/// <summary>
 		/// 1つの操作の判定。ボタンは「方向が1つしかない2軸」として同じ道を通します。
 		/// </summary>
 		/// <param name="dt">スロー・ヒットストップに左右されない、この更新の秒（猶予は人の手の速さで数える）</param>
 		void Evaluate(const InputActionDef& def, InputActionState& s, float dt) {
+			// --- 今の値と方向 ---
 			const bool isAxis = def.type == InputActionType::Axis2;
 			s.axis = isAxis ? s.source.axis : (s.source.down ? Vector2{ 0.0f, 1.0f } : Vector2{ 0.0f, 0.0f });
 			const int direction = isAxis ? QuantizeDirection(s.axis) : (s.source.down ? 0 : -1);
 			s.down = direction != -1;
 
+			// --- 押した瞬間・離した瞬間 ---
 			// 2軸は「別の方向へ入れ直した」も押した瞬間に数える（ステップの方向入れ直し）
 			s.pressed = direction != -1 && direction != s.memory.direction;
 			s.released = !s.down && s.memory.down;
 			s.doubleTap = false;
 			s.singleTap = false;
 
+			// --- ダブルタップと単押しの確定 ---
 			if (def.doubleTapSeconds > 0.0f) {
 				auto& m = s.memory;
 				if (s.pressed) {
@@ -87,6 +101,7 @@ namespace EwanEngine {
 			// ボタンに方向は無い（内部で使った番号0は外へ見せない）
 			if (!isAxis) { s.tapDirection = { 0.0f, 0.0f }; }
 
+			// --- 次の更新のための記憶 ---
 			s.memory.down = s.down;
 			s.memory.direction = direction;
 			if (s.pressed) { ++s.counts.pressed; }
@@ -98,8 +113,12 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- PlayerInput ----------------
+	//=============================================================================
+	// PlayerInput システム
+	//=============================================================================
 
+
+	// ===== キーとパッドを読んで source に書く =====
 	void PlayerInputSystem::Update(World& world) {
 		// Debug ビューでも、ゲームはキーとパッドを読む（自由なカメラで見ながら遊べる）。
 		// ただし右ボタンを押して WASDQE で飛んでいる間は、キーはカメラの物。ゲームには何も押していないことにする
@@ -129,13 +148,18 @@ namespace EwanEngine {
 			});
 	}
 
-	// ---------------- InputCommand ----------------
+	//=============================================================================
+	// InputCommand システム
+	//=============================================================================
 
+
+	// ===== source から判定を作る =====
 	void InputCommandSystem::Update(World& world) {
 		world.ForEach<InputCommandComponent>([&](Entity&, InputCommandComponent& command) {
 			EnsureMap(command);
 			if (!command.runtime.map) { return; }
 
+			// --- 外から入れた入力を重ねる ---
 			// 外から入れた入力を、入力元が書いた値に重ねる（判定は人の入力と同じ道を通る）
 			auto& injections = command.runtime.injections;
 			for (auto& injection : injections) {
@@ -145,8 +169,10 @@ namespace EwanEngine {
 				if (injection.axis.x != 0.0f || injection.axis.y != 0.0f) { source.axis = injection.axis; }
 				--injection.updatesLeft;
 			}
+			// std::erase_if は条件に合う要素を vector から全部消す（押し終わった入力を捨てる）
 			std::erase_if(injections, [](const auto& injection) { return injection.updatesLeft <= 0; });
 
+			// --- 操作ごとに判定する ---
 			const auto& defs = command.runtime.map->GetActions();
 			for (size_t i = 0; i < defs.size(); ++i) {
 				Evaluate(defs[i], command.runtime.actions[i], world.Clock().UnscaledDeltaTime());
@@ -154,9 +180,13 @@ namespace EwanEngine {
 		});
 	}
 
-	// ---------------- CommandMove ----------------
+	//=============================================================================
+	// CommandMove システム
+	//=============================================================================
+
 
 	namespace {
+		// ===== カメラの右と前を地面に落とす =====
 		/// <summary>使っているカメラ（見せる姿勢。CameraFollow で回した向きも）の右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
 		void GetCameraBasis(World& world, Vector2& right, Vector2& forward) {
 			right = { 1.0f, 0.0f };
@@ -180,6 +210,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 2軸の入力で地面の上を動かす =====
 	void CommandMoveSystem::Update(World& world) {
 		Vector2 camRight;
 		Vector2 camForward;

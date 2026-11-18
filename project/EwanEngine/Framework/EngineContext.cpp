@@ -1,4 +1,5 @@
 #include "EngineContext.h"
+
 #include "LaunchOptions.h"
 #include "EwanEngine.h"
 #include "3D/Model.h"
@@ -6,14 +7,22 @@
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 入口と、作る順・壊す順の表
+	//=============================================================================
+
+
+	// ===== ただ1つの入口 =====
 	EngineContext& EngineContext::Get() {
 		static EngineContext context;
 		return context;
 	}
 
+	// ===== サブシステムの表を組む =====
 	std::vector<EngineContext::Subsystem> EngineContext::BuildTable(const wchar_t* title, int32_t width, int32_t height) {
 		// **上から作り、下から壊す。** 下の行は上の行に頼ってよいが、逆はだめ
 		std::vector<Subsystem> t;
+		// --- OS とウィンドウと GPU ---
 		t.push_back({ "COM",
 			[] { EW_CHECK_HR(CoInitializeEx(0, COINIT_MULTITHREADED)); },
 			[] { CoUninitialize(); } });
@@ -33,6 +42,8 @@ namespace EwanEngine {
 		t.push_back({ "FrameTimer",
 			[] { FrameTimer::GetInstance()->Initialize(); },
 			[] { FrameTimer::GetInstance()->Finalize(); } });
+
+		// --- 描画の土台 ---
 		t.push_back({ "ShaderCompiler", [] { ShaderCompiler::GetInstance()->Initialize(); }, nullptr });
 		t.push_back({ "GraphicsPipeline",
 			[] { GraphicsPipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get()); },
@@ -49,12 +60,16 @@ namespace EwanEngine {
 			[] { PrimitiveDrawer::GetInstance()->Finalize(); } });
 		// ブルームの縮小した絵（GPU の物）。片付けは GPU の完了を待った後
 		t.push_back({ "HdrPostProcess", nullptr, [] { HdrPostProcess::GetInstance()->Finalize(); } });
+
+		// --- 入力と音 ---
 		t.push_back({ "Input",
 			[] { Input::GetInstance()->Initialize(WinApp::GetInstance()->GetHinstance(), WinApp::GetInstance()->GetHwnd()); },
 			nullptr });
 		t.push_back({ "Audio",
 			[] { Audio::GetInstance()->Initialize(); },
 			[] { Audio::GetInstance()->Finalize(); } });
+
+		// --- 描画の道具とエディタ ---
 		t.push_back({ "AxisIndicator",
 			[] { AxisIndicator::GetInstance()->Initialize(); },
 			[] { AxisIndicator::GetInstance()->Finalize(); } });
@@ -71,6 +86,12 @@ namespace EwanEngine {
 		return t;
 	}
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== 表の上から作る =====
 	void EngineContext::Initialize(const wchar_t* title, int32_t width, int32_t height) {
 		subsystems_ = BuildTable(title, width, height);
 		initializedCount_ = 0;
@@ -82,6 +103,7 @@ namespace EwanEngine {
 		SetUnhandledExceptionFilter(ExportDump);
 	}
 
+	// ===== 作れた分を逆順に壊す =====
 	void EngineContext::Finalize() {
 		while (initializedCount_ > 0) {
 			--initializedCount_;
@@ -91,13 +113,35 @@ namespace EwanEngine {
 		subsystems_.clear();
 	}
 
+	//=============================================================================
+	// サブシステムを取る
+	//=============================================================================
+
+
+	// ===== ウィンドウ =====
 	WinApp& EngineContext::Window() const { return *WinApp::GetInstance(); }
+
+	// ===== GPU（DirectX） =====
 	DirectXCommon& EngineContext::Gpu() const { return *DirectXCommon::GetInstance(); }
+
+	// ===== 時間 =====
 	FrameTimer& EngineContext::Time() const { return *FrameTimer::GetInstance(); }
+
+	// ===== シェーダのコンパイル =====
 	ShaderCompiler& EngineContext::Shaders() const { return *ShaderCompiler::GetInstance(); }
+
+	// ===== 描画のパイプライン =====
 	GraphicsPipeline& EngineContext::Pipelines() const { return *GraphicsPipeline::GetInstance(); }
+
+	// ===== コンピュートのパイプライン =====
 	ComputePipeline& EngineContext::ComputePipelines() const { return *ComputePipeline::GetInstance(); }
+
+	// ===== テクスチャ =====
 	TextureManager& EngineContext::Textures() const { return *TextureManager::GetInstance(); }
+
+	// ===== 入力の機器 =====
 	Input& EngineContext::InputDevices() const { return *Input::GetInstance(); }
+
+	// ===== 音 =====
 	Audio& EngineContext::Sound() const { return *Audio::GetInstance(); }
 }

@@ -1,15 +1,23 @@
 #include "ModelResource.h"
-#include "Base/DirectXCommon.h"
-#include "Base/AssetPath.h"
-#include "Graphics/TextureManager.h"
+
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
 
+#include "Base/DirectXCommon.h"
+#include "Base/AssetPath.h"
+#include "Graphics/TextureManager.h"
+
 using namespace MyMath;
 
 namespace EwanEngine {
+	//=============================================================================
+	// 内部の道具（キャッシュ・テクスチャ）
+	//=============================================================================
+
+
 	namespace {
+		// ===== 共有リソースの置き場所 =====
 		/// <summary>
 		/// パス → 共有リソース。weak_ptr なのは、全 Model が消えたらVRAMを手放すため。
 		/// shared_ptr で持つとシーンを抜けてもモデルが常駐し続けます。
@@ -19,6 +27,7 @@ namespace EwanEngine {
 			return cache;
 		}
 
+		// ===== マテリアルのテクスチャを読む =====
 		/// <summary>マテリアル情報からテクスチャハンドルを解決します。</summary>
 		uint32_t ResolveTexture(const MaterialData& material) {
 			// .glbに埋め込まれたテクスチャ。textureFilePathはキャッシュキーとしてのみ使う
@@ -32,6 +41,7 @@ namespace EwanEngine {
 			return TextureManager::GetInstance()->Load(material.textureFilePath);
 		}
 
+		// ===== PBR のテクスチャを読む =====
 		/// <summary>PBR のテクスチャ。無ければ kNoTexture（描く側が白や平らな法線で埋める）</summary>
 		uint32_t ResolveTexture(const TextureSource& source) {
 			if (source.Empty()) { return ModelResource::kNoTexture; }
@@ -42,6 +52,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・捨てる
+	//=============================================================================
+
+
+	// ===== 共有の SRV 枠を返す =====
 	ModelResource::~ModelResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		if (!dxCommon) {
@@ -55,6 +71,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== キャッシュから探す =====
 	std::shared_ptr<ModelResource> ModelResource::Find(const std::string& key) {
 		auto& cache = ResourceCache();
 		auto found = cache.find(key);
@@ -71,7 +88,9 @@ namespace EwanEngine {
 		return nullptr;
 	}
 
+	// ===== 解析したモデルから GPU の物を作ってキャッシュに入れる =====
 	std::shared_ptr<ModelResource> ModelResource::Build(const std::string& key, const ModelData& modelData) {
+		// --- CPU 側の種 ---
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto resource = std::make_shared<ModelResource>();
 
@@ -84,7 +103,7 @@ namespace EwanEngine {
 		resource->textureHandle = ResolveTexture(modelData.material);
 		resource->baseUvScale = modelData.material.uvScale;
 
-		// ---- 頂点バッファ（バインドポーズ） ----
+		// --- 頂点バッファ（バインドポーズ） ---
 		resource->vertexResource = dxCommon->CreateBufferResource(sizeof(Model::VertexData) * resource->vertexCount);
 		resource->vertexBufferView.BufferLocation = resource->vertexResource->GetGPUVirtualAddress();
 		resource->vertexBufferView.SizeInBytes = sizeof(Model::VertexData) * resource->vertexCount;
@@ -95,7 +114,7 @@ namespace EwanEngine {
 		std::memcpy(mappedVertex, modelData.vertices.data(), sizeof(Model::VertexData) * resource->vertexCount);
 		resource->vertexResource->Unmap(0, nullptr);
 
-		// ---- インデックスバッファ ----
+		// --- インデックスバッファ ---
 		if (resource->indexCount > 0) {
 			resource->indexResource = dxCommon->CreateBufferResource(sizeof(uint32_t) * resource->indexCount);
 			resource->indexBufferView.BufferLocation = resource->indexResource->GetGPUVirtualAddress();
@@ -108,7 +127,7 @@ namespace EwanEngine {
 			resource->indexResource->Unmap(0, nullptr);
 		}
 
-		// ---- スキニング用の共有データ ----
+		// --- スキニング用の共有データ ---
 		if (resource->hasSkeleton) {
 			const Skeleton& skeleton = resource->bindPoseSkeleton;
 
@@ -117,6 +136,7 @@ namespace EwanEngine {
 			VertexInfluence* mappedInfluence = nullptr;
 			resource->influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
 			std::memset(mappedInfluence, 0, sizeof(VertexInfluence) * resource->vertexCount); // 0埋め。weightを0にしておく
+			// std::span: 先頭のポインタと数をまとめた「配列の見え方」。持ち主ではなく、Map した先をそのまま添字で書く
 			std::span<VertexInfluence> influences = { mappedInfluence, resource->vertexCount };
 
 			resource->influenceBufferView.BufferLocation = resource->influenceResource->GetGPUVirtualAddress();
@@ -162,7 +182,7 @@ namespace EwanEngine {
 			resource->influenceSrvHandle = dxCommon->GetSrvGPUHandle(resource->influenceSrvIndex);
 		}
 
-		// ---- サブメッシュ（形状とテクスチャだけ。マテリアルCBはインスタンス側） ----
+		// --- サブメッシュ（形状とテクスチャだけ。マテリアルCBはインスタンス側） ---
 		resource->subMeshes.reserve(modelData.subMeshes.size());
 		for (const auto& subMeshData : modelData.subMeshes) {
 			SubMeshInfo info;
@@ -189,6 +209,12 @@ namespace EwanEngine {
 		return resource;
 	}
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== キャッシュを空にする =====
 	void ModelResource::Finalize() {
 		ResourceCache().clear();
 	}

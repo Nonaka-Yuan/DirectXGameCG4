@@ -1,11 +1,18 @@
 ﻿#pragma once
-#include "Graphics/GpuResource.h"
-#include <d3d12.h>
-#include <wrl.h>
 #include <array>
 #include <cstdint>
 
+#include <d3d12.h>
+#include <wrl.h>
+
+#include "Graphics/GpuResource.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// 仕上げの決まり
+	//=============================================================================
+
 
 	/// <summary>HDR のゲームの絵を画面の絵にするときの決まり（1フレームぶん）</summary>
 	struct HdrSettings {
@@ -25,7 +32,7 @@ namespace EwanEngine {
 		/// <summary>にじみの広がり（拡大のときに見る範囲。1 で隣の画素まで）</summary>
 		float bloomRadius = 1.0f;
 
-		// ---- 画面の効果。既定は全部「何もしない」（旧 API のゲームとエフェクトのプレビューの見た目は変わらない） ----
+		// --- 画面の効果。既定は全部「何もしない」（旧 API のゲームとエフェクトのプレビューの見た目は変わらない） ---
 		// 色はここでは線形（sRGB から直すのは渡す側）
 
 		/// <summary>色の調整（トーンマップの前の線形の HDR に掛ける）</summary>
@@ -34,20 +41,25 @@ namespace EwanEngine {
 		/// <summary>色温度・色味（−1〜1。0 でそのまま）</summary>
 		float temperature = 0.0f;
 		float tint = 0.0f;
-		float filter[3] = { 1.0f, 1.0f, 1.0f };
+		std::array<float, 3> filter = { 1.0f, 1.0f, 1.0f };
 		float vignetteIntensity = 0.0f;
 		float vignetteSmoothness = 0.5f;
-		float vignetteColor[3] = { 0.0f, 0.0f, 0.0f };
+		std::array<float, 3> vignetteColor = { 0.0f, 0.0f, 0.0f };
 		float chromaticAberration = 0.0f;
 		float radialBlur = 0.0f;
-		float radialCenter[2] = { 0.5f, 0.5f };
+		std::array<float, 2> radialCenter = { 0.5f, 0.5f };
 		float grainIntensity = 0.0f;
 		float grainSize = 1.5f;
 		/// <summary>粒の模様を変える種（毎フレーム変えると粒が動く）</summary>
 		float grainSeed = 0.0f;
 		float flashIntensity = 0.0f;
-		float flashColor[3] = { 1.0f, 1.0f, 1.0f };
+		std::array<float, 3> flashColor = { 1.0f, 1.0f, 1.0f };
 	};
+
+	//=============================================================================
+	// ブルームとトーンマップ
+	//=============================================================================
+
 
 	/// <summary>
 	/// HDR のゲームの絵（オフスクリーン）に、ブルームとトーンマップを掛けて画面の絵（ポストエフェクトの結果）にします。
@@ -65,6 +77,7 @@ namespace EwanEngine {
 	/// </remarks>
 	class HdrPostProcess {
 	public:
+		// --- 作る・壊す ---
 		/// <summary>ゲームの絵（オフスクリーン）を仕上げる、エンジンに1つの物</summary>
 		static HdrPostProcess* GetInstance();
 
@@ -76,6 +89,7 @@ namespace EwanEngine {
 		HdrPostProcess(const HdrPostProcess&) = delete;
 		HdrPostProcess& operator=(const HdrPostProcess&) = delete;
 
+		// --- 仕上げる ---
 		/// <summary>このフレームの決まり。Resolve で使ったら既定に戻る</summary>
 		void SetFrameSettings(const HdrSettings& settings) { settings_ = settings; }
 
@@ -93,9 +107,11 @@ namespace EwanEngine {
 		void ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
 			D3D12_CPU_DESCRIPTOR_HANDLE dst, int dstWidth, int dstHeight);
 
+		// --- 終了 ---
 		void Finalize();
 
 	private:
+		// --- ブルームの縮小した絵の段 ---
 		static constexpr int kMaxLevels = 6;
 		struct Level {
 			GpuResource texture;
@@ -105,6 +121,7 @@ namespace EwanEngine {
 			int height = 0;
 		};
 
+		// --- 描く道具 ---
 		/// <summary>ブルームを作る。にじみの絵（作らなければ src）と、トーンマップで足す強さを返す</summary>
 		D3D12_GPU_DESCRIPTOR_HANDLE BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity);
 		/// <summary>今の描画先へトーンマップ（全画面の三角形1枚）</summary>
@@ -114,6 +131,7 @@ namespace EwanEngine {
 		/// <summary>全画面の三角形1枚で、src を読んで target へ描く</summary>
 		void DrawPass(const char* pipeline, bool additive, Level& target, D3D12_GPU_DESCRIPTOR_HANDLE src, const void* params, size_t paramsSize);
 
+		// --- 持ち物 ---
 		HdrSettings settings_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_;
 		std::array<Level, kMaxLevels> levels_;

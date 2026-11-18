@@ -1,29 +1,40 @@
 ﻿#include "Particle2D.h"
+
+#include <cassert>
+#include <algorithm>
+
 #include "base/DirectXCommon.h"
 #include "Base/FrameTimer.h"
 #include "3D/PrimitiveDrawer.h"
 #include "Graphics/TextureManager.h"
 #include "Physics/CollisionFunction.h"
-#include <cassert>
-#include <algorithm>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 壊す =====
 	Particle2D::~Particle2D() {
-		// 0（未確保）は FreeSrvIndex が予約枠として無視します
+		// 返す物は無い。インスタンスの配列（instancing_）は PerFrameBuffer が壊れるときに、
+		// GPU が使い終わってから手放す（ReleaseAfterGpu / FreeSrvIndex）
 		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
 			// インスタンスの配列（instancing_）は自分で GPU が使い終わってから手放す
 		}
 	}
 
+	// ===== 作って初期化する =====
 	std::unique_ptr<Particle2D> Particle2D::Create(uint32_t textureHandle) {
 		auto particle = std::make_unique<Particle2D>();
 		particle->Initialize(textureHandle);
 		return particle;
 	}
 
+	// ===== 粒の入れ物と GPU の入れ物を作る =====
 	void Particle2D::Initialize(uint32_t textureHandle) {
 		textureHandle_ = textureHandle;
 
@@ -42,6 +53,12 @@ namespace EwanEngine {
 		objectColor_->Initialize();
 	}
 
+	//=============================================================================
+	// GPU の入れ物を作る
+	//=============================================================================
+
+
+	// ===== 板ポリの頂点を作る =====
 	void Particle2D::CreateVertexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -74,6 +91,7 @@ namespace EwanEngine {
 		vertexResource_->Unmap(0, nullptr);
 	}
 
+	// ===== 板ポリの頂点の番号を作る =====
 	void Particle2D::CreateIndexResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -100,6 +118,7 @@ namespace EwanEngine {
 		indexResource_->Unmap(0, nullptr);
 	}
 
+	// ===== 見た目の値の初期値 =====
 	void Particle2D::CreateMaterialResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -112,6 +131,7 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	// ===== インスタンスの配列を作る =====
 	void Particle2D::CreateInstancingResource() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -127,6 +147,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== インスタンスの配列を読む窓（SRV）を作る =====
 	void Particle2D::CreateInstancingSRV() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -137,6 +158,12 @@ namespace EwanEngine {
 		(void)dxCommon;
 	}
 
+	//=============================================================================
+	// 設定
+	//=============================================================================
+
+
+	// ===== 基準の色から少しずらした色 =====
 	Vector4 Particle2D::GetRandomColorInRange(const Vector4& center, float range) {
 		// RGBAの各値を 0.0 ～ 1.0 の範囲に収めるためのローカルラムダ式
 		auto Clamp = [](float val) { return (std::max)(0.0f, (std::min)(1.0f, val)); };
@@ -150,6 +177,7 @@ namespace EwanEngine {
 		};
 	}
 
+	// ===== 同時に出せる数を変える =====
 	void Particle2D::SetMaxInstanceCount(uint32_t count) {
 		// 0が指定された場合はクラッシュ防止のために1に補正
 		maxInstanceCount_ = (count == 0) ? 1u : count;
@@ -162,6 +190,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 範囲の中の粒に加速度を足す =====
 	void Particle2D::ApplyAccelerationField(const AccelerationField& field) {
 		for (auto& particle : particles_) {
 			if (!particle.isActive) continue;
@@ -174,6 +203,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// デバッグの線
+	//=============================================================================
+
+
+	// ===== 発生位置に十字を描く =====
 	void Particle2D::DrawDebugEmitter(const Emitter& emitter) {
 		auto* drawer = PrimitiveDrawer::GetInstance();
 		Vector3 pos = emitter.position;
@@ -190,6 +225,7 @@ namespace EwanEngine {
 		drawer->DrawLine3d({ pos.x, pos.y, pos.z - size }, { pos.x, pos.y, pos.z + size }, colorBlue);
 	}
 
+	// ===== 加速度の範囲と向きを描く =====
 	void Particle2D::DrawDebugAccelerationField(const AccelerationField& field) {
 		auto* drawer = PrimitiveDrawer::GetInstance();
 		Vector3 min = field.area.min;
@@ -228,6 +264,12 @@ namespace EwanEngine {
 		drawer->DrawLine3d(center, accEnd, accColor);
 	}
 
+	//=============================================================================
+	// 粒を出す・消す
+	//=============================================================================
+
+
+	// ===== 空いている粒を1つ出す =====
 	void Particle2D::EmitParticle(const Vector3& position, const Vector3& velocity, const Vector2& scale, float rotation, float rotationSpeed, int lifeFrames, const Vector4& color, EasingType easingType) {
 		// パーティクルプールから非アクティブな(空いている)要素を探索
 		for (auto& p : particles_) {
@@ -248,6 +290,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 2D の粒を1つ出す =====
 	void Particle2D::Emit2D(const Vector2& position, const Vector2& velocity, const Vector2& scale, int lifeFrames, const Vector4& color) {
 		// 2D座標をZ=0の3Dベクトルに変換して単発生成関数を呼び出し
 		EmitParticle(
@@ -257,6 +300,7 @@ namespace EwanEngine {
 		);
 	}
 
+	// ===== 3D の粒を1つ出す =====
 	void Particle2D::Emit3D(const Vector3& position, const Vector3& velocity, const Vector2& scale, int lifeFrames, const Vector4& color) {
 		// 回転なしのパラメータで3D空間用のパーティクルを単発生成
 		EmitParticle(
@@ -264,11 +308,13 @@ namespace EwanEngine {
 		);
 	}
 
+	// ===== 発生源から決まった間隔で出す =====
 	void Particle2D::UpdateEmitter(Emitter& emitter) {
 		// 決めたフレーム数ごとに出す（整数で数えるので、何フレーム目に出るかがぶれない）
 		if (++emitter.frameCounter >= (std::max)(1, emitter.intervalFrames)) {
 			emitter.frameCounter = 0;
 
+			// --- 範囲から値を選ぶ道具 ---
 			// 指定範囲のランダムなfloatを返すラムダ式
 			auto GetRandomFloat = [this](float minVal, float maxVal) {
 				return minVal + distColor_(mt_) * (maxVal - minVal);
@@ -299,6 +345,7 @@ namespace EwanEngine {
 				};
 				};
 
+			// --- count 個出す ---
 			// エミッターで指定された個数(count)分、ランダムなパラメータで連続生成
 			for (uint32_t i = 0; i < emitter.count; ++i) {
 				Vector3 velocity = GetRandomVector3(emitter.minVelocity, emitter.maxVelocity);
@@ -324,6 +371,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 出ている粒を全部消す =====
 	void Particle2D::Clear() {
 		// 全パーティクルのフラグを非アクティブにして一括消去
 		for (auto& p : particles_) {
@@ -331,6 +379,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 色
+	//=============================================================================
+
+
+	// ===== 全体の色を ObjectColor で決める =====
 	void Particle2D::SetColor(const EwanEngine::ObjectColor& objectColor) {
 		if (!objectColor_) {
 			objectColor_ = std::make_unique<ObjectColor>();
@@ -344,6 +398,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 全体の色を RGBA で決める =====
 	void Particle2D::SetColor(const MyMath::Vector4& color) {
 		if (!objectColor_) {
 			objectColor_ = std::make_unique<ObjectColor>();
@@ -357,6 +412,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== 粒を1フレーム進める =====
 	void Particle2D::Update() {
 		for (auto& p : particles_) {
 			if (!p.isActive) {
@@ -386,6 +447,7 @@ namespace EwanEngine {
 		UpdateMaterialData();
 	}
 
+	// ===== 見た目の値を戻す =====
 	void Particle2D::UpdateMaterialData() {
 		if (materialData_ == nullptr) {
 			return;
@@ -395,6 +457,12 @@ namespace EwanEngine {
 		materialData_->uvTransform = MakeIdentity4x4();
 	}
 
+	//=============================================================================
+	// 行列とインスタンスの配列
+	//=============================================================================
+
+
+	// ===== 2D のワールド行列 =====
 	MyMath::Matrix4x4 Particle2D::MakeWorldMatrix(const Particle& particle) const {
 		// 2D描画用のSRT(スケール・回転・平行移動)行列を作成して乗算合成
 		Matrix4x4 scale = MakeScaleMatrix(Vector3(particle.scale.x, particle.scale.y, 1.0f));
@@ -403,6 +471,7 @@ namespace EwanEngine {
 		return Multiply(scale, Multiply(rotate, translate));
 	}
 
+	// ===== 粒1つの WVP 行列（2D か 3D ビルボード） =====
 	MyMath::Matrix4x4 Particle2D::MakeWVP(const Particle& particle, const Camera& camera) const {
 
 		// 1. スケール行列の作成
@@ -415,7 +484,7 @@ namespace EwanEngine {
 		Matrix4x4 matTranslate = MakeTranslateMatrix(particle.position);
 
 		if (spaceMode_ == ParticleSpace::k3D_Billboard) {
-			// ---  3Dビルボードモードの行列計算 ---
+			// --- 3Dビルボードモードの行列計算 ---
 			// カメラのビュー行列の回転成分を反転（転置）させてビルボード行列を構築
 			Matrix4x4 matBillboard = MakeIdentity4x4();
 			matBillboard.m[0][0] = camera.matView.m[0][0];
@@ -447,6 +516,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 生きている粒をインスタンスの配列に詰める =====
 	void Particle2D::UpdateInstancingData(const Camera& camera) {
 		// 今のフレームの複製に書く
 		instancingData_ = instancing_.As<TransformationMatrix>();
@@ -478,6 +548,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 経過の割合をイージングで曲げる =====
 	float Particle2D::CalculateEasing(float t, EasingType type) {
 		// 指定されたイージングタイプに応じた時間補間率の計算
 		switch (type) {
@@ -488,6 +559,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 生きている粒をまとめて描く =====
 	void Particle2D::Draw(const Camera& camera) {
 		// 最新のカメラ情報を基にインスタンシングバッファを構築
 		UpdateInstancingData(camera);
@@ -499,6 +576,7 @@ namespace EwanEngine {
 
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
+		// --- パイプラインと頂点 ---
 		// パイプライン状態(ルートシグネチャ、グラフィックスパイプライン)の設定
 		commandList->SetGraphicsRootSignature(
 			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kParticle2D)
@@ -512,6 +590,7 @@ namespace EwanEngine {
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 		commandList->IASetIndexBuffer(&indexBufferView_);
 
+		// --- シェーダに渡す物 ---
 		// 各種パラメータ（ルートパラメータ）の関連付け
 		// RootParameterIndex 0: マテリアル定数バッファ
 		commandList->SetGraphicsRootConstantBufferView(0, materialConstant_.GpuAddress());
@@ -522,6 +601,7 @@ namespace EwanEngine {
 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureHandle_);
 		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);
 
+		// --- 描く ---
 		// DirectX12のインスタンシング描画命令を発行
 		commandList->DrawIndexedInstanced(indexCount_, activeInstanceCount_, 0, 0, 0);
 	}

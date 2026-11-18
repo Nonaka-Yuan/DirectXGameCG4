@@ -1,11 +1,12 @@
 #pragma once
-#include "IScene.h"
-#include "ISceneTransition.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "IScene.h"
+#include "ISceneTransition.h"
 
 namespace EwanEngine {
 
@@ -30,6 +31,7 @@ namespace EwanEngine {
 		SceneManager(const SceneManager&) = delete;
 		SceneManager& operator=(const SceneManager&) = delete;
 
+		// --- 登録・切り替えの予約 ---
 		/// <summary>
 		/// 名前と作り方を登録します。ImGui の Jump 欄に並び、名前で切り替えられるようになります。
 		/// </summary>
@@ -57,6 +59,7 @@ namespace EwanEngine {
 		/// <summary>一番上を外します</summary>
 		void Pop();
 
+		// --- 更新・描画 ---
 		/// <summary>更新1回ぶん。最後に、予約された切り替えを行います</summary>
 		void Update();
 
@@ -66,6 +69,7 @@ namespace EwanEngine {
 		/// <summary>画面の 2D。下から順に描き、遷移の絵を一番上に重ねます（トーンマップの後の画面の絵）</summary>
 		void DrawUI();
 
+		// --- エディタ（ImGui） ---
 		/// <summary>「Scenes」パネル（積んでいるシーン・遷移・名前で切り替え）と、各シーンの DrawImGui</summary>
 		void DrawImGui();
 
@@ -75,18 +79,23 @@ namespace EwanEngine {
 		void DrawGameViewToolbar();
 		/// <summary>いちばん上のシーンの DrawMainMenu</summary>
 		void DrawMainMenu() { if (!stack_.empty()) { stack_.back()->DrawMainMenu(); } }
+		/// <summary>いちばん上のシーンの GameViewOverlayWantsMouse</summary>
 		bool GameViewOverlayWantsMouse() const { return !stack_.empty() && stack_.back()->GameViewOverlayWantsMouse(); }
 		/// <summary>いちばん上のシーンの RunAfterSaveCheck（シーンが無ければすぐ）</summary>
 		void RunAfterSaveCheck(const std::string& what, std::function<void()> action) {
 			if (stack_.empty()) { action(); } else { stack_.back()->RunAfterSaveCheck(what, std::move(action)); }
 		}
 
+		// --- 状態 ---
 		/// <summary>遷移の途中か。メニューの入力を受けないのに使います</summary>
 		bool IsTransitioning() const { return transition_ != nullptr; }
 
+		/// <summary>ゲームを終わらせたいと伝える</summary>
 		void RequestQuit() { wantsQuit_ = true; }
+		/// <summary>終わらせたいと言われたか</summary>
 		bool WantsQuit() const { return wantsQuit_; }
 
+		// --- 終了 ---
 		/// <summary>
 		/// 全部外して、すぐに破棄します（ゲームの終了時）。
 		/// </summary>
@@ -113,16 +122,24 @@ namespace EwanEngine {
 			uint64_t frame = 0;
 		};
 
+		// --- 切り替えの実行 ---
+		/// <summary>予約した切り替えを、更新の区切りでまとめて行います</summary>
 		void ApplyRequests();
+		/// <summary>切り替えを始めます（遷移が無ければすぐ入れる）</summary>
 		void BeginChange(Request& request);
+		/// <summary>遷移を1フレーム進めます</summary>
 		void UpdateTransition();
 
 		/// <summary>積んでいるものを全部外して、予約していた次のシーンを入れます</summary>
 		void SwapToPending();
 
+		// --- 外したシーンを捨てる ---
+		/// <summary>外したシーンを、GPU が使い終わるまで預かります</summary>
 		void Retire(std::unique_ptr<IScene> scene);
+		/// <summary>GPU が使い終わったシーンを捨てます</summary>
 		void CollectRetired();
 
+		// --- 内部の道具 ---
 		/// <summary>下から数えて、今回更新／描画する最初の番号</summary>
 		size_t FirstUpdated() const;
 		size_t FirstDrawn() const;

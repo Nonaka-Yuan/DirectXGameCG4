@@ -1,19 +1,29 @@
-﻿#include "Base/GpuCheck.h"
-#include "GraphicsPipeline.h"
-#include "ShaderCompiler.h"
-#include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
-#include "Base/Logger.h"
-#include "externals/nlohmann/json.hpp"
+﻿#include "GraphicsPipeline.h"
+
+#include <array>
 #include <cassert>
 #include <cfloat>
 #include <fstream>
 
+#include "externals/nlohmann/json.hpp"
+
+#include "Base/GpuCheck.h"
+#include "ShaderCompiler.h"
+#include "Base/AssetPath.h"
+#include "Base/DirectXCommon.h"
+#include "Base/Logger.h"
+
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具（ブレンドと表の文字の読み方）
+	//=============================================================================
+
+
+	// ===== ブレンドの決まりを描画先の設定に入れる =====
 	// 各ブレンドモードにおけるレンダーターゲットのブレンド設定を適用するヘルパー関数
 	void SetBlendState(D3D12_RENDER_TARGET_BLEND_DESC& blendDesc, BlendMode blendMode) {
-		// すべてのカラーチャンネル（RGBA）への書き込みを許可
+		// 書くのは RGB だけ（a は書かない。描画先の a を不透明のまま保つため。Graphics/CLAUDE.md の「自分の描画先を ImGui に出す」）
 		blendDesc.RenderTargetWriteMask =
 			D3D12_COLOR_WRITE_ENABLE_RED |
 			D3D12_COLOR_WRITE_ENABLE_GREEN |
@@ -81,30 +91,34 @@ namespace EwanEngine {
 		using nlohmann::json;
 
 		/// <summary>列挙 → 表の名前。今までの GetPipelineState(PipelineType) を、表を引く形でそのまま使えるように</summary>
-		constexpr const char* kPipelineNames[] = {
+		constexpr std::array kPipelineNames = {
 			"Object3d", "Cloth3d", "Sprite", "WaveSprite", "Particle2D",
 			"Skinning", "Skybox", "GPUParticle", "CopyImage", "Grayscale",
 		};
-		static_assert(std::size(kPipelineNames) == static_cast<size_t>(PipelineType::kCount), "PipelineType と名前の数を揃えてください");
+		static_assert(kPipelineNames.size() == static_cast<size_t>(PipelineType::kCount), "PipelineType と名前の数を揃えてください");
 
+		// ===== 見えるシェーダの名前を読む =====
 		D3D12_SHADER_VISIBILITY ParseVisibility(const std::string& s) {
 			if (s == "vertex") { return D3D12_SHADER_VISIBILITY_VERTEX; }
 			if (s == "pixel") { return D3D12_SHADER_VISIBILITY_PIXEL; }
 			return D3D12_SHADER_VISIBILITY_ALL;
 		}
 
+		// ===== サンプラーの絞り方の名前を読む =====
 		D3D12_FILTER ParseFilter(const std::string& s) {
 			if (s == "anisotropic") { return D3D12_FILTER_ANISOTROPIC; }
 			if (s == "point") { return D3D12_FILTER_MIN_MAG_MIP_POINT; }
 			return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
 		}
 
+		// ===== テクスチャの端の扱いの名前を読む =====
 		D3D12_TEXTURE_ADDRESS_MODE ParseAddress(const std::string& s) {
 			if (s == "clamp") { return D3D12_TEXTURE_ADDRESS_MODE_CLAMP; }
 			if (s == "mirror") { return D3D12_TEXTURE_ADDRESS_MODE_MIRROR; }
 			return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 		}
 
+		// ===== 頂点の値の形の名前を読む =====
 		DXGI_FORMAT ParseFormat(const std::string& s) {
 			if (s == "float4") { return DXGI_FORMAT_R32G32B32A32_FLOAT; }
 			if (s == "float3") { return DXGI_FORMAT_R32G32B32_FLOAT; }
@@ -115,12 +129,14 @@ namespace EwanEngine {
 			return DXGI_FORMAT_UNKNOWN;
 		}
 
+		// ===== 裏面を描かない向きの名前を読む =====
 		D3D12_CULL_MODE ParseCull(const std::string& s) {
 			if (s == "front") { return D3D12_CULL_MODE_FRONT; }
 			if (s == "none") { return D3D12_CULL_MODE_NONE; }
 			return D3D12_CULL_MODE_BACK;
 		}
 
+		// ===== ブレンドの名前を読む =====
 		BlendMode ParseBlendName(const std::string& s) {
 			if (s == "none") { return BlendMode::kNone; }
 			if (s == "add") { return BlendMode::kAdd; }
@@ -130,6 +146,11 @@ namespace EwanEngine {
 			return BlendMode::kNormal;
 		}
 	}
+
+	//=============================================================================
+	// 表の1行
+	//=============================================================================
+
 
 	/// <summary>表の1行ぶん。ルートシグネチャとシェーダは読んだときに作り、PSO はブレンドごとに要るときに作る</summary>
 	struct GraphicsPipeline::Entry {
@@ -144,24 +165,35 @@ namespace EwanEngine {
 		bool depthEnable = true;
 		bool depthWrite = true;
 		/// <summary>作ってよいブレンド（表に無いものを頼まれたら作らずに nullptr）</summary>
-		bool allowedBlends[static_cast<int>(BlendMode::kCount)] = {};
+		std::array<bool, static_cast<size_t>(BlendMode::kCount)> allowedBlends{};
 		/// <summary>描画先の形式（[0] 画面の絵、[1] HDR のゲームの絵）× ブレンド</summary>
-		Microsoft::WRL::ComPtr<ID3D12PipelineState> pso[2][static_cast<int>(BlendMode::kCount)];
+		std::array<std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, static_cast<size_t>(BlendMode::kCount)>, 2> pso;
 	};
 
+	//=============================================================================
+	// 初期化
+	//=============================================================================
+
+
+	// ===== 作る =====
 	GraphicsPipeline::GraphicsPipeline() = default;
+
+	// ===== 壊す =====
 	GraphicsPipeline::~GraphicsPipeline() = default;
 
+	// ===== 1つだけの置き場所 =====
 	GraphicsPipeline* GraphicsPipeline::GetInstance() {
 		static GraphicsPipeline instance;
 		return &instance;
 	}
 
+	// ===== pipelines.json を読んで全部の行を作る =====
 	void GraphicsPipeline::Initialize(ID3D12Device* device) {
 		device_ = device;
 		entries_.clear();
 		byType_.fill(nullptr);
 
+		// --- 表のファイルを読む ---
 		const std::string path = EngineAsset("shaders/pipelines.json");
 		std::ifstream file(path);
 		const json root = file.is_open() ? json::parse(file, nullptr, false) : json();
@@ -170,6 +202,7 @@ namespace EwanEngine {
 			assert(false && "shaders/pipelines.json が読めません");
 			return;
 		}
+		// --- 1行ずつ作る ---
 		// value() はコピーを返すので、範囲 for の前に受ける
 		const json pipelines = root.value("pipelines", json::object());
 		for (const auto& [name, desc] : pipelines.items()) {
@@ -181,13 +214,21 @@ namespace EwanEngine {
 			}
 			Load(name, desc);
 		}
-		for (size_t i = 0; i < std::size(kPipelineNames); ++i) {
+		// --- 列挙から行を引けるようにする ---
+		for (size_t i = 0; i < kPipelineNames.size(); ++i) {
 			byType_[i] = Find(kPipelineNames[i]);
 			if (!byType_[i]) { Log(std::string("[GPU] pipeline '") + kPipelineNames[i] + "' is missing in pipelines.json\n"); }
 		}
 	}
 
+	//=============================================================================
+	// 表を読む・探す
+	//=============================================================================
+
+
+	// ===== 表の1行を読んでシェーダとルートシグネチャを作る =====
 	void GraphicsPipeline::Load(const std::string& name, const nlohmann::json& desc) {
+		// --- シェーダ ---
 		auto entry = std::make_unique<Entry>();
 		entry->name = name;
 		ShaderCompiler* compiler = ShaderCompiler::GetInstance();
@@ -241,6 +282,7 @@ namespace EwanEngine {
 				rp.DescriptorTable.NumDescriptorRanges = 1;
 			}
 		}
+		// --- 決まったサンプラー ---
 		const json samplerDescs = desc.value("samplers", json::array());
 		std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
 		for (const json& s : samplerDescs) {
@@ -254,6 +296,7 @@ namespace EwanEngine {
 			sampler.ShaderVisibility = ParseVisibility(s.value("visibility", std::string("pixel")));
 			samplers.push_back(sampler);
 		}
+		// --- ルートシグネチャを作る ---
 		D3D12_ROOT_SIGNATURE_DESC rootDesc{};
 		// 頂点を入力から読まない（全画面の三角形をシェーダが作る）ものは、入力レイアウトの許可を付けない
 		rootDesc.Flags = entry->inputLayout.empty() ? D3D12_ROOT_SIGNATURE_FLAG_NONE : D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -286,6 +329,7 @@ namespace EwanEngine {
 		entries_.push_back(std::move(entry));
 	}
 
+	// ===== 名前で行を探す =====
 	GraphicsPipeline::Entry* GraphicsPipeline::Find(const std::string& name) const {
 		for (const auto& entry : entries_) {
 			if (entry->name == name) { return entry.get(); }
@@ -293,7 +337,14 @@ namespace EwanEngine {
 		return nullptr;
 	}
 
+	//=============================================================================
+	// パイプラインを引く
+	//=============================================================================
+
+
+	// ===== PSO を引く（無ければ作る） =====
 	ID3D12PipelineState* GraphicsPipeline::GetOrCreatePso(Entry& entry, BlendMode blendMode) const {
+		// --- 作ってあればそれを返す ---
 		const int b = static_cast<int>(blendMode);
 		// PSO は描画先の色の形式も決めている。今の描画先に合わせて選ぶ（同じパイプラインを HDR の絵にも画面の絵にも描ける）
 		const DXGI_FORMAT format = DirectXCommon::GetInstance()->GetRenderTargetFormat();
@@ -301,6 +352,7 @@ namespace EwanEngine {
 		if (entry.pso[f][b]) { return entry.pso[f][b].Get(); }
 		if (!entry.allowedBlends[b]) { return nullptr; }
 
+		// --- PSO を作る ---
 		// 初めて要るときに作る（全部の組み合わせを起動時に作らない）
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = entry.rootSignature.Get();
@@ -325,26 +377,36 @@ namespace EwanEngine {
 		return entry.pso[f][b].Get();
 	}
 
+	// ===== 列挙でルートシグネチャを引く =====
 	ID3D12RootSignature* GraphicsPipeline::GetRootSignature(PipelineType type) const {
 		const Entry* entry = byType_[static_cast<int>(type)];
 		return entry ? entry->rootSignature.Get() : nullptr;
 	}
 
+	// ===== 列挙で PSO を引く =====
 	ID3D12PipelineState* GraphicsPipeline::GetPipelineState(PipelineType type, BlendMode blendMode) const {
 		Entry* entry = byType_[static_cast<int>(type)];
 		return entry ? GetOrCreatePso(*entry, blendMode) : nullptr;
 	}
 
+	// ===== 名前でルートシグネチャを引く =====
 	ID3D12RootSignature* GraphicsPipeline::GetRootSignature(const std::string& name) const {
 		const Entry* entry = Find(name);
 		return entry ? entry->rootSignature.Get() : nullptr;
 	}
 
+	// ===== 名前で PSO を引く =====
 	ID3D12PipelineState* GraphicsPipeline::GetPipelineState(const std::string& name, BlendMode blendMode) const {
 		Entry* entry = Find(name);
 		return entry ? GetOrCreatePso(*entry, blendMode) : nullptr;
 	}
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== 全部の行を手放す =====
 	void GraphicsPipeline::Finalize() {
 		byType_.fill(nullptr);
 		entries_.clear();

@@ -1,9 +1,10 @@
 #pragma once
-#include "Math/MyMath.h"
 #include <string>
 #include <vector>
 #include <map>
 #include <optional>
+
+#include "Math/MyMath.h"
 
 namespace EwanEngine {
     // 前方宣言
@@ -11,27 +12,42 @@ namespace EwanEngine {
     struct Animation;
     struct SkinCluster;
 
+    //=============================================================================
+    // ジョイント
+    //=============================================================================
+
+
     /// <summary>
     /// スケルトン（骨格）を構成する単一の骨（ジョイント/ボーン）データを表す構造体。
     /// </summary>
     struct Joint {
-        MyMath::QuaternionTransform transform; /// <summary>クォータニオンベースのローカルSRTトランスフォーム</summary>
-        MyMath::Matrix4x4 localMatrix;          /// <summary>自身のトランスフォームから生成されたローカル変換行列</summary>
-        MyMath::Matrix4x4 skeletonSpaceMatrix; /// <summary>モデルのルート（スケルトン空間）から計算された最終的なワールドボーン行列</summary>
-        std::string name;                      /// <summary>ボーンの識別用名称（3Dモデル内のノード名と一致）</summary>
-        std::vector<int32_t> children;         /// <summary>直下の子ジョイントのインデックスリスト（階層構造）</summary>
-        int32_t index;                         /// <summary>Skeleton内での自身の登録配列インデックス</summary>
-        std::optional<int32_t> parent;         /// <summary>親ジョイントのインデックス（親がいないルートボーンの場合は std::nullopt）</summary>
+        MyMath::QuaternionTransform transform; // クォータニオンベースのローカルSRTトランスフォーム
+        MyMath::Matrix4x4 localMatrix;          // 自身のトランスフォームから生成されたローカル変換行列
+        MyMath::Matrix4x4 skeletonSpaceMatrix; // モデルのルート（スケルトン空間）から計算された最終的なワールドボーン行列
+        std::string name;                      // ボーンの識別用名称（3Dモデル内のノード名と一致）
+        std::vector<int32_t> children;         // 直下の子ジョイントのインデックスリスト（階層構造）
+        int32_t index;                         // Skeleton内での自身の登録配列インデックス
+        std::optional<int32_t> parent;         // 親ジョイントのインデックス（親がいないルートボーンの場合は std::nullopt）
     };
+
+    //=============================================================================
+    // スケルトン
+    //=============================================================================
+
 
     /// <summary>
     /// 複数のジョイントを配列として一括管理し、モデルの骨格全体の階層ツリーを表現する構造体。
     /// </summary>
     struct Skeleton {
-        int32_t root;                            /// <summary>ルートジョイントのインデックス</summary>
-        std::map<std::string, int32_t> jointMap; /// <summary>ボーン名からインデックスを高速検索するための連想配列</summary>
-        std::vector<Joint> joints;               /// <summary>フラットに配置された全ジョイントの動的配列（親から順に格納）</summary>
+        int32_t root;                            // ルートジョイントのインデックス
+        std::map<std::string, int32_t> jointMap; // ボーン名からインデックスを高速検索するための連想配列
+        std::vector<Joint> joints;               // フラットに配置された全ジョイントの動的配列（親から順に格納）
     };
+
+    //=============================================================================
+    // スケルトンを作る・動かす
+    //=============================================================================
+
 
     /// <summary>
     /// モデルリソースのノード階層データ（Node）を再帰的に解析し、アニメーション計算に最適化された Skeleton を構築します。

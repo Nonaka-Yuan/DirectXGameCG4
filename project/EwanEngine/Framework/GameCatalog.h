@@ -1,8 +1,9 @@
 #pragma once
-#include "IGame.h"
 #include <filesystem>
 #include <string>
 #include <vector>
+
+#include "IGame.h"
 
 /// ゲームの一覧と、どのゲームを開くか（1つの exe がゲームのフォルダを開く。Unity Hub と同じ考え方）。
 ///

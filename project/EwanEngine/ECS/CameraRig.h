@@ -1,10 +1,11 @@
 #pragma once
-#include "IComponent.h"
-#include "Entity.h"
-#include "Math/MyMath.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "IComponent.h"
+#include "Entity.h"
+#include "Math/MyMath.h"
 
 /// カメラの動き（追う・回す・壁で寄る・揺れ・切り替えのブレンド・場所で切り替える）。docs/design/camera.md。
 ///
@@ -15,6 +16,11 @@ namespace EwanEngine {
 
 	class World;
 	class CameraComponent;
+
+	//=============================================================================
+	// カメラの姿勢
+	//=============================================================================
+
 
 	/// <summary>カメラの姿勢（場所と、右・上・前の向き。長さ 1）</summary>
 	struct CameraPose {
@@ -33,6 +39,11 @@ namespace EwanEngine {
 		/// <summary>a → b を t で混ぜる（場所・向き・視野角）</summary>
 		static CameraPose Blend(const CameraPose& a, const CameraPose& b, float t);
 	};
+
+	//=============================================================================
+	// CameraFollow 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 相手を追うカメラ（Camera のエンティティに付ける）。見る点（相手の `pivot`）から `distance` 離れ、水平 `yaw`・上下 `pitch` の向きに置く。
@@ -86,6 +97,11 @@ namespace EwanEngine {
 		void Inspect() override;
 	};
 
+	//=============================================================================
+	// CameraZone 部品
+	//=============================================================================
+
+
 	/// <summary>
 	/// 場所でカメラを切り替える箱。自分の Transform の箱（±0.5 × scale）に `target` の位置が入っている間、`camera` の priority をこの値にする。
 	/// </summary>
@@ -105,7 +121,13 @@ namespace EwanEngine {
 		nlohmann::json Save() const override;
 	};
 
+	//=============================================================================
+	// 計算（追従・CameraZone・使うカメラ・揺れ）
+	//=============================================================================
+
+
 	namespace CameraRig {
+		// --- 追従・CameraZone・使うカメラ ---
 		/// <summary>追うカメラのなりたい姿勢（dt はゲームの時間。simulating でなければ、すぐに置く）。相手がいなければ false</summary>
 		bool EvaluateFollow(World& world, Entity& camera, CameraFollowComponent& follow, float fovDegrees, float dt, bool simulating, CameraPose& out);
 		/// <summary>ゾーンを判定し、カメラの名前 → 上書きする priority（入っているゾーンのいちばん大きい物）</summary>
@@ -113,6 +135,7 @@ namespace EwanEngine {
 		/// <summary>使っているカメラ（Camera システムが決めた物。まだなら、最初の active）。無ければ nullptr</summary>
 		const CameraComponent* Used(World& world, const Entity** entity = nullptr);
 
+		// --- 揺れ ---
 		/// <summary>揺らす（strength 0〜1 の目安。足して 1 で止める）。本当の時間で消える。使っているカメラに乗る</summary>
 		void Shake(float strength, float seconds);
 		/// <summary>今の揺れの強さ（0〜1）</summary>

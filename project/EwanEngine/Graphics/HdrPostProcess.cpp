@@ -1,24 +1,32 @@
 ﻿#include "HdrPostProcess.h"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+
 #include "Base/DirectXCommon.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GraphicsPipeline.h"
-#include <algorithm>
-#include <cstring>
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具（シェーダに渡す形と色の行列）
+	//=============================================================================
+
 
 	namespace {
 		/// <summary>BloomDownsample.PS.hlsl の BloomParams と同じ並び</summary>
 		struct DownsampleParams {
-			float texelSize[2];
+			std::array<float, 2> texelSize;
 			float threshold;
 			float knee;
 			int32_t prefilter;
-			float pad[3];
+			std::array<float, 3> pad;
 		};
 		/// <summary>BloomUpsample.PS.hlsl の UpsampleParams と同じ並び</summary>
 		struct UpsampleParams {
-			float texelSize[2];
+			std::array<float, 2> texelSize;
 			float radius;
 			float pad;
 		};
@@ -29,21 +37,21 @@ namespace EwanEngine {
 			int32_t tonemap;
 			int32_t flags;
 			/// <summary>色温度・色味・フィルタをまとめた 3x3（行ごと。w は使わない）</summary>
-			float grading[3][4];
+			std::array<std::array<float, 4>, 3> grading;
 			float contrast;
 			float saturation;
 			float chromaticAberration;
 			float radialBlur;
-			float radialCenter[2];
+			std::array<float, 2> radialCenter;
 			float aspect;
 			float grainIntensity;
-			float vignetteColor[3];
+			std::array<float, 3> vignetteColor;
 			float vignetteIntensity;
 			float vignetteSmoothness;
 			float grainSize;
 			float grainSeed;
 			float flashIntensity;
-			float flashColor[3];
+			std::array<float, 3> flashColor;
 			float pad;
 		};
 		static_assert(sizeof(TonemapParams) == 144, "Tonemap.PS.hlsl の TonemapParams と同じ大きさにする");
@@ -51,6 +59,8 @@ namespace EwanEngine {
 		constexpr int32_t kFlagGrayscale = 2;
 
 		using Mat3 = std::array<std::array<float, 3>, 3>;
+
+		// ===== 3x3 の行列を掛ける =====
 		Mat3 Mul(const Mat3& a, const Mat3& b) {
 			Mat3 r{};
 			for (int i = 0; i < 3; ++i) {
@@ -61,6 +71,7 @@ namespace EwanEngine {
 			return r;
 		}
 
+		// ===== 色温度・色味・フィルタの行列を作る =====
 		/// <summary>
 		/// 色温度・色味・フィルタを1つの 3x3 にまとめる（線形の RGB に掛ける）。
 		/// </summary>
@@ -84,23 +95,26 @@ namespace EwanEngine {
 				{ 2.85847e+0f, -1.62879e+0f, -2.48910e-2f },
 				{ -2.10182e-1f, 1.15820e+0f, 3.24281e-4f },
 				{ -4.18120e-2f, -1.18169e-1f, 1.06867e+0f } } };
+			// --- ずらした白の色度（x, y）を出す ---
 			const float t1 = s.temperature * (100.0f / 65.0f);
 			const float t2 = s.tint * (100.0f / 65.0f);
 			const float x = 0.31271f - t1 * (t1 < 0.0f ? 0.1f : 0.05f);
 			const float standardY = 2.87f * x - 3.0f * x * x - 0.27509507f;
 			const float y = standardY + t2 * 0.05f;
+			// --- 白（D65）とずらした白を LMS にして、成分ごとの割り算の行列にする ---
 			// 白（D65）の LMS
-			const float w1[3] = { 0.949237f, 1.03542f, 1.08728f };
+			const std::array<float, 3> w1 = { 0.949237f, 1.03542f, 1.08728f };
 			const float X = x / y;
 			const float Y = 1.0f;
 			const float Z = (1.0f - x - y) / y;
-			const float lms[3] = {
+			const std::array<float, 3> lms = {
 				0.7328f * X + 0.4296f * Y - 0.1624f * Z,
 				-0.7036f * X + 1.6975f * Y + 0.0061f * Z,
 				0.0030f * X + 0.0136f * Y + 0.9834f * Z,
 			};
 			Mat3 balance{};
 			for (int i = 0; i < 3; ++i) { balance[i][i] = w1[i] / lms[i]; }
+			// --- 線形 RGB → LMS → 割る → 線形 RGB をまとめ、最後にフィルタを掛ける ---
 			Mat3 m = Mul(kLmsToLin, Mul(balance, kLinToLms));
 			for (int i = 0; i < 3; ++i) {
 				for (int j = 0; j < 3; ++j) { m[i][j] *= s.filter[i]; }
@@ -109,16 +123,29 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== エンジンに1つの物 =====
 	HdrPostProcess* HdrPostProcess::GetInstance() {
 		static HdrPostProcess instance;
 		return &instance;
 	}
 
+	// ===== 壊す（縮小した絵を GPU の後で捨てる） =====
 	HdrPostProcess::~HdrPostProcess() {
 		// エンジンの1つは Finalize で片付け済み（levelCount_ が 0）。別に作った物は GPU が使い終わってから捨てる
 		if (levelCount_ > 0) { ReleaseLevels(); }
 	}
 
+	//=============================================================================
+	// ブルームの縮小した絵
+	//=============================================================================
+
+
+	// ===== 縮小した絵を全部捨てる =====
 	void HdrPostProcess::ReleaseLevels() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (Level& level : levels_) {
@@ -132,11 +159,13 @@ namespace EwanEngine {
 		builtHeight_ = 0;
 	}
 
+	// ===== 画面の大きさに合わせて縮小した絵を作る =====
 	void HdrPostProcess::EnsureLevels(int width, int height) {
 		if (levelCount_ > 0 && builtWidth_ == width && builtHeight_ == height) { return; }
 		ReleaseLevels();
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12Device* device = dx->GetDevice().Get();
+		// --- 描画先のビューの置き場 ---
 		if (!rtvHeap_) {
 			D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
 			heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
@@ -145,6 +174,7 @@ namespace EwanEngine {
 		}
 		const UINT rtvSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
+		// --- 段ごとにテクスチャ・描画先・読む窓を作る ---
 		// 半分ずつ縮める。小さくなりすぎたら止める（にじみの広がりは段の数で決まる）
 		int w = width;
 		int h = height;
@@ -192,10 +222,17 @@ namespace EwanEngine {
 		builtHeight_ = height;
 	}
 
+	//=============================================================================
+	// 描く
+	//=============================================================================
+
+
+	// ===== 全画面の三角形1枚で1段描く =====
 	void HdrPostProcess::DrawPass(const char* pipeline, bool additive, Level& target, D3D12_GPU_DESCRIPTOR_HANDLE src,
 		const void* params, size_t paramsSize) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
+		// --- 描画先にする ---
 		BarrierBatch barriers;
 		barriers.Transition(target.texture, D3D12_RESOURCE_STATE_RENDER_TARGET);
 		barriers.Flush(commandList);
@@ -207,6 +244,7 @@ namespace EwanEngine {
 		commandList->RSSetViewports(1, &viewport);
 		commandList->RSSetScissorRects(1, &scissor);
 
+		// --- 描く ---
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		commandList->SetGraphicsRootSignature(pipelines->GetRootSignature(pipeline));
 		commandList->SetPipelineState(pipelines->GetPipelineState(pipeline, additive ? BlendMode::kAdd : BlendMode::kNone));
@@ -222,6 +260,7 @@ namespace EwanEngine {
 		barriers.Flush(commandList);
 	}
 
+	// ===== ブルームのにじみの絵を作る =====
 	D3D12_GPU_DESCRIPTOR_HANDLE HdrPostProcess::BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		outIntensity = 0.0f;
@@ -244,6 +283,7 @@ namespace EwanEngine {
 			const D3D12_GPU_DESCRIPTOR_HANDLE from = first ? src : dx->GetSrvGPUHandle(levels_[i - 1].srvIndex);
 			DrawPass("BloomDownsample", false, levels_[i], from, &p, sizeof(p));
 		}
+		// --- 小さいほうから拡大して足し戻す ---
 		for (int i = levelCount_ - 2; i >= 0; --i) {
 			UpsampleParams p{};
 			p.texelSize[0] = 1.0f / static_cast<float>(levels_[i + 1].width);
@@ -256,15 +296,18 @@ namespace EwanEngine {
 		return dx->GetSrvGPUHandle(levels_[0].srvIndex);
 	}
 
+	// ===== 今の描画先へトーンマップと画面の効果を掛ける =====
 	void HdrPostProcess::DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale, float aspect) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
+		// --- パイプラインと読む絵 ---
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		commandList->SetGraphicsRootSignature(pipelines->GetRootSignature("Tonemap"));
 		commandList->SetPipelineState(pipelines->GetPipelineState("Tonemap", BlendMode::kNone));
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 		commandList->SetGraphicsRootDescriptorTable(0, src);
 		commandList->SetGraphicsRootDescriptorTable(1, bloom);
+		// --- シェーダに渡す値（範囲の外は丸める） ---
 		TonemapParams p{};
 		p.exposure = settings.exposure;
 		p.bloomIntensity = bloomIntensity;
@@ -293,12 +336,20 @@ namespace EwanEngine {
 		p.grainSize = (std::max)(settings.grainSize, 1.0f);
 		p.grainSeed = settings.grainSeed;
 		p.flashIntensity = std::clamp(settings.flashIntensity, 0.0f, 1.0f);
+
+		// --- そのフレームのリングに写して描く ---
 		const auto upload = dx->AllocateUpload(sizeof(p));
 		std::memcpy(upload.cpu, &p, sizeof(p));
 		commandList->SetGraphicsRootConstantBufferView(2, upload.gpu);
 		commandList->DrawInstanced(3, 1, 0, 0);
 	}
 
+	//=============================================================================
+	// 仕上げる
+	//=============================================================================
+
+
+	// ===== ゲームの絵を画面の絵へ仕上げる =====
 	void HdrPostProcess::Resolve(bool grayscale) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		const HdrSettings settings = settings_;
@@ -313,6 +364,7 @@ namespace EwanEngine {
 			static_cast<float>(dx->GetWidth()) / static_cast<float>((std::max)(dx->GetHeight(), 1)));
 	}
 
+	// ===== 好きな絵を好きな描画先へ仕上げる =====
 	void HdrPostProcess::ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
 		D3D12_CPU_DESCRIPTOR_HANDLE dst, int dstWidth, int dstHeight) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
@@ -329,6 +381,12 @@ namespace EwanEngine {
 		DrawTonemap(settings, src, bloom, bloomIntensity, false, static_cast<float>(dstWidth) / static_cast<float>((std::max)(dstHeight, 1)));
 	}
 
+	//=============================================================================
+	// 終了
+	//=============================================================================
+
+
+	// ===== 縮小した絵と置き場を手放す =====
 	void HdrPostProcess::Finalize() {
 		// 片付けは GPU の完了を待った後
 		for (Level& level : levels_) { level.texture.Reset(); level.srvIndex = UINT32_MAX; }

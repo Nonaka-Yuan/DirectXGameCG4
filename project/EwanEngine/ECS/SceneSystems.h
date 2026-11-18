@@ -1,8 +1,9 @@
 #pragma once
-#include "SceneSerializer.h"
-#include "World.h"
 #include <string>
 #include <vector>
+
+#include "SceneSerializer.h"
+#include "World.h"
 
 /// シーンの "systems" と部品を合わせる。部品に要るシステムは `ComponentRegistry::Register` に書く。
 ///

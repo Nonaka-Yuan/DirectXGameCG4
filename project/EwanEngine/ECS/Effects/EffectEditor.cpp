@@ -2,6 +2,17 @@
 // 値の欄（インスペクタ・カーブ）は EffectEditorFields.cpp
 #include "EffectEditor.h"
 #ifdef USE_IMGUI
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <numbers>
+
+#include "externals/imgui/imgui.h"
+#include "externals/imgui/imgui_internal.h"
+
 #include "EffectAsset.h"
 #include "EffectInstance.h"
 #include "ECS/SceneSerializer.h"
@@ -9,14 +20,6 @@
 #include "Debug/RemoteConsole.h"
 #include "Framework/EngineCommands.h"
 #include "Base/DirectXCommon.h"
-#include "externals/imgui/imgui.h"
-#include "externals/imgui/imgui_internal.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <numbers>
 
 using nlohmann::json;
 using nlohmann::ordered_json;
@@ -24,6 +27,11 @@ using MyMath::Matrix4x4;
 using MyMath::Vector3;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
 
 	namespace {
 		EffectEditor* g_active = nullptr;
@@ -39,14 +47,17 @@ namespace EwanEngine {
 		/// <summary>終わってから頭に戻るまでの間（フレーム）</summary>
 		constexpr float kLoopWaitFrames = 20.0f;
 
-		constexpr const char* kCommandNames[] = {
+		/// <summary>窓口の命令の名前（壊すときに外す。RegisterRemoteCommands で載せる物と同じ 16 個）</summary>
+		constexpr std::array<const char*, 16> kCommandNames = {
 			"effecteditor.show", "effecteditor.open", "effecteditor.new", "effecteditor.state", "effecteditor.select",
 			"effecteditor.set", "effecteditor.add", "effecteditor.remove", "effecteditor.save", "effecteditor.undo",
 			"effecteditor.redo", "effecteditor.time", "effecteditor.play", "effecteditor.camera", "effecteditor.hide", "effecteditor.capture",
 		};
 
+		// ===== UTF-8 の文字をパスに =====
 		std::filesystem::path ToPath(const std::string& utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
 
+		// ===== 新しいノードの中身 =====
 		/// <summary>新しいノードの中身（何か見える物が出るように）</summary>
 		ordered_json DefaultNode(const std::string& name) {
 			ordered_json node = ordered_json::object();
@@ -61,6 +72,7 @@ namespace EwanEngine {
 			return node;
 		}
 
+		// ===== JSON の場所を親の配列と番号に分ける =====
 		/// <summary>"/nodes/0/children/1" → 親の配列 "/nodes/0/children" と番号 1</summary>
 		bool SplitPath(const std::string& path, std::string& parent, size_t& index) {
 			const size_t slash = path.find_last_of('/');
@@ -70,6 +82,7 @@ namespace EwanEngine {
 			return true;
 		}
 
+		// ===== JSON の場所で引く（無ければ nullptr） =====
 		ordered_json* At(ordered_json& root, const std::string& path) {
 			try {
 				ordered_json& j = root.at(ordered_json::json_pointer(path));
@@ -79,7 +92,12 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- imgui.ini の [EwanEffectEditor][State]: 開いていたか・開いていたエフェクト・最近開いた物 ----
+		//=============================================================================
+		// imgui.ini に覚える状態
+		//=============================================================================
+
+
+		// imgui.ini の [EwanEffectEditor][State]: 開いていたか・開いていたエフェクト・最近開いた物
 		// 窓の場所とドックは ImGui が覚えるが、窓を出すかはこの窓が決めるので、別に覚える（配布物にパネルの配置を入れたときも同じ形で開くように）
 		struct SavedState {
 			bool loaded = false;
@@ -89,9 +107,13 @@ namespace EwanEngine {
 		};
 		SavedState g_saved;
 
+		// ===== imgui.ini の節の始まり =====
 		void* ReadStateOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name) {
+			// 返した値が ReadStateLine に渡る。null 以外なら「この節を読む」の印なので 1 を返す
 			return std::strcmp(name, "State") == 0 ? reinterpret_cast<void*>(1) : nullptr;
 		}
+
+		// ===== imgui.ini の1行を読む =====
 		void ReadStateLine(ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
 			const std::string text = line;
 			const size_t equal = text.find('=');
@@ -111,6 +133,8 @@ namespace EwanEngine {
 				}
 			}
 		}
+
+		// ===== imgui.ini に書く =====
 		void WriteState(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out) {
 			out->appendf("[%s][State]\n", handler->TypeName);
 			out->appendf("Open=%d\n", g_saved.open ? 1 : 0);
@@ -119,6 +143,8 @@ namespace EwanEngine {
 			for (const std::string& name : g_saved.recent) { recent += (recent.empty() ? "" : "|") + name; }
 			out->appendf("Recent=%s\n\n", recent.c_str());
 		}
+
+		// ===== imgui.ini を読み書きする係を足す =====
 		void InstallStateHandler() {
 			static bool installed = false;
 			if (installed || !ImGui::GetCurrentContext()) { return; }
@@ -132,6 +158,7 @@ namespace EwanEngine {
 			ImGui::AddSettingsHandler(&handler);
 		}
 
+		// ===== 寿命のいちばん長い値 =====
 		/// <summary>寿命のいちばん長い値（フレーム）</summary>
 		float MaxLife(const EffectNode& node) {
 			const auto& v = node.lifeFrames;
@@ -139,9 +166,18 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 作る・壊す
+	//=============================================================================
+
+
+	// ===== 今のエディタ =====
 	EffectEditor* EffectEditor::Active() { return g_active; }
+
+	// ===== エディタの窓に触っているか =====
 	bool EffectEditor::HasFocus() { return g_active && g_focused; }
 
+	// ===== 作る =====
 	EffectEditor::EffectEditor() {
 		g_active = this;
 		RegisterRemoteCommands();
@@ -149,6 +185,7 @@ namespace EwanEngine {
 		InstallStateHandler();
 	}
 
+	// ===== 壊す（窓口の命令を外す） =====
 	EffectEditor::~EffectEditor() {
 		if (commandsRegistered_) {
 			for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
@@ -157,11 +194,17 @@ namespace EwanEngine {
 		g_focused = false;
 	}
 
-	// ---------------- ファイル ----------------
+	//=============================================================================
+	// ファイル
+	//=============================================================================
 
+
+	// ===== 保存していない変更があるか =====
 	bool EffectEditor::IsDirty() const { return !path_.empty() && doc_.dump() != savedText_; }
 
+	// ===== すぐ開く =====
 	bool EffectEditor::OpenNow(const std::string& name, std::string* error) {
+		// --- ファイルを探して読む ---
 		std::string path;
 		for (const EffectLibrary::Entry& e : EffectLibrary::List()) {
 			if (e.name == name) {
@@ -174,6 +217,7 @@ namespace EwanEngine {
 		ordered_json j = ordered_json::parse(file, nullptr, false, true);
 		if (j.is_discarded() || !j.is_object()) { if (error) { *error = "broken JSON: " + path; } return false; }
 
+		// --- 開いている物を入れ替える ---
 		name_ = name;
 		path_ = path;
 		doc_ = std::move(j);
@@ -185,6 +229,7 @@ namespace EwanEngine {
 		selected_ = doc_.contains("nodes") && doc_["nodes"].is_array() && !doc_["nodes"].empty() ? "/nodes/0" : "";
 		playing_ = true;
 		loopWait_ = 0.0f;
+		// --- 最近開いた物の頭へ ---
 		recent_.erase(std::remove(recent_.begin(), recent_.end(), name), recent_.end());
 		recent_.insert(recent_.begin(), name);
 		if (recent_.size() > kMaxRecent) { recent_.resize(kMaxRecent); }
@@ -195,6 +240,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 新しい名前を確かめる（よければ空） =====
 	std::string EffectEditor::ValidateNewName(const std::string& nameWithFolder) const {
 		if (nameWithFolder.empty()) { return "enter a name"; }
 		for (unsigned char c : nameWithFolder) {
@@ -208,6 +254,7 @@ namespace EwanEngine {
 		return {};
 	}
 
+	// ===== 新しいエフェクトを作って開く =====
 	bool EffectEditor::CreateNow(const std::string& nameWithFolder, std::string* error) {
 		if (const std::string problem = ValidateNewName(nameWithFolder); !problem.empty()) { if (error) { *error = problem; } return false; }
 		ordered_json doc = ordered_json::object();
@@ -223,6 +270,7 @@ namespace EwanEngine {
 		return OpenNow(nameWithFolder.substr(nameWithFolder.find_last_of('/') + 1), error);
 	}
 
+	// ===== 保存する =====
 	bool EffectEditor::SaveNow(std::string* error) {
 		if (path_.empty()) { if (error) { *error = "no effect is open"; } return false; }
 		std::ofstream file(ToPath(path_), std::ios::binary);
@@ -235,6 +283,7 @@ namespace EwanEngine {
 		return true;
 	}
 
+	// ===== 別名で保存する =====
 	bool EffectEditor::SaveAsNow(const std::string& nameWithFolder, std::string* error) {
 		if (const std::string problem = ValidateNewName(nameWithFolder); !problem.empty()) { if (error) { *error = problem; } return false; }
 		const std::string path = std::string(EffectLibrary::kFolder) + "/" + nameWithFolder + EffectLibrary::kExtension;
@@ -245,6 +294,7 @@ namespace EwanEngine {
 		return SaveNow(error);
 	}
 
+	// ===== 保存した物に戻す =====
 	void EffectEditor::Revert() {
 		if (path_.empty()) { return; }
 		std::string error;
@@ -256,12 +306,14 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 保存の確認をしてから実行する =====
 	void EffectEditor::RunAfterSaveCheck(std::function<void()> action) {
 		if (!IsDirty()) { action(); return; }
 		pending_ = std::move(action);
 		openRequest_ = kUnsavedPopup;
 	}
 
+	// ===== 開くのを頼む =====
 	void EffectEditor::RequestOpen(const std::string& name) {
 		RunAfterSaveCheck([this, name] {
 			std::string error;
@@ -269,8 +321,12 @@ namespace EwanEngine {
 		});
 	}
 
-	// ---------------- 元に戻す ----------------
+	//=============================================================================
+	// 元に戻す
+	//=============================================================================
 
+
+	// ===== 変更を1手として積む =====
 	void EffectEditor::CommitIfChanged(bool force) {
 		const std::string now = doc_.dump();
 		if (now == committedText_) { return; }
@@ -282,6 +338,7 @@ namespace EwanEngine {
 		committedText_ = now;
 	}
 
+	// ===== 元に戻す =====
 	void EffectEditor::Undo() {
 		CommitIfChanged(true);
 		if (undo_.empty()) { return; }
@@ -292,6 +349,7 @@ namespace EwanEngine {
 		if (!FindNode(selected_)) { selected_.clear(); }
 	}
 
+	// ===== やり直す =====
 	void EffectEditor::Redo() {
 		CommitIfChanged(true);
 		if (redo_.empty()) { return; }
@@ -302,8 +360,12 @@ namespace EwanEngine {
 		if (!FindNode(selected_)) { selected_.clear(); }
 	}
 
-	// ---------------- 読み直しとプレビュー ----------------
+	//=============================================================================
+	// 読み直しとプレビュー
+	//=============================================================================
 
+
+	// ===== JSON が変わっていたら読み直す =====
 	void EffectEditor::ReparseIfChanged() {
 		if (path_.empty()) { return; }
 		const std::string text = doc_.dump();
@@ -317,6 +379,7 @@ namespace EwanEngine {
 		Rebuild(time_);
 	}
 
+	// ===== プレビューの中の親の置き方 =====
 	MyMath::Matrix4x4 EffectEditor::RootFrame(float frames) const {
 		constexpr float kPeriod = 120.0f; // 2 秒で1周・1往復
 		const float a = 2.0f * std::numbers::pi_v<float> * frames / kPeriod;
@@ -334,6 +397,7 @@ namespace EwanEngine {
 		return MyMath::MakeIdentity4x4();
 	}
 
+	// ===== 頭から frames まで進め直す =====
 	void EffectEditor::Rebuild(float frames) {
 		instance_.reset();
 		loopWait_ = 0.0f;
@@ -356,6 +420,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 時間軸の幅を見積もる =====
 	float EffectEditor::EstimatedLength() const {
 		if (!asset_) { return 60.0f; }
 		float length = 30.0f;
@@ -376,6 +441,7 @@ namespace EwanEngine {
 		return (std::min)(length + 10.0f, kMaxSeekFrames);
 	}
 
+	// ===== プレビューを進める =====
 	void EffectEditor::Update() {
 		if (!visible_ || !asset_) { return; }
 		if (!instance_) { Rebuild(0.0f); }
@@ -394,6 +460,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== プレビューを描く =====
 	void EffectEditor::Draw() {
 		if (!visible_ || previewSize_ <= 0) { return; }
 		std::vector<const EffectInstance*> instances;
@@ -414,8 +481,12 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- ノード ----------------
+	//=============================================================================
+	// ノード
+	//=============================================================================
 
+
+	// ===== ノードを木の順に並べる =====
 	std::vector<EffectEditor::NodeRef> EffectEditor::CollectNodes() {
 		std::vector<NodeRef> out;
 		int index = 0;
@@ -431,12 +502,14 @@ namespace EwanEngine {
 		return out;
 	}
 
+	// ===== JSON の場所でノードを引く =====
 	ordered_json* EffectEditor::FindNode(const std::string& path) {
 		if (path.empty()) { return nullptr; }
 		ordered_json* j = At(doc_, path);
 		return j && j->is_object() ? j : nullptr;
 	}
 
+	// ===== 名前か場所でノードを探す =====
 	std::string EffectEditor::ResolveNode(const std::string& nameOrPath) {
 		if (nameOrPath.starts_with("/")) { return FindNode(nameOrPath) ? nameOrPath : std::string(); }
 		for (const NodeRef& n : CollectNodes()) {
@@ -445,6 +518,7 @@ namespace EwanEngine {
 		return {};
 	}
 
+	// ===== ノードを足す =====
 	void EffectEditor::AddNode(bool asChild) {
 		if (path_.empty()) { return; }
 		const int count = static_cast<int>(CollectNodes().size());
@@ -472,6 +546,7 @@ namespace EwanEngine {
 		CommitIfChanged(true);
 	}
 
+	// ===== ノードを写す =====
 	void EffectEditor::DuplicateNode() {
 		ordered_json* selected = FindNode(selected_);
 		std::string parent;
@@ -486,6 +561,7 @@ namespace EwanEngine {
 		CommitIfChanged(true);
 	}
 
+	// ===== ノードを消す =====
 	void EffectEditor::DeleteNode() {
 		std::string parent;
 		size_t index = 0;
@@ -506,6 +582,7 @@ namespace EwanEngine {
 		CommitIfChanged(true);
 	}
 
+	// ===== ノードを上下に動かす =====
 	void EffectEditor::MoveNode(int direction) {
 		std::string parent;
 		size_t index = 0;
@@ -519,12 +596,16 @@ namespace EwanEngine {
 		CommitIfChanged(true);
 	}
 
-	// ---------------- メニューと小窓 ----------------
+	//=============================================================================
+	// メニューと小窓
+	//=============================================================================
 
+
+	// ===== 開けるエフェクトの一覧 =====
 	void EffectEditor::DrawOpenList(bool forMenu) {
 		ImGui::SetNextItemWidth(220.0f);
-		ImGui::InputTextWithHint("##effectSearch", "探す", search_, sizeof(search_));
-		std::string filter = search_;
+		ImGui::InputTextWithHint("##effectSearch", "探す", search_.data(), search_.size());
+		std::string filter = search_.data();
 		std::transform(filter.begin(), filter.end(), filter.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		const auto entries = EffectLibrary::List();
 		if (entries.empty()) { ImGui::TextDisabled("（%s にエフェクトがありません）", EffectLibrary::kFolder); }
@@ -542,6 +623,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== メニューバーの Effect =====
 	void EffectEditor::DrawMainMenu() {
 		if (!ImGui::BeginMenu("Effect")) { return; }
 		if (ImGui::MenuItem("Effect Editor", nullptr, visible_)) { visible_ = !visible_; }
@@ -565,7 +647,7 @@ namespace EwanEngine {
 			if (!SaveNow(&error)) { ReportProblem("[EffectEditor] " + error + "\n"); }
 		}
 		if (ImGui::MenuItem("別名で保存...", nullptr, false, !path_.empty())) {
-			strncpy_s(nameInput_, name_.c_str(), _TRUNCATE);
+			strncpy_s(nameInput_.data(), nameInput_.size(), name_.c_str(), _TRUNCATE);
 			nameError_.clear();
 			openRequest_ = kSaveAsPopup;
 		}
@@ -573,6 +655,7 @@ namespace EwanEngine {
 		ImGui::EndMenu();
 	}
 
+	// ===== 窓の外の小窓（保存の確認・新しいエフェクト・別名で保存） =====
 	void EffectEditor::DrawPopups() {
 		if (!openRequest_.empty()) {
 			ImGui::OpenPopup(openRequest_.c_str());
@@ -580,6 +663,7 @@ namespace EwanEngine {
 		}
 		const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
 
+		// --- 保存の確認 ---
 		ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 		if (ImGui::BeginPopupModal(kUnsavedPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 			ImGui::Text("エフェクト %s に保存していない変更があります。", name_.c_str());
@@ -610,18 +694,19 @@ namespace EwanEngine {
 			ImGui::EndPopup();
 		}
 
+		// --- 新しいエフェクト・別名で保存（名前を聞く） ---
 		for (const char* popup : { kNewPopup, kSaveAsPopup }) {
 			const bool isNew = popup == kNewPopup;
 			ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 			if (!ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { continue; }
 			ImGui::Text(isNew ? "新しいエフェクトの名前（resources/effects/<名前>.effect.json）" : "別の名前で保存（resources/effects/<名前>.effect.json）");
 			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
-			const bool enter = ImGui::InputText("##name", nameInput_, sizeof(nameInput_), ImGuiInputTextFlags_EnterReturnsTrue);
+			const bool enter = ImGui::InputText("##name", nameInput_.data(), nameInput_.size(), ImGuiInputTextFlags_EnterReturnsTrue);
 			ImGui::TextDisabled("A-Z a-z 0-9 _ -   フォルダは / で（fx/hit）");
 			if (!nameError_.empty()) { ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", nameError_.c_str()); }
 			if (ImGui::Button(isNew ? "作る" : "保存する", ImVec2(110, 0)) || enter) {
 				std::string error;
-				if (isNew ? CreateNow(nameInput_, &error) : SaveAsNow(nameInput_, &error)) {
+				if (isNew ? CreateNow(nameInput_.data(), &error) : SaveAsNow(nameInput_.data(), &error)) {
 					ImGui::CloseCurrentPopup();
 				} else {
 					nameError_ = error;
@@ -633,9 +718,14 @@ namespace EwanEngine {
 		}
 	}
 
-	// ---------------- 窓 ----------------
+	//=============================================================================
+	// 窓（ImGui）
+	//=============================================================================
 
+
+	// ===== 窓を描く =====
 	void EffectEditor::DrawImGui() {
+		// --- 前に開いていた形に戻す ---
 		// 前に開いていた形に戻す（imgui.ini は今フレームの NewFrame で読んである）。ゲームを作り直したときは覚えている値から
 		if (!settingsApplied_) {
 			settingsApplied_ = true;
@@ -658,6 +748,7 @@ namespace EwanEngine {
 			ImGui::MarkIniSettingsDirty();
 		}
 
+		// --- 小窓と窓 ---
 		DrawPopups();
 		g_focused = false;
 		if (!visible_) { previewSize_ = 0; return; }
@@ -673,6 +764,7 @@ namespace EwanEngine {
 		}
 		g_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
+		// --- ショートカット ---
 		// ショートカット（この窓に触っている間だけ。シーンの Ctrl+S / Ctrl+Z はこの間は効かない）
 		if (g_focused && !ImGui::GetIO().WantTextInput) {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
@@ -683,6 +775,7 @@ namespace EwanEngine {
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { Redo(); }
 		}
 
+		// --- 何も開いていないとき ---
 		if (path_.empty()) {
 			ImGui::TextWrapped("エフェクトを開いていません。メニューの Effect（新しいエフェクト / 開く）か、Assets パネルのエフェクトをダブルクリックで開きます。");
 			if (ImGui::Button("新しいエフェクト...")) { nameInput_[0] = '\0'; nameError_.clear(); openRequest_ = kNewPopup; }
@@ -695,6 +788,7 @@ namespace EwanEngine {
 			return;
 		}
 
+		// --- 並べ方（上: 左にプレビューと木・右にインスペクタ、下: 時間軸） ---
 		DrawToolbar();
 
 		const ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -724,6 +818,7 @@ namespace EwanEngine {
 
 		ImGui::End();
 
+		// --- 変わった値をプレビューへ ---
 		// 変わった値を読み直してプレビューへ。離したときに元に戻すの1手にする
 		ReparseIfChanged();
 		CommitIfChanged(false);
@@ -735,7 +830,9 @@ namespace EwanEngine {
 		if (!open) { RunAfterSaveCheck([this] { visible_ = false; }); }
 	}
 
+	// ===== 上の操作の列 =====
 	void EffectEditor::DrawToolbar() {
+		// --- ファイルと元に戻す ---
 		// 1 行目: ファイル
 		ImGui::Text("%s%s", name_.c_str(), IsDirty() ? " *" : "");
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("%s", path_.c_str()); }
@@ -755,6 +852,7 @@ namespace EwanEngine {
 		ImGui::SameLine();
 		ImGui::TextDisabled("|");
 		ImGui::SameLine();
+		// --- 再生とプレビュー ---
 		// 2 行目に分けず、再生の操作も同じ行に
 		if (ImGui::Button(playing_ ? "一時停止" : "再生")) {
 			playing_ = !playing_;
@@ -766,11 +864,11 @@ namespace EwanEngine {
 		ImGui::Checkbox("繰り返す", &loop_);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(90.0f);
-		ImGui::SliderFloat("##speed", &speed_, 0.05f, 2.0f, "速さ %.2f");
+		ImGui::DragFloat("##speed", &speed_, 0.01f, 0.05f, 2.0f, "速さ %.2f", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(80.0f);
-		const char* motions[] = { "止まる", "円を描く", "往復" };
-		if (ImGui::Combo("##motion", &motion_, motions, 3)) { Rebuild(0.0f); }
+		const std::array<const char*, 3> motions = { "止まる", "円を描く", "往復" };
+		if (ImGui::Combo("##motion", &motion_, motions.data(), static_cast<int>(motions.size()))) { Rebuild(0.0f); }
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("エフェクトの親を動かす（軌跡や「親に付く」を見る）"); }
 		ImGui::SameLine();
 		if (ImGui::Button("乱数を変える")) { ++seed_; Rebuild(0.0f); }
@@ -778,8 +876,9 @@ namespace EwanEngine {
 		ImGui::Checkbox("床", &grid_);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(80.0f);
-		ImGui::SliderFloat("##bg", &background_, 0.0f, 1.0f, "背景 %.2f");
+		ImGui::DragFloat("##bg", &background_, 0.01f, 0.0f, 1.0f, "背景 %.2f", ImGuiSliderFlags_AlwaysClamp);
 
+		// --- 時刻と数・問題 ---
 		ImGui::Text("%.0f フレーム（%.2f 秒）   粒 %d   GPU の粒 %u   描いた数 %d", time_, time_ / 60.0f,
 			instance_ ? static_cast<int>(instance_->AliveCount()) : 0, drawer_.GetGpuAlive(), lastDrawn_);
 		if (!problems_.empty()) {
@@ -793,7 +892,9 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== プレビューの絵と見回す操作 =====
 	void EffectEditor::DrawPreview(float width, float height) {
+		// --- 絵 ---
 		// 正方形。32 画素ごとに丸めて、窓の大きさを少し変えるたびに作り直さないようにする
 		const float side = (std::max)((std::min)(width, height), 64.0f);
 		previewSize_ = (std::max)(64, static_cast<int>(side) / 32 * 32);
@@ -808,6 +909,7 @@ namespace EwanEngine {
 			draw->AddRectFilled(cursor, ImVec2(cursor.x + side, cursor.y + side), IM_COL32(30, 30, 34, 255));
 		}
 
+		// --- 見回す ---
 		// 見回す: 左か右のドラッグで回る、中のドラッグで動かす、ホイールで近づく、ダブルクリックで戻す
 		const ImGuiIO& io = ImGui::GetIO();
 		if (ImGui::IsItemActive()) {
@@ -816,6 +918,7 @@ namespace EwanEngine {
 				view_.pitchDegrees = (std::clamp)(view_.pitchDegrees + io.MouseDelta.y * 0.4f, -89.0f, 89.0f);
 			}
 			if (ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
+				// 見ている向きの右と上（行ベクトルの流儀なので1行目と2行目）に沿って、注視点をずらす
 				const Matrix4x4 r = MyMath::MakeAffineMatrix(Vector3{ 1.0f, 1.0f, 1.0f },
 					Vector3{ view_.pitchDegrees * std::numbers::pi_v<float> / 180.0f, view_.yawDegrees * std::numbers::pi_v<float> / 180.0f, 0.0f }, Vector3{});
 				const Vector3 right = { r.m[0][0], r.m[0][1], r.m[0][2] };
@@ -831,7 +934,9 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== ノードの木 =====
 	void EffectEditor::DrawTree() {
+		// --- 操作のボタン ---
 		if (ImGui::Button("+ ノード")) { AddNode(false); }
 		ImGui::SameLine();
 		ImGui::BeginDisabled(!FindNode(selected_));
@@ -849,6 +954,7 @@ namespace EwanEngine {
 
 		if (ImGui::Selectable("（エフェクト全体の設定）", selected_.empty())) { selected_.clear(); }
 
+		// --- 木 ---
 		// 木: 親子の深さで字下げ。左の [o] / [-] でプレビューに出す・隠す
 		std::string action;
 		for (const NodeRef& n : CollectNodes()) {
@@ -881,6 +987,7 @@ namespace EwanEngine {
 			ImGui::Unindent(static_cast<float>(n.depth) * 16.0f);
 			ImGui::PopID();
 		}
+		// --- 右クリックで選んだ操作 ---
 		// 木を回し終えてから構造を変える（回している途中で JSON の配列を変えると、指している所が外れる）
 		if (action == "child") { AddNode(true); }
 		else if (action == "sibling") { AddNode(false); }
@@ -890,6 +997,7 @@ namespace EwanEngine {
 		else if (action == "delete") { DeleteNode(); }
 	}
 
+	// ===== 時間軸 =====
 	void EffectEditor::DrawTimeline(float height) {
 		(void)height;
 		if (!asset_) { ImGui::TextDisabled("（エフェクトを読めない）"); return; }
@@ -906,6 +1014,7 @@ namespace EwanEngine {
 		const auto toX = [&](float frame) { return barLeft + frame / length * barWidth; };
 		ImDrawList* draw = ImGui::GetWindowDrawList();
 
+		// --- 目盛り ---
 		// 目盛り（フレーム）。幅に合わせて間隔を選ぶ
 		float step = 10.0f;
 		for (float s : { 5.0f, 10.0f, 30.0f, 60.0f, 120.0f }) { step = s; if (barWidth / (length / s) >= 40.0f) { break; } }
@@ -913,12 +1022,13 @@ namespace EwanEngine {
 		for (float f = 0.0f; f <= length; f += step) {
 			const float x = toX(f);
 			draw->AddLine(ImVec2(x, origin.y + kRuler - 6.0f), ImVec2(x, origin.y + rowsHeight), IM_COL32(70, 70, 76, 255));
-			char text[16];
-			snprintf(text, sizeof(text), "%.0f", f);
-			draw->AddText(ImVec2(x + 2.0f, origin.y + 1.0f), IM_COL32(170, 170, 170, 255), text);
+			std::array<char, 16> text = {};
+			snprintf(text.data(), text.size(), "%.0f", f);
+			draw->AddText(ImVec2(x + 2.0f, origin.y + 1.0f), IM_COL32(170, 170, 170, 255), text.data());
 		}
 		draw->AddText(ImVec2(origin.x, origin.y + 1.0f), IM_COL32(150, 150, 150, 255), "フレーム（60 で1秒）");
 
+		// --- ノードごとの帯 ---
 		// ノードごとの帯: 出している間（濃い）と、最後の粒が消えるまで（薄い）。子は親の出始めからの目安
 		std::vector<float> starts(asset_->nodes.size(), 0.0f);
 		for (const NodeRef& n : nodes) {
@@ -948,6 +1058,7 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 
+		// --- 今の時刻と、押して飛ぶ ---
 		// 今の時刻（終わって待っている間は端に）
 		const float playhead = (std::min)(loopWait_ > 0.0f ? length : time_, length);
 		draw->AddLine(ImVec2(toX(playhead), origin.y), ImVec2(toX(playhead), origin.y + rowsHeight), IM_COL32(255, 80, 80, 255), 2.0f);
@@ -963,8 +1074,12 @@ namespace EwanEngine {
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("押す・ドラッグでその時刻へ飛ぶ（止まる）"); }
 	}
 
-	// ---------------- 窓口の命令 ----------------
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
 
+
+	// ===== 今の状態を JSON で =====
 	json EffectEditor::StateJson() {
 		json nodes = json::array();
 		for (const NodeRef& n : CollectNodes()) {
@@ -980,6 +1095,7 @@ namespace EwanEngine {
 		};
 	}
 
+	// ===== effecteditor.* を載せる =====
 	void EffectEditor::RegisterRemoteCommands() {
 		using Result = std::optional<json>;
 		commandsRegistered_ = true;
@@ -1095,15 +1211,40 @@ namespace EwanEngine {
 #include "EffectAsset.h"
 #include "EffectInstance.h"
 namespace EwanEngine {
+
+	//=============================================================================
+	// 空の物（ImGui の無い構成）
+	//=============================================================================
+
+
+	// ===== 今のエディタ（いつも無い） =====
 	EffectEditor* EffectEditor::Active() { return nullptr; }
+
+	// ===== 窓に触っているか（いつも触っていない） =====
 	bool EffectEditor::HasFocus() { return false; }
+
+	// ===== 作る =====
 	EffectEditor::EffectEditor() = default;
+
+	// ===== 壊す =====
 	EffectEditor::~EffectEditor() = default;
+
+	// ===== プレビューを進める（何もしない） =====
 	void EffectEditor::Update() {}
+
+	// ===== プレビューを描く（何もしない） =====
 	void EffectEditor::Draw() {}
+
+	// ===== 窓を描く（何もしない） =====
 	void EffectEditor::DrawImGui() {}
+
+	// ===== メニューバーの Effect（何もしない） =====
 	void EffectEditor::DrawMainMenu() {}
+
+	// ===== 開くのを頼む（何もしない） =====
 	void EffectEditor::RequestOpen(const std::string&) {}
+
+	// ===== 保存の確認をしてから実行する（確かめる物が無いのですぐ） =====
 	void EffectEditor::RunAfterSaveCheck(std::function<void()> action) { action(); }
 }
 #endif

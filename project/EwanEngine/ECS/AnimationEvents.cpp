@@ -1,24 +1,41 @@
 #include "AnimationEvents.h"
-#include "Base/Logger.h"
-#include "externals/nlohmann/json.hpp"
+
 #include <fstream>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "Base/Logger.h"
 
 using nlohmann::json;
 namespace fs = std::filesystem;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		/// <summary>ファイルの書き換えを見る間隔（更新の回数。0.5 秒）</summary>
 		constexpr int kPollInterval = 30;
 
+		// ===== UTF-8 の文字からパスを作る =====
 		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+		// ===== パスを UTF-8 の文字にする =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
 	}
 
+	//=============================================================================
+	// 表を引く・読み直す
+	//=============================================================================
+
+
+	// ===== クリップのイベントを引く（初めてならファイルを読む） =====
 	const std::vector<AnimationEvent>* AnimationEventTable::Find(const std::string& directory, const std::string& file, const std::string& clip) {
 		const std::string key = directory + "/" + file;
 		auto it = entries_.find(key);
@@ -32,6 +49,7 @@ namespace EwanEngine {
 		return found == it->second.clips.end() ? nullptr : &found->second;
 	}
 
+	// ===== 読んだファイルの書き換えを見る =====
 	void AnimationEventTable::Poll() {
 		if (++pollCounter_ < kPollInterval) { return; }
 		pollCounter_ = 0;
@@ -42,7 +60,14 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== .anim.json から読む =====
 	void AnimationEventTable::Load(Entry& entry) {
+		// --- ファイルを開く ---
 		entry.clips.clear();
 		std::error_code ec;
 		const fs::file_time_type time = fs::last_write_time(entry.path, ec);
@@ -65,6 +90,7 @@ namespace EwanEngine {
 				if (!ok) { ReportProblem(where + ": " + at + ": unknown key \"" + key + "\"\n"); }
 			}
 		};
+		// --- クリップごとのイベントを読む ---
 		checkKeys(j, { "clips", "description" }, "top");
 		if (!j.contains("clips") || !j["clips"].is_object()) {
 			ReportProblem(where + ": \"clips\" (an object) is missing\n");

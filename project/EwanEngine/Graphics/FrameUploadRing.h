@@ -1,9 +1,10 @@
 #pragma once
-#include <d3d12.h>
-#include <wrl.h>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <d3d12.h>
+#include <wrl.h>
 
 namespace EwanEngine {
 

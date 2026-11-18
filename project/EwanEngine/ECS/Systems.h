@@ -1,14 +1,15 @@
 #pragma once
-#include "AnimationEvents.h"
 #include <unordered_set>
-#include "ISystem.h"
-#include "CameraRig.h"
-#include "World.h"
-#include "Math/MyMath.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "AnimationEvents.h"
+#include "ISystem.h"
+#include "CameraRig.h"
+#include "World.h"
+#include "Math/MyMath.h"
 
 /// エンジンが最初から持っているシステム。JSON での名前は `RegisterBuiltinEcs` を見てください。
 ///
@@ -22,6 +23,11 @@ namespace EwanEngine {
 
 	class Model;
 
+	//=============================================================================
+	// モデルを名前で読む
+	//=============================================================================
+
+
 	/// <summary>
 	/// MeshRenderer と同じ名前でモデルを読む（"engine:cube" → エンジンの resources/cube/cube.obj、"Name" → ゲームの resources/Name/Name.glb か .obj）。
 	/// 無ければ nullptr。エフェクトの model も同じ名前の決まりにするために外へ出してある
@@ -33,6 +39,11 @@ namespace EwanEngine {
 	/// </summary>
 	void InvalidateEcsModel(const std::string& name);
 
+	//=============================================================================
+	// Transform システム
+	//=============================================================================
+
+
 	/// <summary>
 	/// Transform からワールド行列を作ります（CPU だけ）。**親を先に計算する**ので、子は親に付いていきます。
 	/// </summary>
@@ -42,6 +53,11 @@ namespace EwanEngine {
 		/// <summary>行列を作るだけ（ゲームを進めない）。止めている間も回す（編集で動かした物の行列を作る）</summary>
 		bool RunsWhileStopped() const override { return true; }
 	};
+
+	//=============================================================================
+	// Camera システム
+	//=============================================================================
+
 
 	/// <summary>
 	/// カメラの見せる姿勢を作ります（CPU だけ）。Transform と Collision の後に回してください（docs/design/camera.md）。
@@ -73,6 +89,11 @@ namespace EwanEngine {
 		static inline BlendState blendState_;
 	};
 
+	//=============================================================================
+	// Render システム
+	//=============================================================================
+
+
 	/// <summary>
 	/// 描画（MVC の View）。MeshRenderer を集め、ソートキーで並べ替えてから描きます（参考記事 第5部の RenderQueue）。
 	/// </summary>
@@ -89,11 +110,13 @@ namespace EwanEngine {
 		RenderSystem();
 		~RenderSystem() override;
 
+		// --- 更新・描画 ---
 		void Update(World& world) override;
 		void Draw(World& world) override;
 		/// <summary>止めている間も描画の分身を作る（アニメーションと雲は、ゲームを進めている更新だけ進める）</summary>
 		bool RunsWhileStopped() const override { return true; }
 
+		// --- 前の描画の数（窓口・エディタ） ---
 		/// <summary>前の描画で描いた数と、パイプラインを設定し直した回数（窓口の render.stats 用）</summary>
 		int GetLastDrawn() const { return lastDrawn_; }
 		int GetLastPipelineBinds() const { return lastPipelineChanges_; }
@@ -102,6 +125,7 @@ namespace EwanEngine {
 
 		int64_t GetLastTriangles() const { return lastTriangles_; }
 
+		// --- 描画の分身を読む（エディタ・窓口） ---
 		struct PickHit {
 			EntityId entity = kInvalidEntity;
 			/// <summary>光線の始まりからの距離（ワールド）</summary>

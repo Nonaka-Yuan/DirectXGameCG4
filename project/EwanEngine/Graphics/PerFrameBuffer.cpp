@@ -1,8 +1,15 @@
 #include "PerFrameBuffer.h"
+
 #include "Base/GpuCheck.h"
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 作る・手放す
+	//=============================================================================
+
+
+	// ===== フレームの数だけ複製を作る =====
 	void PerFrameBuffer::Create(size_t bytes) {
 		Release();
 		DirectXCommon* dx = DirectXCommon::GetInstance();
@@ -15,6 +22,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 複製ごとに StructuredBuffer の SRV を作る =====
 	void PerFrameBuffer::CreateStructuredSrv(uint32_t elementCount, uint32_t stride) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (Copy& copy : copies_) {
@@ -24,6 +32,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== GPU が使い終わってから手放す =====
 	void PerFrameBuffer::Release() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (Copy& copy : copies_) {

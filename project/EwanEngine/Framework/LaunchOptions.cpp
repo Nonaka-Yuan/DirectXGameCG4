@@ -1,16 +1,24 @@
 #include "LaunchOptions.h"
-#include "Base/Logger.h"
+
 #include <Windows.h>
 #include <shellapi.h>
+
+#include "Base/Logger.h"
 
 #pragma comment(lib, "Shell32.lib")
 
 namespace EwanEngine {
 
 	namespace {
-		LaunchOptions g_options;
+		LaunchOptions g_options; // 読んだ起動の引数
 	}
 
+	//=============================================================================
+	// 起動の引数
+	//=============================================================================
+
+
+	// ===== exe の引数を読む =====
 	void ParseLaunchOptions() {
 		int argc = 0;
 		LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -41,6 +49,7 @@ namespace EwanEngine {
 		LocalFree(argv);
 	}
 
+	// ===== 読んだ引数 =====
 	const LaunchOptions& GetLaunchOptions() {
 		return g_options;
 	}

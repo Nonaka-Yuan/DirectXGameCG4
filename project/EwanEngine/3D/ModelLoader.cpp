@@ -1,4 +1,17 @@
 ﻿// Model の読み込み（assimp を使うのはこのファイルだけ）。Model.cpp から担当ごとに分けたもの（クラスは同じ）
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+#include <numbers>
+#include <unordered_map>
+
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+
 #include "Model.h"
 #include "Base/FrameTimer.h"
 #include "ModelResource.h"
@@ -14,30 +27,31 @@
 #include "SpotLight.h"
 #include "ObjectColor.h"
 #include "PrimitiveDrawer.h"
-#include <assimp/Importer.hpp>
-#include <assimp/scene.h>
-#include <assimp/postprocess.h>
-#include <fstream>
-#include <sstream>
-#include <cassert>
-#include <cmath>
-#include <cstring>
-#include <algorithm>
-#include <numbers>
-#include <unordered_map>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 読んだモデルの置き場所
+	//=============================================================================
+
+
 	namespace detail {
+		// ===== パス → 解析済みのモデル =====
 		std::unordered_map<std::string, ModelData>& ModelDataCache() {
 			static std::unordered_map<std::string, ModelData> cache;
 			return cache;
 		}
 	}
 
+	//=============================================================================
+	// 内部の道具（assimp の材質を読む）
+	//=============================================================================
+
+
 	namespace {
+		// ===== 材質のテクスチャを1枚読む =====
 		/// <summary>材質の type の1枚目のテクスチャ。.glb の埋め込み（"*0" のような参照）ならバイト列を写す</summary>
 		TextureSource ReadTexture(const aiScene* scene, const aiMaterial* material, aiTextureType type,
 			const std::string& filePath, const std::string& directoryPath) {
@@ -58,6 +72,7 @@ namespace EwanEngine {
 			return source;
 		}
 
+		// ===== PBR の値とテクスチャを読む =====
 		/// <summary>glTF の PBR の値とテクスチャを読む。PBR の値が無い（OBJ など）なら fromFile は false のまま</summary>
 		void ReadPbrMaterial(const aiScene* scene, const aiMaterial* material, const std::string& filePath,
 			const std::string& directoryPath, PbrMaterialData& out) {
@@ -89,6 +104,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== ノードの木を左手系に直して写す =====
 	Node Model::ReadNode(aiNode* node) {
 		Node result;
 
@@ -110,8 +131,9 @@ namespace EwanEngine {
 		return result;
 	}
 
-
+	// ===== モデルのファイルを読む（読んだ物は使い回す） =====
 	const ModelData& Model::LoadModelFile(const std::string& directoryPath, const std::string& filename) {
+		// --- 読んだことがあれば、それを返す ---
 		// 同じファイルを何度もパースしないためのキャッシュ。
 		// assimp のパースはロード時間を支配するので、一度だけ読んで使い回す。
 		// GPUバッファ側の共有は ModelResource が担当する。
@@ -124,6 +146,7 @@ namespace EwanEngine {
 			return cached->second;
 		}
 
+		// --- assimp で開く ---
 		ModelData modelData;
 
 		Assimp::Importer importer;
@@ -142,6 +165,7 @@ namespace EwanEngine {
 
 		OutputDebugStringA(("Opening file: " + filePath + "\n").c_str());
 
+		// --- メッシュごとに頂点・インデックス・材質・骨を写す ---
 		// メッシュデータのパース
 		for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
 			aiMesh* mesh = scene->mMeshes[meshIndex];
@@ -247,6 +271,8 @@ namespace EwanEngine {
 				std::string jointName = bone->mName.C_Str();
 				JointWeightData& jointWeightData = modelData.skinClusterData[jointName];
 
+				// assimp の mOffsetMatrix は「逆バインド行列」（右手系）。いったん逆にしてバインド姿勢へ戻し、
+				// SRT に分けて左手系に直してから、もう一度逆にして左手系の逆バインド行列を作る
 				aiMatrix4x4 bindPoseMatrixAssimp = bone->mOffsetMatrix.Inverse();
 				aiVector3D scale, translate;
 				aiQuaternion rotation;
@@ -266,6 +292,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 全体の材質・ノードの木を入れてキャッシュへ ---
 		// 後方互換：既存コードがmodelData.materialを直接見ている箇所のためにsubMeshes[0]を反映
 		if (!modelData.subMeshes.empty()) {
 			modelData.material = modelData.subMeshes[0].material;
@@ -279,7 +306,7 @@ namespace EwanEngine {
 		return inserted.first->second;
 	}
 
-
+	// ===== .mtl のテクスチャと UV の拡大を読む =====
 	MaterialData Model::LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename) {
 		MaterialData materialData;
 		std::string line;

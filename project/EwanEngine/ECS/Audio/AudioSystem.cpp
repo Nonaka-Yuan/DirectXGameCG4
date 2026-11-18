@@ -1,4 +1,5 @@
 #include "AudioSystem.h"
+
 #include "ECS/Components.h"
 #include "ECS/World.h"
 
@@ -6,6 +7,12 @@ using nlohmann::json;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// AudioSource 部品
+	//=============================================================================
+
+
+	// ===== JSON から読む =====
 	void AudioSourceComponent::Load(const json& j) {
 		sound = j.value("sound", sound);
 		playOnStart = j.value("playOnStart", playOnStart);
@@ -17,6 +24,7 @@ namespace EwanEngine {
 		destroyWhenDone = j.value("destroyWhenDone", destroyWhenDone);
 	}
 
+	// ===== JSON に書く =====
 	json AudioSourceComponent::Save() const {
 		return json{
 			{ "sound", sound },
@@ -30,17 +38,26 @@ namespace EwanEngine {
 		};
 	}
 
+	//=============================================================================
+	// Audio システム
+	//=============================================================================
+
+
+	// ===== 壊すときに繰り返しの音を止める =====
 	AudioSystem::~AudioSystem() {
 		// シーンの読み直し・スクリプトの入れ替えで壊されるとき、繰り返している音を残さない
 		for (const auto& [id, handle] : loops_) { GameAudio::Stop(handle); }
 	}
 
+	// ===== 鳴らし始め・場所を合わせる =====
 	void AudioSystem::Update(World& world) {
+		// --- ゲームの状態を GameAudio へ渡す ---
 		const GameClock& clock = world.Clock();
 		const bool simulating = world.IsSimulating();
 		GameAudio::SetWorldState(simulating, clock.TimeScale(), clock.FrameDelta());
 		if (!simulating) { return; } // エディタで止めている間は鳴らし始めない
 
+		// --- AudioSource ごとに鳴らす・付いて動く ---
 		std::unordered_map<EntityId, GameAudio::Handle> loops;
 		world.ForEach<TransformComponent, AudioSourceComponent>([&](Entity& entity, TransformComponent& transform, AudioSourceComponent& source) {
 			if (!transform.runtime.computed) { return; } // まだ行列が無い

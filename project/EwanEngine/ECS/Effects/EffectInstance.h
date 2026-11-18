@@ -1,8 +1,9 @@
 #pragma once
-#include "EffectAsset.h"
 #include <memory>
 #include <utility>
 #include <vector>
+
+#include "EffectAsset.h"
 
 namespace EwanEngine {
 
@@ -20,6 +21,7 @@ namespace EwanEngine {
 		/// <summary>1つのエフェクトで同時に生きている粒の上限（超えた分は出さない）</summary>
 		static constexpr size_t kMaxParticles = 4096;
 
+		// --- 粒 ---
 		struct Particle {
 			uint32_t node = 0;
 			uint32_t seed = 0;
@@ -55,6 +57,7 @@ namespace EwanEngine {
 		/// </summary>
 		static MyMath::Vector3 VelocityOf(const Particle& p, const EffectNode& node, float t);
 
+		// --- 出口と GPU への頼み ---
 		struct Emitter {
 			uint32_t node = 0;
 			/// <summary>親の粒の番号と世代。根なら -1</summary>
@@ -84,17 +87,20 @@ namespace EwanEngine {
 			MyMath::Matrix4x4 frame = MyMath::MakeIdentity4x4();
 		};
 
+		// --- 作る・進める ---
 		EffectInstance(std::shared_ptr<const EffectAsset> asset, uint32_t seed, const MyMath::Matrix4x4& rootFrame);
 
 		/// <summary>frames だけ進める。rootFrame はエンティティのワールド行列</summary>
 		void Advance(float frames, const MyMath::Matrix4x4& rootFrame);
 
+		// --- やめる・終わったか ---
 		/// <summary>新しく出すのをやめる（出ている粒は寿命まで動く）</summary>
 		void Stop();
 		bool IsStopping() const { return stopping_; }
 		/// <summary>全部の出口が出し終わり、生きている粒も無い</summary>
 		bool IsFinished() const;
 
+		// --- 読む ---
 		const EffectAsset& Asset() const { return *asset_; }
 		const std::shared_ptr<const EffectAsset>& AssetPtr() const { return asset_; }
 		uint32_t Seed() const { return seed_; }
@@ -104,6 +110,7 @@ namespace EwanEngine {
 		/// <summary>上限で出せなかった粒があったか</summary>
 		bool HitLimit() const { return hitLimit_; }
 
+		// std::exchange は中身を取り出して、代わりに空を入れる（受け取ったら空に戻る）
 		/// <summary>たまった GPU の頼みを受け取る（1回の Advance ごとに呼ぶ）</summary>
 		std::vector<GpuEmit> TakeGpuEmits() { return std::exchange(gpuEmits_, {}); }
 
@@ -111,10 +118,12 @@ namespace EwanEngine {
 		const std::vector<Particle>& Particles() const { return particles_; }
 
 	private:
+		// --- 内部の道具 ---
 		uint32_t AddEmitter(uint32_t node, int parent, uint32_t parentGeneration, uint32_t seed, const MyMath::Matrix4x4& frame);
 		void Spawn(uint32_t emitterIndex, float overshootFrames);
 		void UpdateWorld(Particle& p);
 
+		// --- 持っている物 ---
 		std::shared_ptr<const EffectAsset> asset_;
 		uint32_t seed_ = 0;
 		float time_ = 0.0f;

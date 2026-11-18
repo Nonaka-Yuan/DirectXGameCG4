@@ -1,13 +1,14 @@
 #pragma once
-#include "ECS/ISystem.h"
-#include "ECS/Entity.h"
-#include "UILayout.h"
 #include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+#include "ECS/ISystem.h"
+#include "ECS/Entity.h"
+#include "UILayout.h"
 
 namespace EwanEngine {
 
@@ -31,9 +32,11 @@ namespace EwanEngine {
 		static constexpr float kReferenceWidth = 1920.0f;
 		static constexpr float kReferenceHeight = 1080.0f;
 
+		// --- 作る・壊す ---
 		UISystem();
 		~UISystem() override;
 
+		// --- 更新・描画 ---
 		void Update(World& world) override;
 		/// <summary>止めている間も絵と文字を作る（編集で変えた UI が見えるように）</summary>
 		bool RunsWhileStopped() const override { return true; }
@@ -52,6 +55,7 @@ namespace EwanEngine {
 		/// </summary>
 		void DrawTo(World& world, const DrawView& view);
 
+		// --- エディタ・窓口からの操作 ---
 		/// <summary>
 		/// ゲームの絵に UI を描かない（エディタの UI パネルが「ゲームの絵」を背景にしている間。背景に UI が二重に見えないように）。
 		/// シーンを読み直してもシステムは作り直されるので static に持つ。UI パネルが毎フレーム入れる
@@ -69,6 +73,7 @@ namespace EwanEngine {
 		};
 		static inline RemotePointer remotePointer;
 
+		// --- パッド・キーで選ぶ ---
 		/// <summary>
 		/// パッド・キーで選んでいるボタン（無ければ kInvalidEntity）。UIStates の selected の見た目になり、A・Enter で押せる。
 		/// 選ぶのは十字キー・矢印（何も選んでいなければ Button.selectFirst の物）、C# の FocusUI、窓口の ui.focus。シーンを読み直すと消える
@@ -82,6 +87,7 @@ namespace EwanEngine {
 	private:
 		struct Proxy;
 
+		// --- 内部の道具 ---
 		/// <summary>"engine:NotoSansJP" → エンジンの fonts の中のファイル。それ以外はゲームのフォルダからのパス</summary>
 		Font* GetFont(const std::string& name, int weight, float pixelSize);
 		/// <summary>知らない物は1回だけ問題として報告する</summary>
@@ -90,6 +96,7 @@ namespace EwanEngine {
 		/// <summary>ボタン: カーソルの下の手前の物を探し、押して離したら OnUIAction の控えを入れる。状態（色）も決める</summary>
 		void UpdateButtons(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth);
 
+		// --- 持ち物 ---
 		std::unordered_map<EntityId, std::unique_ptr<Proxy>> proxies_;
 		std::map<std::string, std::unique_ptr<Font>> fonts_;
 		std::unordered_set<std::string> reported_;
@@ -99,6 +106,8 @@ namespace EwanEngine {
 		bool remoteWasDown_ = false;
 		/// <summary>決定（A・Enter）を押している間（離したら押したことにする）</summary>
 		bool submitHeld_ = false;
+
+		// --- パッド・キーで選ぶ（内部） ---
 		/// <summary>パッド・キーで選ぶ（十字キー・矢印で動かす・決定で押す）。UpdateButtons の中で</summary>
 		void UpdateFocus(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth, bool mouseClicked);
 	};

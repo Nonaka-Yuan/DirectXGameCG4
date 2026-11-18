@@ -1,20 +1,28 @@
 ﻿#include "RaytracingScene.h"
+
+#include <algorithm>
+#include <cstring>
+#include <vector>
+
 #include "3D/Model.h"
 #include "Base/DirectXCommon.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GpuResource.h"
-#include <algorithm>
-#include <cstring>
-#include <vector>
 
 namespace EwanEngine {
 
 	static_assert(DirectXCommon::kFramesInFlight == 2, "RaytracingScene はフレームの枠ごとに2つずつ持っている");
 
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
 		/// <summary>形が変わらない BLAS を、これだけの回使われなければ捨てる</summary>
 		constexpr uint64_t kStaticBlasKeepBuilds = 120;
 
+		// ===== モデルの形を DXR の三角形の説明にする =====
 		D3D12_RAYTRACING_GEOMETRY_DESC MakeGeometry(const Model::RayGeometry& g) {
 			D3D12_RAYTRACING_GEOMETRY_DESC geometry{};
 			geometry.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
@@ -32,6 +40,7 @@ namespace EwanEngine {
 			return geometry;
 		}
 
+		// ===== BLAS を作る材料をまとめる =====
 		D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS MakeBottomInputs(const D3D12_RAYTRACING_GEOMETRY_DESC& geometry, bool dynamic) {
 			D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
 			inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
@@ -45,6 +54,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 壊す・置き場を用意する
+	//=============================================================================
+
+
+	// ===== 壊す（木を GPU の後で捨てる） =====
 	RaytracingScene::~RaytracingScene() {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		for (auto& [key, blas] : staticBlas_) { dx->ReleaseAfterGpu(std::move(blas.result.resource)); }
@@ -56,6 +71,7 @@ namespace EwanEngine {
 		for (Buffer& b : tlasScratch_) { dx->ReleaseAfterGpu(std::move(b.resource)); }
 	}
 
+	// ===== 足りなければ置き場を作り直す =====
 	void RaytracingScene::Ensure(Buffer& buffer, uint64_t size, bool accelerationStructure) {
 		if (buffer.resource && buffer.size >= size) { return; }
 		DirectXCommon* dx = DirectXCommon::GetInstance();
@@ -84,6 +100,13 @@ namespace EwanEngine {
 		buffer.size = bytes;
 	}
 
+	//=============================================================================
+	// 木を作る
+	//=============================================================================
+
+
+	// ===== BLAS と TLAS を作る命令を積む =====
+	// instances は std::span（呼ぶ側の配列を写さずに「先頭と数」で借りる物）
 	D3D12_GPU_VIRTUAL_ADDRESS RaytracingScene::Build(std::span<const Instance> instances) {
 		DirectXCommon* dx = DirectXCommon::GetInstance();
 		ID3D12Device5* device = dx->GetDevice5();
@@ -119,6 +142,7 @@ namespace EwanEngine {
 				builtAny = true;
 				blasAddress = build.DestAccelerationStructureData;
 			} else {
+				// try_emplace: 無ければ空の Blas を足して added = true、あれば何もせず added = false
 				auto [it, added] = staticBlas_.try_emplace(g.vertexBuffer);
 				Blas& blas = it->second;
 				blas.lastUsed = buildCount_;
@@ -156,6 +180,7 @@ namespace EwanEngine {
 			descs.push_back(desc);
 		}
 
+		// --- 使われなくなった BLAS を捨てる ---
 		// しばらく使われていない形の BLAS は捨てる（シーンから消えたモデル）
 		for (auto it = staticBlas_.begin(); it != staticBlas_.end();) {
 			if (buildCount_ - it->second.lastUsed < kStaticBlasKeepBuilds) { ++it; continue; }

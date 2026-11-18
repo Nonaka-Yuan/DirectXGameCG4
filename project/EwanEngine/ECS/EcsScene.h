@@ -1,4 +1,6 @@
 #pragma once
+#include <string>
+
 #include "Scene/IScene.h"
 #include "Scripting/ScriptHost.h"
 #include "PlayMode.h"
@@ -7,7 +9,6 @@
 #include "SceneMenu.h"
 #include "SceneSerializer.h"
 #include "World.h"
-#include <string>
 
 namespace EwanEngine {
 
@@ -31,11 +32,16 @@ namespace EwanEngine {
 		explicit EcsScene(std::string scenePath);
 		~EcsScene() override;
 
+		// --- 初期化・終了 ---
 		void Initialize() override;
 		void Finalize() override;
+
+		// --- 更新・描画 ---
 		void Update() override;
 		void Draw() override;
 		void DrawUI() override;
+
+		// --- エディタ（ImGui） ---
 		void DrawImGui() override;
 		void DrawMainMenu() override;
 		void RunAfterSaveCheck(const std::string& what, std::function<void()> action) override;
@@ -44,9 +50,11 @@ namespace EwanEngine {
 		bool GameViewOverlayWantsMouse() const override { return editor_.GizmoWantsMouse(); }
 		const char* GetDebugName() const override { return "EcsScene"; }
 
+		// --- スクリプトの入れ替え ---
 		void OnBeforeScriptReload() override;
 		void OnAfterScriptReload() override;
 
+		// --- 中身・ほかのシーンを開く ---
 		World& GetWorld() { return world_; }
 
 		/// <summary>
@@ -56,6 +64,8 @@ namespace EwanEngine {
 		void RequestOpen(const std::string& nameOrPath);
 
 	private:
+		// --- 読み込み・保存・開く ---
+		/// <summary>ファイルから読み直す（時間・履歴・再生も最初から）</summary>
 		void Reload();
 		/// <summary>保存（再生中は保存しない。保存したら true）</summary>
 		bool Save();
@@ -67,6 +77,9 @@ namespace EwanEngine {
 		bool StopToOtherSceneIfRequested();
 		/// <summary>停止で戻ってきた: ファイルを読んだ上に、再生する前の World・時間・GameState・履歴を戻す</summary>
 		void RestoreOrigin(std::unique_ptr<PlayOrigin> origin);
+
+		// --- 内部の道具 ---
+		/// <summary>シーンのメニューに渡す操作（保存・開く・作る）</summary>
 		SceneMenu::Context MenuContext();
 		/// <summary>エディタで部品が変わったら、足りないシステムを足し、自動で足した物で要らなくなった物を外す（システムを回し終えて、消す予約を実行した後で）</summary>
 		void SyncSystemsWithComponents();
@@ -74,10 +87,12 @@ namespace EwanEngine {
 		/// <summary>シーンの "systems" の中の Render（エディタのクリックで選ぶのに使う）。無ければ nullptr</summary>
 		class RenderSystem* FindRenderSystem();
 
+		// --- 窓口の命令 ---
 		/// <summary>外からの操作の窓口に scene.* / entity.* / input.* を載せる（EcsSceneCommands.cpp）</summary>
 		void RegisterRemoteCommands();
 		void UnregisterRemoteCommands();
 
+		// --- 持っている値 ---
 		std::string scenePath_;
 		World world_;
 		SceneSerializer::Scene scene_;

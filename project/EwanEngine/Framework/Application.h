@@ -1,6 +1,7 @@
 #pragma once
-#include "IGame.h"
 #include <string>
+
+#include "IGame.h"
 
 namespace EwanEngine {
 

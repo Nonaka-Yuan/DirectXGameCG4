@@ -1,11 +1,17 @@
 ﻿#pragma once
-#include "EditorHistory.h"
-#include "World.h"
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "EditorHistory.h"
+#include "World.h"
+
 namespace EwanEngine {
+
+	//=============================================================================
+	// 停止の戻り先（PlayOrigin）
+	//=============================================================================
+
 
 	/// <summary>
 	/// 停止の戻り先（再生を始めたシーンの、再生する前の姿）。**再生したまま別のシーンへ移るとき、次のシーンへ渡していく。**
@@ -27,6 +33,11 @@ namespace EwanEngine {
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 再生・一時停止・停止（PlayMode）
+	//=============================================================================
+
+
 	/// <summary>
 	/// エディタの再生・一時停止・コマ送り・停止（Unity の Play / Pause / Step と同じ。TomoEngine の Play Mode を参考にした）。
 	/// </summary>
@@ -46,11 +57,13 @@ namespace EwanEngine {
 	public:
 		enum class State { kEditing, kPlaying, kPaused };
 
+		// --- 今の状態 ---
 		State GetState() const { return state_; }
 		/// <summary>再生中か一時停止中（停止の戻り先がある）</summary>
 		bool InPlay() const { return state_ != State::kEditing; }
 		bool IsPaused() const { return state_ == State::kPaused; }
 
+		// --- 再生・停止を頼む ---
 		/// <summary>編集中なら写してから再生、一時停止中なら続きから（次の更新の頭で）</summary>
 		void RequestPlay() { request_ = Request::kPlay; }
 		/// <summary>写しへ戻して編集中に（次の更新の頭で）</summary>
@@ -60,20 +73,21 @@ namespace EwanEngine {
 		/// <summary>一時停止中なら、次の更新1回だけ進める</summary>
 		void Step() { if (state_ == State::kPaused) { ++stepsPending_; } }
 
+		// --- 更新の頭で行う ---
 		/// <summary>予約した再生・停止を行う。更新の頭で呼ぶ</summary>
 		void ApplyPending(World& world, EditorHistory& history);
 
 		/// <summary>この更新でゲームを進めるか（コマ送りはここで1つ使う）。ApplyPending の後に1回だけ呼ぶ</summary>
 		bool ConsumeSimulationStep();
 
+		// --- 持ち帰り・捨てる ---
 		/// <summary>`ids` の物の Transform を停止の戻り先へ写す。写した数（再生中でない・写しに無い物は数えない）</summary>
 		int KeepTransforms(const World& world, const std::vector<EntityId>& ids);
 
 		/// <summary>シーンを読み直した・別のシーンを開いた。写しは前のシーンの物なので捨てて、編集中に</summary>
 		void Discard(EditorHistory& history);
 
-		// ---- 再生したまま別のシーンへ移る ----
-
+		// --- 再生したまま別のシーンへ移る ---
 		/// <summary>
 		/// 再生中なら停止の戻り先を取り出して編集中に（シーンを出るときに、次のシーンへ渡すため）。再生中でなければ null。
 		/// ここで再生を始めたなら、今の履歴も戻り先へ移す（`history` は空になる）

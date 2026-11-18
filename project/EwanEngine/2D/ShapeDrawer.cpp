@@ -1,20 +1,35 @@
 ﻿#include "ShapeDrawer.h"
+
+#include <algorithm>
+
 #include "Base/DirectXCommon.h"
 #include "Base/AssetPath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/TextureManager.h"
-#include <algorithm>
 
 using namespace MyMath;
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 内部の道具
+	//=============================================================================
+
+
 	namespace {
+		// ===== 2つの点の間を割合で取る =====
 		/// <summary>MyMath に Vector2 版の Lerp が無いのでここだけで用意する</summary>
 		Vector2 Lerp2(const Vector2& a, const Vector2& b, float t) {
 			return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
 		}
 	}
 
+	//=============================================================================
+	// 四角形の形
+	//=============================================================================
+
+
+	// ===== 軸にそろった四角形 =====
 	Quad Quad::FromRect(const Vector2& leftTop, const Vector2& size) {
 		return Quad{
 			{ leftTop.x,          leftTop.y },
@@ -24,6 +39,7 @@ namespace EwanEngine {
 		};
 	}
 
+	// ===== 上辺をずらした平行四辺形 =====
 	Quad Quad::FromSkewedRect(const Vector2& leftTop, const Vector2& size, float skewX) {
 		return Quad{
 			{ leftTop.x + skewX,          leftTop.y },
@@ -33,11 +49,18 @@ namespace EwanEngine {
 		};
 	}
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== 1つだけの描画器 =====
 	ShapeDrawer* ShapeDrawer::GetInstance() {
 		static ShapeDrawer instance;
 		return &instance;
 	}
 
+	// ===== バッファを作る =====
 	void ShapeDrawer::Initialize() {
 		if (isInitialized_) {
 			return;
@@ -80,6 +103,7 @@ namespace EwanEngine {
 		mappedWvp_ = wvpConstant_.Data();
 		mappedWvp_->WVP = MakeIdentity4x4();
 
+		// --- テクスチャを省いたときの白 ---
 		whiteTextureHandle_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 
 		textureHandles_.resize(kMaxQuads, whiteTextureHandle_);
@@ -87,6 +111,7 @@ namespace EwanEngine {
 		isInitialized_ = true;
 	}
 
+	// ===== バッファを手放す =====
 	void ShapeDrawer::Finalize() {
 		if (!isInitialized_) {
 			return;
@@ -102,10 +127,17 @@ namespace EwanEngine {
 		isInitialized_ = false;
 	}
 
+	//=============================================================================
+	// 積む
+	//=============================================================================
+
+
+	// ===== 積んだ四角形を捨てる =====
 	void ShapeDrawer::Reset() {
 		quadCount_ = 0;
 	}
 
+	// ===== 四角形を1つ積む =====
 	void ShapeDrawer::DrawQuad(const Quad& quad, const Vector4& color, uint32_t textureHandle) {
 		if (!isInitialized_ || quadCount_ >= kMaxQuads) {
 			// 上限に達したら黙って捨てる。デバッグ表示のために落とすほどではない
@@ -132,6 +164,7 @@ namespace EwanEngine {
 		++quadCount_;
 	}
 
+	// ===== ゲージを1つ積む =====
 	void ShapeDrawer::DrawGauge(const Quad& quad, float rate,
 		const Vector4& fillColor, const Vector4& backColor, uint32_t textureHandle) {
 
@@ -155,6 +188,12 @@ namespace EwanEngine {
 		DrawQuad(fill, fillColor, textureHandle);
 	}
 
+	//=============================================================================
+	// 描画
+	//=============================================================================
+
+
+	// ===== 積んだ四角形をまとめて描く =====
 	void ShapeDrawer::ExecuteDraw() {
 		if (!isInitialized_ || quadCount_ == 0) {
 			return;
@@ -163,6 +202,7 @@ namespace EwanEngine {
 		auto* dxCommon = DirectXCommon::GetInstance();
 		auto* commandList = dxCommon->GetCommandList();
 
+		// --- 射影とパイプライン ---
 		// 画面サイズは実行中に変わりうるので毎回作り直す
 		mappedWvp_->WVP = MakeOrthographicMatrix(
 			0.0f, 0.0f,
@@ -180,6 +220,7 @@ namespace EwanEngine {
 		commandList->IASetIndexBuffer(&indexBufferView_);
 		commandList->SetGraphicsRootConstantBufferView(1, wvpConstant_.GpuAddress());
 
+		// --- 四角形ごとに色とテクスチャを替えて描く ---
 		D3D12_GPU_VIRTUAL_ADDRESS materialBase = materials_.GpuAddress();
 
 		for (uint32_t i = 0; i < quadCount_; ++i) {

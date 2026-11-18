@@ -1,4 +1,9 @@
 #include "SceneEditor.h"
+
+#include <algorithm>
+#include <array>
+#include <optional>
+
 #include "Base/Logger.h"
 #include "Scripting/ScriptFiles.h"
 #include "Scripting/ScriptHost.h"
@@ -17,8 +22,6 @@
 #include "Base/WinApp.h"
 #include "Debug/CommandPalette.h"
 #include "Debug/EditorPanels.h"
-#include <algorithm>
-#include <optional>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -29,8 +32,14 @@ using MyMath::Vector3;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 内部の道具（パネルの置き場所・置く場所）
+	//=============================================================================
+
+
 	namespace {
 #ifdef USE_IMGUI
+		// ===== 初めて出すパネルを Engine パネルに重ねる =====
 		/// <summary>
 		/// 初めて出すパネル（imgui.ini に配置が無い）を、"Engine" パネルと同じ場所にタブで重ねる。
 		/// 保存された配置があれば何もしない（ユーザーが並べた配置を崩さない）
@@ -41,9 +50,10 @@ namespace EwanEngine {
 			if (engine && engine->DockId != 0) { ImGui::SetNextWindowDockID(engine->DockId, ImGuiCond_Always); }
 		}
 
-		const ImVec4 kPrefabColor = { 0.55f, 0.8f, 1.0f, 1.0f };
+		const ImVec4 kPrefabColor = { 0.55f, 0.8f, 1.0f, 1.0f }; // プレハブから出た物の文字の色
 #endif
 
+		// ===== カメラが見ている地面の点 =====
 		/// <summary>active なカメラが見ている地面（y = 0）の点。地面を見ていなければ 10 先の真下。カメラが無ければ原点</summary>
 		Vector3 LookPoint(World& world) {
 			Vector3 point = { 0.0f, 0.0f, 0.0f };
@@ -61,12 +71,20 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 更新の頭
+	//=============================================================================
+
+
+	// ===== 予約した変更を当てる =====
 	void SceneEditor::ApplyPending(World& world) {
+		// --- 予約した変更 ---
 		for (auto& action : pending_) {
 			action(world);
 		}
 		pending_.clear();
 
+		// --- 待っていたスクリプトを付ける ---
 		// 新しいスクリプトが部品になったら付ける（ビルドと入れ替えは更新の頭で済んでいる）
 		if (waitingScript_.empty()) { return; }
 		const ComponentRegistry::Info* info = ComponentRegistry::FindByName(waitingScript_);
@@ -86,6 +104,7 @@ namespace EwanEngine {
 		waitingEntity_.clear();
 	}
 
+	// ===== 新しいスクリプトを作り、できたら付ける =====
 	bool SceneEditor::RequestNewScript(const std::string& entityName, const std::string& script, bool open, std::string* error) {
 		if (!ScriptFiles::Create(script, error)) { return false; }
 		waitingScript_ = script;
@@ -94,7 +113,13 @@ namespace EwanEngine {
 		return true;
 	}
 
+	//=============================================================================
+	// 内部の道具（履歴に残す写し）
+	//=============================================================================
+
+
 	namespace {
+		// ===== 木の全部の番号 =====
 		/// <summary>親と子・孫・プレハブの部品の番号（作ったものを履歴に残すとき）</summary>
 		std::vector<EntityId> TreeIds(const World& world, Entity& root) {
 			std::vector<EntityId> ids;
@@ -102,6 +127,7 @@ namespace EwanEngine {
 			return ids;
 		}
 
+		// ===== 選んだ物と直接の子を写す =====
 		/// <summary>選んだ物と、その直接の子（名前を変えると子の parent も変わるので、一緒に写す）</summary>
 		std::vector<EditorHistory::Snapshot> CaptureWithChildren(const World& world, const Entity& entity) {
 			std::vector<EditorHistory::Snapshot> snapshots = { EditorHistory::Capture(entity) };
@@ -110,6 +136,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// 消す・置く
+	//=============================================================================
+
+
+	// ===== 消す予約（履歴に残してから） =====
 	void SceneEditor::RequestDelete(World& world, EntityId id) {
 		(void)world;
 		pending_.push_back([this, id](World& w) {
@@ -120,6 +152,7 @@ namespace EwanEngine {
 		});
 	}
 
+	// ===== アセットをカメラが見ている地面に置く =====
 	Entity* SceneEditor::Place(World& world, const AssetBrowser::Asset& asset, bool record) {
 		const Vector3 point = LookPoint(world);
 		Entity* placed = nullptr;
@@ -144,10 +177,17 @@ namespace EwanEngine {
 		return placed;
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== エディタのパネルを全部描く =====
 	void SceneEditor::DrawImGui(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
 		// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
 
+		// --- キーの操作 ---
 		// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 元に戻す / やり直す。文字を打っている間は ImGui の文字の取り消しに任せる
 		// 部品を外す・消す・作るがあるので、実際に戻すのは次の更新の頭（ApplyPending）
 		// エフェクトエディタの窓に触っている間は、エフェクトの元に戻すが効く
@@ -179,6 +219,7 @@ namespace EwanEngine {
 		// 選んでいる物の当たり判定は、「当たり判定」のチェックが無くても線で出す
 		ColliderGizmoSystem::selected = world.Find(selected_) ? selected_ : kInvalidEntity;
 
+		// --- パネル ---
 		DockWithEngineOnFirstUse("Hierarchy");
 		if (EditorPanels::Begin("Hierarchy")) {
 			DrawHierarchy(world, scenePath, systemNames, callbacks);
@@ -225,8 +266,10 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== Hierarchy パネル =====
 	void SceneEditor::DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks) {
 #ifdef USE_IMGUI
+		// --- 上のボタン ---
 		ImGui::TextDisabled("%s", scenePath);
 		// 再生中は保存しない（走った後の位置・出た物が焼かれる）
 		ImGui::BeginDisabled(playMode_ && playMode_->InPlay());
@@ -248,10 +291,10 @@ namespace EwanEngine {
 		// UI のひな形。選んでいる物が UI ならその子に、そうでなければ画面の真ん中に作る
 		ImGui::SetNextItemWidth(70.0f);
 		if (ImGui::BeginCombo("##AddUI", "+ UI", ImGuiComboFlags_NoArrowButton)) {
-			static const std::pair<const char*, UIEdit::Template> kTemplates[] = {
+			static const std::array<std::pair<const char*, UIEdit::Template>, 5> kTemplates = { {
 				{ "パネル", UIEdit::Template::Panel }, { "絵", UIEdit::Template::Image }, { "文字", UIEdit::Template::Text },
 				{ "ボタン", UIEdit::Template::Button }, { "ゲージ", UIEdit::Template::Gauge },
-			};
+			} };
 			for (const auto& [label, kind] : kTemplates) {
 				if (ImGui::Selectable(label)) {
 					std::vector<Entity*> created = UIEdit::Create(world, kind, world.Find(selected_));
@@ -281,6 +324,7 @@ namespace EwanEngine {
 		ImGui::EndDisabled();
 		ImGui::SetItemTooltip("Ctrl+Y / Ctrl+Shift+Z  %s", history_.RedoLabel().c_str());
 
+		// --- システムの一覧 ---
 		if (ImGui::CollapsingHeader("システム（更新の順）")) {
 			for (size_t i = 0; i < systemNames.size(); ++i) {
 				if (SystemRegistry::FindByName(systemNames[i])) {
@@ -293,6 +337,7 @@ namespace EwanEngine {
 		}
 		ImGui::Separator();
 
+		// --- 親子の木 ---
 		// 根: 親が無いか、親の名前が見つからないもの。木は名前で親を辿って作る
 		std::vector<Entity*> roots;
 		for (const auto& entity : world.GetEntities()) {
@@ -301,6 +346,7 @@ namespace EwanEngine {
 		}
 		for (Entity* root : roots) { DrawHierarchyNode(world, *root); }
 
+		// --- 木の下の空いた所 ---
 		// 木の下の空いた所: エンティティを落とすと親から外す、アセットを落とすと根に置く
 		const ImVec2 rest = ImGui::GetContentRegionAvail();
 		ImGui::Dummy(ImVec2((std::max)(rest.x, 1.0f), (std::max)(rest.y, 40.0f)));
@@ -314,7 +360,7 @@ namespace EwanEngine {
 			}
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
 				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
-				Place(world, { asset->kind, asset->reference, asset->reference });
+				Place(world, { asset->kind, asset->reference.data(), asset->reference.data() });
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -323,8 +369,10 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== Hierarchy の木の1つ（子も） =====
 	void SceneEditor::DrawHierarchyNode(World& world, Entity& entity) {
 #ifdef USE_IMGUI
+		// --- ノード ---
 		const std::vector<Entity*> children = Hierarchy::ChildrenOf(world, entity);
 		const EntityId id = entity.GetId();
 		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick
@@ -339,6 +387,7 @@ namespace EwanEngine {
 		if (fromPrefab) { ImGui::PopStyleColor(); }
 		if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) { selected_ = id; }
 
+		// --- ドラッグで親を変える・アセットを落とす ---
 		if (ImGui::BeginDragDropSource()) {
 			ImGui::SetDragDropPayload(EditorDragDrop::kEntity, &id, sizeof(id));
 			ImGui::Text("%s", entity.GetName().c_str());
@@ -357,7 +406,7 @@ namespace EwanEngine {
 			// アセット: 置いてから、この子にする（履歴は「子にした後」をまとめて1つの「作った」に）
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
 				const auto* asset = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data);
-				if (Entity* placed = Place(world, { asset->kind, asset->reference, asset->reference }, false)) {
+				if (Entity* placed = Place(world, { asset->kind, asset->reference.data(), asset->reference.data() }, false)) {
 					Hierarchy::SetParent(world, *placed, &entity);
 					history_.RecordCreate("Place " + placed->GetName(), world, TreeIds(world, *placed));
 				}
@@ -365,6 +414,7 @@ namespace EwanEngine {
 			ImGui::EndDragDropTarget();
 		}
 
+		// --- 右クリックのメニュー ---
 		if (ImGui::BeginPopupContextItem()) {
 			selected_ = id;
 			if (ImGui::MenuItem("子を作る")) {
@@ -390,6 +440,7 @@ namespace EwanEngine {
 			ImGui::EndPopup();
 		}
 
+		// --- 子 ---
 		if (open && !children.empty()) {
 			for (Entity* child : children) { DrawHierarchyNode(world, *child); }
 		}
@@ -399,6 +450,7 @@ namespace EwanEngine {
 #endif
 	}
 
+	// ===== Inspector パネル =====
 	void SceneEditor::DrawInspector(World& world) {
 #ifdef USE_IMGUI
 		Entity* entity = world.Find(selected_);
@@ -414,11 +466,12 @@ namespace EwanEngine {
 		// 消す・部品を外すボタンを押したフレーム（それ自体は予約した側で履歴に残すので、ここでは残さない）
 		bool structuralClick = false;
 
-		char name[128] = {};
-		entity->GetName().copy(name, sizeof(name) - 1);
-		if (ImGui::InputText("名前", name, sizeof(name))) {
+		// --- 名前・消す・プレハブ ---
+		std::array<char, 128> name = {};
+		entity->GetName().copy(name.data(), name.size() - 1);
+		if (ImGui::InputText("名前", name.data(), name.size())) {
 			// 子は親を名前で指しているので、子の parent も一緒に書き換える
-			Hierarchy::Rename(world, *entity, name);
+			Hierarchy::Rename(world, *entity, name.data());
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("消す")) {
@@ -436,6 +489,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 部品ごとの欄 ---
 		// 並びをコピーして回す（Remove の予約はここでは配列を変えないが、念のため）
 		if (const std::string redirect = UIEditTarget(world, *entity); !redirect.empty()) {
 			ImGui::TextColored({ 1.0f, 0.67f, 0.24f, 1.0f }, "%s（UIRect・Image・Label の欄で変えた値はそこへ入る）", redirect.c_str());
@@ -479,6 +533,7 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 
+		// --- 登録されていない部品 ---
 		// 登録されていない部品。中身は読んだまま持っているだけ（保存で書き戻す）。いらなければ外せる
 		auto& unregistered = entity->GetUnregistered();
 		for (size_t i = 0; i < unregistered.size(); ++i) {
@@ -493,6 +548,7 @@ namespace EwanEngine {
 				pending_.push_back([this, id, typeName](World& w) {
 					if (Entity* e = w.Find(id)) {
 						auto before = std::vector{ EditorHistory::Capture(*e) };
+						// std::erase_if: 名前が合う部品を取り除く
 						std::erase_if(e->GetUnregistered(), [&](const auto& p) { return p.first == typeName; });
 						history_.RecordModify("Remove " + typeName + " from " + e->GetName(), std::move(before), w);
 					}
@@ -501,6 +557,7 @@ namespace EwanEngine {
 			ImGui::PopID();
 		}
 
+		// --- 部品を足す ---
 		if (ImGui::BeginCombo("##add", "+ 部品を足す")) {
 			for (const ComponentRegistry::Info& info : ComponentRegistry::GetAll()) {
 				if (entity->GetRaw(info.id)) { continue; }
@@ -531,6 +588,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// --- 新しいスクリプトの小窓 ---
 		constexpr const char* kNewScriptPopup = "新しいスクリプト##Inspector";
 		if (openNewScriptPopup_) {
 			ImGui::OpenPopup(kNewScriptPopup);
@@ -541,13 +599,13 @@ namespace EwanEngine {
 			if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); }
 			ImGui::Text("scripts/<名前>.cs を作って開きます。ビルドが終わったら %s に付きます。", entity->GetName().c_str());
 			ImGui::SetNextItemWidth(320.0f);
-			const bool enter = ImGui::InputTextWithHint("##InspectorScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptInput_, sizeof(newScriptInput_), ImGuiInputTextFlags_EnterReturnsTrue);
-			const std::string problem = ScriptFiles::ValidateNewName(newScriptInput_);
+			const bool enter = ImGui::InputTextWithHint("##InspectorScriptName", "名前（英字で始まる A-Z a-z 0-9 _）", newScriptInput_.data(), newScriptInput_.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+			const std::string problem = ScriptFiles::ValidateNewName(newScriptInput_.data());
 			if (!problem.empty() && newScriptInput_[0] != '\0') { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", problem.c_str()); }
 			if (!newScriptError_.empty()) { ImGui::TextColored({ 1.0f, 0.5f, 0.4f, 1.0f }, "%s", newScriptError_.c_str()); }
 			ImGui::BeginDisabled(!problem.empty());
 			if (ImGui::Button("作って開く", { 150.0f, 0.0f }) || (enter && problem.empty())) {
-				if (RequestNewScript(entity->GetName(), newScriptInput_, true, &newScriptError_)) { ImGui::CloseCurrentPopup(); }
+				if (RequestNewScript(entity->GetName(), newScriptInput_.data(), true, &newScriptError_)) { ImGui::CloseCurrentPopup(); }
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
@@ -555,13 +613,14 @@ namespace EwanEngine {
 			ImGui::EndPopup();
 		}
 
+		// --- スクリプトを落として足す ---
 		// Assets のスクリプトを Inspector のどこかへ落とすと、部品として足す（履歴は下の「描く前と後を比べる」が拾う）
 		ImGuiWindow* inspectorWindow = ImGui::GetCurrentWindow();
 		if (ImGui::BeginDragDropTargetCustom(inspectorWindow->InnerRect, inspectorWindow->ID)) {
 			const ImGuiPayload* peek = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset, ImGuiDragDropFlags_AcceptPeekOnly);
 			if (peek && static_cast<const EditorDragDrop::AssetPayload*>(peek->Data)->kind == EditorDragDrop::AssetKind::Script) {
 				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kAsset)) {
-					const std::string scriptName = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data)->reference;
+					const std::string scriptName = static_cast<const EditorDragDrop::AssetPayload*>(payload->Data)->reference.data();
 					const ComponentRegistry::Info* scriptInfo = ComponentRegistry::FindByName(scriptName);
 					if (!scriptInfo) {
 						// ビルドがまだ、失敗している、ファイルの名前とクラスの名前が違う
@@ -574,7 +633,7 @@ namespace EwanEngine {
 			ImGui::EndDragDropTarget();
 		}
 
-		// ---- 元に戻すための履歴 ----
+		// --- 元に戻すための履歴 ---
 		// Inspector の欄をいじっている間（ドラッグ・文字を打つ）は1つの手順にまとめ、離したときに残す。
 		// 1フレームで終わる変更（チェック・一覧から選ぶ・部品を足す）は、描く前と後を比べて、変わっていればすぐ残す
 		ImGuiContext& g = *ImGui::GetCurrentContext();

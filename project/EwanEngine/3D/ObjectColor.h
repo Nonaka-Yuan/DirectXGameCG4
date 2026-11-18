@@ -1,17 +1,18 @@
 ﻿#pragma once
-#include "Math/MyMath.h"
-#include "Graphics/FrameConstant.h"
 #include <d3d12.h>
 #include <wrl.h>
+
+#include "Math/MyMath.h"
+#include "Graphics/FrameConstant.h"
 
 namespace EwanEngine {
 	/// <summary>
 	/// オブジェクトの色情報を管理・GPUへ転送するクラス。
 	/// 3Dモデルなどの描画時に、元のテクスチャに対して乗算する色（Color）を制御します。
-	/// 定数バッファ（CBV）を内部で生成・マッピングし、色情報の変更時に即座にGPUへ転送します。
+	/// 専用の定数バッファは持たず、色を変えたらフレームごとのリング（FrameConstant）へ写します。
 	/// </summary>
 	/// <remarks>
-	/// 独自の定数バッファを持つため、オブジェクトごとにインスタンスを生成して使用してください。
+	/// 色はインスタンスごとに持つため、オブジェクトごとにインスタンスを生成して使用してください。
 	/// </remarks>
 	class ObjectColor {
 	public:
@@ -19,7 +20,7 @@ namespace EwanEngine {
 		/// クラスの初期化処理を行います。
 		/// </summary>
 		/// <remarks>
-		/// 定数バッファの生成、初期色（白）の設定、および初回データ転送を行います。
+		/// 初期色（白）の設定と、初回データ転送を行います。
 		/// </remarks>
 		void Initialize();
 

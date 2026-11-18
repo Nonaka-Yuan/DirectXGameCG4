@@ -1,15 +1,7 @@
 #include "GameAudio.h"
-#include "ECS/EditorView.h"
-#include "ECS/GameClock.h"
-#include "ECS/SceneFlow.h"
-#include "ECS/SceneSerializer.h"
-#include "Audio/Audio.h"
-#include "Base/Logger.h"
-#include "Debug/RemoteConsole.h"
-#include "Debug/EditorPanels.h"
-#include "Framework/LaunchOptions.h"
-#include "externals/nlohmann/json.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -19,6 +11,18 @@
 #include <optional>
 #include <random>
 #include <set>
+
+#include "externals/nlohmann/json.hpp"
+
+#include "ECS/EditorView.h"
+#include "ECS/GameClock.h"
+#include "ECS/SceneFlow.h"
+#include "ECS/SceneSerializer.h"
+#include "Audio/Audio.h"
+#include "Base/Logger.h"
+#include "Debug/RemoteConsole.h"
+#include "Debug/EditorPanels.h"
+#include "Framework/LaunchOptions.h"
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
@@ -31,6 +35,12 @@ namespace fs = std::filesystem;
 namespace EwanEngine::GameAudio {
 
 	namespace {
+
+		//=============================================================================
+		// 定数・ファイルの名前
+		//=============================================================================
+
+
 		constexpr const char* kFolder = "resources/sounds";
 		constexpr const char* kSettingsExtension = ".sound.json";
 		/// <summary>同時に鳴らす数の上限（全部の音で）。超えたら古い効果音から止める</summary>
@@ -39,17 +49,26 @@ namespace EwanEngine::GameAudio {
 		constexpr int kPollInterval = 30;
 		constexpr const char* kMaster = "master";
 
+		// ===== UTF-8 の文字列をパスに =====
 		fs::path ToPath(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
+		// ===== パスを UTF-8 の文字列に =====
 		std::string ToUtf8(const fs::path& path) {
 			const std::u8string s = path.generic_u8string();
 			return std::string(s.begin(), s.end());
 		}
 
+		// ===== 音のファイルか（拡張子で見る） =====
 		bool IsSoundFile(const fs::path& path) {
 			std::string ext = path.extension().string();
 			std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			return ext == ".wav" || ext == ".mp3" || ext == ".m4a";
 		}
+
+		//=============================================================================
+		// 音の設定・鳴っている音・持ち物
+		//=============================================================================
+
 
 		/// <summary>音1つの設定（名前.sound.json）。無ければこの既定</summary>
 		struct SoundSettings {
@@ -105,7 +124,7 @@ namespace EwanEngine::GameAudio {
 			float appliedPitch = 1.0f;
 		};
 
-		// ---- 持ち物。シーンをまたぐのでここに ----
+		// --- 持ち物。シーンをまたぐのでここに ---
 		std::map<std::string, std::shared_ptr<SoundAsset>> g_sounds;
 		std::set<std::string> g_reported;
 		std::vector<Voice> g_voices;
@@ -121,10 +140,18 @@ namespace EwanEngine::GameAudio {
 		float g_timeScale = 1.0f;
 		float g_frameDelta = 1.0f;
 
+		//=============================================================================
+		// 音を読む
+		//=============================================================================
+
+
+		// ===== 同じ問題は1回だけ報告する =====
 		void ReportOnce(const std::string& key, const std::string& message) {
+			// insert の second は「新しく入ったか」（前に入っていたら false で、報告しない）
 			if (g_reported.insert(key).second) { ReportProblem("[Audio] " + message + "\n"); }
 		}
 
+		// ===== 数か範囲を読む =====
 		/// <summary>{"random": [a, b]} か数</summary>
 		void ReadRange(const json& j, const char* key, float& lo, float& hi, const std::string& where) {
 			if (!j.contains(key)) { return; }
@@ -139,7 +166,9 @@ namespace EwanEngine::GameAudio {
 			}
 		}
 
+		// ===== 音の設定（名前.sound.json）を読む =====
 		SoundSettings ReadSettings(const std::string& path) {
+			// --- ファイルを読む ---
 			SoundSettings s;
 			std::ifstream file(ToPath(path), std::ios::binary);
 			if (!file) { return s; } // 無ければ既定
@@ -148,11 +177,14 @@ namespace EwanEngine::GameAudio {
 				ReportProblem("[Audio] broken JSON: " + path + "\n");
 				return s;
 			}
+			// --- 知らないキーを知らせる ---
 			// キーの打ち間違いは黙って既定値になるので知らせる
 			static const std::set<std::string> kKnown = { "volume", "pitch", "group", "maxVoices", "loop", "spatial", "minDistance", "maxDistance", "time", "description" };
 			for (const auto& [key, value] : j.items()) {
 				if (!key.starts_with("_") && !kKnown.contains(key)) { ReportProblem("[Audio] " + path + ": unknown key \"" + key + "\"\n"); }
 			}
+
+			// --- 値を読む ---
 			ReadRange(j, "volume", s.volumeMin, s.volumeMax, path);
 			ReadRange(j, "pitch", s.pitchMin, s.pitchMax, path);
 			s.group = j.value("group", s.group);
@@ -167,6 +199,7 @@ namespace EwanEngine::GameAudio {
 			return s;
 		}
 
+		// ===== 名前から音のファイルを探す =====
 		/// <summary>名前 → ファイル。同じ名前が2つあれば空（理由は報告）</summary>
 		std::string FindSoundFile(const std::string& name) {
 			std::error_code ec;
@@ -185,6 +218,7 @@ namespace EwanEngine::GameAudio {
 			return found;
 		}
 
+		// ===== 音のファイルと設定を読む =====
 		std::shared_ptr<SoundAsset> Load(const std::string& name, const std::string& path) {
 			auto asset = std::make_shared<SoundAsset>();
 			asset->name = name;
@@ -206,6 +240,7 @@ namespace EwanEngine::GameAudio {
 			return asset;
 		}
 
+		// ===== 名前で音を引く（初めてなら読む） =====
 		std::shared_ptr<SoundAsset> Get(const std::string& name) {
 			if (auto it = g_sounds.find(name); it != g_sounds.end()) { return it->second; }
 			const std::string path = FindSoundFile(name);
@@ -218,6 +253,7 @@ namespace EwanEngine::GameAudio {
 			return asset;
 		}
 
+		// ===== 書き換えを見て読み直す =====
 		/// <summary>読んだ音のファイルと設定の書き換えを見る。鳴っている音は前のデータのまま鳴り終わる（shared_ptr が持っている）</summary>
 		void Poll() {
 			for (auto& [name, asset] : g_sounds) {
@@ -236,17 +272,25 @@ namespace EwanEngine::GameAudio {
 			}
 		}
 
+		//=============================================================================
+		// 鳴っている音の扱い
+		//=============================================================================
+
+
+		// ===== 範囲の中の値を1つ選ぶ =====
 		float RandomBetween(float lo, float hi) {
 			if (lo == hi) { return lo; }
 			return lo + (hi - lo) * std::uniform_real_distribution<float>(0.0f, 1.0f)(g_random);
 		}
 
+		// ===== 番号で鳴っている音を探す =====
 		Voice* FindVoice(Handle id) {
 			if (id == 0) { return nullptr; }
 			for (Voice& v : g_voices) { if (v.id == id) { return &v; } }
 			return nullptr;
 		}
 
+		// ===== 鳴っている音を止めて外す =====
 		void RemoveVoiceAt(size_t index) {
 			Audio::GetInstance()->StopVoice(g_voices[index].audio);
 			if (g_voices[index].id == g_music) { g_music = 0; }
@@ -254,6 +298,7 @@ namespace EwanEngine::GameAudio {
 			g_voices.erase(g_voices.begin() + static_cast<std::ptrdiff_t>(index));
 		}
 
+		// ===== 音量・左右・高さを決めて渡す =====
 		/// <summary>距離と左右と高さを音へ渡す</summary>
 		void Apply(Voice& v, bool hasListener, const Vector3& listener, const Vector3& right) {
 			float gain = v.volume * v.fade;
@@ -281,17 +326,21 @@ namespace EwanEngine::GameAudio {
 			if (v.spatial) { audio->SetVoicePan(v.audio, pan); }
 		}
 
+		// ===== 聞く場所（カメラ）を取る =====
 		bool GetListener(Vector3& position, Vector3& right) {
 			if (!EditorView::HasLastMatrices()) { return false; }
+			// ビュー行列の逆はカメラのワールド行列。1 行目が右向き、4 行目が場所
 			const MyMath::Matrix4x4 world = MyMath::Inverse(EditorView::GetLastView());
 			right = { world.m[0][0], world.m[0][1], world.m[0][2] };
 			position = { world.m[3][0], world.m[3][1], world.m[3][2] };
 			return true;
 		}
 
+		// ===== 音を鳴らし始める =====
 		Handle StartVoice(const std::shared_ptr<SoundAsset>& asset, const PlayOptions& options, bool preview, const std::string& group) {
 			const SoundSettings& s = asset->settings;
 
+			// --- 上限を超えたら古い音を止める ---
 			// この音の数と全体の数の上限。古い方を止める（BGM は止めない）
 			int sameSound = 0;
 			for (const Voice& v : g_voices) { sameSound += v.asset->name == asset->name ? 1 : 0; }
@@ -306,6 +355,7 @@ namespace EwanEngine::GameAudio {
 				}
 			}
 
+			// --- 鳴っている音を作る ---
 			Voice v;
 			v.id = g_nextId++;
 			v.asset = asset;
@@ -317,6 +367,7 @@ namespace EwanEngine::GameAudio {
 			v.remainingSeconds = asset->durationSeconds;
 			v.preview = preview;
 
+			// --- XAudio2 で鳴らす ---
 			Audio::PlayDesc desc;
 			desc.volume = 0.0f; // 下の Apply で決める（一瞬大きく鳴らないように）
 			desc.loop = v.loop;
@@ -332,6 +383,12 @@ namespace EwanEngine::GameAudio {
 			return g_voices.back().id;
 		}
 
+		//=============================================================================
+		// 音量のグループ・状態の JSON
+		//=============================================================================
+
+
+		// ===== game.json からグループの音量を読む =====
 		/// <summary>game.json の "audio": {"groups": {"bgm": 0.8}}</summary>
 		void ReadGroupVolumes() {
 			g_groups = { { kMaster, 1.0f }, { "bgm", 1.0f }, { "se", 1.0f }, { "ui", 1.0f } };
@@ -351,6 +408,7 @@ namespace EwanEngine::GameAudio {
 			}
 		}
 
+		// ===== グループの音量を XAudio2 へ渡す =====
 		void ApplyGroupVolume(const std::string& group, float volume) {
 			Audio* audio = Audio::GetInstance();
 			const LaunchOptions& launch = GetLaunchOptions();
@@ -360,6 +418,7 @@ namespace EwanEngine::GameAudio {
 			else { audio->SetGroupVolume(group, volume); }
 		}
 
+		// ===== 鳴っている音を JSON に（窓口） =====
 		json VoiceToJson(const Voice& v) {
 			return json{
 				{ "id", v.id }, { "sound", v.asset->name }, { "group", v.asset->settings.group }, { "gain", v.gain }, { "pan", v.pan },
@@ -367,22 +426,28 @@ namespace EwanEngine::GameAudio {
 			};
 		}
 
-		// ---- エディタの Audio パネル ----
+		//=============================================================================
+		// エディタの Audio パネル（ImGui）
+		//=============================================================================
+
+
 #ifdef USE_IMGUI
 		std::string g_panelSelected;
 		SoundSettings g_panelDraft;
 		bool g_panelDirty = false;
-		char g_panelGroup[64] = {};
+		std::array<char, 64> g_panelGroup = {};
 
+		// ===== パネルで直す音を選ぶ =====
 		void SelectForPanel(const std::string& name) {
 			g_panelSelected = name;
 			g_panelDirty = false;
 			if (auto asset = Get(name)) {
 				g_panelDraft = asset->settings;
-				strncpy_s(g_panelGroup, g_panelDraft.group.c_str(), _TRUNCATE);
+				strncpy_s(g_panelGroup.data(), g_panelGroup.size(), g_panelDraft.group.c_str(), _TRUNCATE);
 			}
 		}
 
+		// ===== 音の設定をファイルに書く =====
 		/// <summary>既定と違う所だけを書く（手で読みやすいように）</summary>
 		void SaveSettings(const SoundAsset& asset, const SoundSettings& s) {
 			const SoundSettings d;
@@ -410,7 +475,9 @@ namespace EwanEngine::GameAudio {
 			Poll();
 		}
 
+		// ===== グループの音量を game.json に書く =====
 		void SaveGroupVolumes() {
+			// --- 今の game.json を読む（ほかのキーを残すため） ---
 			ordered_json config = ordered_json::object();
 			{
 				std::ifstream file(ToPath(SceneFlow::kGameConfigPath), std::ios::binary);
@@ -419,6 +486,8 @@ namespace EwanEngine::GameAudio {
 					if (read.is_object()) { config = std::move(read); }
 				}
 			}
+
+			// --- 1 でないグループだけを書く ---
 			ordered_json groups = ordered_json::object();
 			for (const auto& [group, volume] : g_groups) {
 				if (volume != 1.0f) { groups[group] = volume; }
@@ -429,6 +498,7 @@ namespace EwanEngine::GameAudio {
 			Log(std::string("[Audio] saved the group volumes to ") + SceneFlow::kGameConfigPath + "\n");
 		}
 
+		// ===== Audio パネルを描く =====
 		void DrawPanel() {
 			bool contentVisible = false;
 			if (!EditorPanels::Begin("Audio", 0, true, &contentVisible)) { return; }
@@ -438,15 +508,17 @@ namespace EwanEngine::GameAudio {
 				ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "音を出す機器がありません（音なしで動いています）");
 			}
 
+			// --- 音量のグループ ---
 			ImGui::SeparatorText("音量のグループ");
 			for (auto& [group, volume] : g_groups) {
 				float v = volume;
 				ImGui::SetNextItemWidth(180.0f);
-				if (ImGui::SliderFloat(group.c_str(), &v, 0.0f, 1.0f, "%.2f")) { SetGroupVolume(group, v); }
+				if (ImGui::DragFloat(group.c_str(), &v, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) { SetGroupVolume(group, v); }
 			}
 			if (ImGui::Button("音量を保存")) { SaveGroupVolumes(); }
 			if (ImGui::IsItemHovered()) { ImGui::SetTooltip("game.json の audio.groups に書く（1 のグループは書かない）"); }
 
+			// --- 鳴っている音 ---
 			ImGui::SeparatorText("鳴っている音");
 			const Voice* music = FindVoice(g_music);
 			ImGui::Text("BGM: %s", music ? music->asset->name.c_str() : "（なし）");
@@ -458,6 +530,7 @@ namespace EwanEngine::GameAudio {
 			ImGui::SameLine();
 			if (ImGui::SmallButton("全部止める")) { StopAll(); }
 
+			// --- 音の一覧 ---
 			ImGui::SeparatorText("音");
 			const std::vector<std::string> sounds = ListSounds();
 			if (ImGui::BeginChild("##sounds", ImVec2(0.0f, 140.0f), ImGuiChildFlags_Borders)) {
@@ -472,6 +545,7 @@ namespace EwanEngine::GameAudio {
 			}
 			ImGui::EndChild();
 
+			// --- 選んだ音の設定 ---
 			auto it = g_panelSelected.empty() ? g_sounds.end() : g_sounds.find(g_panelSelected);
 			if (it != g_sounds.end() && it->second) {
 				SoundSettings& s = g_panelDraft;
@@ -485,7 +559,7 @@ namespace EwanEngine::GameAudio {
 				changed |= ImGui::DragFloatRange2("高さ", &s.pitchMin, &s.pitchMax, 0.01f, 0.125f, 8.0f, "%.2f", "%.2f");
 				ImGui::SetItemTooltip("2 で 1 オクターブ上で倍速。この間で毎回変わる");
 				ImGui::SetNextItemWidth(180.0f);
-				if (ImGui::InputText("グループ", g_panelGroup, sizeof(g_panelGroup))) { s.group = g_panelGroup; changed = true; }
+				if (ImGui::InputText("グループ", g_panelGroup.data(), g_panelGroup.size())) { s.group = g_panelGroup.data(); changed = true; }
 				ImGui::SetNextItemWidth(180.0f);
 				changed |= ImGui::DragInt("同時に鳴らす数", &s.maxVoices, 0.1f, 1, 64);
 				changed |= ImGui::Checkbox("繰り返す", &s.loop);
@@ -515,11 +589,18 @@ namespace EwanEngine::GameAudio {
 #endif
 	}
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
+	// ===== ゲームの始めに音量を読む =====
 	void Initialize() {
 		ReadGroupVolumes();
 		for (const auto& [group, volume] : g_groups) { ApplyGroupVolume(group, volume); }
 	}
 
+	// ===== 全部止めて手放す =====
 	void Shutdown() {
 		StopAll();
 		g_sounds.clear();
@@ -530,18 +611,27 @@ namespace EwanEngine::GameAudio {
 #endif
 	}
 
+	//=============================================================================
+	// 更新
+	//=============================================================================
+
+
+	// ===== ゲームの状態を受け取る =====
 	void SetWorldState(bool simulating, float timeScale, float frameDelta) {
 		g_simulating = simulating;
 		g_timeScale = timeScale;
 		g_frameDelta = frameDelta;
 	}
 
+	// ===== 鳴っている音を進める =====
 	void Update() {
+		// --- ファイルの書き換えを見る ---
 		if (++g_pollCounter >= kPollInterval) {
 			g_pollCounter = 0;
 			Poll();
 		}
 
+		// --- 音ごとに止める・つなぐ・終わりを見る ---
 		Vector3 listener{};
 		Vector3 right{};
 		const bool hasListener = GetListener(listener, right);
@@ -576,34 +666,51 @@ namespace EwanEngine::GameAudio {
 			++i;
 		}
 
+		// --- 受け取った状態を戻す ---
 		// 次の更新で Audio システムが渡さなければ「止めない」（Audio システムの無いシーン）
 		g_simulating = true;
 		g_timeScale = 1.0f;
 		g_frameDelta = 1.0f;
 	}
 
+	//=============================================================================
+	// 鳴らす・止める
+	//=============================================================================
+
+
+	// ===== 名前で鳴らす =====
 	Handle Play(const std::string& name, const PlayOptions& options) {
 		auto asset = Get(name);
 		if (!asset) { return 0; }
 		return StartVoice(asset, options, false, asset->settings.group);
 	}
 
+	// ===== 止める =====
 	void Stop(Handle handle) {
 		for (size_t i = 0; i < g_voices.size(); ++i) {
 			if (g_voices[i].id == handle) { RemoveVoiceAt(i); return; }
 		}
 	}
 
+	// ===== 繰り返している音だけ止める =====
 	void StopIfLooping(Handle handle) {
 		if (const Voice* v = FindVoice(handle); v && v->loop) { Stop(handle); }
 	}
 
+	// ===== 場所を動かす =====
 	void SetPosition(Handle handle, const Vector3& position) {
 		if (Voice* v = FindVoice(handle)) { v->position = position; }
 	}
 
+	// ===== 鳴っているか =====
 	bool IsPlaying(Handle handle) { return FindVoice(handle) != nullptr; }
 
+	//=============================================================================
+	// BGM
+	//=============================================================================
+
+
+	// ===== BGM を切り替える =====
 	bool PlayMusic(const std::string& name, float fadeSeconds, float volume) {
 		auto asset = Get(name);
 		if (!asset) { return false; }
@@ -630,6 +737,7 @@ namespace EwanEngine::GameAudio {
 		return true;
 	}
 
+	// ===== BGM を小さくして止める =====
 	void StopMusic(float fadeSeconds) {
 		Voice* v = FindVoice(g_music);
 		if (!v) { return; }
@@ -640,17 +748,30 @@ namespace EwanEngine::GameAudio {
 		v->fadeRate = 1.0f / fadeSeconds;
 	}
 
+	//=============================================================================
+	// 音量のグループ
+	//=============================================================================
+
+
+	// ===== グループの音量を変える =====
 	void SetGroupVolume(const std::string& group, float volume) {
 		volume = (std::clamp)(volume, 0.0f, 4.0f);
 		g_groups[group] = volume;
 		ApplyGroupVolume(group, volume);
 	}
 
+	// ===== グループの音量を読む =====
 	float GetGroupVolume(const std::string& group) {
 		const auto it = g_groups.find(group);
 		return it == g_groups.end() ? 1.0f : it->second;
 	}
 
+	//=============================================================================
+	// 全部止める・試聴・一覧
+	//=============================================================================
+
+
+	// ===== 全部止める（BGM も） =====
 	void StopAll() {
 		Audio* audio = Audio::GetInstance();
 		for (const Voice& v : g_voices) { audio->StopVoice(v.audio); }
@@ -659,6 +780,7 @@ namespace EwanEngine::GameAudio {
 		g_preview = 0;
 	}
 
+	// ===== 試しに鳴らす =====
 	void Preview(const std::string& name) {
 		auto asset = Get(name);
 		if (!asset) { return; }
@@ -669,6 +791,7 @@ namespace EwanEngine::GameAudio {
 #endif
 	}
 
+	// ===== 音の名前の一覧 =====
 	std::vector<std::string> ListSounds() {
 		std::set<std::string> names;
 		std::error_code ec;
@@ -678,6 +801,12 @@ namespace EwanEngine::GameAudio {
 		return { names.begin(), names.end() };
 	}
 
+	//=============================================================================
+	// 窓口の命令
+	//=============================================================================
+
+
+	// ===== audio.* を載せる =====
 	void RegisterRemoteCommands() {
 		if (g_commandsRegistered) { return; }
 		g_commandsRegistered = true;
@@ -734,6 +863,12 @@ namespace EwanEngine::GameAudio {
 		});
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== Audio パネル =====
 	void DrawImGui() {
 #ifdef USE_IMGUI
 		DrawPanel();

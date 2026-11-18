@@ -1,15 +1,23 @@
 #include "Animator.h"
-#include <assimp/Importer.hpp>
-#include <assimp/scene.h>
-#include <assimp/postprocess.h>
+
 #include <cassert>
 #include <fstream>
 #include <memory>
 #include <unordered_map>
+
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
 #include <Windows.h>
 
 namespace EwanEngine {
+	//=============================================================================
+	// キャッシュから取る
+	//=============================================================================
+
+
 	namespace {
+		// ===== 読んだクリップの置き場 =====
 		// パス → 解析済みクリップ集合。unique_ptr なのは、要素追加でリハッシュが起きても
 		// AcquireSet が返した参照が生き残るようにするため
 		std::unordered_map<std::string, std::unique_ptr<AnimationSet>>& AnimationCache() {
@@ -18,6 +26,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== ファイルの全クリップを取る（1回だけ読む） =====
 	const AnimationSet& Animatior::AcquireSet(const std::string& directoryPath, const std::string& filename) {
 		std::string key = directoryPath + "/" + filename;
 
@@ -34,6 +43,7 @@ namespace EwanEngine {
 		return result;
 	}
 
+	// ===== クリップを1つ取る =====
 	const Animation* Animatior::Acquire(const std::string& directoryPath, const std::string& filename,
 		const std::string& clipName) {
 
@@ -57,18 +67,26 @@ namespace EwanEngine {
 		return &found->second;
 	}
 
+	// ===== キャッシュを捨てる =====
 	void Animatior::Finalize() {
 		AnimationCache().clear();
 	}
 
+	//=============================================================================
+	// 読み込み
+	//=============================================================================
+
+
+	// ===== 最初のクリップを読む =====
 	Animation Animatior::LoadAnimationFile(const std::string& directoryPath, const std::string& filename) {
 		AnimationSet set = LoadAnimationSet(directoryPath, filename);
 		assert(!set.empty());
 		return set.begin()->second;
 	}
 
-	// アニメーションファイルのロード処理
+	// ===== アニメーションファイルの全クリップを読む =====
 	AnimationSet Animatior::LoadAnimationSet(const std::string& directoryPath, const std::string& filename) {
+		// --- ファイルを開く ---
 		AnimationSet result;
 		Assimp::Importer importer;
 		std::string filePath = directoryPath + "/" + filename;
@@ -83,6 +101,7 @@ namespace EwanEngine {
 
 		const aiScene* scene = importer.ReadFile(filePath.c_str(), 0);
 
+		// --- 読めない・クリップが無いときは空で返す ---
 		// 読めない・アニメーションが入っていないファイルでも落とさず空で返す。
 		// モーションを追加していく段階では、書き出し設定のミスでクリップが
 		// 入っていない.glbが混ざるのが普通で、そのたびにクラッシュしていると原因を追えない。
@@ -99,6 +118,7 @@ namespace EwanEngine {
 			return result;
 		}
 
+		// --- クリップごとに読む ---
 		// ファイル内の全クリップを読む。1つしか無ければそれだけが入る
 		for (uint32_t animationIndex = 0; animationIndex < scene->mNumAnimations; ++animationIndex) {
 		aiAnimation* animationAssimp = scene->mAnimations[animationIndex];
@@ -174,7 +194,12 @@ namespace EwanEngine {
 		return result;
 	}
 
-	// Vector3（位置・スケール）の補間計算
+	//=============================================================================
+	// 補間
+	//=============================================================================
+
+
+	// ===== Vector3（位置・スケール）の補間 =====
 	MyMath::Vector3 Animatior::CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
 		assert(!keyframes.empty());
 
@@ -197,7 +222,7 @@ namespace EwanEngine {
 		return (*keyframes.rbegin()).value;
 	}
 
-	// Quaternion（回転）の補間計算
+	// ===== Quaternion（回転）の補間 =====
 	MyMath::Quaternion Animatior::CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
 		assert(!keyframes.empty());
 

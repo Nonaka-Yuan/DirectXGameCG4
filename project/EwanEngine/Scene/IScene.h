@@ -18,12 +18,14 @@ namespace EwanEngine {
 	public:
 		virtual ~IScene() = default;
 
+		// --- 入る・出る ---
 		/// <summary>入ったとき。前のシーンはもう外されています（遷移があれば覆い切った後）</summary>
 		virtual void Initialize() {}
 
 		/// <summary>出るとき。この後、GPUが使い終わるのを待ってから破棄されます</summary>
 		virtual void Finalize() {}
 
+		// --- 更新・描画 ---
 		/// <summary>固定の刻み（kFixedDeltaTime 秒）の更新1回ぶん</summary>
 		virtual void Update() = 0;
 
@@ -33,6 +35,8 @@ namespace EwanEngine {
 		/// <summary>画面の 2D（IGame の同名を見てください）</summary>
 		virtual void DrawUI() {}
 
+		// --- エディタ（ImGui） ---
+		/// <summary>ImGui の窓（IGame の同名を見てください）</summary>
 		virtual void DrawImGui() {}
 
 		/// <summary>画面の上のメニューバーの中身（いちばん上のシーンだけ呼ばれる。IGame の同名を見てください）</summary>
@@ -48,6 +52,7 @@ namespace EwanEngine {
 		/// <summary>IGame の同名を見てください</summary>
 		virtual bool GameViewOverlayWantsMouse() const { return false; }
 
+		// --- 積み重ね ---
 		/// <summary>上に別のシーンが積まれたとき（例：ポーズで音を下げる）</summary>
 		virtual void OnCovered() {}
 
@@ -60,6 +65,7 @@ namespace EwanEngine {
 		/// <summary>自分が上に積まれているとき、下のシーンも描くか</summary>
 		virtual bool DrawsBelow() const { return false; }
 
+		// --- 名前 ---
 		/// <summary>ImGui に出す名前（Scenes パネル）</summary>
 		virtual const char* GetDebugName() const { return "Scene"; }
 

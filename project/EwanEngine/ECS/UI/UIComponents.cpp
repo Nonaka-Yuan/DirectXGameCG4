@@ -1,4 +1,7 @@
 #include "UIComponents.h"
+
+#include <array>
+
 #include "UIEdit.h"
 #include "ECS/EditorLabels.h"
 #include "ECS/InspectContext.h"
@@ -15,24 +18,39 @@ using MyMath::Vector4;
 namespace EwanEngine {
 
 	namespace {
+
+		//=============================================================================
+		// JSON の道具
+		//=============================================================================
+
+
+		// ===== 2つの数を読む =====
 		Vector2 ReadVector2(const json& j, const char* key, const Vector2& fallback) {
 			if (!j.contains(key) || !j[key].is_array() || j[key].size() < 2) { return fallback; }
 			const json& a = j[key];
 			return { a[0].get<float>(), a[1].get<float>() };
 		}
 
+		// ===== 4つの数を読む =====
 		Vector4 ReadVector4(const json& j, const char* key, const Vector4& fallback) {
 			if (!j.contains(key) || !j[key].is_array() || j[key].size() < 4) { return fallback; }
 			const json& a = j[key];
 			return { a[0].get<float>(), a[1].get<float>(), a[2].get<float>(), a[3].get<float>() };
 		}
 
+		// ===== 2つの数を書く =====
 		json Write(const Vector2& v) { return json::array({ v.x, v.y }); }
+
+		// ===== 4つの数を書く =====
 		json Write(const Vector4& v) { return json::array({ v.x, v.y, v.z, v.w }); }
 	}
 
-	// ---------------- UIRect ----------------
+	//=============================================================================
+	// UIRect 部品
+	//=============================================================================
 
+
+	// ===== JSON から読む =====
 	void UIRectComponent::Load(const json& j) {
 		parent = j.value("parent", parent);
 		// 前の形（1点の anchor）は、伸びない点として読む
@@ -48,6 +66,7 @@ namespace EwanEngine {
 		visible = j.value("visible", visible);
 	}
 
+	// ===== JSON に書く =====
 	json UIRectComponent::Save() const {
 		json j = {
 			{ "anchorMin", Write(anchorMin) },
@@ -65,9 +84,10 @@ namespace EwanEngine {
 		return j;
 	}
 
+	// ===== Inspector の欄 =====
 	void UIRectComponent::Inspect() {
 #ifdef USE_IMGUI
-		// ---- アンカーのプリセット（4×4。横: 左・真ん中・右・伸びる / 縦: 上・真ん中・下・伸びる） ----
+		// --- アンカーのプリセット（4×4。横: 左・真ん中・右・伸びる / 縦: 上・真ん中・下・伸びる） ---
 		// 今のアンカーが当てはまる升目を光らせる
 		auto indexOf = [](float lo, float hi) {
 			if (lo == 0.0f && hi == 1.0f) { return 3; }
@@ -85,7 +105,7 @@ namespace EwanEngine {
 
 		ImGui::TextDisabled("アンカーのプリセット");
 		constexpr float kCell = 30.0f;
-		const float kValues[3] = { 0.0f, 0.5f, 1.0f };
+		constexpr std::array kValues = { 0.0f, 0.5f, 1.0f };
 		ImDrawList* drawList = ImGui::GetWindowDrawList();
 		for (int y = 0; y < 4; ++y) {
 			for (int x = 0; x < 4; ++x) {
@@ -108,8 +128,8 @@ namespace EwanEngine {
 				if (clicked && world && entity) {
 					UIEdit::ApplyAnchorPreset(*world, *entity, x, y, matchPosition, UILayout::RootWidthForScreen());
 				}
-				static const char* kX[] = { "左", "真ん中", "右", "横に伸びる" };
-				static const char* kY[] = { "上", "真ん中", "下", "縦に伸びる" };
+				static constexpr std::array kX = { "左", "真ん中", "右", "横に伸びる" };
+				static constexpr std::array kY = { "上", "真ん中", "下", "縦に伸びる" };
 				ImGui::SetItemTooltip("%s・%s", kY[y], kX[x]);
 				ImGui::PopID();
 			}
@@ -118,10 +138,10 @@ namespace EwanEngine {
 		ImGui::SetItemTooltip("外: アンカーだけ変える（画面の上の四角はそのまま）\n入: 基準点もアンカーに合わせ、点ならその点にぴったり、伸びるなら親いっぱいにする");
 		ImGui::Separator();
 
-		// ---- 欄（決まった順） ----
-		char buffer[128] = {};
-		parent.copy(buffer, sizeof(buffer) - 1);
-		if (ImGui::InputText(EditorLabels::Label("parent"), buffer, sizeof(buffer))) { parent = buffer; }
+		// --- 欄（決まった順） ---
+		std::array<char, 128> buffer = {};
+		parent.copy(buffer.data(), buffer.size() - 1);
+		if (ImGui::InputText(EditorLabels::Label("parent"), buffer.data(), buffer.size())) { parent = buffer.data(); }
 		EditorLabels::Help("parent");
 		ImGui::DragFloat2(EditorLabels::Label("anchorMin"), &anchorMin.x, 0.01f, 0.0f, 1.0f);
 		EditorLabels::Help("anchorMin");
@@ -135,7 +155,7 @@ namespace EwanEngine {
 		EditorLabels::Help("size");
 		ImGui::DragFloat2(EditorLabels::Label("scale"), &scale.x, 0.01f);
 		EditorLabels::Help("scale");
-		ImGui::SliderFloat(EditorLabels::Label("opacity"), &opacity, 0.0f, 1.0f);
+		ImGui::DragFloat(EditorLabels::Label("opacity"), &opacity, 0.01f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 		EditorLabels::Help("opacity");
 		ImGui::DragInt(EditorLabels::Label("order"), &order);
 		EditorLabels::Help("order");
@@ -144,8 +164,12 @@ namespace EwanEngine {
 #endif
 	}
 
-	// ---------------- Image ----------------
+	//=============================================================================
+	// Image 部品
+	//=============================================================================
 
+
+	// ===== JSON から読む =====
 	void ImageComponent::Load(const json& j) {
 		texture = j.value("texture", texture);
 		color = ReadVector4(j, "color", color);
@@ -162,6 +186,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON に書く =====
 	json ImageComponent::Save() const {
 		return {
 			{ "texture", texture },
@@ -171,8 +196,12 @@ namespace EwanEngine {
 		};
 	}
 
-	// ---------------- Button ----------------
+	//=============================================================================
+	// Button 部品
+	//=============================================================================
 
+
+	// ===== 今の状態の色 =====
 	const Vector4& ButtonComponent::CurrentColor() const {
 		switch (runtime.state) {
 		case State::Hover: return hoverColor;
@@ -183,6 +212,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== JSON から読む =====
 	void ButtonComponent::Load(const json& j) {
 		action = j.value("action", action);
 		interactable = j.value("interactable", interactable);
@@ -194,6 +224,7 @@ namespace EwanEngine {
 		selectFirst = j.value("selectFirst", selectFirst);
 	}
 
+	// ===== JSON に書く =====
 	json ButtonComponent::Save() const {
 		return {
 			{ "action", action },
@@ -207,8 +238,12 @@ namespace EwanEngine {
 		};
 	}
 
-	// ---------------- Label ----------------
+	//=============================================================================
+	// Label 部品
+	//=============================================================================
 
+
+	// ===== JSON から読む =====
 	void LabelComponent::Load(const json& j) {
 		text = j.value("text", text);
 		font = j.value("font", font);
@@ -221,6 +256,7 @@ namespace EwanEngine {
 		shadowColor = ReadVector4(j, "shadowColor", shadowColor);
 	}
 
+	// ===== JSON に書く =====
 	json LabelComponent::Save() const {
 		return {
 			{ "text", text },

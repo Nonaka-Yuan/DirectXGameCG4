@@ -1,12 +1,18 @@
 #pragma once
+#include <string>
+#include <vector>
+
 #include "ECS/Entity.h"
 #include "ECS/IComponent.h"
 #include "Math/MyMath.h"
 #include "Physics/ShapeContact.h"
-#include <string>
-#include <vector>
 
 namespace EwanEngine {
+
+	//=============================================================================
+	// 当たった相手
+	//=============================================================================
+
 
 	/// <summary>当たりの段階。C# の OnHitEnter / OnHitStay / OnHitExit に対応する</summary>
 	enum class HitPhase : int32_t { Enter = 0, Stay = 1, Exit = 2 };
@@ -22,6 +28,11 @@ namespace EwanEngine {
 		/// <summary>めり込みの深さ（押し出す前の値）。触れているだけなら 0 付近</summary>
 		float depth = 0.0f;
 	};
+
+	//=============================================================================
+	// Collider 部品
+	//=============================================================================
+
 
 	/// <summary>
 	/// 当たり判定の形。同じエンティティの Transform に付いていきます（位置・回転・大きさ）。
@@ -69,6 +80,7 @@ namespace EwanEngine {
 			bool reported = false;
 		} runtime;
 
+		// --- 当たる相手・形 ---
 		/// <summary>`layer` の相手に当たるか（`hits` に書いてあるか、"*" があるか）</summary>
 		bool Hits(const std::string& otherLayer) const;
 
@@ -78,12 +90,14 @@ namespace EwanEngine {
 		/// <summary>"Enemy, Wall" → {"Enemy", "Wall"}</summary>
 		static std::vector<std::string> SplitLayers(const std::string& text);
 
+		// --- 保存・読み込み・エディタ ---
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
 		/// <summary>エディタで付けたら押し離す形で始める（動かす部品があれば動かされる・CharacterBody があればカプセル）</summary>
 		void OnAddedInEditor(const Entity& entity) override;
 
+		// --- 名前 ---
 		/// <summary>シーン（Inspector が見ている World）とプレハブの Collider に出てくるレイヤーの名前（並べ替え済み・重なり無し）</summary>
 		static std::vector<std::string> KnownLayers();
 

@@ -1,4 +1,13 @@
 ﻿// Model のスキニング（GPU で頂点を変形する）。Model.cpp から担当ごとに分けたもの（クラスは同じ）
+#include <fstream>
+#include <sstream>
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+#include <numbers>
+#include <unordered_map>
+
 #include "Model.h"
 #include "Base/FrameTimer.h"
 #include "ModelResource.h"
@@ -14,19 +23,17 @@
 #include "SpotLight.h"
 #include "ObjectColor.h"
 #include "PrimitiveDrawer.h"
-#include <fstream>
-#include <sstream>
-#include <cassert>
-#include <cmath>
-#include <cstring>
-#include <algorithm>
-#include <numbers>
-#include <unordered_map>
 
 using namespace MyMath;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// ノードの姿勢
+	//=============================================================================
+
+
+	// ===== ノードの木をたどってワールド行列を作る =====
 	void Model::UpdateNodeRecursive(Node& node, const MyMath::Matrix4x4& parentMatrix) {
 		Matrix4x4 localMatrix = node.localMatrix;
 
@@ -48,6 +55,7 @@ namespace EwanEngine {
 			}
 		}
 
+		// 行ベクトルの決まり（v * M）なので、自分の行列の右に親のワールド行列を掛ける
 		node.worldMatrix = localMatrix * parentMatrix;
 
 		// 子ノードへ再帰的に行列を伝播
@@ -56,7 +64,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// スキニングの準備
+	//=============================================================================
 
+
+	// ===== 1体ぶんのパレットを作る =====
 	SkinCluster Model::CreateInstanceSkinCluster() {
 		assert(resource_ && resource_->hasSkeleton);
 
@@ -85,7 +98,7 @@ namespace EwanEngine {
 		return skinCluster;
 	}
 
-
+	// ===== 変形した頂点の書き込み先を作る =====
 	void Model::InitializeComputeSkinning() {
 		auto* dxCommon = DirectXCommon::GetInstance();
 
@@ -109,8 +122,14 @@ namespace EwanEngine {
 		skinningInfoData_->numVertices = vertexCount;
 	}
 
+	//=============================================================================
+	// スキニングの実行
+	//=============================================================================
 
+
+	// ===== コンピュートシェーダで頂点を変形する =====
 	void Model::DispatchSkinning() {
+		// --- 書き込み先にしてパイプラインを積む ---
 		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
 
 		// 書き込み先（UAV）にする。前の状態（初回は COMMON、2回目からは頂点バッファ）は覚えてある
@@ -120,9 +139,10 @@ namespace EwanEngine {
 		commandList->SetComputeRootSignature(ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kSkinning));
 		commandList->SetPipelineState(ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kSkinning));
 
-		ID3D12DescriptorHeap* descriptorHeaps[] = { DirectXCommon::GetInstance()->GetSrvHeap() };
-		commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { DirectXCommon::GetInstance()->GetSrvHeap() };
+		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
+		// --- 入力と出力をつないで走らせる ---
 		// リソースのバインド。t1/t2 は共有リソース側のSRVをそのまま指す
 		commandList->SetComputeRootDescriptorTable(0, skinCluster_.paletteSrvHandle.second); // t0
 		commandList->SetComputeRootDescriptorTable(1, resource_->inputVertexSrvHandle);       // t1
@@ -131,9 +151,11 @@ namespace EwanEngine {
 		commandList->SetComputeRootConstantBufferView(4, skinningInfoResource_->GetGPUVirtualAddress());
 
 		// スキニング用のスレッドグループ数を計算してディパッチを実行
+		// 1グループ 1024 スレッド（シェーダの numthreads と同じ）。端数も1グループにするため切り上げる
 		uint32_t threadGroupCount = (vertexCount + 1023) / 1024;
 		commandList->Dispatch(threadGroupCount, 1, 1);
 
+		// --- 頂点バッファとして読める状態に戻す ---
 		// UAV書き込み完了 → 頂点バッファとして読める状態に戻す（1回のバリアにまとめて出す）。
 		// レイトレの BLAS もこの頂点から作るので、BLAS の材料として読める状態（NON_PIXEL_SHADER_RESOURCE）も一緒に付ける
 		BarrierBatch barriers;

@@ -1,8 +1,9 @@
 #pragma once
-#include "UILayout.h"
-#include "ECS/Entity.h"
 #include <string>
 #include <vector>
+
+#include "UILayout.h"
+#include "ECS/Entity.h"
 
 namespace EwanEngine {
 	class World;
@@ -15,6 +16,11 @@ namespace EwanEngine {
 /// docs/design/ui_editor.md の「② UI パネル」。
 
 namespace EwanEngine::UIEdit {
+
+	//=============================================================================
+	// つかんで動かす（Handle・Guide・DragOptions）
+	//=============================================================================
+
 
 	/// <summary>つかむ所。Move は四角の中、ほかは辺と角</summary>
 	enum class Handle { Move, Left, Right, Top, Bottom, TopLeft, TopRight, BottomLeft, BottomRight };
@@ -47,10 +53,20 @@ namespace EwanEngine::UIEdit {
 	std::vector<Guide> Drag(World& world, Entity& entity, const UILayout::Rect& start, Handle handle, const MyMath::Vector2& delta,
 		const DragOptions& options, float rootWidth);
 
+	//=============================================================================
+	// 選ぶ
+	//=============================================================================
+
+
 	/// <summary>
 	/// 点の下の、いちばん手前の見えている UI（描く順の後ろから）。`behind` を渡すと、それより奥の物（同じ点をもう一度クリックしたとき）。無ければ null
 	/// </summary>
 	Entity* Pick(World& world, const MyMath::Vector2& point, float rootWidth, EntityId behind = kInvalidEntity);
+
+	//=============================================================================
+	// アンカーのプリセット
+	//=============================================================================
+
 
 	/// <summary>
 	/// アンカーのプリセット。横 x と縦 y は 0 = 左 / 上、1 = 真ん中、2 = 右 / 下、3 = 伸びる。
@@ -60,6 +76,11 @@ namespace EwanEngine::UIEdit {
 
 	/// <summary>"left" / "center" / "right" / "stretch"（縦は "top" / "middle" / "bottom" / "stretch"）→ 0〜3。知らなければ -1</summary>
 	int AnchorIndexFromName(const std::string& name, bool vertical);
+
+	//=============================================================================
+	// ひな形から作る（+ UI）
+	//=============================================================================
+
 
 	/// <summary>「+ UI」のひな形。作ったエンティティ（親が先）を返す。parent が UI ならその子、そうでなければ画面の真ん中</summary>
 	enum class Template { Panel, Image, Text, Button, Gauge };

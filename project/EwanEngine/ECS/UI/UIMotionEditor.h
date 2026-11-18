@@ -1,9 +1,10 @@
 #pragma once
-#include "UIMotion.h"
 #include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "UIMotion.h"
 
 /// UI パネルの下のタイムラインの中身（ImGui に依存しない。パネルと窓口の uimotion.* が同じ関数を呼ぶ）。docs/design/ui_editor.md の ③c。
 ///
@@ -18,6 +19,7 @@ namespace EwanEngine {
 
 	class UIMotionEditor {
 	public:
+		// --- 開く・閉じる・保存 ---
 		/// <summary>名前の動きを開く（ファイルが無ければ新しい空の動き）。root はトラックの対象の基準（流す物）</summary>
 		void Open(const std::string& name, EntityId root);
 		void Close();
@@ -30,6 +32,7 @@ namespace EwanEngine {
 		/// <summary>ファイルへ書く（resources/ui/motions/名前.uimotion.json）。書けなければ false と理由</summary>
 		bool Save(std::string* error = nullptr);
 
+		// --- 時刻・流す・録画・見せ方 ---
 		float Time() const { return time_; }
 		void SetTime(float seconds);
 		bool IsPlaying() const { return playing_; }
@@ -45,7 +48,7 @@ namespace EwanEngine {
 		/// <summary>今の対象と時刻で UIMotions::preview を決める（開いていなければ見せない）</summary>
 		void ApplyPreview() const;
 
-		// ---- 直す（どれも元に戻せる） ----
+		// --- 直す（どれも元に戻せる） ---
 		void SetLength(float seconds);
 		void SetLoop(bool loop);
 		void SetHold(bool hold);
@@ -64,6 +67,7 @@ namespace EwanEngine {
 		/// <summary>トラックのその時刻にキーを足す（値は今のカーブの値。形を変えない）。キーの番号を返す</summary>
 		int AddKey(int track, float seconds);
 
+		// --- 元に戻す・やり直す ---
 		bool CanUndo() const { return !undo_.empty(); }
 		bool CanRedo() const { return !redo_.empty(); }
 		void Undo();
@@ -71,6 +75,7 @@ namespace EwanEngine {
 		/// <summary>直す前に呼ぶ（写しを積む）。kind が同じで 0.4 秒以内なら、まとめて1つ（ドラッグの途中で積み過ぎない）</summary>
 		void PushUndo(const char* kind);
 
+		// --- 録画 ---
 		/// <summary>root から entity への子の名前の並び（"Panel/Title"。root なら ""）。root の子孫でなければ false</summary>
 		bool PathFrom(World& world, const Entity& entity, std::string& out) const;
 		/// <summary>録画できるか（開いていて、録画中で、entity が対象かその子孫）</summary>

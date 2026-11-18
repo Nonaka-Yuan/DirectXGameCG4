@@ -1,12 +1,15 @@
 #include "GameFlowEditor.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+
 #include "GameState.h"
 #include "SceneCatalog.h"
 #include "SceneFlow.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
@@ -15,10 +18,17 @@ using nlohmann::json;
 
 namespace EwanEngine {
 
+	//=============================================================================
+	// 初期化・終了
+	//=============================================================================
+
+
 	namespace {
-		constexpr const char* kCommandNames[] = { "flow.editor" };
+		/// <summary>載せる窓口の命令の名前（壊すときにこの表を回して外す）</summary>
+		constexpr std::array<const char*, 1> kCommandNames = { "flow.editor" };
 	}
 
+	// ===== 作る（窓口の命令を載せる） =====
 	GameFlowEditor::GameFlowEditor() {
 		RemoteConsole::Register("flow.editor", "show or hide the Game Flow Editor window (Debug). args: {visible}", [this](const json& args, uint64_t) -> std::optional<json> {
 			Show(args.value("visible", true));
@@ -26,15 +36,23 @@ namespace EwanEngine {
 			});
 	}
 
+	// ===== 壊す（窓口の命令を外す） =====
 	GameFlowEditor::~GameFlowEditor() {
 		for (const char* name : kCommandNames) { RemoteConsole::Unregister(name); }
 	}
 
+	//=============================================================================
+	// 出す・読み直す・保存
+	//=============================================================================
+
+
+	// ===== 窓を出す・隠す =====
 	void GameFlowEditor::Show(bool visible) {
 		if (visible && !visible_) { Reload(); }
 		visible_ = visible;
 	}
 
+	// ===== 今の表から読み直す =====
 	void GameFlowEditor::Reload() {
 		graph_ = GameFlow::Get();
 		problems_ = GameFlow::Validate(graph_);
@@ -46,19 +64,25 @@ namespace EwanEngine {
 		changed_ = false;
 	}
 
+	// ===== ファイルに保存して確かめ直す =====
 	void GameFlowEditor::Commit() {
 		std::string error;
 		if (!GameFlow::Save(graph_, &error)) { ReportProblem("[Flow] " + error + "\n"); }
 		problems_ = GameFlow::Validate(graph_);
 	}
 
-	// ---------------- 編集 ----------------
+	//=============================================================================
+	// 編集
+	//=============================================================================
 
+
+	// ===== シーンの箱を探す =====
 	int GameFlowEditor::FindNode(const std::string& scene) const {
 		for (size_t i = 0; i < graph_.nodes.size(); ++i) { if (graph_.nodes[i].scene == scene) { return static_cast<int>(i); } }
 		return -1;
 	}
 
+	// ===== 箱を置く =====
 	void GameFlowEditor::AddNode(const std::string& scene, MyMath::Vector2 position) {
 		if (FindNode(scene) >= 0) { return; }
 		graph_.nodes.push_back({ scene, position });
@@ -67,16 +91,19 @@ namespace EwanEngine {
 		changed_ = true;
 	}
 
+	// ===== 箱を外す（つながった線も） =====
 	void GameFlowEditor::RemoveNode(int index) {
 		if (index < 0 || index >= static_cast<int>(graph_.nodes.size())) { return; }
 		const std::string scene = graph_.nodes[index].scene;
 		graph_.nodes.erase(graph_.nodes.begin() + index);
 		// このシーンから出る線・入る線も消す（どこにもつながらない線を残さない）
+		// std::erase_if: 条件に合う要素を全部取り除く
 		std::erase_if(graph_.exits, [&](const GameFlow::Exit& e) { return e.from == scene || e.to == scene; });
 		selectedNode_ = selectedExit_ = -1;
 		changed_ = true;
 	}
 
+	// ===== 出口を足す（空いている名前で） =====
 	int GameFlowEditor::AddExit(const std::string& from, const std::string& to) {
 		// 名前は同じシーンの中で重ならないように
 		auto used = [&](const std::string& name) {
@@ -93,6 +120,7 @@ namespace EwanEngine {
 		return static_cast<int>(graph_.exits.size()) - 1;
 	}
 
+	// ===== 出口を消す =====
 	void GameFlowEditor::RemoveExit(int index) {
 		if (index < 0 || index >= static_cast<int>(graph_.exits.size())) { return; }
 		graph_.exits.erase(graph_.exits.begin() + index);
@@ -100,6 +128,7 @@ namespace EwanEngine {
 		changed_ = true;
 	}
 
+	// ===== 起動シーンにする =====
 	void GameFlowEditor::SetStartup(const std::string& scene) {
 		SceneFlow* flow = SceneFlow::Active();
 		if (!flow) { return; }
@@ -109,6 +138,11 @@ namespace EwanEngine {
 	}
 
 #ifdef USE_IMGUI
+	//=============================================================================
+	// エディタ（ImGui）の道具
+	//=============================================================================
+
+
 	namespace {
 		constexpr float kNodeWidth = 200.0f;
 		constexpr float kHeaderHeight = 26.0f;
@@ -126,11 +160,17 @@ namespace EwanEngine {
 			std::vector<int> exits;
 		};
 
+		// ===== 点をずらす =====
 		// imgui.h は IMGUI_DEFINE_MATH_OPERATORS を付けていないので、足し算は自分で
 		ImVec2 Add(ImVec2 a, float x, float y) { return ImVec2(a.x + x, a.y + y); }
+
+		// ===== 点が四角の中か =====
 		bool Inside(ImVec2 p, ImVec2 min, ImVec2 max) { return p.x >= min.x && p.y >= min.y && p.x < max.x && p.y < max.y; }
+
+		// ===== 2点の距離 =====
 		float Distance(ImVec2 a, ImVec2 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 
+		// ===== 出口の線を描く =====
 		/// <summary>線（右の出口から、左の入口へ）と、先の矢印</summary>
 		void DrawLink(ImDrawList* draw, ImVec2 from, ImVec2 to, ImU32 color, float thickness) {
 			if (to.x >= from.x + 40.0f) {
@@ -145,15 +185,17 @@ namespace EwanEngine {
 			draw->AddTriangleFilled(Add(to, -10.0f, -5.0f), Add(to, -10.0f, 5.0f), to, color);
 		}
 
+		// ===== 文字の欄 =====
 		/// <summary>std::string の文字の欄。打つたびに value を書き換え、変わったら true</summary>
 		bool InputString(const char* label, std::string& value) {
-			char buffer[128];
-			strncpy_s(buffer, value.c_str(), _TRUNCATE);
-			if (!ImGui::InputText(label, buffer, sizeof(buffer))) { return false; }
-			value = buffer;
+			std::array<char, 128> buffer{};
+			strncpy_s(buffer.data(), buffer.size(), value.c_str(), _TRUNCATE);
+			if (!ImGui::InputText(label, buffer.data(), buffer.size())) { return false; }
+			value = buffer.data();
 			return true;
 		}
 
+		// ===== 初期値の欄 =====
 		/// <summary>型に合わせた初期値の欄。変わったら true</summary>
 		bool DrawDefault(GameFlow::Value& value) {
 			json& v = value.defaultValue;
@@ -178,6 +220,12 @@ namespace EwanEngine {
 		}
 	}
 
+	//=============================================================================
+	// エディタ（ImGui）
+	//=============================================================================
+
+
+	// ===== メニューバーの Game =====
 	void GameFlowEditor::DrawMainMenu() {
 		if (!ImGui::BeginMenu("Game")) { return; }
 		if (ImGui::MenuItem("Game Flow Editor", nullptr, visible_)) { Show(!visible_); }
@@ -185,7 +233,9 @@ namespace EwanEngine {
 		ImGui::EndMenu();
 	}
 
+	// ===== 窓 =====
 	void GameFlowEditor::DrawImGui() {
+		// --- 触り終わったら保存 ---
 		// 変えた値は、触り終わってから1回だけ保存する（文字を打っている間・ドラッグの間は書かない）
 		if (changed_ && !ImGui::IsAnyItemActive() && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
 			changed_ = false;
@@ -193,6 +243,7 @@ namespace EwanEngine {
 		}
 		if (!visible_) { return; }
 
+		// --- 帯・キャンバス・右の欄 ---
 		ImGui::SetNextWindowSize(ImVec2(1100, 640), ImGuiCond_FirstUseEver);
 		bool open = true;
 		if (ImGui::Begin("Game Flow Editor###GameFlowEditor", &open)) {
@@ -211,6 +262,7 @@ namespace EwanEngine {
 		if (!open) { visible_ = false; }
 	}
 
+	// ===== 上の帯 =====
 	void GameFlowEditor::DrawToolbar() {
 		if (ImGui::Button("シーンを全部置く")) {
 			// まだ置いていないシーンを、今の箱の下に横に並べる
@@ -238,7 +290,9 @@ namespace EwanEngine {
 		ImGui::TextDisabled("右クリック: シーンを置く・箱のメニュー　右ドラッグ: 見回す　右の点から引く: 出口　変えるとすぐ %s に保存", GameFlow::kPath);
 	}
 
+	// ===== 箱と線のキャンバス =====
 	void GameFlowEditor::DrawCanvas() {
+		// --- キャンバスの場所とマウス ---
 		ImDrawList* draw = ImGui::GetWindowDrawList();
 		const ImGuiIO& io = ImGui::GetIO();
 		const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -251,10 +305,10 @@ namespace EwanEngine {
 		const bool hovered = ImGui::IsItemHovered();
 		const bool active = ImGui::IsItemActive();
 		const ImVec2 mouse = io.MousePos;
-		/// グラフの (0, 0) の、画面の上の場所
+		// グラフの (0, 0) の、画面の上の場所
 		const ImVec2 offset = Add(origin, scrollX_, scrollY_);
 
-		// ---- 箱の場所 ----
+		// --- 箱の場所 ---
 		std::vector<NodeBox> boxes(graph_.nodes.size());
 		for (size_t i = 0; i < graph_.nodes.size(); ++i) {
 			NodeBox& box = boxes[i];
@@ -279,7 +333,7 @@ namespace EwanEngine {
 			return -1;
 			};
 
-		// ---- 左ボタンを押した: 出口の点 → 出口の行 → 箱（頭か + の行）→ 空いた所 ----
+		// --- 左ボタンを押した: 出口の点 → 出口の行 → 箱（頭か + の行）→ 空いた所 ---
 		if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
 			bool handled = false;
 			for (size_t i = 0; i < boxes.size() && !handled; ++i) {
@@ -314,7 +368,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 箱を動かす（保存は離した後の Commit） ----
+		// --- 箱を動かす（保存は離した後の Commit） ---
 		if (draggingNode_ >= 0) {
 			if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingNode_ < static_cast<int>(graph_.nodes.size())) {
 				if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) {
@@ -327,7 +381,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 線を引き終えた: 離した所の箱へつなぐ（「どこからでも」には入れない） ----
+		// --- 線を引き終えた: 離した所の箱へつなぐ（「どこからでも」には入れない） ---
 		if (linkFrom_ >= 0 && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
 			const int target = nodeAt(mouse);
 			if (target >= 0 && graph_.nodes[target].scene != GameFlow::kAnyScene) {
@@ -344,7 +398,7 @@ namespace EwanEngine {
 			linkFrom_ = linkExit_ = -1;
 		}
 
-		// ---- 右ドラッグで見回す。動かさずに離したら、その場所のメニュー ----
+		// --- 右ドラッグで見回す。動かさずに離したら、その場所のメニュー ---
 		if (active && ImGui::IsMouseDragging(ImGuiMouseButton_Right, 2.0f)) {
 			scrollX_ += io.MouseDelta.x;
 			scrollY_ += io.MouseDelta.y;
@@ -358,7 +412,7 @@ namespace EwanEngine {
 			}
 		}
 
-		// ---- 描く ----
+		// --- 描く（背景とグリッド → 線 → 箱） ---
 		draw->PushClipRect(origin, end, true);
 		draw->AddRectFilled(origin, end, IM_COL32(28, 30, 36, 255));
 		for (float x = std::fmod(scrollX_, kGrid); x < size.x; x += kGrid) { draw->AddLine(Add(origin, x, 0.0f), Add(origin, x, size.y), IM_COL32(255, 255, 255, 14)); }
@@ -427,7 +481,7 @@ namespace EwanEngine {
 		}
 		draw->PopClipRect();
 
-		// ---- 右クリックのメニュー ----
+		// --- 右クリックのメニュー ---
 		if (ImGui::BeginPopup("##flowContext")) {
 			if (contextNode_ >= 0 && contextNode_ < static_cast<int>(graph_.nodes.size())) {
 				const std::string scene = graph_.nodes[contextNode_].scene;
@@ -452,6 +506,7 @@ namespace EwanEngine {
 		}
 	}
 
+	// ===== 右の欄 =====
 	void GameFlowEditor::DrawSidePanel() {
 		if (!problems_.empty()) {
 			ImGui::SeparatorText("直してほしい所");
@@ -471,6 +526,7 @@ namespace EwanEngine {
 		DrawValues();
 	}
 
+	// ===== 選んだ箱の欄 =====
 	void GameFlowEditor::DrawNodeFields(int index) {
 		const std::string scene = graph_.nodes[index].scene;
 		const bool any = scene == GameFlow::kAnyScene;
@@ -485,7 +541,9 @@ namespace EwanEngine {
 		ImGui::SetItemTooltip("このシーンから出る線・入る線も消えます（シーンのファイルは消しません）");
 	}
 
+	// ===== 選んだ出口の欄 =====
 	void GameFlowEditor::DrawExitFields(int index) {
+		// --- 名前と行き先 ---
 		GameFlow::Exit& exit = graph_.exits[index];
 		ImGui::SeparatorText("出口");
 		ImGui::Text("%s から", exit.from == GameFlow::kAnyScene ? "どこからでも" : exit.from.c_str());
@@ -498,28 +556,35 @@ namespace EwanEngine {
 			}
 			ImGui::EndCombo();
 		}
+
+		// --- 暗転と値を戻す ---
 		ImGui::SetNextItemWidth(120.0f);
 		if (ImGui::InputInt("暗転（フレーム）", &exit.fadeFrames, 0, 0)) {
 			exit.fadeFrames = (std::clamp)(exit.fadeFrames, 0, 600);
 			changed_ = true;
 		}
 		ImGui::SetItemTooltip("覆う・明けるそれぞれの長さ（1/60 秒）。0 で暗転しない");
-		float color[3] = { exit.fadeColor.x, exit.fadeColor.y, exit.fadeColor.z };
-		if (ImGui::ColorEdit3("暗転の色", color)) {
+		std::array<float, 3> color = { exit.fadeColor.x, exit.fadeColor.y, exit.fadeColor.z };
+		if (ImGui::ColorEdit3("暗転の色", color.data())) {
 			exit.fadeColor = { color[0], color[1], color[2] };
 			changed_ = true;
 		}
 		if (ImGui::Checkbox("値を初期値に戻して入る", &exit.resetValues)) { changed_ = true; }
 		ImGui::SetItemTooltip("ニューゲーム・タイトルへ戻るなど。下の表の値を全部初期値にしてから、次のシーンに入ります");
+
+		// --- C# の書き方と消す ---
 		ImGui::Spacing();
 		ImGui::TextDisabled("C#: Scene.Exit(\"%s\");", exit.name.c_str());
 		if (ImGui::Button("この出口を消す")) { RemoveExit(index); }
 	}
 
+	// ===== シーンをまたぐ値の表 =====
 	void GameFlowEditor::DrawValues() {
 		ImGui::SeparatorText("シーンをまたぐ値（GameState）");
 		ImGui::TextWrapped("宣言すると、再生を始めたときに初期値が入り、C# の書き間違えたキーが問題になります。「今」は今の GameState の値です。");
-		static constexpr const char* kTypes[] = { "int", "float", "bool", "string" };
+		static constexpr std::array<const char*, 4> kTypes = { "int", "float", "bool", "string" };
+
+		// --- 表（名前・型・初期値・今・消す） ---
 		int removeIndex = -1;
 		if (ImGui::BeginTable("##values", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
 			// 名前を広く（初期値の2倍）。指定しないと見出しの文字の幅で分けられ、名前が切れる
@@ -562,6 +627,8 @@ namespace EwanEngine {
 			}
 			ImGui::EndTable();
 		}
+
+		// --- 消す・足す（表を回し終えてから） ---
 		if (removeIndex >= 0) {
 			graph_.values.erase(graph_.values.begin() + removeIndex);
 			changed_ = true;
@@ -575,7 +642,15 @@ namespace EwanEngine {
 		}
 	}
 #else
+	//=============================================================================
+	// エディタ（ImGui が無い構成）
+	//=============================================================================
+
+
+	// ===== メニューバー（何もしない） =====
 	void GameFlowEditor::DrawMainMenu() {}
+
+	// ===== 窓（何もしない） =====
 	void GameFlowEditor::DrawImGui() {}
 #endif
 }
