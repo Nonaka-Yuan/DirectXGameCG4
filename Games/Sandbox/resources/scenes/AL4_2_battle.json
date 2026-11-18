@@ -1,0 +1,294 @@
+{
+  "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render", "Effects", "Audio", "UI", "ColliderGizmo" ],
+  "entities": [
+    {
+      "name": "Light",
+      "components": {
+        "DirectionalLight": {
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "direction": [ 0.3, -1.0, 0.5 ],
+          "intensity": 1.0,
+          "shadowSoftness": 0.0,
+          "shadows": true
+        },
+        "Sky": {
+          "ambientIntensity": 1.0,
+          "cloudColor": [ 1.0, 1.0, 1.0 ],
+          "cloudCoverage": 0.45,
+          "cloudDensity": 0.9,
+          "cloudHeight": 800.0,
+          "cloudScale": 1.0,
+          "cloudWind": [ 0.024, 0.009 ],
+          "clouds": true,
+          "exposure": 1.6,
+          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "horizonColor": [ 0.62, 0.76, 0.9 ],
+          "mode": "atmosphere",
+          "sunColor": [ 1.0, 0.95, 0.85 ],
+          "sunIntensity": 20.0,
+          "sunSizeDegrees": 0.6,
+          "tintSunLight": true,
+          "zenithColor": [ 0.18, 0.38, 0.72 ]
+        }
+      }
+    },
+    {
+      "name": "Ground",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
+          "model": "engine:cube",
+          "shading": "toon"
+        },
+        "Transform": {
+          "position": [ 0.0, -0.05, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 31.0, 0.1, 22.65 ]
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*" ],
+          "layer": "wall",
+          "movable": false,
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Camera": {
+          "active": true,
+          "far": 1000.0,
+          "fov": 60.6,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [ 0.0, 8.05, -11.4 ],
+          "rotation": [ 47.5, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    {
+      "name": "player",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.5, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.0, 0.253165, 1.0, 1.0 ],
+          "model": "engine:cube",
+          "shading": "toon"
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 0.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.0,
+          "halftoneSize": 15.3,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 23.9,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": true,
+          "outlineWidth": 0.02,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.0,
+          "shininess": 28.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "solid", "halftone", "hatch" ],
+          "toonInkColor": [ 0.270497, 0.548523, 0.247645 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.0,
+          "toonSteps": 2
+        },
+        "PlayerInput": {
+          "enabled": true,
+          "pad": 0
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*", "wall" ],
+          "layer": "player",
+          "movable": true,
+          "shape": "aabb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        },
+        "InputCommand": {
+          "map": "resources/input/default.json"
+        },
+        "CommandMove": {
+          "action": "Move",
+          "cameraRelative": true,
+          "enabled": true,
+          "faceMove": true,
+          "speed": 12.5
+        },
+        "Shooter": {
+          "cooldownFrames": 8,
+          "fireAction": "Fire",
+          "fireSound": "shot",
+          "muzzle": 0.8,
+          "prefab": "Shot"
+        },
+        "CharacterBody": {
+          "drag": 6.0,
+          "gravity": 30.0,
+          "maxFallSpeed": 40.0,
+          "maxSlopeDegrees": 45.0,
+          "snapDistance": 0.2,
+          "stepHeight": 0.3
+        }
+      }
+    },
+    {
+      "name": "wall",
+      "prefab": "wall",
+      "components": {
+        "Transform": {
+          "parent": "Ground",
+          "position": [ 0.0256371, 0.0, 0.546532 ],
+          "scale": [ 1.15, 30.0, 0.09 ]
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 0.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "halftone", "hatch" ],
+          "toonInkColor": [ 0.117146, 0.254079, 0.793249 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        }
+      }
+    },
+    {
+      "name": "wall2",
+      "components": {
+        "Transform": {
+          "parent": "Ground",
+          "position": [ -0.5, 0.0, 0.0 ],
+          "rotation": [ 0.0, 90.0, 0.0 ],
+          "scale": [ 1.0, 30.0, 0.09 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.243137, 0.411765, 0.635294, 1.0 ],
+          "model": "engine:cube",
+          "shading": "toon"
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 0.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "hatch", "halftone" ],
+          "toonInkColor": [ 0.145596, 0.215865, 0.244726 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        }
+      }
+    },
+    {
+      "name": "wall3",
+      "prefab": "wall",
+      "components": {
+        "Collider": {
+          "hits": [ "*" ],
+          "layer": "Default",
+          "shape": "obb"
+        },
+        "Transform": {
+          "parent": "Ground",
+          "position": [ 0.554241, 0.0, 0.0 ],
+          "rotation": [ 0.0, 90.0, 0.0 ],
+          "scale": [ 1.0, 30.0, 0.1 ]
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 49.5,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": 9.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "halftone", "hatch", "solid" ],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        }
+      }
+    },
+    {
+      "name": "wall4",
+      "prefab": "wall",
+      "components": {
+        "Collider": {
+          "hits": [ "*" ],
+          "layer": "Default",
+          "shape": "obb"
+        },
+        "Transform": {
+          "parent": "Ground",
+          "position": [ 0.024847, 0.0, -0.552396 ],
+          "scale": [ 1.14, 30.0, 0.1 ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "entities": [
+    {
+      "name": "wall",
+      "components": {
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.244637, 0.413558, 0.637131, 1.0 ],
+          "model": "engine:cube",
+          "shading": "toon"
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*", "player" ],
+          "layer": "wall",
+          "movable": false,
+          "shape": "aabb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        },
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.5 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 30.0, 0.09 ]
+        }
+      }
+    }
+  ]
+}
