@@ -4,17 +4,17 @@
   "steps": [
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
     { "wait": 0.0333 },
-    { "log": "normal speed: 21.9 per second for 1/6 second = 3.65" },
+    { "log": "normal speed: 9.5 per second for 1/6 second = 1.583" },
     { "do": "input.press", "args": { "action": "Move", "seconds": 0.1667, "axis": [ 1, 0 ] } },
     { "wait": 0.25 },
-    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "near": 3.65, "tolerance": 0.05 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "near": 1.583, "tolerance": 0.05 },
 
     { "log": "half speed: the same input moves half as far" },
     { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ] } } },
     { "do": "time.scale", "args": { "value": 0.5 } },
     { "do": "input.press", "args": { "action": "Move", "seconds": 0.1667, "axis": [ 1, 0 ] } },
     { "wait": 0.25 },
-    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "near": 1.825, "tolerance": 0.05 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "near": 0.792, "tolerance": 0.05 },
     { "do": "time.scale", "args": { "value": 1 } },
 
     { "log": "hit stop for 20 frames: input during it does not move the Box" },

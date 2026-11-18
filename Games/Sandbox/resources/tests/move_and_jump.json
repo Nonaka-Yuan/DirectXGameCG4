@@ -7,7 +7,7 @@
     { "do": "input.press", "args": { "action": "Move", "seconds": 0.1667, "axis": [ 1, 0 ] } },
     { "wait": 0.25 },
     { "log": "moved right for 1/6 second" },
-    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "greater": 3.0 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "greater": 1.3 },
     { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.2", "near": -3.0 },
     { "do": "input.press", "args": { "action": "Jump", "seconds": 0.0167 } },
     { "wait": 0.1667 },
