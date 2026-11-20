@@ -1,13 +1,15 @@
 # 全方位シューティングのプレイヤー ① 移動（と入力の割り当て）
 
 場所: `Games/Sandbox` のシーン `AL4_2_battle`（ひな形の `player`）。
-この回は **C++ も C# も書かない**。JSON を3か所直すだけ。
+この回は **C++ も C# も書かない**。割り当ての表は Input Map Editor で作り、シーンの JSON を2か所直すだけ。
+
+（2026-11-21 更新: 割り当ては Input Map Editor で直せるようになった（`docs/design/input_map_editor.md`）ので、手順 1 をエディタでの作り方に変えた。手で JSON を書くやり方も残してある）
 
 ## プレイヤーの作り方の全体（4回に分ける）
 | 回 | 中身 | 書く物 |
 |---|---|---|
 | **① 移動（今回）** | 割り当ての表・斜めに見下ろして追うカメラ・左スティック／WASD で動く | JSON だけ |
-| ② エイム | 右スティック／マウスで狙う向き。最後に触った方が勝つ。離したら最後の向きのまま | エンジン（C++）にマウスの割り当て `Mouse.Aim` を足す＋C# で向く |
+| ② エイム | 右スティック／マウスで狙う向き。最後に触った方が勝つ。離したら最後の向きのまま | エンジン（C++）にマウスの割り当て `Mouse.Aim` を足す（Input Map Editor の一覧にも出す）＋C# で向く |
 | ③ 射撃 | RT／J を押している間、間隔をあけて撃ち続ける | C#（`Shooter` を長押し対応に） |
 | ④ 回避 | LT／Space で、入れた向きへ素早く動く | C#（`CharacterBody` に速さを渡す） |
 
@@ -19,8 +21,36 @@
 
 ---
 
-## 手順 1. 割り当ての表を作る
-**新しいファイル** `Games/Sandbox/resources/input/shooter.json`:
+## 手順 1. 割り当ての表を作る（Input Map Editor）
+できあがりは `Games/Sandbox/resources/input/shooter.json` に、次の4つの操作が並んだ表。
+
+| 操作 | type | 割り当て |
+|---|---|---|
+| `Move` | axis2 | W/S/A/D（上下左右の4つ）・`Pad.LeftStick` |
+| `Aim` | axis2 | `Pad.RightStick`（マウスは ② で足す） |
+| `Fire` | button | `Key.J`・`Pad.RT` |
+| `Dodge` | button | `Key.Space`・`Pad.LT` |
+
+### エディタで作る（おすすめ）
+エディタは**変えるとすぐ保存する**（元に戻すは無い。戻すなら git で）。
+
+1. Debug でエディタを開き、メニューの **Game → Input Map Editor**。
+2. 上のファイルの欄で `resources/input/default.json` を選んだまま、**「新しいファイル...」** → 名前に `shooter` → **「作って開く」**。
+   今のファイル（default.json）の写しができ、`Move` / `Jump` / `Fire` / `Look` が入った状態で開く。ここから直していく（default.json は変わらない）。
+3. **`Move`**: 十字キーの上下左右の割り当ての札の **x** で消す（WASD と左スティックだけ残す）。`doubleTapSeconds` は 0 にする（ダブルタップを使わないため）。
+4. **`Jump` → `Dodge`**: 「名前」の欄を `Dodge` にして Enter。`Pad.A` の札を **x** で消し、**「+ キー / ボタン」** を押してからパッドの **LT** を握る。`doubleTapSeconds` は 0 に。
+5. **`Fire`**: `Pad.X` を **x** で消し、「+ キー / ボタン」→ **RT** を握る。
+6. **`Look` → `Aim`**: 名前を `Aim` に変え、矢印キーの上下左右の割り当てを **x** で消す（右スティックだけ残す）。
+7. 左の一覧が `Move` / `Dodge` / `Fire` / `Aim` になり、札が橙（同じキーが2つの操作に入っている）になっていないことを見る。
+
+- パッドが手元に無いときは、札を**右クリック**して一覧から `Pad.LT` / `Pad.RT` を選ぶ。
+- 待っている間と、決めたキーを離すまではゲームに入力は届かない（Space を決めても、ほかの物は跳ばない）。
+- 押して決めるとき、トリガーは「半分より握り込んだら押している」と読まれる（`ECS/Input/InputMap.cpp` の `ReadControlDown`）。軽く触るだけでは決まらない。
+- 名前を変えても、ほかのファイル（C# の `Input("Jump")` など）は書き換わらない。今回の `shooter.json` はまだどこからも使っていないので、気にしなくてよい。
+- 操作の並び（Move・Dodge・Fire・Aim）はファイルのまま残るだけで、動きには関係ない。
+
+### 手で JSON を書く場合
+エディタを使わないなら、**新しいファイル** `Games/Sandbox/resources/input/shooter.json` にこう書く（保存すると約0.5秒で読み直される）:
 
 ```json
 {
@@ -47,9 +77,12 @@
   }
 }
 ```
-- `Pad.RT` / `Pad.LT` はアナログのトリガーだが、`button` に書くと「半分より押し込んだら押している」になる（`ECS/Input/InputMap.cpp` の `ReadControlDown`）。
-- `Aim` のマウス（`Mouse.Aim`）は ② でエンジンに足してから書き加える。今はまだ書けない（書くと「知らない名前」として問題が出る）。
-- `Move` に `doubleTapSeconds` は書かない（ダブルタップで何かする予定が無いため）。
+- `Pad.RT` / `Pad.LT` はアナログのトリガーだが、`button` に書くと「半分より押し込んだら押している」になる。
+- `doubleTapSeconds` は書かない（ダブルタップで何かする予定が無いため）。
+
+### どちらで作っても
+- `Aim` のマウス（`Mouse.Aim`）は ② でエンジンに足してから加える。今はまだ書けない（ファイルに書くと「知らない名前」として問題が出て、その割り当ては飛ばされる）。
+- できた表は窓口で確かめられる: `node project/tools/ewan/ewanctl.mjs inputmap.get "{\"file\": \"resources/input/shooter.json\"}"`。
 
 ## 手順 2. player の入力をこの表に替える
 `Games/Sandbox/resources/scenes/AL4_2_battle.json` の `player` の `InputCommand` を書き換える。
@@ -66,7 +99,7 @@
           "map": "resources/input/shooter.json"
         },
 ```
-- エディタなら Inspector の InputCommand の `map` の欄で替えてもよい（保存は Ctrl+S）。
+- エディタなら Inspector の InputCommand の `map` の欄で替えてもよい（シーンの保存は Ctrl+S。割り当ての表と違ってすぐには保存されない）。
 - `CommandMove` の `faceMove` は **今回は true のまま**にする。② で狙う向きを向くようにするときに false にする（今 false にすると、③ まで撃つ向きが変えられなくなるため）。
 - `Shooter` の `fireAction` は `"Fire"` のままでよい（新しい表にも `Fire` がある）。今は押した瞬間に1発ずつ撃つ。長押しで撃ち続けるのは ③ で作る。
 
@@ -172,10 +205,11 @@
 
 ## 軽い解説
 - 入力は3段で流れる: **`PlayerInput`（キーとパッドを読んで生の値を書く）→ `InputCommand`（押した瞬間などの判定を作る）→ 使う側（`CommandMove`・C#）**。シーンの `"systems"` の先頭がこの順に並んでいるのはそのため。② のマウスは、この1段目の `PlayerInput` に「マウスの読み方」を足すことになる。
+- 割り当ての表は `InputMapLibrary` がファイルごとに1つ持ち、`InputCommand` は毎回の更新でそこから受け取る。だから Input Map Editor で直すと、**再生中でもすぐ効く**（押しっぱなしの状態は操作の名前で引き継がれる）。遊びながら割り当てを試せる。
 - `CommandMove` は速さを直接 Transform に足さず、`CharacterBody` に `RequestMove` で頼む。壁で止まるのは CharacterBody の仕事（`docs/design/character.md`）。
 
 ## 確かめ方
-1. ビルドは要らない（JSON だけ）。エディタが開いていれば、シーンを開き直すと読み直される。
+1. ビルドは要らない（JSON とエディタの操作だけ）。シーンの JSON を手で直したら、シーンを開き直すと読み直される。
 2. 自動テスト（`Games/Sandbox` で。終了コード 0 で全部通った）:
    ```
    generated\outputs\EwanEditor\Debug\EwanEditor.exe -game Sandbox -test resources/tests
@@ -186,4 +220,4 @@
 
 ## 手引き・文書の直し
 - この回はエンジンの仕組みを足していないので、手引き・設計文書・`docs/history.md` の直しは要らない。
-- ② でマウスの割り当てを足すときに、`docs/guide/06_input.md` と `docs/history.md` を直す。
+- ② でマウスの割り当てを足すときに、`docs/guide/06_input.md`・`docs/design/input_map_editor.md`・`docs/history.md` を直す。`Mouse.*` を表に足したら、`InputMap::FindTriggeredControl`（押して決める）と `ControlNames`（右クリックの一覧）にも拾い方を足す（`input_map_editor.md` の「気をつけること」）。

@@ -12,6 +12,7 @@ namespace EwanEngine {
 	class SceneFlow;
 	class EffectEditor;
 	class GameFlowEditor;
+	class InputMapEditor;
 
 	/// <summary>
 	/// 最初のシーンの JSON を開くだけのゲーム。**ゲーム側にコードを書かずに始めるための入口**です。
@@ -89,5 +90,7 @@ namespace EwanEngine {
 		std::unique_ptr<EffectEditor> effectEditor_;
 		/// <summary>Game Flow Editor（Debug だけ）。シーンを切り替えても残るよう、ここが持つ</summary>
 		std::unique_ptr<GameFlowEditor> flowEditor_;
+		/// <summary>Input Map Editor（Debug だけ）。シーンを切り替えても残るよう、ここが持つ</summary>
+		std::unique_ptr<InputMapEditor> inputEditor_;
 	};
 }

@@ -75,7 +75,7 @@ namespace EwanEngine {
 				t["Pad.LeftStick"] = { K::PadStick, 0 };
 				t["Pad.RightStick"] = { K::PadStick, 1 };
 				return t;
-			}();
+				}();
 			return table;
 		}
 
@@ -160,6 +160,43 @@ namespace EwanEngine {
 				return false;
 			}
 		}
+
+		// ===== 読む物1つが、この更新で押し始めたか =====
+		/// <summary>押して決めるための判定（前のフレームは押していなくて、今は押している）</summary>
+		bool ReadControlTriggered(const InputControl& control, int padIndex) {
+			using K = InputControl::Kind;
+			Input* input = Input::GetInstance();
+			XINPUT_STATE now{};
+			XINPUT_STATE before{};
+			// パッドは今と前のフレームの両方が読めたときだけ
+			auto readPad = [&] {return input->GetJoystickState(padIndex, now) && input->GetJoystickStatePrevious(padIndex, before); };
+			switch (control.kind) {
+			case K::Key:
+				// ウィンドウに戻った最初のフレームは立たない（Alt+Tab の Alt を拾わない。Input の中で見ている）
+				return input->TriggerKey(static_cast<BYTE>(control.code));
+			case K::PadButton:
+				return readPad() && (now.Gamepad.wButtons & control.code) != 0 && (before.Gamepad.wButtons & control.code) == 0;
+			case K::PadTrigger: {
+				if (!readPad()) { return false; }
+				const BYTE a = control.code == 0 ? now.Gamepad.bLeftTrigger : now.Gamepad.bRightTrigger;
+				const BYTE b = control.code == 0 ? before.Gamepad.bLeftTrigger : before.Gamepad.bRightTrigger;
+				return a >= 128 && b < 128;
+			}
+			case K::PadStick: {
+				if (!readPad()) { return false; }
+				// 遊びの範囲や、少し倒れたままのスティックで決まらないよう、7割より大きく倒した瞬間だけ
+				auto tilt = [&](const XINPUT_STATE& s) {
+					const Vector2 v = control.code == 0
+						? NormalizeStick(s.Gamepad.sThumbLX, s.Gamepad.sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)
+						: NormalizeStick(s.Gamepad.sThumbRX, s.Gamepad.sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+					return v.x * v.x + v.y * v.y;
+					};
+				return tilt(now) >= 0.49f && tilt(before) < 0.49f;
+			}
+			default:
+				return false;
+			}
+		}
 	}
 
 	//=============================================================================
@@ -182,6 +219,16 @@ namespace EwanEngine {
 		return {};
 	}
 
+	// ===== この更新で押し始めた物を探す =====
+	std::string FindTriggeredControl(int padIndex, bool sticks) {
+		// 表を全部見る（拾いたい物を並べて書くと必ず漏れる。Input::IsAnyKeyTriggered の注意と同じ）
+		for (const auto& [name, control] : ControlTable()) {
+			if ((control.kind == InputControl::Kind::PadStick) != sticks) { continue; }
+			if (ReadControlTriggered(control, padIndex)) { return name; }
+		}
+		return {};
+	}
+
 	// ===== 書ける名前の全部 =====
 	const std::vector<std::string>& ControlNames() {
 		static const std::vector<std::string> names = [] {
@@ -189,7 +236,7 @@ namespace EwanEngine {
 			for (const auto& [name, control] : ControlTable()) { list.push_back(name); }
 			std::sort(list.begin(), list.end());
 			return list;
-		}();
+			}();
 		return names;
 	}
 

@@ -1,0 +1,43 @@
+{
+  "description": "Input Map Editor: ファイルを開く・押して決めるのを待つ間はゲームへの入力を止める・やめる・決めた物（上下左右の1つも）がすぐ保存される・知らない名前は断る・外で書き換えると写し直す",
+  "scene": "main",
+  "steps": [
+    { "do": "inputmap.editor", "args": { "visible": true, "file": "resources/input/test_rebind.json" } },
+    { "expect": "inputmap.editor.state", "at": "file", "equals": "resources/input/test_rebind.json" },
+    { "expect": "inputmap.editor.state", "at": "actions", "contains": "Jump" },
+    { "expect": "inputmap.editor", "args": { "file": "resources/input/nope.json" }, "error": "no input map" },
+
+    { "log": "wait for a key (the game gets no input), then cancel" },
+    { "do": "inputmap.capture", "args": { "action": "Jump", "binding": 0 } },
+    { "wait": 0.0333 },
+    { "expect": "inputmap.editor.state", "at": "capture.phase", "equals": "waiting" },
+    { "expect": "inputmap.editor.state", "at": "gameInputBlocked", "equals": true },
+    { "do": "inputmap.capture", "args": { "cancel": true } },
+    { "wait": 0.0333 },
+    { "expect": "inputmap.editor.state", "at": "capture.phase", "equals": "none" },
+    { "expect": "inputmap.editor.state", "at": "gameInputBlocked", "equals": false },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Jump.bindings.0", "equals": "Key.Space" },
+
+    { "log": "decide Key.K for Jump and Key.I for the up of the WASD binding" },
+    { "do": "inputmap.capture", "args": { "action": "Jump", "binding": 0, "control": "Key.K" } },
+    { "do": "inputmap.capture", "args": { "action": "Move", "binding": 0, "part": 0, "control": "Key.I" } },
+    { "wait": 0.0333 },
+    { "expect": "inputmap.editor.state", "at": "unsaved", "equals": false },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Jump.bindings.0", "equals": "Key.K" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.bindings.0.up", "equals": "Key.I" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.bindings.0.down", "equals": "Key.S" },
+    { "expect": "inputmap.capture", "args": { "action": "Jump", "binding": 0, "control": "Key.Nope" }, "error": "unknown control" },
+    { "expect": "inputmap.capture", "args": { "action": "Nope" }, "error": "no action" },
+    { "expect": "inputmap.capture", "args": { "action": "Jump", "binding": 0, "part": 0, "control": "Key.K" }, "error": "four-key" },
+
+    { "log": "put it back from outside: the editor copies the new map and does not write the old one back" },
+    { "do": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Jump", "value": { "type": "button", "bindings": [ "Key.Space", "Pad.A" ], "doubleTapSeconds": 0.2 } } },
+    { "do": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Move", "value": { "type": "axis2", "bindings": [ { "up": "Key.W", "down": "Key.S", "left": "Key.A", "right": "Key.D" }, "Pad.LeftStick", { "up": "Pad.DPadUp", "down": "Pad.DPadDown", "left": "Pad.DPadLeft", "right": "Pad.DPadRight" } ], "doubleTapSeconds": 0.2 } } },
+    { "wait": 0.0333 },
+    { "do": "inputmap.capture", "args": { "action": "Fire", "binding": 0, "control": "Key.J" } },
+    { "wait": 0.0333 },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Jump.bindings.0", "equals": "Key.Space" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.bindings.0.up", "equals": "Key.W" },
+    { "do": "inputmap.editor", "args": { "visible": false } }
+  ]
+}

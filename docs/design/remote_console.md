@@ -97,6 +97,7 @@ Claude Code ── MCP (stdio) ── project/tools/ewan/mcp.mjs ──┐
 | `animation.state` / `animation.preview` | `{name}` / `{name, seconds}` | アニメーションの今の状態（クリップ・時間・骨の名前。読むだけ）・止めている間の姿勢の時間（`docs/design/animation.md`） |
 | `script.list` / `script.find` / `script.open` / `script.new` | / `{name}` / `{name}` / `{name}` | C# のファイルと読んでいる部品の一覧・部品からファイルを探す・`.cs` のアプリで開く・ひな形から作る（`docs/guide/05_scripts.md`） |
 | `inputmap.list` / `inputmap.get` / `inputmap.set` | / `{file}` / `{file, action, value}` | 割り当ての表の一覧と書ける名前・ゲームが使っている表（ファイルと同じ形）・操作を1つ足す / 置き換える / 消す（`value: null`）してすぐ保存。知らない名前と `resources/input/` の外は断る（`docs/design/input_map_editor.md`） |
+| `inputmap.editor` / `inputmap.editor.state` / `inputmap.capture` | `{visible?, file?}` / / `{action, binding?, part?, control?, cancel?}` | Input Map Editor（Debug）を出す・開く・今の様子（待っているか・ゲームへの入力を止めているか）・押して決めるのを待つ / `control` でそれを押したことにする / やめる |
 | `audio.list` / `audio.play` / `audio.stop` | / `{sound, position?, volume?, pitch?}` / `{id?}` | 音の一覧・鳴らす・止める（`id` が無ければ全部）（`docs/design/audio.md`） |
 | `audio.music` / `audio.group` / `audio.preview` | `{sound?, fadeSeconds?}` / `{name, volume?}` / `{sound}` | BGM の切り替え（`sound` が無ければ止める）・グループの音量・試聴 |
 | `audio.state` | | 鳴っている音（音量 `gain`・左右 `pan`・高さ `pitch`）・BGM・グループ・音を出せるか（`device`） |

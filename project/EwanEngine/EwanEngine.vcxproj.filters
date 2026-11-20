@@ -238,6 +238,9 @@
     <ClCompile Include="ECS\Input\InputMapLibrary.cpp">
       <Filter>ECS\Input</Filter>
     </ClCompile>
+    <ClCompile Include="ECS\Input\InputMapEditor.cpp">
+      <Filter>ECS\Input</Filter>
+    </ClCompile>
     <ClCompile Include="Scripting\ScriptHost.cpp">
       <Filter>Scripting</Filter>
     </ClCompile>
@@ -692,6 +695,9 @@
       <Filter>ECS\Input</Filter>
     </ClInclude>
     <ClInclude Include="ECS\Input\InputMapLibrary.h">
+      <Filter>ECS\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="ECS\Input\InputMapEditor.h">
       <Filter>ECS\Input</Filter>
     </ClInclude>
     <ClInclude Include="Scripting\ScriptHost.h">

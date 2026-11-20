@@ -125,6 +125,12 @@ namespace EwanEngine {
 	InputControl FindControl(const std::string& name);
 	/// <summary>読む物 → JSON に書く名前。表に無ければ空</summary>
 	std::string ControlName(const InputControl& control);
+	/// <summary>
+	/// この更新で押し始めた物を1つ探して、その名前を返す（無ければ空）。割り当てを「押して決める」ため。
+	/// `sticks` が true ならスティック（大きく倒した瞬間）だけ、false ならスティック以外（キー・ボタン・トリガー）だけを見る。
+	/// 表に載っている物だけを見る（拾った物は必ず JSON に書ける）
+	/// </summary>
+	std::string FindTriggeredControl(int padIndex, bool sticks);
 	/// <summary>JSON に書ける名前の全部（名前順）。エディタの一覧と窓口の inputmap.list が使う</summary>
 	const std::vector<std::string>& ControlNames();
 

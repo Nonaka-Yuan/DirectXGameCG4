@@ -47,6 +47,14 @@ namespace EwanEngine::EditorView {
 	// ===== エディタがキーを使っているか =====
 	bool IsEditorUsingKeys() { return g_editorUsingKeys; }
 
+	namespace { bool g_capturingInput = false; }
+
+	// ===== エディタが押して決めるのを待っているかを入れる =====
+	void SetCapturingInput(bool capturing) { g_capturingInput = capturing; }
+
+	// ===== エディタが押して決めるのを待っているか =====
+	bool IsCapturingInput() { return g_capturingInput; }
+
 	//=============================================================================
 	// 自由なカメラ
 	//=============================================================================

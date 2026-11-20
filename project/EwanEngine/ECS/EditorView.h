@@ -37,6 +37,13 @@ namespace EwanEngine::EditorView {
 	void SetEditorUsingKeys(bool using_);
 	bool IsEditorUsingKeys();
 
+	/// <summary>
+	/// Input Map Editor が割り当てを「押して決める」のを待っている（決めた物を離すまでも）。この間は PlayerInput がキーもパッドも読まない。
+	/// </summary>
+	/// <remarks>Game / Debug ビューのどちらでも効く。窓口の input.press は別の道なので効く</remarks>
+	void SetCapturingInput(bool capturing);
+	bool IsCapturingInput();
+
 	FreeCamera& GetCamera();
 
 	/// <summary>自由なカメラのワールド行列（向き × 位置。行ベクトルの流儀）</summary>

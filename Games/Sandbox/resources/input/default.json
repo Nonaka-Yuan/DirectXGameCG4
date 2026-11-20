@@ -3,9 +3,19 @@
     "Move": {
       "type": "axis2",
       "bindings": [
-        { "up": "Key.W", "down": "Key.S", "left": "Key.A", "right": "Key.D" },
+        {
+          "up": "Key.W",
+          "down": "Key.S",
+          "left": "Key.A",
+          "right": "Key.D"
+        },
         "Pad.LeftStick",
-        { "up": "Pad.DPadUp", "down": "Pad.DPadDown", "left": "Pad.DPadLeft", "right": "Pad.DPadRight" }
+        {
+          "up": "Pad.DPadUp",
+          "down": "Pad.DPadDown",
+          "left": "Pad.DPadLeft",
+          "right": "Pad.DPadRight"
+        }
       ],
       "doubleTapSeconds": 0.2
     },
@@ -22,7 +32,12 @@
       "type": "axis2",
       "bindings": [
         "Pad.RightStick",
-        { "up": "Key.Up", "down": "Key.Down", "left": "Key.Left", "right": "Key.Right" }
+        {
+          "up": "Key.Up",
+          "down": "Key.Down",
+          "left": "Key.Left",
+          "right": "Key.Right"
+        }
       ]
     }
   }

@@ -10,6 +10,7 @@
 #include "ECS/SceneMenu.h"
 #include "ECS/Collision/ColliderGizmo.h"
 #include "ECS/Input/InputMapLibrary.h"
+#include "ECS/Input/InputMapEditor.h"
 #include "Debug/CommandPalette.h"
 #include "Base/DirectXCommon.h"
 #include "Scripting/ScriptFiles.h"
@@ -59,6 +60,7 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		effectEditor_ = std::make_unique<EffectEditor>();
 		flowEditor_ = std::make_unique<GameFlowEditor>();
+		inputEditor_ = std::make_unique<InputMapEditor>();
 #endif
 		RegisterPaletteCommands();
 	}
@@ -97,6 +99,7 @@ namespace EwanEngine {
 				.run = [] { ColliderGizmoSystem::visible = !ColliderGizmoSystem::visible; } },
 			{ .id = "effect.editor", .label = "エフェクトエディタを出す", .category = "エフェクト", .run = Remote("effecteditor.show", { { "visible", true } }) },
 			{ .id = "game.flow_editor", .label = "Game Flow Editor を出す", .category = "ゲーム", .run = Remote("flow.editor", { { "visible", true } }) },
+			{.id = "game.input_editor", .label = "Input Map Editor を出す（キーとパッドの割り当て）", .category = "ゲーム", .run = Remote("inputmap.editor", { { "visible", true } }) },
 			// UI のひな形（画面の真ん中に作る。パネルの子に作るなら Hierarchy の「+ UI」）
 			{ .id = "ui.create.panel", .label = "UI: パネルを作る", .category = "UI", .run = Remote("ui.create", { { "kind", "panel" } }) },
 			{ .id = "ui.create.image", .label = "UI: 絵を作る", .category = "UI", .run = Remote("ui.create", { { "kind", "image" } }) },
@@ -144,6 +147,7 @@ namespace EwanEngine {
 		// メニューバーは呼んだ順に並ぶ。File・Scene の隣に Game
 		if (flowEditor_) { flowEditor_->DrawMainMenu(); }
 		if (effectEditor_) { effectEditor_->DrawMainMenu(); }
+		if (inputEditor_) { inputEditor_->DrawMainMenu(); }
 #ifdef USE_IMGUI
 		// 同じ名前の BeginMenu は ImGui がまとめるので、シーンの File の下に続けて出る
 		if (ImGui::BeginMenu("File")) {
@@ -179,6 +183,7 @@ namespace EwanEngine {
 		scenes_.DrawImGui();
 		if (effectEditor_) { effectEditor_->DrawImGui(); }
 		if (flowEditor_) { flowEditor_->DrawImGui(); }
+		if (inputEditor_) { inputEditor_->DrawImGui(); }
 		ScriptHost::DrawImGui();
 		GameAudio::DrawImGui();
 #ifdef USE_IMGUI
@@ -261,6 +266,7 @@ namespace EwanEngine {
 	void DataDrivenGame::Finalize() {
 		CommandPalette::UnregisterOwner(this);
 		// シーン（＝C# のシステムの持ち主）を先に消してから、C# を捨てる
+		inputEditor_.reset();
 		flowEditor_.reset();
 		effectEditor_.reset();
 		scenes_.Clear();
