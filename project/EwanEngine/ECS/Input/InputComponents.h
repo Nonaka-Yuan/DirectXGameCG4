@@ -73,6 +73,7 @@ namespace EwanEngine {
 		std::string map = "resources/input/default.json";
 
 		struct Runtime {
+			/// <summary>InputMapLibrary が配る表（同じファイルを使う物で共有。保存・書き換えで差し替わる。書き換えない）</summary>
 			std::shared_ptr<InputMap> map;
 			std::string loadedPath;
 			/// <summary>map の actions と同じ並び</summary>

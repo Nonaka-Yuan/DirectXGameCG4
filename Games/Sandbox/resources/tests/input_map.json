@@ -1,0 +1,42 @@
+{
+  "description": "割り当ての表: 書き出して読み戻せる・窓口で書き換えるとファイルに保存され、動いている InputCommand にすぐ効く・状態は名前で引き継ぐ・知らない名前と外のファイルは断る（InputMapLibrary）",
+  "scene": "main",
+  "steps": [
+    { "do": "entity.set", "args": { "name": "Box", "component": "InputCommand", "value": { "map": "resources/input/test_rebind.json" } } },
+    { "wait": 0.0333 },
+
+    { "log": "read back what was written by hand" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.bindings.0.up", "equals": "Key.W" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.bindings.1", "equals": "Pad.LeftStick" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Move.doubleTapSeconds", "near": 0.2 },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Fire.doubleTapSeconds", "missing": true },
+    { "expect": "inputmap.list", "at": "files", "contains": "resources/input/test_rebind.json" },
+    { "expect": "inputmap.list", "at": "controls", "contains": "Pad.LT" },
+
+    { "log": "add Dash: saved and the running InputCommand knows it at once" },
+    { "expect": "input.press", "args": { "name": "Box", "action": "Dash" }, "error": "unknown action" },
+    { "do": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Dash", "value": { "type": "button", "bindings": [ "Key.LeftShift", "Pad.B" ] } } },
+    { "wait": 0.0333 },
+    { "do": "input.press", "args": { "name": "Box", "action": "Dash" } },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Dash.bindings.1", "equals": "Pad.B" },
+
+    { "log": "Move still works on the replaced map" },
+    { "do": "entity.set", "args": { "name": "Box", "component": "Transform", "value": { "position": [ 0, 0.5, -3 ], "rotation": [ 0, 0, 0 ] } } },
+    { "wait": 0.0333 },
+    { "do": "input.press", "args": { "name": "Box", "action": "Move", "seconds": 0.1667, "axis": [ 1, 0 ] } },
+    { "wait": 0.25 },
+    { "expect": "entity.get", "args": { "name": "Box" }, "at": "worldPosition.0", "greater": 1.3 },
+
+    { "log": "refuse unknown names and files outside resources/input" },
+    { "expect": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Dash", "value": { "type": "button", "bindings": [ "Key.Nope" ] } }, "error": "unknown control" },
+    { "expect": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Dash", "value": { "type": "buton", "bindings": [ "Key.K" ] } }, "error": "type must be" },
+    { "expect": "inputmap.set", "args": { "file": "resources/input/../game.json", "action": "Dash", "value": null }, "error": "resources/input/<name>.json" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Dash.bindings.0", "equals": "Key.LeftShift" },
+
+    { "log": "remove Dash (the file is back to what it was)" },
+    { "do": "inputmap.set", "args": { "file": "resources/input/test_rebind.json", "action": "Dash", "value": null } },
+    { "wait": 0.0333 },
+    { "expect": "input.press", "args": { "name": "Box", "action": "Dash" }, "error": "unknown action" },
+    { "expect": "inputmap.get", "args": { "file": "resources/input/test_rebind.json" }, "at": "actions.Dash", "missing": true }
+  ]
+}

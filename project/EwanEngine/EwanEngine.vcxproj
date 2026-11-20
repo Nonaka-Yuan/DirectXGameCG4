@@ -160,6 +160,7 @@
     <ClCompile Include="ECS\Input\InputMap.cpp" />
     <ClCompile Include="ECS\Input\InputComponents.cpp" />
     <ClCompile Include="ECS\Input\InputSystems.cpp" />
+    <ClCompile Include="ECS\Input\InputMapLibrary.cpp" />
     <ClCompile Include="Framework\DataDrivenGame.cpp" />
     <ClCompile Include="Framework\GameCatalog.cpp" />
     <ClCompile Include="Graphics\ComputePipeline.cpp" />
@@ -328,6 +329,7 @@
     <ClInclude Include="ECS\Input\InputMap.h" />
     <ClInclude Include="ECS\Input\InputComponents.h" />
     <ClInclude Include="ECS\Input\InputSystems.h" />
+    <ClInclude Include="ECS\Input\InputMapLibrary.h" />
     <ClInclude Include="Framework\DataDrivenGame.h" />
     <ClInclude Include="Framework\GameCatalog.h" />
     <ClInclude Include="Graphics\ComputePipeline.h" />

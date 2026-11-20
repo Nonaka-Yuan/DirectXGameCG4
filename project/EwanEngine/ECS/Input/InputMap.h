@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "externals/nlohmann/json.hpp"
+
 #include "Math/MyMath.h"
 
 namespace EwanEngine {
@@ -73,17 +75,39 @@ namespace EwanEngine {
 	/// } }
 	/// </code>
 	/// 書ける名前は InputMap.cpp の表を見てください（Key.A〜Z、Key.Space、Pad.A、Pad.LT、Pad.DPadUp など）。
-	/// 知らない名前はログに出して飛ばします。
+	/// 知らない名前・知らないキーは問題として出して飛ばします。操作はファイルに書いた順に並びます。
 	///
 	/// **人間の入力（割り当て）と、AI も使う判定（doubleTap）の両方がこの1枚に入っています。**
 	/// AI は bindings を使わず、actions の名前と判定だけを使います。
+	///
+	/// ゲームの中では `InputMapLibrary` が同じファイルの表を1つにして配ります（書き換えたら差し替わる）。
 	/// </remarks>
 	class InputMap {
 	public:
-		/// <summary>読めなければ nullptr（ログに理由）</summary>
+		// --- 読む ---
+		/// <summary>ファイルから読む。読めなければ nullptr（理由は問題として出す）</summary>
 		static std::shared_ptr<InputMap> Load(const std::string& path);
+		/// <summary>
+		/// JSON（ファイルの中身と同じ形）から作る。`where` は問題の頭に付ける場所（ファイルのパス）。
+		/// `errors` を渡すと、知らない名前などを問題にせず、そこへ入れる（窓口の命令で断るため）
+		/// </summary>
+		static std::shared_ptr<InputMap> Parse(const nlohmann::ordered_json& root, const std::string& where, std::vector<std::string>* errors = nullptr);
+		/// <summary>操作1つぶん（"actions" の中の1つ）を読む。`errors` は Parse と同じ</summary>
+		static InputActionDef ParseAction(const std::string& name, const nlohmann::ordered_json& value, const std::string& where, std::vector<std::string>* errors = nullptr);
 
+		// --- 書く ---
+		/// <summary>ファイルに書く形（Load の逆）。操作は並びのまま</summary>
+		nlohmann::ordered_json ToJson() const;
+		/// <summary>操作1つぶんの形（"actions" の中の1つ）</summary>
+		static nlohmann::ordered_json ActionToJson(const InputActionDef& def);
+
+		// --- 引く ---
 		const std::vector<InputActionDef>& GetActions() const { return actions_; }
+		/// <summary>
+		/// 書き換える用。**エディタや窓口の命令が持つ写しにだけ使う。**
+		/// InputMapLibrary が配っている表を直接書き換えると、動いている InputCommand の状態と並びがずれる
+		/// </summary>
+		std::vector<InputActionDef>& EditActions() { return actions_; }
 
 		/// <summary>無ければ -1</summary>
 		int FindIndex(const std::string& name) const;
@@ -91,6 +115,18 @@ namespace EwanEngine {
 	private:
 		std::vector<InputActionDef> actions_;
 	};
+
+	//=============================================================================
+	// 名前と読む物
+	//=============================================================================
+
+
+	/// <summary>JSON に書く名前（"Key.Space"）→ 読む物。知らない名前なら Kind::None</summary>
+	InputControl FindControl(const std::string& name);
+	/// <summary>読む物 → JSON に書く名前。表に無ければ空</summary>
+	std::string ControlName(const InputControl& control);
+	/// <summary>JSON に書ける名前の全部（名前順）。エディタの一覧と窓口の inputmap.list が使う</summary>
+	const std::vector<std::string>& ControlNames();
 
 	//=============================================================================
 	// デバイスから読む

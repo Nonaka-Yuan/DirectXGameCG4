@@ -4,6 +4,7 @@
 #include <numbers>
 
 #include "InputComponents.h"
+#include "InputMapLibrary.h"
 #include "ECS/Collision/CharacterBody.h"
 #include "ECS/Components.h"
 #include "ECS/CameraRig.h"
@@ -24,15 +25,56 @@ namespace EwanEngine {
 		/// <summary>秒を引き算で数えるときの端数の許し</summary>
 		constexpr float kTimeEpsilon = 1e-5f;
 
-		// ===== 割り当ての表を読む（変わったときだけ） =====
-		/// <summary>map の名前が変わった・読み直しを頼まれたときに読みます。状態は全部まっさらに戻る</summary>
+		// ===== 表が替わったときに状態を作り直す =====
+		/// <summary>
+		/// 同じファイルの表が差し替わったとき（`carry`）は、名前と種類が同じ操作の状態（押している・ダブルタップの待ち）を引き継ぐ。
+		/// 並びが変わっても名前で合わせるので、エディタで操作を足しても、押しっぱなしが「押した瞬間」にならない。
+		/// 別のファイルに替えたときは、全部まっさらから
+		/// </summary>
+		void RebuildStates(InputCommandComponent::Runtime& rt, const std::shared_ptr<InputMap>& next, bool carry) {
+			std::vector<InputActionState> states(next ? next->GetActions().size() : 0);
+			if (carry && rt.map && next) {
+				// --- 状態を名前で引き継ぐ ---
+				const auto& oldDefs = rt.map->GetActions();
+				const auto& newDefs = next->GetActions();
+				for (size_t i = 0; i < newDefs.size(); ++i) {
+					const int old = rt.map->FindIndex(newDefs[i].name);
+					if (old >= 0 && old < static_cast<int>(rt.actions.size()) && oldDefs[old].type == newDefs[i].type) {
+						states[i] = rt.actions[old];
+					}
+				}
+				// --- 外から入れている入力（input.press）の番号も名前で付け替える ---
+				for (auto& injection : rt.injections) {
+					const bool valid = injection.action >= 0 && injection.action < static_cast<int>(oldDefs.size());
+					injection.action = valid ? next->FindIndex(oldDefs[injection.action].name) : -1;
+				}
+				// 無くなった操作の分は捨てる（std::erase_if は条件に合う要素を全部取り除く）
+				std::erase_if(rt.injections, [](const auto& injection) { return injection.action < 0; });
+			} else {
+				// 別のファイル: 番号の意味が変わるので、外から入れている入力も捨てる
+				rt.injections.clear();
+			}
+			rt.actions = std::move(states);
+		}
+
+		// ===== 割り当ての表を受け取る（替わったときだけ作り直す） =====
+		/// <summary>
+		/// 表は InputMapLibrary から毎回受け取る（同じファイルを使う物は同じ表。保存・書き換えで差し替わる）。
+		/// map の名前が変わったら状態はまっさら、同じファイルの表が差し替わったら名前で引き継ぐ
+		/// </summary>
 		void EnsureMap(InputCommandComponent& command) {
 			auto& rt = command.runtime;
-			if (rt.loadedPath == command.map && !rt.reloadRequested) { return; }
-			rt.reloadRequested = false;
+			// Inspector の「読み直す」: 同じファイルを使う物みんなの表を読み直す
+			if (rt.reloadRequested) {
+				rt.reloadRequested = false;
+				InputMapLibrary::Reload(command.map);
+			}
+			std::shared_ptr<InputMap> map = InputMapLibrary::Get(command.map);
+			const bool samePath = rt.loadedPath == command.map;
+			if (samePath && map == rt.map) { return; }
+			RebuildStates(rt, map, samePath);
 			rt.loadedPath = command.map;
-			rt.map = InputMap::Load(command.map);
-			rt.actions.assign(rt.map ? rt.map->GetActions().size() : 0, InputActionState{});
+			rt.map = std::move(map);
 		}
 
 		// ===== 2軸を8方向の番号に丸める =====

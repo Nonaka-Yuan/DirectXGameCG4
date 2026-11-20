@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <unordered_map>
 
@@ -11,7 +12,7 @@
 #include "Base/Logger.h"
 #include "Input/Input.h"
 
-using nlohmann::json;
+using nlohmann::ordered_json;
 using MyMath::Vector2;
 
 namespace EwanEngine {
@@ -78,16 +79,38 @@ namespace EwanEngine {
 			return table;
 		}
 
+		// ===== 読めない所を知らせる =====
+		/// <summary>errors があればそこへ（窓口の命令が断る）、無ければ問題として出す（ファイルを読んだとき）</summary>
+		void Complain(const std::string& message, const std::string& where, std::vector<std::string>* errors) {
+			if (errors) {
+				errors->push_back(message + " (" + where + ")");
+				return;
+			}
+			ReportProblem("[Input] " + where + ": " + message + "\n");
+		}
+
 		// ===== JSON の名前を読む物に直す =====
-		InputControl ParseControl(const json& j, const std::string& actionName) {
-			if (!j.is_string()) { return {}; }
+		InputControl ParseControl(const ordered_json& j, const std::string& where, std::vector<std::string>* errors) {
+			if (!j.is_string()) {
+				Complain("a control must be a name like \"Key.Space\": " + j.dump(), where, errors);
+				return {};
+			}
 			const std::string name = j.get<std::string>();
-			auto it = ControlTable().find(name);
+			const auto it = ControlTable().find(name);
 			if (it == ControlTable().end()) {
-				ReportProblem("[Input] unknown control: " + name + " (action " + actionName + ")\n");
+				Complain("unknown control: " + name, where, errors);
 				return {};
 			}
 			return it->second;
+		}
+
+		// ===== 小数をファイルに書く形に丸める =====
+		/// <summary>
+		/// 有効数字6桁に丸める（float の 0.2 をそのまま書くと 0.20000000298 になり、手で読めないため。
+		/// SceneSerializer::RoundFloats と同じ丸め。"{:.6g}" は printf の "%.6g" と同じ形）
+		/// </summary>
+		double RoundForFile(float value) {
+			return std::stod(std::format("{:.6g}", value));
 		}
 
 		// ===== パッドの状態を取る =====
@@ -140,11 +163,42 @@ namespace EwanEngine {
 	}
 
 	//=============================================================================
+	// 名前と読む物
+	//=============================================================================
+
+
+	// ===== 名前から読む物を引く =====
+	InputControl FindControl(const std::string& name) {
+		const auto it = ControlTable().find(name);
+		return it == ControlTable().end() ? InputControl{} : it->second;
+	}
+
+	// ===== 読む物から名前を引く =====
+	std::string ControlName(const InputControl& control) {
+		// 表は 90 ほどなので、毎回なめても軽い（同じ物に2つの名前は付けていない）
+		for (const auto& [name, c] : ControlTable()) {
+			if (c.kind == control.kind && c.code == control.code) { return name; }
+		}
+		return {};
+	}
+
+	// ===== 書ける名前の全部 =====
+	const std::vector<std::string>& ControlNames() {
+		static const std::vector<std::string> names = [] {
+			std::vector<std::string> list;
+			for (const auto& [name, control] : ControlTable()) { list.push_back(name); }
+			std::sort(list.begin(), list.end());
+			return list;
+		}();
+		return names;
+	}
+
+	//=============================================================================
 	// 読み込み
 	//=============================================================================
 
 
-	// ===== JSON から割り当ての表を読む =====
+	// ===== ファイルから割り当ての表を読む =====
 	std::shared_ptr<InputMap> InputMap::Load(const std::string& path) {
 		// --- ファイルを読む ---
 		std::ifstream file(path);
@@ -152,50 +206,118 @@ namespace EwanEngine {
 			ReportProblem("[Input] map not found: " + path + "\n");
 			return nullptr;
 		}
-		const json root = json::parse(file, nullptr, false);
+		// ordered_json はキーを書いた順に持つ（json は名前順に並べ替える）。操作の並びをファイルのまま保つため
+		const ordered_json root = ordered_json::parse(file, nullptr, false);
 		if (root.is_discarded() || !root.is_object()) {
 			ReportProblem("[Input] map is not valid JSON: " + path + "\n");
 			return nullptr;
 		}
+		return Parse(root, path);
+	}
 
+	// ===== JSON から表を作る =====
+	std::shared_ptr<InputMap> InputMap::Parse(const ordered_json& root, const std::string& where, std::vector<std::string>* errors) {
 		auto map = std::make_shared<InputMap>();
 		// value() はコピーを返すので、範囲 for の前に変数で受ける（SceneSerializer と同じ注意）
-		const json actions = root.value("actions", json::object());
-		if (!actions.is_object()) { return map; }
-
-		// --- 操作ごとに定義を作る ---
-		for (const auto& [name, a] : actions.items()) {
-			if (!a.is_object()) { continue; }
-			InputActionDef def;
-			def.name = name;
-			def.type = a.value("type", std::string("button")) == "axis2" ? InputActionType::Axis2 : InputActionType::Button;
-			def.doubleTapSeconds = a.value("doubleTapSeconds", 0.0f);
-			// 前はフレーム数で "doubleTap" と書いていた。黙って無視すると猶予が無くなるので知らせる
-			if (a.contains("doubleTap")) {
-				ReportProblem("[Input] " + path + ": \"doubleTap\" (frames) is now \"doubleTapSeconds\" (seconds) in action " + name + "\n");
-			}
-
-			// --- 割り当てを読む ---
-			const json bindings = a.value("bindings", json::array());
-			for (const json& b : bindings) {
-				InputBinding binding;
-				if (b.is_object()) {
-					// 上下左右の4つで1本の2軸を作る（WASD や十字キー）
-					binding.isComposite = true;
-					if (b.contains("up")) { binding.up = ParseControl(b["up"], name); }
-					if (b.contains("down")) { binding.down = ParseControl(b["down"], name); }
-					if (b.contains("left")) { binding.left = ParseControl(b["left"], name); }
-					if (b.contains("right")) { binding.right = ParseControl(b["right"], name); }
-				} else {
-					binding.control = ParseControl(b, name);
-					if (!binding.control.IsValid()) { continue; }
-				}
-				def.bindings.push_back(binding);
-			}
-			map->actions_.push_back(std::move(def));
+		const ordered_json actions = root.value("actions", ordered_json::object());
+		if (!actions.is_object()) {
+			Complain("\"actions\" must be an object", where, errors);
+			return map;
+		}
+		for (const auto& [name, value] : actions.items()) {
+			map->actions_.push_back(ParseAction(name, value, where, errors));
 		}
 		return map;
 	}
+
+	// ===== 操作1つぶんを読む =====
+	InputActionDef InputMap::ParseAction(const std::string& name, const ordered_json& a, const std::string& where, std::vector<std::string>* errors) {
+		InputActionDef def;
+		def.name = name;
+		const std::string at = where + " (action " + name + ")";
+		if (!a.is_object()) {
+			Complain("an action must be an object", at, errors);
+			return def;
+		}
+
+		// --- キーの打ち間違いを知らせる（黙って既定値にしない） ---
+		for (const auto& [key, value] : a.items()) {
+			if (key.starts_with("_")) { continue; } // "_" で始まるキーはメモ
+			if (key == "type" || key == "bindings" || key == "doubleTapSeconds" || key == "doubleTap") { continue; }
+			Complain("unknown key \"" + key + "\"", at, errors);
+		}
+
+		// --- 種類と猶予 ---
+		const std::string type = a.value("type", std::string("button"));
+		if (type != "button" && type != "axis2") { Complain("type must be \"button\" or \"axis2\": " + type, at, errors); }
+		def.type = type == "axis2" ? InputActionType::Axis2 : InputActionType::Button;
+		def.doubleTapSeconds = a.value("doubleTapSeconds", 0.0f);
+		// 前はフレーム数で "doubleTap" と書いていた。黙って無視すると猶予が無くなるので知らせる
+		if (a.contains("doubleTap")) { Complain("\"doubleTap\" (frames) is now \"doubleTapSeconds\" (seconds)", at, errors); }
+
+		// --- 割り当てを読む ---
+		const ordered_json bindings = a.value("bindings", ordered_json::array());
+		for (const ordered_json& b : bindings) {
+			InputBinding binding;
+			if (b.is_object()) {
+				// 上下左右の4つで1本の2軸を作る（WASD や十字キー）。書いていない向きは空のまま
+				binding.isComposite = true;
+				if (b.contains("up")) { binding.up = ParseControl(b["up"], at, errors); }
+				if (b.contains("down")) { binding.down = ParseControl(b["down"], at, errors); }
+				if (b.contains("left")) { binding.left = ParseControl(b["left"], at, errors); }
+				if (b.contains("right")) { binding.right = ParseControl(b["right"], at, errors); }
+			} else {
+				binding.control = ParseControl(b, at, errors);
+				if (!binding.control.IsValid()) { continue; }
+			}
+			def.bindings.push_back(binding);
+		}
+		return def;
+	}
+
+	//=============================================================================
+	// 書き出し
+	//=============================================================================
+
+
+	// ===== 表をファイルの形にする =====
+	ordered_json InputMap::ToJson() const {
+		ordered_json actions = ordered_json::object();
+		for (const InputActionDef& def : actions_) { actions[def.name] = ActionToJson(def); }
+		return ordered_json{ { "actions", actions } };
+	}
+
+	// ===== 操作1つぶんをファイルの形にする =====
+	ordered_json InputMap::ActionToJson(const InputActionDef& def) {
+		// キーの並びは手で書いていた形と同じ（type → bindings → doubleTapSeconds）
+		ordered_json a = ordered_json::object();
+		a["type"] = def.type == InputActionType::Axis2 ? "axis2" : "button";
+		ordered_json bindings = ordered_json::array();
+		for (const InputBinding& b : def.bindings) {
+			if (b.isComposite) {
+				// 空の向きは書かない（読むときも空のまま）
+				const std::array<std::pair<const char*, const InputControl*>, 4> parts = { {
+					{ "up", &b.up }, { "down", &b.down }, { "left", &b.left }, { "right", &b.right },
+				} };
+				ordered_json composite = ordered_json::object();
+				for (const auto& [key, control] : parts) {
+					if (control->IsValid()) { composite[key] = ControlName(*control); }
+				}
+				bindings.push_back(composite);
+			} else if (b.control.IsValid()) {
+				bindings.push_back(ControlName(b.control));
+			}
+		}
+		a["bindings"] = bindings;
+		// 0 は「数えない」なので書かない（手で書いた表と同じ見た目）
+		if (def.doubleTapSeconds > 0.0f) { a["doubleTapSeconds"] = RoundForFile(def.doubleTapSeconds); }
+		return a;
+	}
+
+	//=============================================================================
+	// 引く
+	//=============================================================================
+
 
 	// ===== 操作の番号を名前で引く =====
 	int InputMap::FindIndex(const std::string& name) const {

@@ -1,6 +1,6 @@
 # 6. 入力
 
-（2026-11-07 時点）
+（2026-11-20 時点）
 
 ## 操作の名前で読む
 ゲームは「Space キー」ではなく **操作の名前**（`Jump`）で読む。キーやパッドの割り当ては JSON に書く。
@@ -27,6 +27,9 @@ AI も同じ `InputCommand` に値を入れるので、動かす側は人か AI 
 - キー: `Key.A`〜`Key.Z`・`Key.Space`・`Key.Enter`・`Key.Escape`・`Key.Tab`・`Key.LeftShift`・`Key.LeftCtrl`・`Key.Up` / `Down` / `Left` / `Right` など。
 - パッド: `Pad.A` / `B` / `X` / `Y`・`Pad.LB` / `RB`・`Pad.LT` / `RT`・`Pad.Start` / `Back`・`Pad.DPadUp` など・`Pad.LeftStick` / `RightStick`。
 - `doubleTapSeconds`: この秒の間に2回でダブルタップ（人の手の速さなので、スローでも伸びない）。
+- **書き換えて保存すると、動いているゲームにそのまま効く**（約0.5秒。再生を止めなくてよい）。書きかけで壊れた JSON のときは前の割り当てのまま動き、ログに `[Problem]` が出る。
+- 知らない名前・知らないキー（`binding` と打ち間違えたなど）もログに `[Problem]` が出る。
+- 操作の並びはファイルに書いた順のまま。
 
 ## エンティティに付ける
 | 部品 | 中身 |

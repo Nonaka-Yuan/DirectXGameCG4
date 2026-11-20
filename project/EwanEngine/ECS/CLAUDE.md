@@ -31,6 +31,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 ## 入力（`Input/`）
 入力元（`PlayerInput`・C# の `Entity.SetInput`）は `InputCommand` の `source` に生の値を書くだけ → `InputCommand` システムが「押した瞬間・ダブルタップ・単押し確定」を作る → 使う側は名前で読む。判定を入力元から切り離してあるので、AI にも人間と同じ判定が掛かる。割り当てと猶予（`doubleTapSeconds`）は `resources/input/*.json`。猶予は人の手の速さなので `UnscaledDeltaTime` で数える（スローで伸びない）。
 窓口の `input.press` も入力元の1つ（`source` に重ねるだけ）なので、同じ判定を通る。
+割り当ての表は `InputMapLibrary` がパスごとに1つにして配る（保存・書き換えで差し替わり、`InputCommand` は状態を名前で引き継ぐ）。**配る表は書き換えず、写しを直して `Save`**（`docs/design/input_map_editor.md`）。
 
 ## プレハブ（`Prefab.h`）
 - `resources/prefabs/<名前>.json`（シーンの "entities" と同じ形。最初の1つが親）。出すのはすぐ・消すのは予約で、消すときは子とプレハブの部品もまとめて（`Prefab::DestroyTree`）。

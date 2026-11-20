@@ -96,6 +96,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `toon_lines` | トゥーンの段ごとの網点・斜線と輪郭線の値・輪郭線のパイプラインを足して描く・輪郭線を 0 にする |
 | `fog` | 霧の値・範囲の外を寄せる・空の色に切り替える・消す（絵は fog_color.png / fog_sky.png） |
 | `game_flow` | 再生を始めると宣言した値に初期値・出口の名前で移る（`flow.exit`）・どこからでもの出口と値を戻す・無い出口は失敗・停止で戻る |
+| `input_map` | 割り当ての表: 手で書いた表を読み戻せる・`inputmap.set` で足すとファイルに保存され、動いている InputCommand がすぐ知る・差し替わっても Move で動く・知らない名前・打ち間違えた type・外のファイルは断る・消すと元に戻る（練習台は `resources/input/test_rebind.json`） |
 わざと Shot の `hits` から Coin を外すと、`shoot_coin` だけが「Coin が消えていない・点数が 0」で落ち、ほかは通ることを確かめた。
 
 - エディタの台本は `resources/tests/editor/`（`effect_editor`）。エディタの命令は Debug にしか無いので、CI（Development）が流す `resources/tests` の直下には置かない（フォルダは中のフォルダまでは見ない）。Debug で `EwanEditor.exe -game Sandbox -test resources/tests/editor`。

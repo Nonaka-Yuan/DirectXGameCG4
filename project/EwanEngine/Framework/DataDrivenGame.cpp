@@ -9,6 +9,7 @@
 #include "ECS/EditorView.h"
 #include "ECS/SceneMenu.h"
 #include "ECS/Collision/ColliderGizmo.h"
+#include "ECS/Input/InputMapLibrary.h"
 #include "Debug/CommandPalette.h"
 #include "Base/DirectXCommon.h"
 #include "Scripting/ScriptFiles.h"
@@ -48,6 +49,7 @@ namespace EwanEngine {
 		GameAudio::Initialize();
 		GameAudio::RegisterRemoteCommands();
 		ScriptFiles::RegisterRemoteCommands();
+		InputMapLibrary::RegisterRemoteCommands();
 
 		// シーンをまたいで残る値は、ゲームを作り直したら空から
 		GameState::Clear();
@@ -114,6 +116,8 @@ namespace EwanEngine {
 	void DataDrivenGame::Update() {
 		// 更新の頭で。スクリプトの入れ替えは物を捨てるので、シーンが回る前のここでやる
 		ScriptHost::Update();
+		// 割り当ての表の書き換えを見る（止めている間も。シーンのシステムに置くと、止めている間は回らない）
+		InputMapLibrary::Poll();
 		scenes_.Update();
 		GameAudio::Update();
 		if (effectEditor_) { effectEditor_->Update(); }
@@ -261,6 +265,8 @@ namespace EwanEngine {
 		effectEditor_.reset();
 		scenes_.Clear();
 		flow_.reset();
+		// パスはゲームのフォルダからなので、別のゲームを開く前に忘れる
+		InputMapLibrary::Clear();
 		GameAudio::Shutdown();
 		ScriptHost::UnloadGame();
 	}
