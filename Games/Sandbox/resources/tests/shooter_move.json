@@ -1,0 +1,26 @@
+{
+  "description": "全方位シューティング ① 移動: shooter.json の Move で右と奥へ動く・カメラが追う（回らない）",
+  "scene": "AL4_2_battle",
+  "steps": [
+    { "wait": 0.3 },
+    { "expect": "camera.state", "args": {}, "at": "used", "equals": "Camera" },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.yaw", "near": 0, "tolerance": 0.01 },
+
+    { "log": "Move right for 0.3 s (12.5 m/s): about 3.75 m to the right" },
+    { "do": "input.press", "args": { "action": "Move", "axis": [ 1, 0 ], "seconds": 0.3 } },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.0", "greater": 3.0 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.2", "near": 0.0, "tolerance": 0.05 },
+
+    { "log": "Move up = away from the camera (+Z)" },
+    { "do": "input.press", "args": { "action": "Move", "axis": [ 0, 1 ], "seconds": 0.3 } },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.2", "greater": 3.0 },
+
+    { "log": "the camera followed the player and did not turn" },
+    { "wait": 0.5 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.pivot.0", "greater": 3.0 },
+    { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.yaw", "near": 0, "tolerance": 0.01 },
+    { "screenshot": "logs/tests/shooter_move.png" }
+  ]
+}

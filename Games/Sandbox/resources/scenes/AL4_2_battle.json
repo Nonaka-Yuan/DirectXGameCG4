@@ -71,6 +71,26 @@
           "position": [ 0.0, 8.05, -11.4 ],
           "rotation": [ 47.5, 0.0, 0.0 ],
           "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "CameraFollow": {
+          "avoidWalls": true,
+          "distance": 12.72,
+          "followSeconds": 0.12,
+          "invertY": false,
+          "look": "Look",
+          "minDistance": 0.6,
+          "pitchDegrees": 40.0,
+          "pitchMaxDegrees": 70.0,
+          "pitchMinDegrees": -30.0,
+          "pitchSpeedDegrees": 120.0,
+          "pivot": [ 0.0, 1.4, 0.0 ],
+          "startBehind": true,
+          "target": "player",
+          "wallLayers": [],
+          "wallMargin": 0.25,
+          "wallReturnSeconds": 0.3,
+          "yawDegrees": 0.0,
+          "yawSpeedDegrees": 180.0
         }
       }
     },
@@ -128,7 +148,7 @@
           "solid": true
         },
         "InputCommand": {
-          "map": "resources/input/default.json"
+          "map": "resources/input/shooter.json"
         },
         "CommandMove": {
           "action": "Move",

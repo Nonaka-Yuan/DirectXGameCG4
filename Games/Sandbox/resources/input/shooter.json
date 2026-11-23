@@ -1,0 +1,28 @@
+{
+  "actions": {
+    "Move": {
+      "type": "axis2",
+      "bindings": [
+        {
+          "up": "Key.W",
+          "down": "Key.S",
+          "left": "Key.A",
+          "right": "Key.D"
+        },
+        "Pad.LeftStick"
+      ]
+    },
+    "Dodge": {
+      "type": "button",
+      "bindings": [ "Key.Space", "Pad.LT" ]
+    },
+    "Fire": {
+      "type": "button",
+      "bindings": [ "Key.J", "Pad.RT" ]
+    },
+    "Aim": {
+      "type": "axis2",
+      "bindings": [ "Pad.RightStick" ]
+    }
+  }
+}
