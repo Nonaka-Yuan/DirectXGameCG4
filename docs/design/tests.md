@@ -37,7 +37,7 @@ EwanEditor.exe -game Sandbox -test resources/tests
 | `{"log": 文字}` | ログに出すだけ（どこまで進んだかの目印） |
 
 - `at`: 点でつないだ場所。配列は番号（`"components.Label.text"`、`"worldPosition.1"`、`"hits.0.other"`）。省けば答え全体。
-- 台本の間は、UI は OS のマウス・キー・パッドを読まない（窓の上のユーザーのマウスで結果が変わらないように。`ui.hover` / `ui.press` / `ui.nav` で動かす）。
+- 台本の間は、UI と `PlayerInput` は OS のマウス・キー・パッドを読まない（窓の上のユーザーのマウスやキーで結果が変わらないように。操作は `input.press`、UI は `ui.hover` / `ui.press` / `ui.nav` で動かす）。
 - 比べ方: `equals`（数は ±1e-4 まで同じとみなす）／`near` と `tolerance`（既定 ±0.01。配列なら要素ごと）／`greater`／`less`／`contains`（文字の一部・配列の要素）／`"missing": true`（その場所に値が無い。消えたキー）。
 - `at` は点で区切る（`components.Label.text`・`worldPosition.1`）。キーの中に点があるときは `\.` と書く（JSON の中では `"UIStates.hover.UIRect\\.scale"`）。
   比べ方を書かなければ、命令が通ったことだけを確かめる。
@@ -57,7 +57,6 @@ EwanEditor.exe -game Sandbox -test resources/tests
 - 「何秒後か」を正確に決めたいときは、答えの値の変わり方（毎秒の速さ × 秒）から計算して `near` で。おおよそでよいなら `greater` / `less`。
 - 1フレームだけの当たりは `collision.hits` では取りこぼすことがある（次の判定で Exit になる）。続いて当たっている物（壁など）か、結果（消えた・点が増えた）で確かめる。
 - 落ちたときの手がかりに、`log` と `screenshot` を挟んでおく。
-- **マウスの狙い（`Mouse.Aim`）を使うシーンの台本は、頭で `PlayerInput` の `enabled` を false にする**（台本の間も OS のマウスを読むので、窓の上にマウスがあると結果が変わる。`input.press` は別の道なので効く）。
 
 ## Sandbox の台本（2026-10-30）
 | 台本 | 確かめること |

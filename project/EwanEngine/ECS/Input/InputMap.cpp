@@ -75,7 +75,11 @@ namespace EwanEngine {
 				t["Pad.LeftStick"] = { K::PadStick, 0 };
 				t["Pad.RightStick"] = { K::PadStick, 1 };
 				// --- マウス（値は PlayerInput が作る。押して決めるでは拾わず、一覧から選ぶ） ---
-				t["Mouse.Aim"] = { K::MouseAim,0 };
+				t["Mouse.Aim"] = { K::MouseAim, 0 };
+				// --- マウスのボタン（押して決めるでは拾わない。札を押すのも左クリックなので、必ず Mouse.Left に決まってしまう） ---
+				t["Mouse.Left"] = { K::MouseButton, 0 };
+				t["Mouse.Right"] = { K::MouseButton, 1 };
+				t["Mouse.Middle"] = { K::MouseButton, 2 };
 
 				return t;
 				}();
@@ -135,10 +139,12 @@ namespace EwanEngine {
 		}
 
 		// ===== 読む物1つをボタンとして読む =====
-		/// <summary>ボタンとして読む（トリガーは半分より押し込んだら）</summary>
-		bool ReadControlDown(const InputControl& control, int padIndex) {
+		/// <summary>ボタンとして読む（トリガーは半分より押し込んだら）。mouse があれば、マウスのボタンはその値</summary>
+		bool ReadControlDown(const InputControl& control, int padIndex, const MouseButtons* mouse) {
 			using K = InputControl::Kind;
 			switch (control.kind) {
+			case K::MouseButton:
+				return mouse ? mouse->down[control.code] : Input::GetInstance()->PushMouseButton(control.code);
 			case K::Key:
 				return Input::GetInstance()->PushKey(static_cast<BYTE>(control.code));
 			case K::PadButton: {
@@ -390,22 +396,23 @@ namespace EwanEngine {
 
 
 	// ===== 割り当て1つをボタンとして読む =====
-	bool ReadButton(const InputBinding& binding, int padIndex) {
+	bool ReadButton(const InputBinding& binding, int padIndex, const MouseButtons* mouse) {
 		if (binding.isComposite) {
-			return ReadControlDown(binding.up, padIndex) || ReadControlDown(binding.down, padIndex)
-				|| ReadControlDown(binding.left, padIndex) || ReadControlDown(binding.right, padIndex);
+			return ReadControlDown(binding.up, padIndex, mouse) || ReadControlDown(binding.down, padIndex, mouse)
+				|| ReadControlDown(binding.left, padIndex, mouse) || ReadControlDown(binding.right, padIndex, mouse);
 		}
-		return ReadControlDown(binding.control, padIndex);
+		return ReadControlDown(binding.control, padIndex, mouse);
 	}
 
 	// ===== 割り当て1つを2軸として読む =====
-	Vector2 ReadAxis2(const InputBinding& binding, int padIndex) {
+	Vector2 ReadAxis2(const InputBinding& binding, int padIndex, const MouseButtons* mouse) {
+		// Mouse.Aim はここでは 0（プレイヤーの位置が要るので PlayerInputSystem が埋める）
 		Vector2 v = { 0.0f, 0.0f };
 		if (binding.isComposite) {
-			if (ReadControlDown(binding.up, padIndex)) { v.y += 1.0f; }
-			if (ReadControlDown(binding.down, padIndex)) { v.y -= 1.0f; }
-			if (ReadControlDown(binding.right, padIndex)) { v.x += 1.0f; }
-			if (ReadControlDown(binding.left, padIndex)) { v.x -= 1.0f; }
+			if (ReadControlDown(binding.up, padIndex, mouse)) { v.y += 1.0f; }
+			if (ReadControlDown(binding.down, padIndex, mouse)) { v.y -= 1.0f; }
+			if (ReadControlDown(binding.right, padIndex, mouse)) { v.x += 1.0f; }
+			if (ReadControlDown(binding.left, padIndex, mouse)) { v.x -= 1.0f; }
 		} else if (binding.control.kind == InputControl::Kind::PadStick) {
 			XINPUT_STATE s{};
 			if (GetPad(padIndex, s)) {

@@ -584,25 +584,28 @@ namespace EwanEngine {
 		}
 
 		// --- 足す（押して決める） ---
+		// 右クリック: 一覧から選んで足す（押して決めるでは拾わないマウスや、手元に無いパッドの物）。直前に置いたボタンに付く
+		auto addFromList = [&](const char* popup, const char* title, bool axis) {
+			if (!ImGui::BeginPopupContextItem(popup)) { return; }
+			ImGui::TextDisabled("%s", title);
+			for (const std::string& candidate : ControlNames()) {
+				const InputControl c = FindControl(candidate);
+				if (IsAxisControl(c) != axis) { continue; }
+				if (ImGui::Selectable(candidate.c_str())) {
+					CancelCapture();
+					ApplyControl(index, -1, -1, c);
+				}
+			}
+			ImGui::EndPopup();
+			};
 		if (def.type == InputActionType::Button) {
 			if (ImGui::Button("+ キー / ボタン")) { StartCapture(index, -1, -1, false); }
-			ImGui::SetItemTooltip("押してから、キーかパッドのボタン・トリガーを押します");
+			ImGui::SetItemTooltip("押してから、キーかパッドのボタン・トリガーを押します。右クリック: 一覧から足す（マウスのボタンはこちらから）");
+			addFromList("##addbutton", "キー・パッド・マウスのボタン", false);
 		} else {
 			if (ImGui::Button("+ スティック")) { StartCapture(index, -1, -1, false); }
 			ImGui::SetItemTooltip("押してから、スティックを大きく倒します。右クリック: 一覧から足す（マウスの狙い Mouse.Aim はこちらから）");
-			// 右クリック: 一覧から選んで足す（押して決めるでは拾わない Mouse.Aim や、手元に無いパッドのスティック）
-			if (ImGui::BeginPopupContextItem("##addstick")) {
-				ImGui::TextDisabled("スティック・マウスの狙い");
-				for (const std::string& candidate : ControlNames()){
-					const InputControl c = FindControl(candidate);
-					if (!IsAxisControl(c)) { continue; }
-					if (ImGui::Selectable(candidate.c_str())) {
-						CancelCapture();
-						ApplyControl(index, -1, -1, c);
-					}
-				}
-				ImGui::EndPopup();
-			}
+			addFromList("##addstick", "スティック・マウスの狙い", true);
 			ImGui::SameLine();
 			if (ImGui::Button("+ 上下左右（4つ）")) {
 				InputBinding composite;
@@ -704,7 +707,7 @@ namespace EwanEngine {
 		const std::string popup = "##chipMenu" + std::to_string(part);
 		if (ImGui::BeginPopupContextItem(popup.c_str())) {
 			const bool sticks = WantsStick(def, part);
-			ImGui::TextDisabled("%s", sticks ? "スティック・マウスの狙い" : "キー・パッドのボタン・トリガー");
+			ImGui::TextDisabled("%s", sticks ? "スティック・マウスの狙い" : "キー・パッド・マウスのボタン");
 			for (const std::string& candidate : ControlNames()) {
 				const InputControl c = FindControl(candidate);
 				if (IsAxisControl(c) != sticks) { continue; }

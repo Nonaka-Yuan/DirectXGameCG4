@@ -18,7 +18,7 @@
     },
     "Fire": {
       "type": "button",
-      "bindings": [ "Pad.RT", "Key.J" ]
+      "bindings": [ "Pad.RT", "Key.J", "Mouse.Left" ]
     },
     "Aim": {
       "type": "axis2",

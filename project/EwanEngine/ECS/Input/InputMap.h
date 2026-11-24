@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,8 +17,11 @@ namespace EwanEngine {
 
 	/// <summary>キー1つ・パッドのボタン1つ・スティック1本など、読める物1つ</summary>
 	struct InputControl {
-		enum class Kind { None, Key, PadButton, PadTrigger, PadStick, MouseAim } kind = Kind::None;
-		/// <summary>Key: DIK_*、PadButton: XINPUT_GAMEPAD_*、PadTrigger / PadStick: 0 が左、1 が右、MouseAim: 0</summary>
+		/// <summary>
+		/// MouseAim: プレイヤーからカーソルの下の地面への向き（2軸）。エンティティの位置が要るので、値は PlayerInput が作る（ReadAxis2 は 0 を返す）
+		/// </summary>
+		enum class Kind { None, Key, PadButton, PadTrigger, PadStick, MouseAim, MouseButton } kind = Kind::None;
+		/// <summary>Key: DIK_*、PadButton: XINPUT_GAMEPAD_*、PadTrigger / PadStick: 0 が左、1 が右、MouseAim: 0、MouseButton: 0 が左、1 が右、2 が中央</summary>
 		int code = 0;
 
 		bool IsValid() const { return kind != Kind::None; }
@@ -141,7 +145,15 @@ namespace EwanEngine {
 	//=============================================================================
 
 
-	/// <summary>デバイスから読みます。ボタンは押していれば true、2軸は長さ1までに丸めた値</summary>
-	bool ReadButton(const InputBinding& binding, int padIndex);
-	MyMath::Vector2 ReadAxis2(const InputBinding& binding, int padIndex);
+	/// <summary>マウスのボタンを押しているか（0 が左、1 が右、2 が中央）</summary>
+	struct MouseButtons {
+		std::array<bool, 3> down{};
+	};
+
+	/// <summary>
+	/// デバイスから読みます。ボタンは押していれば true、2軸は長さ1までに丸めた値。
+	/// `mouse` を渡すと、マウスのボタンはその値を使います（ゲーム。絵の上で押し始めた物だけ）。省くと生の値（エディタの札）
+	/// </summary>
+	bool ReadButton(const InputBinding& binding, int padIndex, const MouseButtons* mouse = nullptr);
+	MyMath::Vector2 ReadAxis2(const InputBinding& binding, int padIndex, const MouseButtons* mouse = nullptr);
 }

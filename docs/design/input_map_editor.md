@@ -31,4 +31,4 @@
 ## 気をつけること
 - 表は `InputMap::EditActions` で直せるが、**Library が配っている表に使わない**（動いている InputCommand の状態と並びがずれる）。
 - 別のゲームを開くときは `InputMapLibrary::Clear`（パスはゲームのフォルダから）。
-- `Mouse.*`（マウスの割り当て）を表に足したら、`FindTriggeredControl` にも拾い方を足す。
+- `Mouse.*` は押して決めるでは拾わない（`ReadControlTriggered` が false。札や「やめる」を押すのもクリックなので、拾うと必ずマウスに決まる）。「+」のボタンか札の右クリックの一覧から選ぶ。2軸の側（スティックの一覧）に出すかは `IsAxisControl`。

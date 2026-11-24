@@ -11,6 +11,7 @@
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
 #include "Framework/Application.h"
+#include "Framework/LaunchOptions.h"
 #include "Input/Input.h"
 
 using MyMath::Vector2;
@@ -226,9 +227,31 @@ namespace EwanEngine {
 	//=============================================================================
 
 
-	// ===== キーとパッドを読んで source に書く =====
-		// ===== キーとパッドとマウスを読んで source に書く =====
+	// ===== マウスのボタンを、絵の上で押し始めた物だけにする =====
+	void PlayerInputSystem::UpdateMouseButtons() {
+		// Debug ビューの左クリックは物を選ぶ・右ボタンは飛ぶ。押して決めるのを待つ間もエディタの物
+		const bool forGame = !EditorView::IsDebug() && !EditorView::IsCapturingInput();
+		float u = 0.0f;
+		float v = 0.0f;
+		const bool onGame = forGame && GetGameViewCursor(u, v);
+		for (size_t i = 0; i < mouseWasDown_.size(); ++i) {
+			const bool down = Input::GetInstance()->PushMouseButton(static_cast<int>(i));
+			if (!down || !forGame) {
+				mouseHeld_.down[i] = false;
+			} else if (!mouseWasDown_[i]) {
+				// 見るのは押し始めだけ。絵の上で押し始めたら、外へ出ても離すまで続ける
+				mouseHeld_.down[i] = onGame;
+			}
+			mouseWasDown_[i] = down;
+		}
+	}
+
+	// ===== キーとパッドとマウスを読んで source に書く =====
 	void PlayerInputSystem::Update(World& world) {
+		// 台本（-test）の間は OS の入力を読まない（窓の上にあるユーザーのマウスやキーで、結果が変わらないように。入力は input.press）
+		if (!GetLaunchOptions().test.empty()) { return; }
+		// 下で戻るときも、押している間の記憶は進めておく（戻ってきたときに「押し始めた」と間違えない）
+		UpdateMouseButtons();
 		// エディタが割り当てを「押して決める」のを待っている間（決めた物を離すまでも）は、キーもパッドもゲームに渡さない
 		// （Space を決めた瞬間に跳ぶ、にならないように。入力元に書かなければ「押していない」になる）
 		if (EditorView::IsCapturingInput()) { return; }
@@ -259,11 +282,11 @@ namespace EwanEngine {
 						}
 						if (defs[i].type == InputActionType::Axis2) {
 							// キーボードとパッドを同時に触ったら足す（長さは最後に1へ丸める）
-							const Vector2 v = ReadAxis2(binding, player.pad);
+							const Vector2 v = ReadAxis2(binding, player.pad, &mouseHeld_);
 							source.axis.x += v.x;
 							source.axis.y += v.y;
 						} else {
-							source.down = source.down || ReadButton(binding, player.pad);
+							source.down = source.down || ReadButton(binding, player.pad, &mouseHeld_);
 						}
 					}
 
@@ -288,6 +311,10 @@ namespace EwanEngine {
 				}
 			});
 	}
+
+	//=============================================================================
+	// InputCommand システム
+	//=============================================================================
 
 
 	// ===== source から判定を作る =====
@@ -321,10 +348,6 @@ namespace EwanEngine {
 	// CommandMove システム
 	//=============================================================================
 
-
-	namespace {
-		
-	}
 
 	// ===== 2軸の入力で地面の上を動かす =====
 	void CommandMoveSystem::Update(World& world) {

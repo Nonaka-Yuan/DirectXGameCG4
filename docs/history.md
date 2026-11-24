@@ -44,3 +44,4 @@
 - 2026-11-20: 入力の割り当てをエディタで直す仕組みを設計した（`docs/design/input_map_editor.md`。作る人がゲームの既定の割り当てを直す・専用の窓・変えたらすぐ保存・遊ぶ人の設定画面は作らない。ユーザーと決めた）。① 表の書き出しと `InputMapLibrary`（同じファイルの表を1つにして配る・保存と書き換えですぐ効く・状態は名前で引き継ぐ・窓口の `inputmap.*`・台本 `input_map`）。
 - 2026-11-20: 入力の割り当ての ②（`InputMapEditor`。メニューの Game → Input Map Editor・札を押してキーかパッドを押して決める・右クリックで一覧から・待つ間と離すまではゲームへ渡さない `EditorView::IsCapturingInput`・重なりに印・使っている所を探す・窓口の `inputmap.editor` / `inputmap.capture`・台本 `editor/input_map_editor`）。
 - 2026-11-24: Sandbox の `Shooter` に `automatic`（押している間撃ち続ける）・`Shot` に `hitShake`・プレハブ `PlayerShot`（全方位シューティング ③。`docs/impl/shooter_3_fire.md`）。`AL4_2_battle` の壁の `layer` を `wall` にそろえ、抜けていた `wall2` の `Collider` を足した。
+- 2026-11-24: マウスを入力の割り当てに書ける（`Mouse.Aim` はプレイヤーからカーソルの下の地面への向きをスティックと同じ2軸で・最後に触った方を使う。`Mouse.Left` / `Right` / `Middle` はゲームの絵の上で押し始めた物だけ）。Input Map Editor では押して決めるでは拾わず一覧から。台本の間 `PlayerInput` は OS の入力を読まない（本物のマウスで台本が落ちたため）。
