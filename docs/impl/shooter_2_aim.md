@@ -420,6 +420,8 @@ public sealed class AimFacing : Behaviour
   "description": "全方位シューティング ② エイム: Aim の向きへ向く・離しても最後の向きのまま・動いても向きは変わらない（faceMove を切った）",
   "scene": "AL4_2_battle",
   "steps": [
+    { "log": "no OS input in this test (a real mouse over the window would turn the player)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "PlayerInput", "value": { "enabled": false } } },
     { "wait": 0.3 },
 
     { "log": "Aim right: face +X (yaw 90)" },
@@ -451,6 +453,7 @@ public sealed class AimFacing : Behaviour
 }
 ```
 - マウスは台本では動かせない（`input.press` は OS を通さず `source` に重ねる道なので、`Mouse.Aim` の計算は通らない）。マウスは下の「確かめ方」の 5 で手で見る。
+- **頭で `PlayerInput` を切る**（2026-11-24 に足した）。台本の間も `PlayerInput` は OS のマウスを読むので、ウィンドウの上にマウスがあると `Mouse.Aim` が効いて向きが変わる。`input.press` は `InputCommand` に重ねる別の道なので、切っても効く。
 - 向きの角度は Transform の保存の形（度のオイラー角）で見ている。180 度付近は ±180 のどちらで出るか決まらないので、台本では ±90 を使っている。
 
 ---
