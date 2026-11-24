@@ -1,0 +1,45 @@
+{
+  "entities": [
+    {
+      "name": "PlayerShot",
+      "components": {
+        "Transform": {
+          "scale": [ 0.25, 0.25, 0.25 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 1.0, 0.95, 0.6, 1.0 ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 0.6,
+          "layer": "PlayerShot",
+          "hits": [ "wall" ],
+          "sweep": true
+        },
+        "Shot": {
+          "speed": 36.0,
+          "lifeSeconds": 1.5,
+          "hitShake": 0.0
+        },
+        "EffectEmitter": {
+          "effect": "shot_trail"
+        }
+      }
+    },
+    {
+      "name": "Glow",
+      "components": {
+        "Transform": {
+          "parent": "PlayerShot",
+          "scale": [ 2.0, 2.0, 2.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 1.0, 0.7, 0.2, 0.5 ],
+          "blend": "add"
+        }
+      }
+    }
+  ]
+}

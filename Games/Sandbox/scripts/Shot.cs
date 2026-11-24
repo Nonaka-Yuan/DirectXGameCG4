@@ -22,6 +22,8 @@ public sealed class Shot : Behaviour
     public string hitEffect = "hit_spark";
     /// <summary>当たった所で鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
     public string hitSound = "hit";
+    /// <summary>当たったときのカメラの揺れ（強さ 0〜1）。0 なら揺らさない（続けて撃つ弾は 0 に。揺れが足し算で止まらなくなる）</summary>
+    public float hitShake = 0.25f;
     /// <summary>取ったときに鳴らす音（画面の音なので場所なし）</summary>
     public string collectSound = "coin";
 
@@ -30,7 +32,7 @@ public sealed class Shot : Behaviour
         if (hitEffect.Length > 0) { Effect.Play(hitEffect, hit.Point); }
         if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
         // 当たった手応え: カメラを少しだけ揺らす（見た目だけ。本当の時間で消える）
-        Camera.Shake(0.25f, 0.2f);
+        if(hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");

@@ -18,11 +18,11 @@
     },
     "Fire": {
       "type": "button",
-      "bindings": [ "Key.J", "Pad.RT" ]
+      "bindings": [ "Pad.RT", "Key.J" ]
     },
     "Aim": {
       "type": "axis2",
-      "bindings": [ "Pad.RightStick" ]
+      "bindings": [ "Pad.RightStick", "Mouse.Aim" ]
     }
   }
 }

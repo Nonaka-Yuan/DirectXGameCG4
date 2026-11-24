@@ -77,7 +77,7 @@
           "distance": 12.72,
           "followSeconds": 0.12,
           "invertY": false,
-          "look": "Look",
+          "look": "",
           "minDistance": 0.6,
           "pitchDegrees": 40.0,
           "pitchMaxDegrees": 70.0,
@@ -154,15 +154,8 @@
           "action": "Move",
           "cameraRelative": true,
           "enabled": true,
-          "faceMove": true,
+          "faceMove": false,
           "speed": 12.5
-        },
-        "Shooter": {
-          "cooldownFrames": 8,
-          "fireAction": "Fire",
-          "fireSound": "shot",
-          "muzzle": 0.8,
-          "prefab": "Shot"
         },
         "CharacterBody": {
           "drag": 6.0,
@@ -171,6 +164,15 @@
           "maxSlopeDegrees": 45.0,
           "snapDistance": 0.2,
           "stepHeight": 0.3
+        },
+        "AimFacing": {},
+        "Shooter": {
+          "automatic": true,
+          "cooldownFrames": 8,
+          "fireAction": "Fire",
+          "fireSound": "shot",
+          "muzzle": 0.8,
+          "prefab": "PlayerShot"
         }
       }
     },
@@ -219,6 +221,16 @@
           "rotation": [ 0.0, 90.0, 0.0 ],
           "scale": [ 1.0, 30.0, 0.09 ]
         },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*" ],
+          "layer": "wall",
+          "movable": false,
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        },
         "MeshRenderer": {
           "blend": "normal",
           "color": [ 0.243137, 0.411765, 0.635294, 1.0 ],
@@ -258,7 +270,7 @@
       "components": {
         "Collider": {
           "hits": [ "*" ],
-          "layer": "Default",
+          "layer": "wall",
           "shape": "obb"
         },
         "Transform": {
@@ -300,7 +312,7 @@
       "components": {
         "Collider": {
           "hits": [ "*" ],
-          "layer": "Default",
+          "layer": "wall",
           "shape": "obb"
         },
         "Transform": {

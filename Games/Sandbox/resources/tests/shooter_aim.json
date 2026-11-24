@@ -1,0 +1,35 @@
+{
+  "description": "全方位シューティング ② エイム: Aim の向きへ向く・離しても最後の向きのまま・動いても向きは変わらない（faceMove を切った）",
+  "scene": "AL4_2_battle",
+  "steps": [
+    { "log": "no OS input in this test (a real mouse over the window would turn the player)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "PlayerInput", "value": { "enabled": false } } },
+    { "wait": 0.3 },
+
+    { "log": "Aim right: face +X (yaw 90)" },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.1 } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
+
+    { "log": "released: keeps the last direction" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
+
+    { "log": "move left without aiming: still faces +X" },
+    { "do": "input.press", "args": { "action": "Move", "axis": [ -1, 0 ], "seconds": 0.3 } },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.0", "less": -2.0 },
+
+    { "log": "Aim left: face -X (yaw -90)" },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ -1, 0 ], "seconds": 0.1 } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
+
+    { "log": "a short tilt (inside deadZone 0.3) does not turn" },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ 0, 0.2 ], "seconds": 0.1 } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
+    { "screenshot": "logs/tests/shooter_aim.png" }
+  ]
+}
