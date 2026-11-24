@@ -1,4 +1,4 @@
-﻿#include "InputMap.h"
+#include "InputMap.h"
 
 #include <algorithm>
 #include <array>
@@ -74,6 +74,9 @@ namespace EwanEngine {
 				t["Pad.RT"] = { K::PadTrigger, 1 };
 				t["Pad.LeftStick"] = { K::PadStick, 0 };
 				t["Pad.RightStick"] = { K::PadStick, 1 };
+				// --- マウス（値は PlayerInput が作る。押して決めるでは拾わず、一覧から選ぶ） ---
+				t["Mouse.Aim"] = { K::MouseAim,0 };
+
 				return t;
 				}();
 			return table;
@@ -219,11 +222,18 @@ namespace EwanEngine {
 		return {};
 	}
 
+	// ===== 2軸の1つぶんとして読める物か =====
+	bool IsAxisControl(const InputControl& control) {
+		return control.kind == InputControl::Kind::PadStick || control.kind == InputControl::Kind::MouseAim;
+	}
+
 	// ===== この更新で押し始めた物を探す =====
 	std::string FindTriggeredControl(int padIndex, bool sticks) {
 		// 表を全部見る（拾いたい物を並べて書くと必ず漏れる。Input::IsAnyKeyTriggered の注意と同じ）
 		for (const auto& [name, control] : ControlTable()) {
-			if ((control.kind == InputControl::Kind::PadStick) != sticks) { continue; }
+			// マウスの狙いも2軸の側に入るが、ReadControlTriggered は false を返すので押して決めるでは拾わない
+			// （「+ スティック」を押すためにマウスを動かすので、拾うと必ずマウスに決まってしまう
+			if ((IsAxisControl(control)) != sticks) { continue; }
 			if (ReadControlTriggered(control, padIndex)) { return name; }
 		}
 		return {};

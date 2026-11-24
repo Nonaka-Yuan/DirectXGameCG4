@@ -565,9 +565,9 @@ namespace EwanEngine {
 			} else {
 				DrawChip(index, b, -1);
 				// 2軸の1つぶんはスティックしか読まれない（キーを入れても動かない）
-				if (def.type == InputActionType::Axis2 && binding.control.kind != InputControl::Kind::PadStick) {
+				if (def.type == InputActionType::Axis2 && !IsAxisControl(binding.control)) {
 					ImGui::SameLine();
-					ImGui::TextColored(kWarnColor, "axis2 ではスティックか上下左右の4つだけが読まれます");
+					ImGui::TextColored(kWarnColor, "axis2 ではスティック・マウスの狙い・上下左右の4つだけが読まれます");
 				}
 			}
 			ImGui::SameLine();
@@ -589,7 +589,20 @@ namespace EwanEngine {
 			ImGui::SetItemTooltip("押してから、キーかパッドのボタン・トリガーを押します");
 		} else {
 			if (ImGui::Button("+ スティック")) { StartCapture(index, -1, -1, false); }
-			ImGui::SetItemTooltip("押してから、スティックを大きく倒します");
+			ImGui::SetItemTooltip("押してから、スティックを大きく倒します。右クリック: 一覧から足す（マウスの狙い Mouse.Aim はこちらから）");
+			// 右クリック: 一覧から選んで足す（押して決めるでは拾わない Mouse.Aim や、手元に無いパッドのスティック）
+			if (ImGui::BeginPopupContextItem("##addstick")) {
+				ImGui::TextDisabled("スティック・マウスの狙い");
+				for (const std::string& candidate : ControlNames()){
+					const InputControl c = FindControl(candidate);
+					if (!IsAxisControl(c)) { continue; }
+					if (ImGui::Selectable(candidate.c_str())) {
+						CancelCapture();
+						ApplyControl(index, -1, -1, c);
+					}
+				}
+				ImGui::EndPopup();
+			}
 			ImGui::SameLine();
 			if (ImGui::Button("+ 上下左右（4つ）")) {
 				InputBinding composite;
@@ -691,10 +704,10 @@ namespace EwanEngine {
 		const std::string popup = "##chipMenu" + std::to_string(part);
 		if (ImGui::BeginPopupContextItem(popup.c_str())) {
 			const bool sticks = WantsStick(def, part);
-			ImGui::TextDisabled("%s", sticks ? "スティック" : "キー・パッドのボタン・トリガー");
+			ImGui::TextDisabled("%s", sticks ? "スティック・マウスの狙い" : "キー・パッドのボタン・トリガー");
 			for (const std::string& candidate : ControlNames()) {
 				const InputControl c = FindControl(candidate);
-				if ((c.kind == InputControl::Kind::PadStick) != sticks) { continue; }
+				if (IsAxisControl(c) != sticks) { continue; }
 				if (ImGui::Selectable(candidate.c_str(), candidate == name)) { ApplyControl(action, binding, part, c); }
 			}
 			ImGui::EndPopup();

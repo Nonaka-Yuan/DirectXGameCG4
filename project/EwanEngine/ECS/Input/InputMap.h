@@ -16,8 +16,8 @@ namespace EwanEngine {
 
 	/// <summary>キー1つ・パッドのボタン1つ・スティック1本など、読める物1つ</summary>
 	struct InputControl {
-		enum class Kind { None, Key, PadButton, PadTrigger, PadStick } kind = Kind::None;
-		/// <summary>Key: DIK_*、PadButton: XINPUT_GAMEPAD_*、PadTrigger / PadStick: 0 が左、1 が右</summary>
+		enum class Kind { None, Key, PadButton, PadTrigger, PadStick, MouseAim } kind = Kind::None;
+		/// <summary>Key: DIK_*、PadButton: XINPUT_GAMEPAD_*、PadTrigger / PadStick: 0 が左、1 が右、MouseAim: 0</summary>
 		int code = 0;
 
 		bool IsValid() const { return kind != Kind::None; }
@@ -125,6 +125,8 @@ namespace EwanEngine {
 	InputControl FindControl(const std::string& name);
 	/// <summary>読む物 → JSON に書く名前。表に無ければ空</summary>
 	std::string ControlName(const InputControl& control);
+	/// <summary>2軸の1つぶんとして読める物か（スティックとマウスの狙い）。上下左右の4つに入れる物（キー・ボタン）は false</summary>
+	bool IsAxisControl(const InputControl& control);
 	/// <summary>
 	/// この更新で押し始めた物を1つ探して、その名前を返す（無ければ空）。割り当てを「押して決める」ため。
 	/// `sticks` が true ならスティック（大きく倒した瞬間）だけ、false ならスティック以外（キー・ボタン・トリガー）だけを見る。

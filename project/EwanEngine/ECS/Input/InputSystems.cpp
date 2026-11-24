@@ -10,6 +10,8 @@
 #include "ECS/CameraRig.h"
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
+#include "Framework/Application.h"
+#include "Input/Input.h"
 
 using MyMath::Vector2;
 using MyMath::Vector3;
@@ -24,6 +26,70 @@ namespace EwanEngine {
 	namespace {
 		/// <summary>秒を引き算で数えるときの端数の許し</summary>
 		constexpr float kTimeEpsilon = 1e-5f;
+
+		// ===== カメラの右と前を地面に落とす =====
+		/// <summary>使っているカメラ（見せる姿勢。CameraFollow で回した向きも）の右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
+		void GetCameraBasis(World& world, Vector2& right, Vector2& forward) {
+			right = { 1.0f, 0.0f };
+			forward = { 0.0f, 1.0f };
+			if (const CameraComponent* camera = CameraRig::Used(world)) {
+				{
+					// 行ベクトルの流儀なので、ワールド行列（ビューの逆）の1行目が右、3行目が前。前の更新の見せる姿勢
+					const MyMath::Matrix4x4 world = MyMath::Inverse(camera->runtime.view);
+					const auto& m = world.m;
+					Vector2 r = { m[0][0], m[0][2] };
+					Vector2 f = { m[2][0], m[2][2] };
+					const float rl = std::sqrt(r.x * r.x + r.y * r.y);
+					const float fl = std::sqrt(f.x * f.x + f.y * f.y);
+					// 真下を向いたカメラは前が地面に落ちないので、そのときは世界の向きのまま
+					if (rl > 1e-4f && fl > 1e-4f) {
+						right = { r.x / rl, r.y / rl };
+						forward = { f.x / fl, f.y / fl };
+					}
+				}
+			}
+		}
+
+		// ===== マウスの狙いを2軸にする =====
+		/// <summary>
+		/// プレイヤーの位置 `from` から、カーソルの下の地面（`from` の高さの水平な面）への向きを、
+		/// スティックと同じ「カメラから見た2軸」（x が右・y が奥、長さ1）にします。
+		/// カーソルが絵の上に無い・光線が面に当たらない・ちょうど足元を指しているときは false
+		/// </summary>
+		/// <remarks>
+		/// 光線は最後に描いたカメラ（人が見ている絵。Debug ビューなら自由なカメラ）から出す。
+		/// 2軸に直すのはゲームのカメラ（GetCameraBasis）で、C# も同じカメラで地面の向きへ戻すので、
+		/// どちらのカメラで見ていても地面の上の向きは合う
+		/// </remarks>
+		bool ReadMouseAim(World& world, const Vector3& from, Vector2& axis) {
+			// --- カーソルから地面への光線 ---
+			float u = 0.0f;
+			float v = 0.0f;
+			if (!GetGameViewCursor(u, v)) { return false; }
+			Vector3 origin{};
+			Vector3 direction{};
+			if (!EditorView::ScreenRay(u, v, origin, direction)) { return false; }
+			// 水平に近い光線は面に当たらない（当たっても遠すぎる）
+			if (std::abs(direction.y) < 1e-4f) { return false; }
+			const float t = (from.y - origin.y) / direction.y;
+			if (t <= 0.0f) { return false; }
+
+			// --- プレイヤーから当たった点への向き（地面の上） ---
+			const float dx = origin.x + direction.x * t - from.x;
+			const float dz = origin.z + direction.z * t - from.z;
+			const float length = std::sqrt(dx * dx + dz * dz);
+			if (length < 1e-3f) { return false; }
+
+			// --- カメラから見た2軸に直す（CommandMove の逆） ---
+			Vector2 right;
+			Vector2 forward;
+			GetCameraBasis(world, right, forward);
+			axis = {
+				(dx * right.x + dz * right.y) / length,
+				(dx * forward.x + dz * forward.y) / length,
+			};
+			return true;
+		}
 
 		// ===== 表が替わったときに状態を作り直す =====
 		/// <summary>
@@ -161,6 +227,7 @@ namespace EwanEngine {
 
 
 	// ===== キーとパッドを読んで source に書く =====
+		// ===== キーとパッドとマウスを読んで source に書く =====
 	void PlayerInputSystem::Update(World& world) {
 		// エディタが割り当てを「押して決める」のを待っている間（決めた物を離すまでも）は、キーもパッドもゲームに渡さない
 		// （Space を決めた瞬間に跳ぶ、にならないように。入力元に書かなければ「押していない」になる）
@@ -169,15 +236,27 @@ namespace EwanEngine {
 		// ただし右ボタンを押して WASDQE で飛んでいる間は、キーはカメラの物。ゲームには何も押していないことにする
 		// （入力元に書かなければ、その操作は「押していない」になる。窓口の input.press は別の道なので効く）
 		if (EditorView::IsDebug() && EditorView::IsEditorUsingKeys()) { return; }
+
+		// マウスを動かしたか（狙いを「最後に触った方」にするため。全員で同じ値）
+		const DIMOUSESTATE mouse = Input::GetInstance()->GetMouseMove();
+		const bool mouseMoved = mouse.lX != 0 || mouse.lY != 0;
+
 		world.ForEach<PlayerInputComponent, InputCommandComponent>(
-			[&](Entity&, PlayerInputComponent& player, InputCommandComponent& command) {
+			[&](Entity& entity, PlayerInputComponent& player, InputCommandComponent& command) {
 				EnsureMap(command);
 				if (!player.enabled || !command.runtime.map) { return; }
+				if (mouseMoved) { player.runtime.usingMouse = true; }
 
 				const auto& defs = command.runtime.map->GetActions();
 				for (size_t i = 0; i < defs.size(); ++i) {
 					InputActionState::Source& source = command.runtime.actions[i].source;
+					bool hasMouseAim = false;
 					for (const InputBinding& binding : defs[i].bindings) {
+						// マウスの狙いは、ほかの割り当てを読み終えてから埋める（どちらを使うかを決めるため）
+						if (!binding.isComposite && binding.control.kind == InputControl::Kind::MouseAim) {
+							hasMouseAim = true;
+							continue;
+						}
 						if (defs[i].type == InputActionType::Axis2) {
 							// キーボードとパッドを同時に触ったら足す（長さは最後に1へ丸める）
 							const Vector2 v = ReadAxis2(binding, player.pad);
@@ -187,15 +266,28 @@ namespace EwanEngine {
 							source.down = source.down || ReadButton(binding, player.pad);
 						}
 					}
+
+					// --- マウスの狙い（最後に触った方を使う） ---
+					if (hasMouseAim && defs[i].type == InputActionType::Axis2) {
+						if (source.axis.x != 0.0f || source.axis.y != 0.0f) {
+							// スティックやキーに値がある（同じ更新でマウスも動かしていたら、スティックが勝つ）
+							player.runtime.usingMouse = false;
+						} else if (player.runtime.usingMouse) {
+							const TransformComponent* transform = entity.Get<TransformComponent>();
+							Vector2 aim{};
+							if (transform) {
+								// ワールドの位置（行ベクトルの流儀なので、ワールド行列の4行目）
+								const auto& m = transform->runtime.world.m;
+								if (ReadMouseAim(world, { m[3][0], m[3][1], m[3][2] }, aim)) { source.axis = aim; }
+							}
+						}
+					}
+
 					const float length = std::sqrt(source.axis.x * source.axis.x + source.axis.y * source.axis.y);
 					if (length > 1.0f) { source.axis = { source.axis.x / length, source.axis.y / length }; }
 				}
 			});
 	}
-
-	//=============================================================================
-	// InputCommand システム
-	//=============================================================================
 
 
 	// ===== source から判定を作る =====
@@ -231,28 +323,7 @@ namespace EwanEngine {
 
 
 	namespace {
-		// ===== カメラの右と前を地面に落とす =====
-		/// <summary>使っているカメラ（見せる姿勢。CameraFollow で回した向きも）の右と前を地面（XZ）に落としたもの。カメラが無ければ世界の向き</summary>
-		void GetCameraBasis(World& world, Vector2& right, Vector2& forward) {
-			right = { 1.0f, 0.0f };
-			forward = { 0.0f, 1.0f };
-			if (const CameraComponent* camera = CameraRig::Used(world)) {
-				{
-					// 行ベクトルの流儀なので、ワールド行列（ビューの逆）の1行目が右、3行目が前。前の更新の見せる姿勢
-					const MyMath::Matrix4x4 world = MyMath::Inverse(camera->runtime.view);
-					const auto& m = world.m;
-					Vector2 r = { m[0][0], m[0][2] };
-					Vector2 f = { m[2][0], m[2][2] };
-					const float rl = std::sqrt(r.x * r.x + r.y * r.y);
-					const float fl = std::sqrt(f.x * f.x + f.y * f.y);
-					// 真下を向いたカメラは前が地面に落ちないので、そのときは世界の向きのまま
-					if (rl > 1e-4f && fl > 1e-4f) {
-						right = { r.x / rl, r.y / rl };
-						forward = { f.x / fl, f.y / fl };
-					}
-				}
-			}
-		}
+		
 	}
 
 	// ===== 2軸の入力で地面の上を動かす =====

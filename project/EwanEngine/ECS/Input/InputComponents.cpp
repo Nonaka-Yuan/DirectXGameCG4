@@ -141,6 +141,7 @@ namespace EwanEngine {
 		EditorLabels::Help("pad");
 		ImGui::Checkbox(EditorLabels::Label("enabled"), &enabled);
 		EditorLabels::Help("enabled");
+		ImGui::TextDisabled("狙い: %s", runtime.usingMouse ? "マウス" : "スティック・キー");
 #endif
 	}
 

@@ -130,6 +130,14 @@ namespace EwanEngine {
 		int pad = 0;
 		bool enabled = true;
 
+		struct Runtime {
+			/// <summary>
+			/// 狙い（Mouse.Aim のある2軸）に、最後に触ったのがマウスか。マウスを動かすと true、
+			/// 同じ操作のほかの割り当て（スティック・キー）に値が入ると false。保存しない
+			/// </summary>
+			bool usingMouse = false;
+		}runtime;
+
 		void Load(const nlohmann::json& json) override;
 		nlohmann::json Save() const override;
 		void Inspect() override;
