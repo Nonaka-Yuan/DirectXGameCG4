@@ -166,6 +166,16 @@
           "stepHeight": 0.3
         },
         "AimFacing": {},
+        "Dodge": {
+          "cooldownFrames": 24.0,
+          "deadZone": 0.3,
+          "dodgeAction": "Dodge",
+          "durationFrames": 18.0,
+          "invincibleFrames": 12.0,
+          "moveAction": "Move",
+          "sound": "jump",
+          "speed": 22.0
+        },
         "Shooter": {
           "automatic": true,
           "cooldownFrames": 8,

@@ -1,0 +1,57 @@
+{
+  "description": "全方位シューティング ④ 回避: 移動の入力の方へ決めた距離・歩きと足されない・出始めだけ無敵・回避中は撃てず終わると撃つ・待ち時間・入力が無ければ狙う向き・壁を抜けない",
+  "scene": "AL4_2_battle",
+  "steps": [
+    { "wait": 0.1 },
+
+    { "log": "dodge up while walking up and holding Fire: 22 m/s * 18 frames = 6.6 m, plus one walking update (12.5 / 60 = 0.21 m)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -10, 0.5, -5 ] } } },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
+    { "wait": 0.1 },
+    { "do": "input.press", "args": { "action": "Move", "axis": [ 0, 1 ], "seconds": 0.3167 } },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.5 } },
+    { "do": "input.press", "args": { "action": "Dodge", "seconds": 0.0167 } },
+
+    { "wait": 0.1 },
+    { "log": "invincible at the start, no walking, no shots" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": false },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.CommandMove.enabled", "equals": false },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+
+    { "wait": 0.15 },
+    { "log": "15 updates: no longer invincible, but still dodging" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": true },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.CommandMove.enabled", "equals": false },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+
+    { "wait": 0.15 },
+    { "log": "finished: the distance is exact, walking is back, held Fire shoots again" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -10, 0.5, 1.808 ], "tolerance": 0.03 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.CommandMove.enabled", "equals": true },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" } },
+
+    { "log": "cooldown (24 frames): a press now does nothing" },
+    { "do": "input.press", "args": { "action": "Dodge", "seconds": 0.0167 } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -10, 0.5, 1.808 ], "tolerance": 0.03 },
+
+    { "log": "after the cooldown, without Move: dodge to the aimed direction (+X)" },
+    { "wait": 0.4 },
+    { "do": "input.press", "args": { "action": "Dodge", "seconds": 0.0167 } },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -3.4, 0.5, 1.808 ], "tolerance": 0.03 },
+
+    { "log": "into the right wall (its face is at x = 15.63): stops there even while the collider is off" },
+    { "wait": 0.4 },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 13, 0.5, 0 ] } } },
+    { "do": "input.press", "args": { "action": "Dodge", "seconds": 0.0167 } },
+    { "wait": 0.15 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": false },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.0", "near": 15.13, "tolerance": 0.05 },
+    { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.0", "near": 15.13, "tolerance": 0.05 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition.1", "near": 0.5, "tolerance": 0.02 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": true },
+    { "screenshot": "logs/tests/shooter_dodge.png" }
+  ]
+}

@@ -19,6 +19,9 @@ public sealed class Shooter : Behaviour
     /// <summary>撃ったときに鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
     public string fireSound = "shot";
 
+    /// <summary>ほかの部品（回避など）が撃つのを止めている。プロパティなので保存されない（入れ替えで自然に戻る）</summary>
+    public bool Blocked { get; set; }
+
     /// <summary>小数の引き算の端数で、撃つのが1回遅れないための許し（フレーム）</summary>
     const float Epsilon = 1e-3f;
 
@@ -29,7 +32,7 @@ public sealed class Shooter : Behaviour
         cooldown -= Time.FrameDelta;
 
         InputAction fire = Input(fireAction);
-        bool wantsFire = automatic ? fire.Down : fire.Pressed;
+        bool wantsFire = !Blocked && (automatic ? fire.Down : fire.Pressed);
         bool ready = cooldown <= Epsilon;
         if(!wantsFire || !ready)
         {

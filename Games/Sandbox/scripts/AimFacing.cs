@@ -21,19 +21,10 @@ public sealed class AimFacing : Behaviour
         Vector2 aim = Input(aimAction).Axis;
         if (aim.LengthSquared() < deadZone * deadZone) { return; }
 
-        // カメラの前を地面に落とす（真下を向いたカメラなら世界の奥 +Z）
-        Vector3 f = Camera.Forward;
-        Vector2 forward = new(f.X, f.Z);
-        forward = forward.LengthSquared() > 1e-6f ? Vector2.Normalize(forward) : Vector2.UnitY;
-        // 左手系（+X が右・+Y が上・+Z が奥）では、前 (x, z) の右は (z, -x)
-        Vector2 right = new(forward.Y, -forward.X);
-
-        // 2軸 → 地面の向き（X が世界の x、Y が世界の z）。CommandMove と同じ組み立て
-        Vector2 dir = right * aim.X + forward * aim.Y;
-
         // Y 軸回りに回すと、前（+Z）が (sin, cos) を向く（CommandMove の faceMove と同じ）
+        Vector3 dir = CameraPlane.ToWorld(aim);
         Transform t = Transform;
-        t.Rotation = Rotations.AxisAngle(Vector3.UnitY, MathF.Atan2(dir.X, dir.Y));
+        t.Rotation = Rotations.AxisAngle(Vector3.UnitY, MathF.Atan2(dir.X, dir.Z));
         Transform = t;
     }
 }
