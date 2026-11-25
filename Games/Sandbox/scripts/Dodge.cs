@@ -39,6 +39,10 @@ public sealed class Dodge : Behaviour
     bool invincible;
 
     public bool IsDodging => elapsed >= 0.0f;
+    /// <summary>回避がどこまで進んだか（0〜1）。していなければ 0</summary>
+    public float Progress => IsDodging && durationFrames > 0.0f ? Math.Clamp(elapsed / durationFrames, 0.0f, 1.0f) : 0.0f;
+    /// <summary>回避で動く向き（地面の上・長さ1）。IsDodging の間だけ意味がある</summary>
+    public Vector3 Direction => direction;
 
     public override void Start()
     {

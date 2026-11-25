@@ -93,6 +93,6 @@ public sealed class EnemyAI : ScriptSystem
 <h2 id="h8">決まり</h2>
 <ul><li>動く物は「毎秒の値 × <code>Time.DeltaTime</code>」。フレームで数えたい物（攻撃の発生・硬直）は <code>Time.FrameDelta</code> を足して数える。</li><li>何を出すか（弾の種類など）は C# に書き込まず、プレハブやエフェクトの<strong>名前</strong>を public なフィールドで受け取る（中身は JSON 側）。</li><li>例外が出た Behaviour は止まり、<code>Debug.LogError</code> に出る。</li></ul>
 <h2 id="h9">例（Sandbox の <code>scripts/</code>）</h2>
-<p><code>BoxHop</code>（跳ぶ・回る・着地のエフェクト）・<code>Shooter</code>（撃つ。<code>automatic</code> で押している間撃ち続ける）・<code>AimFacing</code>（狙う向きを向く）・<code>Dodge</code>（回避。出始めは無敵）・<code>Shot</code>（飛ぶ・当たる・点を足す）・<code>ScoreBoard</code>（点数の表示）・<code>SceneDoor</code>（シーンの切り替え）・<code>TouchTint</code>（触れると色が変わる）</p>
+<p><code>BoxHop</code>（跳ぶ・回る・着地のエフェクト）・<code>Shooter</code>（撃つ。<code>automatic</code> で押している間撃ち続ける）・<code>AimFacing</code>（狙う向きを向く）・<code>Dodge</code>（回避。出始めは無敵）・<code>DodgeRoll</code>（回避の間、見た目の子を転がす）・<code>Shot</code>（飛ぶ・当たる・点を足す）・<code>ScoreBoard</code>（点数の表示）・<code>SceneDoor</code>（シーンの切り替え）・<code>TouchTint</code>（触れると色が変わる）</p>
 <h2 id="h10">くわしく</h2>
 <p><code>project/EwanEngine/Scripting/CLAUDE.md</code>・C# の API そのものは <code>project/EwanEngine/Scripting/Managed/Api.cs</code> と <code>Behaviour.cs</code></p><div class="pager"><span><a href="04_scenes.html">← 4. シーンとエンティティ</a></span><span><a href="06_input.html">6. 入力 →</a></span></div></main></div></body></html>

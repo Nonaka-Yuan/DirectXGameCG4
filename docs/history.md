@@ -46,3 +46,4 @@
 - 2026-11-24: Sandbox の `Shooter` に `automatic`（押している間撃ち続ける）・`Shot` に `hitShake`・プレハブ `PlayerShot`（全方位シューティング ③。`docs/impl/shooter_3_fire.md`）。`AL4_2_battle` の壁の `layer` を `wall` にそろえ、抜けていた `wall2` の `Collider` を足した。
 - 2026-11-24: マウスを入力の割り当てに書ける（`Mouse.Aim` はプレイヤーからカーソルの下の地面への向きをスティックと同じ2軸で・最後に触った方を使う。`Mouse.Left` / `Right` / `Middle` はゲームの絵の上で押し始めた物だけ）。Input Map Editor では押して決めるでは拾わず一覧から。台本の間 `PlayerInput` は OS の入力を読まない（本物のマウスで台本が落ちたため）。
 - 2026-11-25: Sandbox の `Dodge`（回避。移動の入力の方へ・無ければ狙う向き・出始めだけ無敵・回避中は撃てない・待ち時間。ユーザーと決めた。`docs/impl/shooter_4_dodge.md`）。`Shooter.Blocked`・`CameraPlane`。
+- 2026-11-25: 回避の間、見た目だけを動く方へ転がす（Sandbox の `DodgeRoll`。`AL4_2_battle` の player の見た目を子の `PlayerModel` に分けた。player を回すと狙う向き・当たり・カメラの見る点まで回るため。ユーザーと決めた）。
