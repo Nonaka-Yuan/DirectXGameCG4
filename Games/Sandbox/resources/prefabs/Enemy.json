@@ -1,0 +1,48 @@
+{
+  "entities": [
+    {
+      "name": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.5, 0.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.890295, 0.0525913, 0.0525913, 1.0 ],
+          "model": "engine:sphere",
+          "shading": "toon"
+        },
+        "Material": {
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "roughness": 0.5,
+          "toonBandFills": [],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*", "PlayerShot", "player" ],
+          "layer": "Enemy",
+          "movable": false,
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        },
+        "Enemy": {
+          "hp": 3,
+          "prefab": "Enemy",
+          "respawnSeconds": 1.0
+        }
+      }
+    }
+  ]
+}

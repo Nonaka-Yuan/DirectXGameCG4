@@ -9,7 +9,7 @@
           "direction": [ 0.3, -1.0, 0.5 ],
           "intensity": 1.0,
           "shadowSoftness": 0.0,
-          "shadows": true
+          "shadows": false
         },
         "Sky": {
           "ambientIntensity": 1.0,
@@ -74,7 +74,7 @@
         },
         "CameraFollow": {
           "avoidWalls": true,
-          "distance": 12.72,
+          "distance": 15.3,
           "followSeconds": 0.12,
           "invertY": false,
           "look": "",
@@ -124,7 +124,7 @@
           "cameraRelative": true,
           "enabled": true,
           "faceMove": false,
-          "speed": 12.5
+          "speed": 6.3
         },
         "CharacterBody": {
           "drag": 6.0,
@@ -350,52 +350,131 @@
     },
     {
       "name": "Enemy",
+      "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 4.65, 0.5, 0.0 ],
-          "rotation": [ 0.0, 0.0, 0.0 ],
-          "scale": [ 1.0, 1.0, 1.0 ]
+          "position": [ 4.65, 0.5, 0.0 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy2",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 8.0, 0.5, 5.0 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy3",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 8.0, 0.5, -5.0 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy4",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 12.0, 0.5, 0.0 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy5",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 4.5, 0.5, 7.5 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy6",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 4.5, 0.5, -7.5 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy7",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 12.5, 0.5, 7.5 ]
+        }
+      }
+    },
+    {
+      "name": "Enemy8",
+      "prefab": "Enemy",
+      "components": {
+        "Transform": {
+          "position": [ 12.5, 0.5, -7.5 ]
+        }
+      }
+    },
+    {
+      "name": "EnemyRespawner",
+      "components": {
+        "EnemyRespawner": {
+          "clearRadius": 2
+        }
+      }
+    },
+    {
+      "name": "UIdodge",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.5, 0.5 ],
+          "anchorMin": [ 0.5, 0.5 ],
+          "order": 0,
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ -879.0, 282.0 ],
+          "size": [ 240.0, 60.0 ],
+          "visible": true
         },
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [ 0.890295, 0.0525913, 0.0525913, 1.0 ],
-          "model": "engine:sphere",
-          "shading": "toon"
+        "Label": {
+          "align": "left",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 68.04,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
+          "text": "LT 回避",
+          "verticalAlign": "middle",
+          "weight": 500
+        }
+      }
+    },
+    {
+      "name": "UIshot",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.5, 0.5 ],
+          "anchorMin": [ 0.5, 0.5 ],
+          "order": 0,
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ -879.0, 398.0 ],
+          "size": [ 240.0, 60.0 ],
+          "visible": true
         },
-        "Material": {
-          "emissive": [ 0.0, 0.0, 0.0 ],
-          "emissiveIntensity": 1.0,
-          "halftoneAngle": 30.0,
-          "halftoneDot": 0.6,
-          "halftoneSize": 8.0,
-          "hatchAngle": -35.0,
-          "hatchSpacing": 8.0,
-          "hatchWidth": 0.35,
-          "metallic": 0.0,
-          "outlineColor": [ 0.06, 0.05, 0.08 ],
-          "outlineFromCenter": false,
-          "outlineWidth": 0.0,
-          "rimColor": [ 1.0, 1.0, 1.0 ],
-          "rimIntensity": 0.3,
-          "rimPower": 3.0,
-          "roughness": 0.5,
-          "shininess": 32.0,
-          "specularStrength": 0.5,
-          "toonBandFills": [],
-          "toonInkColor": [ 0.17, 0.1, 0.22 ],
-          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
-          "toonSmoothness": 0.05,
-          "toonSteps": 2
-        },
-        "Collider": {
-          "center": [ 0.0, 0.0, 0.0 ],
-          "enabled": true,
-          "hits": [ "*", "PlayerShot", "player" ],
-          "layer": "Enemy",
-          "movable": false,
-          "shape": "obb",
-          "size": [ 1.0, 1.0, 1.0 ],
-          "solid": true
+        "Label": {
+          "align": "left",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 66.45,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
+          "text": "RT 射撃",
+          "verticalAlign": "middle",
+          "weight": 500
         }
       }
     }

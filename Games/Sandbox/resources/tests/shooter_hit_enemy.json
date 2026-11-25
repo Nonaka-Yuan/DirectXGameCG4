@@ -1,0 +1,31 @@
+{
+  "description": "全方位シューティング: 弾は敵に当たると消える・敵は消えない（動かない）・外れた弾は消えない",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 4, 0.5, -4 ] } } },
+
+    { "log": "a shot on another line flies past the Enemy" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -7 ] } } },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
+    { "wait": 0.1 },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": 5.0 },
+    { "log": "it bounces on the right wall once and ends at the left wall" },
+    { "wait": 1.1 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+
+    { "log": "a shot at the Enemy (5 m, 0.13 s): it flies, then disappears at the Enemy" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },
+    { "wait": 0.05 },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 3.5 },
+    { "wait": 0.15 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "worldPosition", "near": [ 4, 0.5, -4 ], "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 2 },
+    { "screenshot": "logs/tests/shooter_hit_enemy.png" }
+  ]
+}

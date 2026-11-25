@@ -1,7 +1,9 @@
 {
   "description": "全方位シューティング ② エイム: Aim の向きへ向く・離しても最後の向きのまま・動いても向きは変わらない（faceMove を切った）",
-  "scene": "AL4_2_battle",
+  "scene": "shooter_test",
   "steps": [
+    { "log": "values this test relies on (tuning the scene must not break it)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "CommandMove", "value": { "speed": 12.5 } } },
     { "log": "no OS input in this test (a real mouse over the window would turn the player)" },
     { "do": "entity.set", "args": { "name": "player", "component": "PlayerInput", "value": { "enabled": false } } },
     { "wait": 0.3 },

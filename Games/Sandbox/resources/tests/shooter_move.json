@@ -1,7 +1,9 @@
 {
   "description": "全方位シューティング ① 移動: shooter.json の Move で右と奥へ動く・カメラが追う（回らない）",
-  "scene": "AL4_2_battle",
+  "scene": "shooter_test",
   "steps": [
+    { "log": "values this test relies on (tuning the scene must not break it)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "CommandMove", "value": { "speed": 12.5 } } },
     { "wait": 0.3 },
     { "expect": "camera.state", "args": {}, "at": "used", "equals": "Camera" },
     { "expect": "camera.state", "args": {}, "at": "cameras.Camera.follow.yaw", "near": 0, "tolerance": 0.01 },

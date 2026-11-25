@@ -1,7 +1,10 @@
 {
   "description": "全方位シューティング ④ 回避: 移動の入力の方へ決めた距離・歩きと足されない・出始めだけ無敵・回避中は撃てず終わると撃つ・待ち時間・入力が無ければ狙う向き・壁を抜けない",
-  "scene": "AL4_2_battle",
+  "scene": "shooter_test",
   "steps": [
+    { "log": "values this test relies on (tuning the scene must not break it)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "CommandMove", "value": { "speed": 12.5 } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Dodge", "value": { "speed": 22, "durationFrames": 18, "invincibleFrames": 12, "cooldownFrames": 24 } } },
     { "wait": 0.1 },
 
     { "log": "dodge up while walking up and holding Fire: 22 m/s * 18 frames = 6.6 m, plus one walking update (12.5 / 60 = 0.21 m)" },

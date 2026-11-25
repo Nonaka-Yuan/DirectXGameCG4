@@ -1,7 +1,9 @@
 {
   "description": "全方位シューティング 回避で転がる: 見た目（PlayerModel）だけが動く方へ1回転・角が床にめり込まない分だけ上がる・狙う向きとカメラは変わらない・終わるとまっすぐに戻る",
-  "scene": "AL4_2_battle",
+  "scene": "shooter_test",
   "steps": [
+    { "log": "values this test relies on (tuning the scene must not break it)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Dodge", "value": { "speed": 22, "durationFrames": 18, "invincibleFrames": 12, "cooldownFrames": 24 } } },
     { "wait": 0.1 },
 
     { "log": "face +X, dodge to +Z: the model rolls around the local Z axis of the player" },

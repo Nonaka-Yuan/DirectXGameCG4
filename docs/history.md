@@ -47,3 +47,5 @@
 - 2026-11-24: マウスを入力の割り当てに書ける（`Mouse.Aim` はプレイヤーからカーソルの下の地面への向きをスティックと同じ2軸で・最後に触った方を使う。`Mouse.Left` / `Right` / `Middle` はゲームの絵の上で押し始めた物だけ）。Input Map Editor では押して決めるでは拾わず一覧から。台本の間 `PlayerInput` は OS の入力を読まない（本物のマウスで台本が落ちたため）。
 - 2026-11-25: Sandbox の `Dodge`（回避。移動の入力の方へ・無ければ狙う向き・出始めだけ無敵・回避中は撃てない・待ち時間。ユーザーと決めた。`docs/impl/shooter_4_dodge.md`）。`Shooter.Blocked`・`CameraPlane`。
 - 2026-11-25: 回避の間、見た目だけを動く方へ転がす（Sandbox の `DodgeRoll`。`AL4_2_battle` の player の見た目を子の `PlayerModel` に分けた。player を回すと狙う向き・当たり・カメラの見る点まで回るため。ユーザーと決めた）。
+- 2026-11-25: 弾が壁で1回だけ跳ね返る（Sandbox の `Shot` に `bounces`・`bounceLayer`。2回目の壁と敵では消える。ユーザーと決めた。`docs/impl/shooter_5_bounce.md`）。弾は敵に当たると消える（`PlayerShot` の `hits` に `Enemy`）。台本は頭で使う値を決め、手触りの調整で落ちないようにした。
+- 2026-11-25: 敵は3発で消え、1秒後に同じ場所へ復活する（Sandbox の `Enemy`・`EnemyRespawner`・プレハブ `Enemy`。`AL4_2_battle` の右半分に 8 体。ユーザーと決めた。`docs/impl/shooter_6_enemy.md`）。全方位シューティングの台本は `shooter_test` シーンに分けた。

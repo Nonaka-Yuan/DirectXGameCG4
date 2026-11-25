@@ -14,10 +14,12 @@
           "shape": "sphere",
           "radius": 0.6,
           "layer": "PlayerShot",
-          "hits": [ "wall" ],
+          "hits": [ "wall", "Enemy" ],
           "sweep": true
         },
         "Shot": {
+          "bounces": 1,
+          "bounceLayer": "wall",
           "speed": 36.0,
           "lifeSeconds": 1.5,
           "hitShake": 0.0
