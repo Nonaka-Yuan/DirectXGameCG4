@@ -1,0 +1,81 @@
+{
+  "entities": [
+    {
+      "name": "ShieldEnemy",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.5, 0.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.55, 0.15, 0.85, 1.0 ],
+          "model": "engine:sphere",
+          "shading": "toon"
+        },
+        "Material": {
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "roughness": 0.5,
+          "toonBandFills": [],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        },
+        "Collider": {
+          "center": [ 0.0, 0.0, 0.0 ],
+          "enabled": true,
+          "hits": [ "*", "PlayerShot", "player" ],
+          "layer": "Enemy",
+          "movable": false,
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "solid": true
+        },
+        "InputCommand": {
+          "map": "resources/input/enemy.json"
+        },
+        "AimAtTarget": {
+          "target": "player"
+        },
+        "AimFacing": {
+          "cameraRelative": false,
+          "turnDegreesPerSecond": 90.0
+        },
+        "Enemy": {
+          "hp": 3,
+          "prefab": "ShieldEnemy",
+          "respawnSeconds": 1.0
+        }
+      }
+    },
+    {
+      "name": "Shield",
+      "components": {
+        "Transform": {
+          "parent": "ShieldEnemy",
+          "position": [ 0.0, 0.0, 1.0 ],
+          "scale": [ 1.6, 1.0, 0.3 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.55, 0.85, 1.0, 1.0 ],
+          "shading": "toon"
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "layer": "wall",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
+    }
+  ]
+}

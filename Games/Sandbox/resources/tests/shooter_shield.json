@@ -1,0 +1,43 @@
+{
+  "description": "全方位シューティング ⑧ 盾の敵: 盾をプレイヤーへ向ける（1秒に 90 度まで）・正面の弾は盾で跳ね返って体力は減らない・跳ね返った弾は強くなる・後ろからなら当たる",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 0, 0.5, 9 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },
+    { "do": "prefab.spawn", "args": { "prefab": "ShieldEnemy", "position": [ 4, 0.5, -4 ] } },
+
+    { "log": "it turns toward the player, 90 degrees a second: 0.5 s -> 45 degrees, 1 s -> facing (yaw -90)" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Transform.rotation.1", "near": -45, "tolerance": 4 },
+    { "wait": 0.7 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
+    { "expect": "entity.get", "args": { "name": "Shield" }, "at": "worldPosition", "near": [ 3, 0.5, -4 ], "tolerance": 0.01 },
+
+    { "log": "a shot from the front bounces off the shield (yaw 90 -> -90) and does no damage" },
+    { "do": "input.press", "args": { "name": "player", "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
+    { "wait": 0.1 },
+    { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 2.9 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 3 },
+    { "wait": 3.0 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+
+    { "log": "from behind: the shot hits the body before it can turn" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 10, 0.5, -4 ] } } },
+    { "do": "input.press", "args": { "name": "player", "action": "Aim", "axis": [ -1, 0 ], "seconds": 0.05 } },
+    { "wait": 0.05 },
+    { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.25 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Transform.rotation.1", "less": -50 },
+
+    { "log": "2 s later it has turned to face the player again (yaw 90)" },
+    { "wait": 2.0 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
+    { "screenshot": "logs/tests/shooter_shield.png" }
+  ]
+}

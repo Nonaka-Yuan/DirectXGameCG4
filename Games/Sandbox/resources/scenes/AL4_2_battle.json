@@ -136,7 +136,9 @@
         },
         "AimFacing": {
           "aimAction": "Aim",
-          "deadZone": 0.3
+          "cameraRelative": true,
+          "deadZone": 0.3,
+          "turnDegreesPerSecond": 0
         },
         "Dodge": {
           "cooldownFrames": 24,
@@ -421,10 +423,19 @@
       }
     },
     {
+      "name": "ShieldEnemy",
+      "prefab": "ShieldEnemy",
+      "components": {
+        "Transform": {
+          "position": [ 8.0, 0.5, 0.0 ]
+        }
+      }
+    },
+    {
       "name": "EnemyRespawner",
       "components": {
         "EnemyRespawner": {
-          "clearRadius": 2
+          "clearRadius": 2.5
         }
       }
     },
@@ -475,6 +486,15 @@
           "text": "RT 射撃",
           "verticalAlign": "middle",
           "weight": 500
+        }
+      }
+    },
+    {
+      "name": "ShieldEnemy#2",
+      "prefab": "ShieldEnemy",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.5, 2.26433 ]
         }
       }
     }

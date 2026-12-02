@@ -1,0 +1,8 @@
+{
+  "actions": {
+    "Aim": {
+      "type": "axis2",
+      "bindings": []
+    }
+  }
+}
