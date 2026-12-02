@@ -1,11 +1,11 @@
 {
-  "description": "全方位シューティング ⑤ 弾の反射: 4つの壁で1回だけ跳ね返る・次に壁に当たると消える・斜めは鏡のように折り返す・跳ねた後でも敵に当たると消える・壁に張り付いて撃っても跳ねる・角で消える",
+  "description": "全方位シューティング ⑤⑦ 弾の反射: 4つの壁で跳ね返る・3回跳ねて、4回目の壁で消える（寿命より先に）・斜めは鏡のように折り返す・跳ねた後でも敵に当たると消える・壁に張り付いて撃っても跳ねる・角に撃っても場外へ抜けない",
   "scene": "shooter_test",
   "steps": [
     { "wait": 0.1 },
     { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 0, 0.5, 9 ] } } },
 
-    { "log": "right wall: comes back (yaw 90 -> -90), then the left wall ends it before lifeSeconds" },
+    { "log": "right wall, left wall, right wall (yaw 90 -> -90 -> 90 -> -90), then the 4th wall ends it before lifeSeconds (3 s)" },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 8.8, 0.5, -4 ] } } },
     { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
     { "wait": 0.1 },
@@ -16,9 +16,14 @@
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 15.5 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition", "near": [ 10.5, 0.5, -4 ], "tolerance": 1.5 },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": -15.5 },
+    { "wait": 0.9 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
     { "wait": 0.4 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 0 },
-    { "wait": 0.5 },
+    { "wait": 0.3 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
 
     { "log": "left wall (wall2)" },
@@ -28,10 +33,10 @@
     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
     { "wait": 0.3 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.5 },
-    { "wait": 1.0 },
-    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": -15.5 },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
 
-    { "log": "far wall (wall): straight in, straight back; then the near wall ends it" },
+    { "log": "far wall (wall): straight in, straight back" },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 6, 0.5, 4.5 ] } } },
     { "do": "input.press", "args": { "action": "Aim", "axis": [ 0, 1 ], "seconds": 0.05 } },
     { "wait": 0.1 },
@@ -41,8 +46,7 @@
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "near": 6, "tolerance": 0.05 },
     { "wait": 0.1 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.2", "less": 5.5 },
-    { "wait": 0.6 },
-    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
 
     { "log": "near wall (wall4), at 45 degrees: yaw 135 -> 45 (the x part goes on, the z part turns)" },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -4, 0.5, -7 ] } } },
@@ -55,8 +59,7 @@
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation", "near": [ 0, 45, 0 ], "tolerance": 1 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.2", "greater": -11.2 },
     { "screenshot": "logs/tests/shooter_bounce.png" },
-    { "wait": 0.9 },
-    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
 
     { "log": "after a bounce, an enemy still ends the shot (it stands behind the player)" },
     { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 3, 0.5, -4 ] } } },
@@ -78,15 +81,21 @@
     { "wait": 0.1 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation", "near": [ 0, -45, 0 ], "tolerance": 1 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 15.5 },
-    { "wait": 1.0 },
-    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
 
-    { "log": "into the corner: two walls, so it ends there and never leaves the arena" },
+    { "log": "into the corner: two walls at once, it comes back out (yaw 135 -> -45) and stays inside the arena until it ends" },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 12.5, 0.5, -8.2 ] } } },
     { "do": "input.press", "args": { "action": "Aim", "axis": [ 0.7071, -0.7071 ], "seconds": 0.05 } },
     { "wait": 0.1 },
     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
     { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -45, "tolerance": 1 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 15.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.2", "greater": -11.5 },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": -15.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.2", "less": 11.5 },
+    { "wait": 2.5 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" }
   ]
 }

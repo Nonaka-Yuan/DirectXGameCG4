@@ -12,9 +12,10 @@
     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
     { "wait": 0.3 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": 5.0 },
-    { "log": "it bounces on the right wall once and ends at the left wall" },
-    { "wait": 1.1 },
-    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "log": "it bounces on the right wall and comes back (it would bounce 3 times, so end it here)" },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
 
     { "log": "a shot at the Enemy (5 m, 0.13 s): it flies, then disappears at the Enemy" },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },

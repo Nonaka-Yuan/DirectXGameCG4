@@ -49,3 +49,5 @@
 - 2026-11-25: 回避の間、見た目だけを動く方へ転がす（Sandbox の `DodgeRoll`。`AL4_2_battle` の player の見た目を子の `PlayerModel` に分けた。player を回すと狙う向き・当たり・カメラの見る点まで回るため。ユーザーと決めた）。
 - 2026-11-25: 弾が壁で1回だけ跳ね返る（Sandbox の `Shot` に `bounces`・`bounceLayer`。2回目の壁と敵では消える。ユーザーと決めた。`docs/impl/shooter_5_bounce.md`）。弾は敵に当たると消える（`PlayerShot` の `hits` に `Enemy`）。台本は頭で使う値を決め、手触りの調整で落ちないようにした。
 - 2026-11-25: 敵は3発で消え、1秒後に同じ場所へ復活する（Sandbox の `Enemy`・`EnemyRespawner`・プレハブ `Enemy`。`AL4_2_battle` の右半分に 8 体。ユーザーと決めた。`docs/impl/shooter_6_enemy.md`）。全方位シューティングの台本は `shooter_test` シーンに分けた。
+- 2026-12-02: 全方位シューティングは反射を中心にする（ユーザーと決めた。跳ね返して当てると得をする・盾の敵）。弾は3回まで跳ね、跳ねるごとに強くなる（Sandbox の `Shot` の `damagePerBounce`・`Power`・光の色と大きさ。寿命 3 秒。`docs/impl/shooter_7_bounce_power.md`）。盾の敵は `docs/impl/shooter_8_shield_enemy.md`（手順書だけ）。
+- 2026-12-02: 弾を球にし、跳ねた瞬間に本体と光の色を切り替える（橙→水色→黄緑→赤紫。Sandbox の `Shot` の `bounceColor1〜3`・`glowAlpha`。本体は `unlit`。ユーザーと決めた。`docs/impl/shooter_7b_bounce_color.md`）。

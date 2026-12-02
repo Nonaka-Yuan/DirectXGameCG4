@@ -5,7 +5,7 @@ namespace Sandbox;
 
 /// <summary>
 /// まっすぐ飛ぶ弾。何かに当たるか、寿命が尽きたら消える。当たった相手が Collectible なら一緒に消す。
-/// bounces があれば、bounceLayer の物には、その回数だけ跳ね返る（次に当たったら消える）。
+/// bounces があれば、bounceLayer の物には、その回数だけ跳ね返る（次に当たったら消える）。跳ねるごとに強くなる（Power）。
 /// </summary>
 /// <remarks>
 /// プレハブ resources/prefabs/Shot.json に付けてあり、Shooter が World.Instantiate で出す。
@@ -20,6 +20,18 @@ public sealed class Shot : Behaviour
 
     /// <summary>当たった敵（Enemy）の体力を減らす量</summary>
     public int damage = 1;
+    /// <summary>1回跳ねるごとに damage に足す量</summary>
+    public int damagePerBounce = 1;
+    /// <summary>1回・2回・3回跳ねたときの色（本体。光は同じ色を glowAlpha の濃さで）。跳ねた瞬間に切り替わる。それより多く跳ねたら 3 の色</summary>
+    public Vector4 bounceColor1 = new(0.3f, 0.85f, 1.0f, 1.0f);
+    public Vector4 bounceColor2 = new(0.55f, 1.0f, 0.2f, 1.0f);
+    public Vector4 bounceColor3 = new(1.0f, 0.2f, 0.75f, 1.0f);
+    /// <summary>光（子の glowName）の濃さ（色の4つ目）</summary>
+    public float glowAlpha = 0.6f;
+    /// <summary>跳ね切ったときの光の大きさ（元の何倍か）</summary>
+    public float poweredGlowScale = 2.0f;
+    /// <summary>強さを見せる子の名前（プレハブの中の名前）。空なら見せない</summary>
+    public string glowName = "Glow";
     /// <summary>跳ね返る回数。0 なら跳ねない</summary>
     public int bounces = 0;
     /// <summary>跳ね返る相手の層（Collider の layer）。それ以外に当たったら、何回目でも消える</summary>
@@ -53,7 +65,7 @@ public sealed class Shot : Behaviour
         // 当たった手応え: カメラを少しだけ揺らす（見た目だけ。本当の時間で消える）
         if(hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
         if (TryBounce(hit)) { return; }
-        hit.Other.GetComponent<Enemy>()?.TakeDamage(damage);
+        hit.Other.GetComponent<Enemy>()?.TakeDamage(Power);
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");
@@ -103,7 +115,54 @@ public sealed class Shot : Behaviour
         ++bounced;
         travelled = 0.0f;
         justBounced = true;
+        ShowPower();
         return true;
+    }
+
+    /// <summary>今の強さ（敵の体力を減らす量）。跳ねるごとに上がる</summary>
+    public int Power => damage + bounced * damagePerBounce;
+
+    /// <summary>光の元の大きさ（最初に跳ねたときに覚える）</summary>
+    Vector3 glowScale;
+    bool glowRead;
+
+    /// <summary>跳ねた回数に合わせて、本体と光の色・光の大きさを変える（見た目だけ）</summary>
+    void ShowPower()
+    {
+        // 色は回数ごとに決めた色へ一気に切り替える（少しずつ混ぜると、何回跳ねたか見分けにくい）
+        Vector4 color = bounced switch
+        {
+            1 => bounceColor1,
+            2 => bounceColor2,
+            _ => bounceColor3,
+        };
+        SetColor(Entity, color);
+        if (glowName.Length == 0 || Entity.FindChild(glowName) is not Entity glow) { return; }
+        SetColor(glow, color with { W = glowAlpha });
+
+        // 光の大きさは、跳ねるごとに少しずつ大きく（跳ね切ったとき poweredGlowScale 倍）
+        if (!glowRead)
+        {
+            glowScale = glow.Transform.Scale;
+            glowRead = true;
+        }
+        float t = bounces > 0 ? Math.Clamp((float)bounced / bounces, 0.0f, 1.0f) : 1.0f;
+        Transform g = glow.Transform;
+        g.Scale = glowScale * (1.0f + (poweredGlowScale - 1.0f) * t);
+        glow.Transform = g;
+    }
+
+    static void SetColor(Entity entity, Vector4 c)
+    {
+        entity.SetComponentJson("MeshRenderer", FormattableString.Invariant($"{{\"color\":[{c.X},{c.Y},{c.Z},{c.W}]}}"));
+    }
+
+
+    static Vector4 ReadColor(Entity entity)
+    {
+        string? json = entity.GetComponentJson("MeshRenderer");
+        if(json is null || System.Text.Json.Nodes.JsonNode.Parse(json)?["color"] is not System.Text.Json.Nodes.JsonArray a || a.Count < 4) { return Vector4.One; }
+        return new Vector4(a[0]!.GetValue<float>(), a[1]!.GetValue<float>(), a[2]!.GetValue<float>(), a[3]!.GetValue<float>());
     }
 
     /// <summary>ScoreBoard を持つエンティティ全部に点を足す（Behaviour どうしは JSON の値でやり取りする）</summary>

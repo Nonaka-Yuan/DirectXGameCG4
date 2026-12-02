@@ -74,7 +74,7 @@
         },
         "CameraFollow": {
           "avoidWalls": true,
-          "distance": 15.3,
+          "distance": 23.6,
           "followSeconds": 0.12,
           "invertY": false,
           "look": "",
@@ -150,7 +150,7 @@
         },
         "Shooter": {
           "automatic": true,
-          "cooldownFrames": 8,
+          "cooldownFrames": 6,
           "fireAction": "Fire",
           "fireSound": "shot",
           "muzzle": 0.8,
