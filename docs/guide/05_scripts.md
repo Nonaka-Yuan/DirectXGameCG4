@@ -1,6 +1,6 @@
 # 5. C# スクリプト
 
-（2026-12-02 時点）
+（2026-12-05 時点）
 
 ## 開く・作る
 - **作って付ける**: Inspector の **+ 部品を足す → 新しいスクリプト...** で名前を打つと、ひな形の `名前.cs` ができて開く。ビルドが終わると、選んでいるエンティティに自動で付く。
@@ -120,7 +120,7 @@ public sealed class EnemyAI : ScriptSystem
 - 例外が出た Behaviour は止まり、`Debug.LogError` に出る。
 
 ## 例（Sandbox の `scripts/`）
-`BoxHop`（跳ぶ・回る・着地のエフェクト）・`Shooter`（撃つ。`automatic` で押している間撃ち続ける）・`AimFacing`（狙う向きを向く。`turnDegreesPerSecond` で回る速さ・`cameraRelative: false` で AI の世界の向き）・`AimAtTarget`（決めた相手の方へ Aim を入れる AI）・`Dodge`（回避。出始めは無敵）・`DodgeRoll`（回避の間、見た目の子を転がす）・`Enemy`（敵の体力）・`EnemyRespawner`（消えた敵を出し直す）・`Shot`（飛ぶ・当たる・点を足す。`bounces` で壁で跳ね返り、跳ねるごとに強くなる（`damagePerBounce`））・`ScoreBoard`（点数の表示）・`SceneDoor`（シーンの切り替え）・`TouchTint`（触れると色が変わる）
+`BoxHop`（跳ぶ・回る・着地のエフェクト）・`Shooter`（撃つ。`automatic` で押している間撃ち続ける）・`AimFacing`（狙う向きを向く。`turnDegreesPerSecond` で回る速さ・`cameraRelative: false` で AI の世界の向き）・`AimAtTarget`（決めた相手の方へ Aim を入れる AI）・`Dodge`（回避。出始めは無敵）・`DodgeRoll`（回避の間、見た目の子を転がす）・`Enemy`（敵の体力）・`EnemyRespawner`（消えた敵を出し直す）・`Shot`（飛ぶ・当たる・点を足す。`bounces` で壁で跳ね返り、跳ねるごとに強くなる（`damagePerBounce`））・`FallingWall`（影 → 落ちる → 着地で壁になる → 寿命で消える）・`StageTimeline`（ステージの表（`resources/stages/<名前>.stage.json`）から、決めた時刻に物を出す・クリア）・`ScoreBoard`（点数の表示）・`SceneDoor`（シーンの切り替え）・`TouchTint`（触れると色が変わる）
 
 ## くわしく
 `project/EwanEngine/Scripting/CLAUDE.md`・C# の API そのものは `project/EwanEngine/Scripting/Managed/Api.cs` と `Behaviour.cs`

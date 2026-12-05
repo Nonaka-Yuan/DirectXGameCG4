@@ -1,0 +1,35 @@
+{
+  "description": "全方位シューティング ⑨ ステージの表: 書いた順でなく時刻の順に出す・行の size と lifeSeconds で上書き・向きは yawDegrees・表が終わって敵が居なくなったらクリア",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.create", "args": { "name": "Stage", "components": { "StageTimeline": { "stage": "test_walls", "clearLabel": "" } } } },
+
+    { "log": "the enemy is gone early, but the table is not over yet: not cleared" },
+    { "do": "entity.destroy", "args": { "name": "Enemy" } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": false },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "error": "not found" },
+
+    { "log": "0.5 s row (written second) comes first, with its own size" },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "worldPosition", "near": [ -8, 0, 6 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "components.FallingWall.size", "near": [ 3, 1, 0.5 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "components.FallingWall.lifeSeconds", "near": 20, "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": false },
+
+    { "log": "1.0 s row: turned 90 degrees, lifeSeconds 2; the table is over and no enemy is left: cleared" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" }, "at": "worldPosition", "near": [ 4, 0, -4 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" }, "at": "components.FallingWall.lifeSeconds", "near": 2, "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": true },
+
+    { "log": "it lands at 2.3 s and is gone at 4.3 s" },
+    { "wait": 2.4 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" } },
+    { "wait": 0.9 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "FallingWall" } }
+  ]
+}

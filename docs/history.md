@@ -52,3 +52,4 @@
 - 2026-12-02: 全方位シューティングは反射を中心にする（ユーザーと決めた。跳ね返して当てると得をする・盾の敵）。弾は3回まで跳ね、跳ねるごとに強くなる（Sandbox の `Shot` の `damagePerBounce`・`Power`・光の色と大きさ。寿命 3 秒。`docs/impl/shooter_7_bounce_power.md`）。
 - 2026-12-02: 弾を球にし、跳ねた瞬間に本体と光の色を切り替える（橙→水色→黄緑→赤紫。Sandbox の `Shot` の `bounceColor1〜3`・`glowAlpha`。本体は `unlit`。ユーザーと決めた。`docs/impl/shooter_7b_bounce_color.md`）。
 - 2026-12-02: 盾の敵（Sandbox のプレハブ `ShieldEnemy`。盾は子の `wall` の板で、弾は盾で跳ね返って強くなる。その場で盾をプレイヤーへ向ける。向きは AI の `AimAtTarget` が Aim を入れ、`AimFacing` に `turnDegreesPerSecond`・`cameraRelative`。`AL4_2_battle` のまん中に1体・`clearRadius` 2.5。ユーザーと決めた。`docs/impl/shooter_8_shield_enemy.md`）。
+- 2026-12-05: ステージの表で壁を降らせる（Sandbox の `StageTimeline`・`FallingWall`・`resources/stages/*.stage.json`。影 1 秒・落下 0.3 秒・着地で押し出す・20 秒で消える・表が終わって敵が居なければクリア。ユーザーと決めた。`docs/impl/shooter_9_falling_walls.md`）。ボスのモデル（`resources/Seal/Seal.glb`。ユーザーが作った。アニメ 14 本）を `AL4_2_battle` の左の外に置いた（まだ動かない）。

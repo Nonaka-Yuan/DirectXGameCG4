@@ -1,0 +1,57 @@
+{
+  "entities": [
+    {
+      "name": "FallingWall",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ]
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 6.0, 1.0, 0.5 ],
+          "center": [ 0.0, 0.5, 0.0 ],
+          "layer": "wall",
+          "hits": [ "*", "player" ],
+          "solid": true,
+          "movable": false,
+          "enabled": false
+        },
+        "FallingWall": {
+          "size": [ 6.0, 1.0, 0.5 ],
+          "warnSeconds": 1.0,
+          "fallSeconds": 0.3,
+          "lifeSeconds": 20.0
+        }
+      }
+    },
+    {
+      "name": "Body",
+      "components": {
+        "Transform": {
+          "parent": "FallingWall",
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.244637, 0.413558, 0.637131, 1.0 ],
+          "shading": "toon"
+        }
+      }
+    },
+    {
+      "name": "Shadow",
+      "components": {
+        "Transform": {
+          "parent": "FallingWall",
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.0, 0.0, 0.0, 0.0 ],
+          "blend": "normal",
+          "shading": "unlit"
+        }
+      }
+    }
+  ]
+}

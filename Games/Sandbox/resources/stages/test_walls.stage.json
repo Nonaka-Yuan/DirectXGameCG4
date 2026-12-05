@@ -1,0 +1,6 @@
+{
+  "walls": [
+    { "atSeconds": 1.0, "prefab": "FallingWall", "position": [ 4.0, 0.0, -4.0 ], "yawDegrees": 90, "lifeSeconds": 2.0 },
+    { "atSeconds": 0.5, "prefab": "FallingWall", "position": [ -8.0, 0.0, 6.0 ], "size": [ 3.0, 1.0, 0.5 ] }
+  ]
+}
