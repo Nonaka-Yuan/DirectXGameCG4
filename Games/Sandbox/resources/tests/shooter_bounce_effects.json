@@ -1,0 +1,35 @@
+{
+  "description": "全方位シューティング ⑦c 跳ねたらエフェクトも色を替える: 尾は跳ねた後の色の物を弾の子として出し直す（前の尾は出すのをやめて消える）・跳ねた所の火花は跳ねた後の色・弾が消えたら尾も消える",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 0, 0.5, 9 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 8.8, 0.5, -4 ] } } },
+    { "do": "input.press", "args": { "name": "player", "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
+    { "wait": 0.1 },
+    { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
+
+    { "log": "after the first bounce (right wall): a light blue trail follows the shot as its child, and the spark is light blue" },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.MeshRenderer.color", "near": [ 0.3, 0.85, 1, 1 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "shot_trail_1" }, "at": "components.Transform.parent", "equals": "PlayerShot" },
+    { "expect": "entity.get", "args": { "name": "shot_trail_1" }, "at": "worldPosition.0", "less": 10 },
+    { "expect": "entity.get", "args": { "name": "shot_trail_1" }, "at": "worldPosition.2", "near": -4, "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "hit_spark_1" }, "at": "name", "equals": "hit_spark_1" },
+    { "expect": "entity.get", "args": { "name": "hit_spark" }, "error": "not found" },
+    { "screenshot": "logs/tests/shooter_bounce_effects_1.png" },
+
+    { "log": "after the second bounce (left wall): the light blue trail has stopped and is gone, a yellow green one follows" },
+    { "wait": 0.95 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.MeshRenderer.color", "near": [ 0.55, 1, 0.2, 1 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "shot_trail_2" }, "at": "components.Transform.parent", "equals": "PlayerShot" },
+    { "expect": "entity.get", "args": { "name": "shot_trail_1" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "hit_spark_2" }, "at": "name", "equals": "hit_spark_2" },
+
+    { "log": "when the shot is gone, its trail is gone too (nothing keeps emitting)" },
+    { "wait": 2.2 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "shot_trail_2" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "shot_trail_3" }, "error": "not found" }
+  ]
+}

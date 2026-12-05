@@ -33,32 +33,6 @@
       }
     },
     {
-      "name": "Ground",
-      "components": {
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [ 0.35, 0.4, 0.45, 1.0 ],
-          "model": "engine:cube",
-          "shading": "toon"
-        },
-        "Transform": {
-          "position": [ 0.0, -0.05, 0.0 ],
-          "rotation": [ 0.0, 0.0, 0.0 ],
-          "scale": [ 31.0, 0.1, 22.65 ]
-        },
-        "Collider": {
-          "center": [ 0.0, 0.0, 0.0 ],
-          "enabled": true,
-          "hits": [ "*" ],
-          "layer": "wall",
-          "movable": false,
-          "shape": "obb",
-          "size": [ 1.0, 1.0, 1.0 ],
-          "solid": true
-        }
-      }
-    },
-    {
       "name": "Camera",
       "components": {
         "Camera": {
@@ -203,57 +177,6 @@
         "DodgeRoll": {
           "halfSize": [ 0.5, 0.5, 0.5 ],
           "turns": 1
-        }
-      }
-    },
-    {
-      "name": "wall",
-      "prefab": "wall",
-      "components": {
-        "Transform": {
-          "parent": "Ground",
-          "position": [ 0.0256371, 0.0, 0.546532 ],
-          "scale": [ 1.15, 30.0, 0.09 ]
-        },
-        "Material": {
-          "emissive": [ 0.0, 0.0, 0.0 ],
-          "emissiveIntensity": 0.0,
-          "halftoneAngle": 30.0,
-          "halftoneDot": 0.6,
-          "halftoneSize": 8.0,
-          "hatchAngle": -35.0,
-          "hatchSpacing": 8.0,
-          "hatchWidth": 0.35,
-          "metallic": 0.0,
-          "outlineColor": [ 0.06, 0.05, 0.08 ],
-          "outlineFromCenter": false,
-          "outlineWidth": 0.0,
-          "rimColor": [ 1.0, 1.0, 1.0 ],
-          "rimIntensity": 0.3,
-          "rimPower": 3.0,
-          "roughness": 0.5,
-          "shininess": 32.0,
-          "specularStrength": 0.5,
-          "toonBandFills": [ "halftone", "hatch" ],
-          "toonInkColor": [ 0.117146, 0.254079, 0.793249 ],
-          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
-          "toonSmoothness": 0.05,
-          "toonSteps": 2
-        }
-      }
-    },
-    {
-      "name": "wall4",
-      "prefab": "wall",
-      "components": {
-        "Collider": {
-          "hits": [ "*" ],
-          "shape": "obb"
-        },
-        "Transform": {
-          "parent": "Ground",
-          "position": [ 0.024847, 0.0, -0.552396 ],
-          "scale": [ 1.14, 30.0, 0.1 ]
         }
       }
     },
@@ -464,6 +387,19 @@
           "upperFadeSeconds": 0.1,
           "upperLoop": false,
           "upperRoot": ""
+        }
+      }
+    },
+    {
+      "name": "StageChunks",
+      "components": {
+        "StageChunks": {
+          "prefab": "StageChunk",
+          "chunkLength": 30.0,
+          "target": "player",
+          "aheadMeters": 60.0,
+          "behindMeters": 45.0,
+          "untilGone": "Boss"
         }
       }
     }

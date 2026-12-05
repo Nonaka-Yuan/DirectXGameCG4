@@ -1,0 +1,35 @@
+{
+  "description": "弾が当たった所の火花（3回跳ねた弾・赤紫）。hit_spark の色違い",
+  "nodes": [
+    {
+      "name": "Flash",
+      "spawn": { "count": 1 },
+      "lifeFrames": 8,
+      "size": { "from": 0.6, "to": 1.6, "ease": "out" },
+      "color": { "from": [ 1.0, 0.7, 0.9, 1.0 ], "to": [ 1.0, 0.2, 0.7, 0.0 ] },
+      "intensity": 6
+    },
+    {
+      "name": "Sparks",
+      "spawn": { "count": 24 },
+      "shape": { "type": "sphere", "radius": 0.05, "spreadDegrees": 180 },
+      "lifeFrames": { "random": [ 12, 24 ] },
+      "speed": { "from": { "random": [ 6, 11 ] }, "to": 0, "ease": "out" },
+      "gravity": [ 0, -9.8, 0 ],
+      "size": { "from": 0.06, "to": 0.0 },
+      "color": { "from": [ 1.0, 0.6, 0.9 ], "to": [ 0.9, 0.05, 0.6 ] },
+      "intensity": 8,
+      "renderer": { "align": "velocity", "stretchSeconds": 0.04 },
+      "children": [
+        {
+          "name": "Trail",
+          "spawn": { "count": -1, "intervalFrames": 1 },
+          "lifeFrames": 8,
+          "size": { "from": 0.05, "to": 0.0 },
+          "color": { "from": [ 1.0, 0.2, 0.7, 0.8 ], "to": [ 0.5, 0.0, 0.3, 0.0 ] },
+          "intensity": 3
+        }
+      ]
+    }
+  ]
+}

@@ -120,7 +120,7 @@ public sealed class EnemyAI : ScriptSystem
 - 例外が出た Behaviour は止まり、`Debug.LogError` に出る。
 
 ## 例（Sandbox の `scripts/`）
-`BoxHop`（跳ぶ・回る・着地のエフェクト）・`Shooter`（撃つ。`automatic` で押している間撃ち続ける）・`AimFacing`（狙う向きを向く。`turnDegreesPerSecond` で回る速さ・`cameraRelative: false` で AI の世界の向き）・`AimAtTarget`（決めた相手の方へ Aim を入れる AI）・`Dodge`（回避。出始めは無敵）・`DodgeRoll`（回避の間、見た目の子を転がす）・`Enemy`（敵の体力）・`EnemyRespawner`（消えた敵を出し直す）・`Shot`（飛ぶ・当たる・点を足す。`bounces` で壁で跳ね返り、跳ねるごとに強くなる（`damagePerBounce`））・`FallingWall`（影 → 落ちる → 着地で壁になる → 寿命で消える）・`StageTimeline`（ステージの表（`resources/stages/<名前>.stage.json`）から、決めた時刻に物を出す・クリア）・`ScoreBoard`（点数の表示）・`SceneDoor`（シーンの切り替え）・`TouchTint`（触れると色が変わる）
+`BoxHop`（跳ぶ・回る・着地のエフェクト）・`Shooter`（撃つ。`automatic` で押している間撃ち続ける）・`AimFacing`（狙う向きを向く。`turnDegreesPerSecond` で回る速さ・`cameraRelative: false` で AI の世界の向き）・`AimAtTarget`（決めた相手の方へ Aim を入れる AI）・`Dodge`（回避。出始めは無敵）・`DodgeRoll`（回避の間、見た目の子を転がす）・`Enemy`（敵の体力）・`EnemyRespawner`（消えた敵を出し直す）・`Shot`（飛ぶ・当たる・点を足す。`bounces` で壁で跳ね返り、跳ねるごとに強くなる（`damagePerBounce`）。跳ねると本体・光・尾・火花の色が替わる（`bounceTrail1〜3`・`bounceHitEffect1〜3`。尾は前の物に出すのをやめさせて、新しい物を子として出す））・`FallingWall`（影 → 落ちる → 着地で壁になる → 寿命で消える）・`StageTimeline`（ステージの表（`resources/stages/<名前>.stage.json`）から、決めた時刻に物を出す・クリア）・`StageChunks`（床の区画のプレハブを、プレイヤーの前後に並べ続ける。`untilGone` の物（ボス）が居なくなったら前へ足すのをやめる。区画の根には印の `StageChunk`）・`ScoreBoard`（点数の表示）・`SceneDoor`（シーンの切り替え）・`TouchTint`（触れると色が変わる）
 
 ## くわしく
 `project/EwanEngine/Scripting/CLAUDE.md`・C# の API そのものは `project/EwanEngine/Scripting/Managed/Api.cs` と `Behaviour.cs`

@@ -1,0 +1,70 @@
+{
+  "entities": [
+    {
+      "name": "StageChunk",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ]
+        },
+        "StageChunk": {}
+      }
+    },
+    {
+      "name": "Floor",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, -0.05, 0.0 ],
+          "scale": [ 30.0, 0.1, 22.65 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
+          "shading": "toon"
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "layer": "wall",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
+    },
+    {
+      "name": "BorderTop",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, 0.75, 12.325 ]
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 30.0, 1.5, 2.0 ],
+          "layer": "border",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
+    },
+    {
+      "name": "BorderBottom",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, 0.75, -12.325 ]
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 30.0, 1.5, 2.0 ],
+          "layer": "border",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
+    }
+  ]
+}

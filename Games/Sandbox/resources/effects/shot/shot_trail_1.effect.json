@@ -1,0 +1,14 @@
+{
+  "description": "弾の尾（1回跳ねた後・水色）。shot_trail の色違い。Shot が跳ねたときに弾の子として出す",
+  "nodes": [
+    {
+      "name": "Trail",
+      "spawn": { "count": -1, "intervalFrames": 1 },
+      "lifeFrames": 8,
+      "size": { "from": 0.3, "to": 0.0 },
+      "color": { "from": [ 0.6, 0.95, 1.0, 1.0 ], "to": [ 0.1, 0.5, 1.0, 0.0 ] },
+      "intensity": 4,
+      "renderer": { "type": "ribbon" }
+    }
+  ]
+}

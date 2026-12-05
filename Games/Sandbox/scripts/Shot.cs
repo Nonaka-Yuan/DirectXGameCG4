@@ -26,6 +26,14 @@ public sealed class Shot : Behaviour
     public Vector4 bounceColor1 = new(0.3f, 0.85f, 1.0f, 1.0f);
     public Vector4 bounceColor2 = new(0.55f, 1.0f, 0.2f, 1.0f);
     public Vector4 bounceColor3 = new(1.0f, 0.2f, 0.75f, 1.0f);
+    /// <summary>1回・2回・3回跳ねた後の尾のエフェクト（色を bounceColor に合わせた物）。空なら尾を替えない</summary>
+    public string bounceTrail1 = "shot_trail_1";
+    public string bounceTrail2 = "shot_trail_2";
+    public string bounceTrail3 = "shot_trail_3";
+    /// <summary>1回・2回・3回跳ねた弾が当たった所に出すエフェクト。跳ねた所には跳ねた後の色で出る。空なら hitEffect</summary>
+    public string bounceHitEffect1 = "hit_spark_1";
+    public string bounceHitEffect2 = "hit_spark_2";
+    public string bounceHitEffect3 = "hit_spark_3";
     /// <summary>光（子の glowName）の濃さ（色の4つ目）</summary>
     public float glowAlpha = 0.6f;
     /// <summary>跳ね切ったときの光の大きさ（元の何倍か）</summary>
@@ -60,11 +68,14 @@ public sealed class Shot : Behaviour
 
     public override void OnHitEnter(Hit hit)
     {
-        if (hitEffect.Length > 0) { Effect.Play(hitEffect, hit.Point); }
+        // 先に跳ねる（跳ねたら色が変わるので、火花は跳ねた後の色で出る）
+        bool bouncedNow = TryBounce(hit);
+        string effect = HitEffectName();
+        if (effect.Length > 0) { Effect.Play(effect, hit.Point); }
         if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
         // 当たった手応え: カメラを少しだけ揺らす（見た目だけ。本当の時間で消える）
         if(hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
-        if (TryBounce(hit)) { return; }
+        if (bouncedNow) { return; }
         hit.Other.GetComponent<Enemy>()?.TakeDamage(Power);
         if (hit.Other.Has("Collectible"))
         {
@@ -137,6 +148,12 @@ public sealed class Shot : Behaviour
             _ => bounceColor3,
         };
         SetColor(Entity, color);
+        SwitchTrail(bounced switch
+        {
+            1 => bounceTrail1,
+            2 => bounceTrail2,
+            _ => bounceTrail3,
+        });
         if (glowName.Length == 0 || Entity.FindChild(glowName) is not Entity glow) { return; }
         SetColor(glow, color with { W = glowAlpha });
 
@@ -150,6 +167,39 @@ public sealed class Shot : Behaviour
         Transform g = glow.Transform;
         g.Scale = glowScale * (1.0f + (poweredGlowScale - 1.0f) * t);
         glow.Transform = g;
+    }
+
+    /// <summary>今の尾を出しているエンティティの名前。空なら自分（プレハブの EffectEmitter）。入れ替えでも続けるため保存する</summary>
+    [SerializeField] string trailName = "";
+
+    /// <summary>
+    /// 尾を別の色のエフェクトに替える。今の尾は「出すのをやめる」だけにして（出ている粒は寿命まで残る）、新しい尾を自分の子として出す。
+    /// EffectEmitter の effect の名前を書き換えると、出ている粒がその場で消えて尾が途切れるため、こうしている。
+    /// </summary>
+    /// <remarks>子の尾は、弾が消えると一緒に消え、出ていた粒は寿命まで残る（エンジンの決まり）。</remarks>
+    void SwitchTrail(string effect)
+    {
+        if (effect.Length == 0) { return; }
+        Entity current = trailName.Length > 0 && World.Find(trailName) is Entity child ? child : Entity;
+        Effect.Stop(current);
+
+        Transform t = Transform;
+        if (Effect.Play(effect, t.Position, t.Rotation) is not Entity trail) { return; }
+        trail.SetComponentJson("Transform", $"{{\"parent\":\"{Entity.Name}\",\"position\":[0,0,0],\"rotation\":[0,0,0]}}");
+        trailName = trail.Name;
+    }
+
+    /// <summary>当たった所に出すエフェクト（今の跳ねた回数の色）</summary>
+    string HitEffectName()
+    {
+        string effect = bounced switch
+        {
+            0 => hitEffect,
+            1 => bounceHitEffect1,
+            2 => bounceHitEffect2,
+            _ => bounceHitEffect3,
+        };
+        return effect.Length > 0 ? effect : hitEffect;
     }
 
     static void SetColor(Entity entity, Vector4 c)
