@@ -49,13 +49,23 @@ public sealed class Shot : Behaviour
     /// <summary>出た所から、これだけ手前までは壁が無い（撃った人の中心まで。Shooter の muzzle）。壁に張り付いて撃つと、弾は壁の中に出るため</summary>
     public float startBack = 0.8f;
 
-    float age;
-    /// <summary>跳ね返った回数</summary>
-    int bounced;
+    /// <summary>出てからの秒（分かれた弾は元の弾から引き継ぐ。保存する）</summary>
+    [SerializeField] float age;
+    /// <summary>跳ね返った回数（分かれた弾は元の弾から引き継ぐ。保存する）</summary>
+    [SerializeField] int bounced;
+    /// <summary>見た目（色・尾・光）を何回目の跳ねまで合わせたか。分かれた弾は最初の更新で合わせる</summary>
+    [SerializeField] int shownBounced;
     /// <summary>出てから（跳ねてから）飛んだ距離。光線を、壁の無かった所から撃つため</summary>
     float travelled;
     /// <summary>この更新でもう跳ねた（角で2枚の壁に同時に当たったとき用）</summary>
     bool justBounced;
+
+    /// <summary>分ける壁（SplitWall）で跳ねたときに足す弾のプレハブ（ふつうは自分のプレハブ）。空なら分かれない</summary>
+    public string splitPrefab = "";
+    /// <summary>もう分かれた（分かれて出た弾も、元の弾も）。分かれた弾はもう分かれない（3 → 9 → 27 と増えないように）</summary>
+    [SerializeField] bool split;
+    /// <summary>分かれて出た所の壁の名前。出た瞬間は壁に触れているので、その壁から離れていく間は当たったことにしない</summary>
+    [SerializeField] string splitFrom = "";
 
     /// <summary>当たった所に出すエフェクト（resources/effects/）。空なら出さない</summary>
     public string hitEffect = "hit_spark";
@@ -68,6 +78,8 @@ public sealed class Shot : Behaviour
 
     public override void OnHitEnter(Hit hit)
     {
+        // 分かれて出た弾は、出た所の壁に触れている。その壁から離れていく間は当たりではない
+        if (splitFrom.Length > 0 && hit.Other.Name == splitFrom && Vector3.Dot(Transform.Forward, hit.Normal) >= 0.0f) { return; }
         // 先に跳ねる（跳ねたら色が変わるので、火花は跳ねた後の色で出る）
         bool bouncedNow = TryBounce(hit);
         string effect = HitEffectName();
@@ -127,7 +139,47 @@ public sealed class Shot : Behaviour
         travelled = 0.0f;
         justBounced = true;
         ShowPower();
+        Split(hit.Other, t.Position, reflected, normal);
         return true;
+    }
+
+    /// <summary>
+    /// 分ける壁（SplitWall）で跳ねたら、跳ねた向きを真ん中に、左右へ扇で弾を足す（自分は真ん中の1発のまま）。
+    /// 足した弾は、跳ねた回数（強さ）・残りの跳ねる回数・年齢を引き継ぐ。分かれた弾はもう分かれない。
+    /// </summary>
+    /// <param name="normal">壁の面の向き（弾の居る側へ）</param>
+    void Split(Entity wall, Vector3 position, Vector3 reflected, Vector3 normal)
+    {
+        if (split || wall.GetComponent<SplitWall>() is not SplitWall rule) { return; }
+        split = true;
+        if (splitPrefab.Length == 0) { return; }
+
+        for (int i = -rule.perSide; i <= rule.perSide; ++i)
+        {
+            if (i == 0) { continue; }
+            float radians = i * rule.spreadDegrees * (MathF.PI / 180.0f);
+            Vector3 direction = Rotations.Rotate(Rotations.AxisAngle(Vector3.UnitY, radians), reflected);
+            // 壁の中へ向いた弾は、壁で折り返す（浅い角度で当たると、扇の片側が壁へ潜るため）。跳ねた回数には数えない
+            if (Vector3.Dot(direction, normal) < 0.0f) { direction = Vector3.Reflect(direction, normal); }
+            Quaternion rotation = Rotations.AxisAngle(Vector3.UnitY, MathF.Atan2(direction.X, direction.Z));
+            // 1歩先に出す（自分はこの後の Update で1歩進むが、足した弾の Behaviour は次の更新から動くため。揃えないと扇が歪む）
+            Vector3 start = position + direction * (speed * Time.DeltaTime);
+            if (World.Instantiate(splitPrefab, start, rotation) is not Entity shot)
+            {
+                Debug.LogError($"[Sandbox] Shot: split prefab \"{splitPrefab}\" was not found");
+                return;
+            }
+            // Behaviour は次の更新から動くので、引き継ぐ値は JSON で渡す（保存するフィールドだけが渡せる）
+            shot.SetComponentJson("Shot", FormattableString.Invariant(
+                $"{{\"bounced\":{bounced},\"age\":{age},\"split\":true,\"splitFrom\":\"{wall.Name}\"}}"));
+            // 見た目は出たフレームから合わせる（Behaviour の最初の更新を待つと、1フレームだけ元の色が見える）
+            Vector4 color = ColorFor(bounced);
+            SetColor(shot, color);
+            if (glowName.Length > 0 && shot.FindChild(glowName) is Entity glow) { SetColor(glow, color with { W = glowAlpha }); }
+            string trail = TrailFor(bounced);
+            if (trail.Length > 0) { shot.SetComponentJson("EffectEmitter", $"{{\"effect\":\"{trail}\"}}"); }
+        }
+        Debug.Log($"[Sandbox] {Entity.Name} split on {wall.Name} into {rule.perSide * 2 + 1}");
     }
 
     /// <summary>今の強さ（敵の体力を減らす量）。跳ねるごとに上がる</summary>
@@ -141,19 +193,10 @@ public sealed class Shot : Behaviour
     void ShowPower()
     {
         // 色は回数ごとに決めた色へ一気に切り替える（少しずつ混ぜると、何回跳ねたか見分けにくい）
-        Vector4 color = bounced switch
-        {
-            1 => bounceColor1,
-            2 => bounceColor2,
-            _ => bounceColor3,
-        };
+        shownBounced = bounced;
+        Vector4 color = ColorFor(bounced);
         SetColor(Entity, color);
-        SwitchTrail(bounced switch
-        {
-            1 => bounceTrail1,
-            2 => bounceTrail2,
-            _ => bounceTrail3,
-        });
+        SwitchTrail(TrailFor(bounced));
         if (glowName.Length == 0 || Entity.FindChild(glowName) is not Entity glow) { return; }
         SetColor(glow, color with { W = glowAlpha });
 
@@ -169,6 +212,22 @@ public sealed class Shot : Behaviour
         glow.Transform = g;
     }
 
+    /// <summary>跳ねた回数の色（本体）</summary>
+    Vector4 ColorFor(int count) => count switch
+    {
+        1 => bounceColor1,
+        2 => bounceColor2,
+        _ => bounceColor3,
+    };
+
+    /// <summary>跳ねた回数の尾のエフェクト</summary>
+    string TrailFor(int count) => count switch
+    {
+        1 => bounceTrail1,
+        2 => bounceTrail2,
+        _ => bounceTrail3,
+    };
+
     /// <summary>今の尾を出しているエンティティの名前。空なら自分（プレハブの EffectEmitter）。入れ替えでも続けるため保存する</summary>
     [SerializeField] string trailName = "";
 
@@ -181,6 +240,8 @@ public sealed class Shot : Behaviour
     {
         if (effect.Length == 0) { return; }
         Entity current = trailName.Length > 0 && World.Find(trailName) is Entity child ? child : Entity;
+        // もうその尾を出している（分かれて出た弾は、出たときに自分の EffectEmitter を替えてある）
+        if (ReadString(current, "EffectEmitter", "effect") == effect) { return; }
         Effect.Stop(current);
 
         Transform t = Transform;
@@ -246,6 +307,8 @@ public sealed class Shot : Behaviour
             Entity.Destroy();
             return;
         }
+        // 分かれて出た弾は、跳ねた回数を JSON で貰うので、最初の更新で光の大きさなどを合わせる
+        if (shownBounced != bounced) { ShowPower(); }
         justBounced = false;
         float step = speed * Time.DeltaTime;
         travelled += step;

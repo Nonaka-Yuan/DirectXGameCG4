@@ -24,7 +24,8 @@
           "bounceLayer": "wall",
           "speed": 36.0,
           "lifeSeconds": 3.0,
-          "hitShake": 0.0
+          "hitShake": 0.0,
+          "splitPrefab": "PlayerShot"
         },
         "EffectEmitter": {
           "effect": "shot_trail"

@@ -85,6 +85,7 @@ atSeconds ─ 1 秒 ─▶ 着地 ─────────── lifeSeconds�
 | （後で） | 敵も表から出す |
 
 ## まだ決めていないこと
+（⑩で決めた（2026-12-05・実装まで任された）: 印の `SplitWall`（`perSide` 1・`spreadDegrees` 30）を付けた黄色いプレハブ `FallingSplitWall`。分けるのは `Shot`（`splitPrefab` に自分のプレハブ）。足した弾は1歩先に出して扇を揃える・出た壁から離れていく間は当たらない・壁へ向いた弾は壁で折り返す（跳ねた回数に数えない）。貫通の引き継ぎは⑪で足す。表 `AL4_2_battle.stage.json` の 20 秒に1枚。台本 `shooter_split_wall`）
 （⑨で決めた: 表は `resources/stages/<名前>.stage.json`・壁は長さ 6・高さ 1・厚さ 0.5 で表の行で変えられる・押し出しは厚みの向きで今居る側へ。`docs/impl/shooter_9_falling_walls.md`）
 - 貫通の見た目。
 - 盾と壁の見分け方。
