@@ -338,13 +338,9 @@ namespace EwanEngine {
 		ImGui::Separator();
 
 		// --- 親子の木 ---
-		// 根: 親が無いか、親の名前が見つからないもの。木は名前で親を辿って作る
-		std::vector<Entity*> roots;
-		for (const auto& entity : world.GetEntities()) {
-			const std::string& parent = Hierarchy::ParentName(*entity);
-			if (parent.empty() || !world.FindByName(parent)) { roots.push_back(entity.get()); }
-		}
-		for (Entity* root : roots) { DrawHierarchyNode(world, *root); }
+		// 木は毎フレーム1回だけ作る（ノードごとに全部を回して子を探すと、物の数の2乗になる。弾が多いと Debug で 100ms を超えた）
+		const Hierarchy::Tree tree = Hierarchy::BuildTree(world);
+		for (Entity* root : tree.roots) { DrawHierarchyNode(world, *root, tree); }
 
 		// --- 木の下の空いた所 ---
 		// 木の下の空いた所: エンティティを落とすと親から外す、アセットを落とすと根に置く
@@ -370,10 +366,10 @@ namespace EwanEngine {
 	}
 
 	// ===== Hierarchy の木の1つ（子も） =====
-	void SceneEditor::DrawHierarchyNode(World& world, Entity& entity) {
+	void SceneEditor::DrawHierarchyNode(World& world, Entity& entity, const Hierarchy::Tree& tree) {
 #ifdef USE_IMGUI
 		// --- ノード ---
-		const std::vector<Entity*> children = Hierarchy::ChildrenOf(world, entity);
+		const std::vector<Entity*>& children = tree.ChildrenOf(entity);
 		const EntityId id = entity.GetId();
 		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick
 			| ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
@@ -442,11 +438,11 @@ namespace EwanEngine {
 
 		// --- 子 ---
 		if (open && !children.empty()) {
-			for (Entity* child : children) { DrawHierarchyNode(world, *child); }
+			for (Entity* child : children) { DrawHierarchyNode(world, *child, tree); }
 		}
 		if (open) { ImGui::TreePop(); }
 #else
-		(void)world; (void)entity;
+		(void)world; (void)entity; (void)tree;
 #endif
 	}
 

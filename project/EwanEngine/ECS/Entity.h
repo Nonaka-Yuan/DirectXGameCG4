@@ -32,7 +32,7 @@ namespace EwanEngine {
 		// --- 番号と名前 ---
 		EntityId GetId() const { return id_; }
 		const std::string& GetName() const { return name_; }
-		void SetName(std::string name) { name_ = std::move(name); }
+		// 名前を変えるのは World::Rename（名前の索引も直す）。子の parent も直すなら Hierarchy::Rename
 
 		// --- 部品（型で） ---
 		/// <summary>付けます。もう付いていれば作り直さずに今のものを返します。**T は登録済みであること**</summary>
@@ -101,6 +101,9 @@ namespace EwanEngine {
 		bool IsPrefabChild() const { return !prefabLink_.prefab.empty() && prefabLink_.root != id_; }
 
 	private:
+		friend class World; // 名前を変えられるのは World だけ（名前の索引とずれないように）
+		void SetName(std::string name) { name_ = std::move(name); }
+
 		EntityId id_;
 		std::string name_;
 		std::unordered_map<ComponentTypeId, std::unique_ptr<IComponent>> components_;

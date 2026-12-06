@@ -109,7 +109,7 @@ namespace EwanEngine {
 		/// <summary>手順を1つ積む（やり直しの分は捨てる。多すぎたら古い物を押し出す）</summary>
 		void Push(Action action);
 		/// <summary>写しを今いるエンティティに当てる（名前・部品の付け外しと値）</summary>
-		static void Apply(Entity& entity, const Snapshot& snapshot);
+		static void Apply(World& world, Entity& entity, const Snapshot& snapshot);
 		/// <summary>写しから作り直し、番号を付け替える</summary>
 		void Recreate(World& world, const std::vector<Snapshot>& snapshots);
 		static void DestroyAll(World& world, const std::vector<Snapshot>& snapshots);

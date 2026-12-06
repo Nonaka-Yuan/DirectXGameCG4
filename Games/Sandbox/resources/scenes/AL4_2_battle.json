@@ -48,7 +48,7 @@
         },
         "CameraFollow": {
           "avoidWalls": true,
-          "distance": 23.6,
+          "distance": 18.84,
           "followSeconds": 0.12,
           "invertY": false,
           "look": "",
@@ -133,7 +133,19 @@
           "prefab": "PlayerShot"
         },
         "AimLine": {
-          "maxBounces": 4
+          "bounceLayer": "wall",
+          "bounceRadius": 0.15,
+          "color0": [ 1, 0.6, 0.15, 0.55 ],
+          "color1": [ 0.3, 0.85, 1, 0.55 ],
+          "color2": [ 0.55, 1, 0.2, 0.55 ],
+          "color3": [ 1, 0.2, 0.75, 0.55 ],
+          "maxBounces": 4,
+          "maxLength": 100,
+          "muzzle": 0.8,
+          "segmentNames": "",
+          "segmentPrefab": "AimLineSegment",
+          "stopLayer": "Enemy",
+          "width": 0.06
         }
       }
     },
@@ -397,12 +409,24 @@
       "name": "StageChunks",
       "components": {
         "StageChunks": {
+          "aheadMeters": 60,
+          "behindMeters": 40,
+          "chunkLength": 30,
+          "lastIndex": 0,
           "prefab": "StageChunk",
-          "chunkLength": 30.0,
+          "stopped": false,
           "target": "player",
-          "aheadMeters": 60.0,
-          "behindMeters": 45.0,
           "untilGone": "Boss"
+        }
+      }
+    },
+    {
+      "name": "StageChunk",
+      "prefab": "StageChunk",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 2.26433 ],
+          "scale": [ 1.0, 1.0, 0.42 ]
         }
       }
     }

@@ -134,6 +134,29 @@ namespace EwanEngine::Hierarchy {
 		return tree;
 	}
 
+	// ===== 木をまとめて作る =====
+	Tree BuildTree(const World& world) {
+		Tree tree;
+		for (const auto& e : world.GetEntities()) {
+			const std::string& parentName = ParentName(*e);
+			Entity* parent = parentName.empty() ? nullptr : world.FindByName(parentName);
+			// 親が無い・見つからない・自分自身なら根（自分を親にしている物も、木から消えないように）
+			if (!parent || parent == e.get()) {
+				tree.roots.push_back(e.get());
+				continue;
+			}
+			tree.children[parent].push_back(e.get());
+		}
+		return tree;
+	}
+
+	// ===== 木の直接の子 =====
+	const std::vector<Entity*>& Tree::ChildrenOf(const Entity& entity) const {
+		static const std::vector<Entity*> kNone;
+		auto it = children.find(&entity);
+		return it == children.end() ? kNone : it->second;
+	}
+
 	// ===== 自分か祖先か =====
 	bool IsSelfOrAncestor(const World& world, const Entity& ancestor, const Entity& entity) {
 		const Entity* current = &entity;
@@ -216,6 +239,6 @@ namespace EwanEngine::Hierarchy {
 				t->parent = name;
 			}
 		}
-		entity.SetName(name);
+		world.Rename(entity, name);
 	}
 }

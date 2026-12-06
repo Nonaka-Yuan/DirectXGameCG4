@@ -194,8 +194,9 @@ namespace EwanEngine {
 	}
 
 	// ===== 今あるエンティティを写しの中身にする =====
-	void EditorHistory::Apply(Entity& entity, const Snapshot& snapshot) {
-		entity.SetName(snapshot.name);
+	void EditorHistory::Apply(World& world, Entity& entity, const Snapshot& snapshot) {
+		// 子の parent は、子の写しの方で戻るので、名前だけ（Hierarchy::Rename ではない）
+		world.Rename(entity, snapshot.name);
 
 		// --- 写しに無い部品を外す ---
 		// 写しに無い部品は外す（付けたのを戻す）
@@ -275,7 +276,7 @@ namespace EwanEngine {
 		switch (action.kind) {
 		case Kind::Modify:
 			for (const Snapshot& s : action.before) {
-				if (Entity* entity = world.Find(s.id)) { Apply(*entity, s); }
+				if (Entity* entity = world.Find(s.id)) { Apply(world, *entity, s); }
 			}
 			break;
 		case Kind::Create:
@@ -298,7 +299,7 @@ namespace EwanEngine {
 		switch (action.kind) {
 		case Kind::Modify:
 			for (const Snapshot& s : action.after) {
-				if (Entity* entity = world.Find(s.id)) { Apply(*entity, s); }
+				if (Entity* entity = world.Find(s.id)) { Apply(world, *entity, s); }
 			}
 			break;
 		case Kind::Create:

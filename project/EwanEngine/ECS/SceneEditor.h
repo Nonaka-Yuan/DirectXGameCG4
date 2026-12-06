@@ -17,6 +17,7 @@ namespace EwanEngine {
 
 	class RenderSystem;
 	class UISystem;
+	namespace Hierarchy { struct Tree; }
 
 	/// <summary>ギズモの道具（Debug ビューの左上の帯のボタンで選ぶ。W / E / R のキーはゲームに渡す）</summary>
 	enum class GizmoTool { Translate, Rotate, Scale };
@@ -142,7 +143,7 @@ namespace EwanEngine {
 	private:
 		// --- パネルごとの中身 ---
 		void DrawHierarchy(World& world, const char* scenePath, const std::vector<std::string>& systemNames, const Callbacks& callbacks);
-		void DrawHierarchyNode(World& world, Entity& entity);
+		void DrawHierarchyNode(World& world, Entity& entity, const Hierarchy::Tree& tree);
 		void DrawInspector(World& world);
 		void DrawUIPanel(World& world);
 

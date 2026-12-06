@@ -57,8 +57,17 @@ namespace EwanEngine {
 		// --- 探す・回す ---
 		Entity* Find(EntityId id) const;
 
-		/// <summary>名前で最初に見つかったもの。シーンの JSON で親を名前で指すのに使います</summary>
+		/// <summary>
+		/// 名前で最初に見つかったもの（World に入っている順で最初）。シーンの JSON で親を名前で指すのに使います。
+		/// 索引を引くだけなので、物が多くても速い
+		/// </summary>
 		Entity* FindByName(const std::string& name) const;
+
+		/// <summary>
+		/// 名前を変える（名前の索引も直す）。**名前を変えるのはここだけ**。
+		/// 子の `parent` は書き換えない（それもするなら `Hierarchy::Rename`）
+		/// </summary>
+		void Rename(Entity& entity, std::string name);
 
 		/// <summary>作った順</summary>
 		const std::vector<std::unique_ptr<Entity>>& GetEntities() const { return entities_; }
@@ -85,10 +94,17 @@ namespace EwanEngine {
 	private:
 		std::vector<std::unique_ptr<Entity>> entities_;
 		std::unordered_map<EntityId, Entity*> byId_;
+		/// <summary>名前 → その名前の物（World に入っている順）。同じ名前が2つあることもあるので並びで持つ</summary>
+		std::unordered_map<std::string, std::vector<Entity*>> byName_;
 		std::vector<EntityId> pendingDestroy_;
 		EntityId nextId_ = 1;
 		bool simulating_ = true;
 		GameClock clock_;
 		PostKicks postKicks_;
+		// --- 名前の索引 ---
+		/// <summary>`entity` を、今の名前の並びから外す</summary>
+		void UnindexName(const Entity& entity);
+		/// <summary>`name` の並びを、World の中の順で作り直す（名前を変えたとき）</summary>
+		void RebuildNameIndex(const std::string& name);
 	};
 }

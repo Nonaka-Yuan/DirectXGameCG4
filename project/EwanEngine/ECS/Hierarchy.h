@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "World.h"
@@ -20,6 +21,23 @@ namespace EwanEngine::Hierarchy {
 
 	/// <summary>`entity` の直接の子（World に入っている順）</summary>
 	std::vector<Entity*> ChildrenOf(const World& world, const Entity& entity);
+
+	/// <summary>親子の木（根と、親 → 直接の子）。全部を1回だけ回って作る（Hierarchy パネルが毎フレーム使う）</summary>
+	struct Tree {
+		/// <summary>根: 親が無いか、親の名前が見つからない物（World に入っている順）</summary>
+		std::vector<Entity*> roots;
+		/// <summary>親 → 直接の子（World に入っている順）</summary>
+		std::unordered_map<const Entity*, std::vector<Entity*>> children;
+
+		/// <summary>`entity` の直接の子。無ければ空</summary>
+		const std::vector<Entity*>& ChildrenOf(const Entity& entity) const;
+	};
+
+	/// <summary>
+	/// 今の World の木を作る。親は `FindByName`（同じ名前が2つあれば先に入った方。Transform が親にする物と同じ）。
+	/// 自分の名前を親にしている物は根にする。木を作った後に親子を変えても、この木は変わらない（次に作るときに効く）
+	/// </summary>
+	Tree BuildTree(const World& world);
 
 	/// <summary>`ancestor` が `entity` 自身か、その親・祖先か（親を変えて輪にならないかの確認）</summary>
 	bool IsSelfOrAncestor(const World& world, const Entity& ancestor, const Entity& entity);

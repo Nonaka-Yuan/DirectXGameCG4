@@ -7,7 +7,7 @@ namespace Sandbox;
 /// </summary>
 /// <remarks>
 /// UI は 3D の物の子にできない（UI の親は UI だけ）ので、相手を消しても一緒には消えない。エンジンは相手が見つからなければ出さないだけなので、ここで消す。
-/// プレハブ resources/prefabs/HpLabel.json に付けてある。
+/// プレハブ resources/prefabs/HpGauge.json に付けてある。
 /// </remarks>
 public sealed class FollowLabel : Behaviour
 {

@@ -16,6 +16,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - GPU の物を持つ物（描画用の分身など）を消すときは `DeferDelete` / `ReleaseAfterGpu` に渡す（GPU は最大2フレーム遅れて描いている。`Graphics/CLAUDE.md`）。
 - 登録されていない部品・システムは動かさないが、**保存では消さずに書き戻す。**
 - シーンの JSON は並び順を保って読む（部品の並び＝Behaviour が呼ばれる順）。保存では小数を6桁に丸め、`SceneSerializer::ToText` で書く（数・文字・真偽だけの配列は1行。git の差分を読めるように）。部品の中のキーは辞書順になる。
+- 名前で探すのは `World::FindByName`（名前の索引を引く。同じ名前なら World に入っている順で先の物）。**毎フレーム全部を回して名前や親を探さない**（物の数の2乗になる。木がほしければ `Hierarchy::BuildTree` を1回）。
 - 外からの操作の窓口の命令（`entity.*` `scene.*` `input.press`）は `EcsSceneCommands.cpp`。シーンが入るときに載せ、出るときに外す（`docs/design/remote_console.md`）。
 
 ## MVC の考え方を ECS で守る
@@ -42,7 +43,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 ## エディタ（`SceneEditor`・`AssetBrowser`・`Hierarchy`）
 - Hierarchy・Inspector・Assets の3枚（Debug だけ）。**操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語**（`docs/design/editor.md` の「画面の言葉」）。
 - インスペクタの欄の名前と説明は `EditorLabels` の表から引く（`EditorLabels::Label("key")` と `Help("key")`）。**部品にキーを足したら表にも足す。**
-- 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるときは `Entity::SetName` を直接呼ばず `Hierarchy::Rename`**。
+- 親子の操作は `Hierarchy::`（`SetParent` は位置そのまま、`Rename` は子の parent も書き換える）。**名前を変えるのは `World::Rename` だけ**（名前の索引も直す。`Entity::SetName` は World しか呼べない）。子の parent も直すなら `Hierarchy::Rename`。
 - **親の名前は `Hierarchy::ParentName` で読む**（UI は UIRect の `parent`、それ以外は Transform の `parent`）。親子を辿るコードを足すときに Transform の parent を直接見ない（UI の親子を取りこぼす）。
 - 外のファイルの取り込みは `AssetImport`（ImGui に依存しない）。OS から落とされたファイルは `WinApp::TakeDroppedFiles` を Assets が取りに来る。
 - エディタの操作は窓口の命令にもする（マウスを使わずに確かめるため）。詳しくは `docs/design/editor.md`。

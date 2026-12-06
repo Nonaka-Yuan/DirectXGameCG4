@@ -1,0 +1,29 @@
+{
+  "description": "名前で探す（World の名前の索引）: 同じ名前が2つあれば先に作った方・名前を変えたら新しい名前で見つかり古い名前では次の物・名前を戻したら World の順で先の物・消したら次の物・全部消したら見つからない",
+  "scene": "main",
+  "steps": [
+    { "do": "entity.create", "args": { "name": "NameTest", "components": { "Transform": { "position": [ 1, 0, 0 ] } } } },
+    { "do": "entity.create", "args": { "name": "NameTest", "components": { "Transform": { "position": [ 2, 0, 0 ] } } } },
+
+    { "log": "two with the same name: the first one made is found" },
+    { "expect": "entity.get", "args": { "name": "NameTest" }, "at": "components.Transform.position.0", "near": 1, "tolerance": 0.001 },
+
+    { "log": "rename the first: the new name finds it, the old name finds the second" },
+    { "do": "entity.rename", "args": { "name": "NameTest", "to": "NameTestA" } },
+    { "expect": "entity.get", "args": { "name": "NameTestA" }, "at": "components.Transform.position.0", "near": 1, "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "NameTest" }, "at": "components.Transform.position.0", "near": 2, "tolerance": 0.001 },
+
+    { "log": "rename it back: the one made first is found again (World order, not rename order)" },
+    { "do": "entity.rename", "args": { "name": "NameTestA", "to": "NameTest" } },
+    { "expect": "entity.get", "args": { "name": "NameTestA" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "NameTest" }, "at": "components.Transform.position.0", "near": 1, "tolerance": 0.001 },
+
+    { "log": "destroy the first: the second is found; destroy it too: none" },
+    { "do": "entity.destroy", "args": { "name": "NameTest" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "NameTest" }, "at": "components.Transform.position.0", "near": 2, "tolerance": 0.001 },
+    { "do": "entity.destroy", "args": { "name": "NameTest" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "NameTest" }, "error": "not found" }
+  ]
+}
