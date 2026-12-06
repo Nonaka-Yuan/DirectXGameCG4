@@ -6,6 +6,7 @@ namespace Sandbox;
 /// <summary>
 /// まっすぐ飛ぶ弾。何かに当たるか、寿命が尽きたら消える。当たった相手が Collectible なら一緒に消す。
 /// bounces があれば、bounceLayer の物には、その回数だけ跳ね返る（次に当たったら消える）。跳ねるごとに強くなる（Power）。
+/// SplitWall の壁で跳ねると扇に分かれ、PierceWall の壁で跳ねると貫通になる（敵と盾（Shield）をすり抜ける）。
 /// </summary>
 /// <remarks>
 /// プレハブ resources/prefabs/Shot.json に付けてあり、Shooter が World.Instantiate で出す。
@@ -18,10 +19,14 @@ public sealed class Shot : Behaviour
     /// <summary>寿命（秒）</summary>
     public float lifeSeconds = 1.5f;
 
-    /// <summary>当たった敵（Enemy）の体力を減らす量</summary>
-    public int damage = 1;
-    /// <summary>1回跳ねるごとに damage に足す量</summary>
-    public int damagePerBounce = 1;
+    /// <summary>当たった敵（Enemy）の体力を減らす量（跳ねる前）</summary>
+    public int damage = 10;
+    /// <summary>1回跳ねるごとに、強さに掛ける数（1.5 なら 10 → 15 → 23 → 34。四捨五入して整数）</summary>
+    public float damageScalePerBounce = 1.5f;
+    /// <summary>跳ねた瞬間に、新しい強さを弾の右上に浮かべる文字のプレハブ（PopupText）。空なら出さない</summary>
+    public string bounceText = "";
+    /// <summary>跳ねた強さの文字を、弾からどれだけずらすか（基準 1920x1080 の画素。右・下が正）</summary>
+    public Vector2 bounceTextOffset = new(28.0f, -28.0f);
     /// <summary>1回・2回・3回跳ねたときの色（本体。光は同じ色を glowAlpha の濃さで）。跳ねた瞬間に切り替わる。それより多く跳ねたら 3 の色</summary>
     public Vector4 bounceColor1 = new(0.3f, 0.85f, 1.0f, 1.0f);
     public Vector4 bounceColor2 = new(0.55f, 1.0f, 0.2f, 1.0f);
@@ -67,6 +72,17 @@ public sealed class Shot : Behaviour
     /// <summary>分かれて出た所の壁の名前。出た瞬間は壁に触れているので、その壁から離れていく間は当たったことにしない</summary>
     [SerializeField] string splitFrom = "";
 
+    /// <summary>貫通の目印の子の名前（プレハブの中の名前。ふだんは大きさ 0 で隠してある）。空なら目印を出さない</summary>
+    public string pierceMarkName = "Spike";
+    /// <summary>貫通のとき、目印の子をこの大きさにする（弾の大きさに対して。前後に長い槍の形）</summary>
+    public Vector3 pierceMarkScale = new(0.45f, 0.45f, 4.0f);
+    /// <summary>貫通している（PierceWall で跳ねたら true。消えるまで続く。分かれた弾は引き継ぐ。保存する）</summary>
+    [SerializeField] bool pierce;
+    /// <summary>見た目を貫通に合わせたか</summary>
+    [SerializeField] bool shownPierce;
+    /// <summary>貫通で、もう体力を減らした敵（同じ敵には1回だけ）</summary>
+    readonly HashSet<ulong> pierced = new();
+
     /// <summary>当たった所に出すエフェクト（resources/effects/）。空なら出さない</summary>
     public string hitEffect = "hit_spark";
     /// <summary>当たった所で鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
@@ -80,6 +96,7 @@ public sealed class Shot : Behaviour
     {
         // 分かれて出た弾は、出た所の壁に触れている。その壁から離れていく間は当たりではない
         if (splitFrom.Length > 0 && hit.Other.Name == splitFrom && Vector3.Dot(Transform.Forward, hit.Normal) >= 0.0f) { return; }
+        if (pierce && PassThrough(hit)) { return; }
         // 先に跳ねる（跳ねたら色が変わるので、火花は跳ねた後の色で出る）
         bool bouncedNow = TryBounce(hit);
         string effect = HitEffectName();
@@ -100,6 +117,24 @@ public sealed class Shot : Behaviour
         Entity.Destroy();
     }
 
+    /// <summary>
+    /// 貫通の弾が、すり抜ける相手なら true（消えない・跳ねない）。盾（Shield）は何もせずに抜ける。
+    /// 敵は、そのときの強さで体力を減らして抜ける（同じ敵には1回だけ）。
+    /// </summary>
+    bool PassThrough(Hit hit)
+    {
+        if (hit.Other.GetComponent<Shield>() is not null) { return true; }
+        if (hit.Other.GetComponent<Enemy>() is not Enemy enemy) { return false; }
+        if (!pierced.Add(hit.Other.Id)) { return true; }
+        string effect = HitEffectName();
+        if (effect.Length > 0) { Effect.Play(effect, hit.Point); }
+        if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
+        if (hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
+        Debug.Log($"[Sandbox] {Entity.Name} pierced {hit.Other.Name} ({Power})");
+        enemy.TakeDamage(Power);
+        return true;
+    }
+
     /// <summary>跳ね返れたら true。跳ねない相手・もう跳ね切ったときは false（消える）</summary>
     bool TryBounce(Hit hit)
     {
@@ -115,9 +150,9 @@ public sealed class Shot : Behaviour
         Vector3 origin = t.Position - forward * back;
         Vector3 normal = hit.Normal;
         float distance = back;
-        if (Physics.Raycast(origin, forward, back + bounceRadius * 4.0f, bounceLayer, Entity) is RayHit ray)
+        if (WallRay(origin, forward, back + bounceRadius * 4.0f) is (RayHit ray, float rayDistance))
         {
-            distance = ray.Distance;
+            distance = rayDistance;
             // 角では、知らされた壁より手前に別の壁があることがある。その壁は自分の当たりで跳ねるので、ここでは向きを使わない
             if (ray.Entity.Id == hit.Other.Id) { normal = ray.Normal; }
         }
@@ -138,9 +173,36 @@ public sealed class Shot : Behaviour
         ++bounced;
         travelled = 0.0f;
         justBounced = true;
+        // 貫通の壁で跳ねたら貫通になる（分かれるより先に。分かれた弾が引き継ぐため）
+        if (!pierce && hit.Other.GetComponent<PierceWall>() is not null)
+        {
+            pierce = true;
+            Debug.Log($"[Sandbox] {Entity.Name} pierces from now on ({hit.Other.Name})");
+        }
         ShowPower();
         Split(hit.Other, t.Position, reflected, normal);
+        // 新しい強さを弾の右上に（色は跳ねた回数の色）。跳ねた所に残って浮く（弾に付いていくと速すぎて読めない）
+        PopupText.Spawn(World, bounceText, t.Position, Power.ToString(), bounceTextOffset, ColorFor(bounced));
         return true;
+    }
+
+    /// <summary>
+    /// 跳ね返す壁への光線。貫通の弾は盾（Shield）を抜けるので、盾は飛ばして先を見る（盾の所で跳ねたことにしないため）。
+    /// 距離は origin から。
+    /// </summary>
+    (RayHit, float)? WallRay(Vector3 origin, Vector3 direction, float maxDistance)
+    {
+        Entity ignore = Entity;
+        float skipped = 0.0f;
+        for (int i = 0; i < 4; ++i)
+        {
+            if (Physics.Raycast(origin + direction * skipped, direction, maxDistance - skipped, bounceLayer, ignore) is not RayHit ray) { return null; }
+            if (!pierce || ray.Entity.GetComponent<Shield>() is null) { return (ray, skipped + ray.Distance); }
+            // 盾の当たった所から、その盾を除いて撃ち直す
+            skipped += ray.Distance;
+            ignore = ray.Entity;
+        }
+        return null;
     }
 
     /// <summary>
@@ -170,20 +232,19 @@ public sealed class Shot : Behaviour
                 return;
             }
             // Behaviour は次の更新から動くので、引き継ぐ値は JSON で渡す（保存するフィールドだけが渡せる）
+            string piercing = pierce ? "true" : "false";
             shot.SetComponentJson("Shot", FormattableString.Invariant(
-                $"{{\"bounced\":{bounced},\"age\":{age},\"split\":true,\"splitFrom\":\"{wall.Name}\"}}"));
+                $"{{\"bounced\":{bounced},\"age\":{age},\"pierce\":{piercing},\"split\":true,\"splitFrom\":\"{wall.Name}\"}}"));
             // 見た目は出たフレームから合わせる（Behaviour の最初の更新を待つと、1フレームだけ元の色が見える）
-            Vector4 color = ColorFor(bounced);
-            SetColor(shot, color);
-            if (glowName.Length > 0 && shot.FindChild(glowName) is Entity glow) { SetColor(glow, color with { W = glowAlpha }); }
+            Paint(shot, bounced, pierce);
             string trail = TrailFor(bounced);
             if (trail.Length > 0) { shot.SetComponentJson("EffectEmitter", $"{{\"effect\":\"{trail}\"}}"); }
         }
         Debug.Log($"[Sandbox] {Entity.Name} split on {wall.Name} into {rule.perSide * 2 + 1}");
     }
 
-    /// <summary>今の強さ（敵の体力を減らす量）。跳ねるごとに上がる</summary>
-    public int Power => damage + bounced * damagePerBounce;
+    /// <summary>今の強さ（敵の体力を減らす量）。跳ねるごとに damageScalePerBounce 倍（端数は四捨五入）</summary>
+    public int Power => (int)MathF.Round(damage * MathF.Pow(damageScalePerBounce, bounced), MidpointRounding.AwayFromZero);
 
     /// <summary>光の元の大きさ（最初に跳ねたときに覚える）</summary>
     Vector3 glowScale;
@@ -194,11 +255,10 @@ public sealed class Shot : Behaviour
     {
         // 色は回数ごとに決めた色へ一気に切り替える（少しずつ混ぜると、何回跳ねたか見分けにくい）
         shownBounced = bounced;
-        Vector4 color = ColorFor(bounced);
-        SetColor(Entity, color);
+        shownPierce = pierce;
+        Paint(Entity, bounced, pierce);
         SwitchTrail(TrailFor(bounced));
         if (glowName.Length == 0 || Entity.FindChild(glowName) is not Entity glow) { return; }
-        SetColor(glow, color with { W = glowAlpha });
 
         // 光の大きさは、跳ねるごとに少しずつ大きく（跳ね切ったとき poweredGlowScale 倍）
         if (!glowRead)
@@ -210,6 +270,22 @@ public sealed class Shot : Behaviour
         Transform g = glow.Transform;
         g.Scale = glowScale * (1.0f + (poweredGlowScale - 1.0f) * t);
         glow.Transform = g;
+    }
+
+    /// <summary>
+    /// 弾（自分か、分かれて出した弾）に、跳ねた回数の色（本体・光）と貫通の目印を付ける。
+    /// 目印は前後に長い子（槍の形）で、色は本体と同じ（色は跳ねた回数に使っているので、貫通は形で見せる）
+    /// </summary>
+    void Paint(Entity shot, int count, bool piercing)
+    {
+        Vector4 color = ColorFor(count);
+        SetColor(shot, color);
+        if (glowName.Length > 0 && shot.FindChild(glowName) is Entity glow) { SetColor(glow, color with { W = glowAlpha }); }
+        if (pierceMarkName.Length == 0 || shot.FindChild(pierceMarkName) is not Entity mark) { return; }
+        Transform m = mark.Transform;
+        m.Scale = piercing ? pierceMarkScale : Vector3.Zero;
+        mark.Transform = m;
+        if (piercing) { SetColor(mark, color); }
     }
 
     /// <summary>跳ねた回数の色（本体）</summary>
@@ -307,8 +383,8 @@ public sealed class Shot : Behaviour
             Entity.Destroy();
             return;
         }
-        // 分かれて出た弾は、跳ねた回数を JSON で貰うので、最初の更新で光の大きさなどを合わせる
-        if (shownBounced != bounced) { ShowPower(); }
+        // 分かれて出た弾は、跳ねた回数と貫通を JSON で貰うので、最初の更新で光の大きさなどを合わせる
+        if (shownBounced != bounced || shownPierce != pierce) { ShowPower(); }
         justBounced = false;
         float step = speed * Time.DeltaTime;
         travelled += step;

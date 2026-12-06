@@ -1,5 +1,5 @@
 {
-  "description": "全方位シューティング ⑥ 敵: 3発で消える・1秒後に同じ場所に体力 3 で復活する・大きさもそのまま・復活する所にプレイヤーが居る間は待つ",
+  "description": "全方位シューティング ⑥ 敵: 3発で消える（体力 30・1発 10）・1秒後に同じ場所に体力 30 で復活する・大きさもそのまま・復活する所にプレイヤーが居る間は待つ",
   "scene": "shooter_test",
   "steps": [
     { "wait": 0.1 },
@@ -8,24 +8,24 @@
     { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
     { "wait": 0.1 },
 
-    { "log": "three shots (updates 0, 8, 16): the first one takes 1 hp" },
+    { "log": "three shots (updates 0, 8, 16): each takes 10 hp" },
     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.3 } },
     { "wait": 0.2 },
-    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 20 },
     { "wait": 0.1 },
-    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 1 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 10 },
     { "wait": 0.2 },
     { "log": "the third one ends it" },
     { "expect": "entity.get", "args": { "name": "Enemy" }, "error": "not found" },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
 
-    { "log": "0.75 s later it is still gone; after 1 s it is back, same place and size, hp 3" },
+    { "log": "0.75 s later it is still gone; after 1 s it is back, same place and size, hp 30" },
     { "wait": 0.75 },
     { "expect": "entity.get", "args": { "name": "Enemy" }, "error": "not found" },
     { "wait": 0.3 },
     { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "worldPosition", "near": [ 4, 0.5, -4 ], "tolerance": 0.001 },
     { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Transform.scale", "near": [ 1.2, 1, 1.2 ], "tolerance": 0.001 },
-    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 3 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 30 },
 
     { "log": "the new one can be shot too; while the player stands there it does not come back" },
     { "do": "input.press", "args": { "action": "Fire", "seconds": 0.3 } },
@@ -41,6 +41,6 @@
     { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ 4, 0.5, -4 ], "tolerance": 0.05 },
     { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },
     { "wait": 0.1 },
-    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 3 }
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 30 }
   ]
 }

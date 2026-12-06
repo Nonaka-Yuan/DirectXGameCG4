@@ -38,7 +38,7 @@
           "solid": true
         },
         "Enemy": {
-          "hp": 3,
+          "hp": 30,
           "prefab": "Enemy",
           "respawnSeconds": 1.0
         }

@@ -131,6 +131,9 @@
           "fireSound": "shot",
           "muzzle": 0.8,
           "prefab": "PlayerShot"
+        },
+        "AimLine": {
+          "maxBounces": 4
         }
       }
     },

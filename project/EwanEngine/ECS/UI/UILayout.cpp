@@ -6,6 +6,8 @@
 
 #include "UIComponents.h"
 #include "UIStates.h"
+#include "ECS/Components.h"
+#include "ECS/EditorView.h"
 #include "ECS/World.h"
 #include "Base/DirectXCommon.h"
 
@@ -50,6 +52,47 @@ namespace EwanEngine::UILayout {
 			const Vector2 anchorPoint = Lerp(a0, a1, pivot);
 			const Vector2 pivotPoint = { anchorPoint.x + position.x, anchorPoint.y + position.y };
 			return { { pivotPoint.x - pivot.x * size.x, pivotPoint.y - pivot.y * size.y }, size };
+		}
+
+		// ===== 3D の点を画面へ写す =====
+		/// <summary>
+		/// worldAnchor の UI の置き場（基準の画素）。RenderSystem が直前に描いたカメラで写す（エフェクトと同じカメラ）。
+		/// まだ描いていない・付いていく物が無い・カメラの後ろなら false（出さない）
+		/// </summary>
+		bool ProjectWorldPoint(World& world, const UIRectComponent& rect, float rootWidth, Vector2& out) {
+			if (!EditorView::HasLastMatrices()) { return false; }
+			MyMath::Vector3 point = rect.worldPoint;
+			if (!rect.worldFollow.empty()) {
+				const Entity* target = world.FindByName(rect.worldFollow);
+				const TransformComponent* transform = target ? target->Get<TransformComponent>() : nullptr;
+				if (!transform) { return false; }
+				const MyMath::Vector3 base = transform->GetWorldPosition();
+				point = { base.x + point.x, base.y + point.y, base.z + point.z };
+			}
+			// 行ベクトルの流儀: クリップ座標 = (点, 1) × ビュー × 射影。w で割る前に後ろかどうかを見る
+			const MyMath::Matrix4x4 viewProjection = MyMath::Multiply(EditorView::GetLastView(), EditorView::GetLastProjection());
+			const auto& m = viewProjection.m;
+			const float x = point.x * m[0][0] + point.y * m[1][0] + point.z * m[2][0] + m[3][0];
+			const float y = point.x * m[0][1] + point.y * m[1][1] + point.z * m[2][1] + m[3][1];
+			const float w = point.x * m[0][3] + point.y * m[1][3] + point.z * m[2][3] + m[3][3];
+			if (w <= 1e-4f) { return false; }
+			// 正規化した座標（-1〜1・上が +）→ 基準の画素（左上が原点・下が +）
+			out = { (x / w * 0.5f + 0.5f) * rootWidth, (0.5f - y / w * 0.5f) * kReferenceHeight };
+			return true;
+		}
+
+		// ===== 根の UI の親の四角 =====
+		/// <summary>根の UI の親。ふつうは画面、worldAnchor なら写した点（大きさ 0）。写せなければ visible を false に</summary>
+		Rect RootParent(World& world, const UIRectComponent& rect, float rootWidth, bool& visible) {
+			visible = true;
+			const Rect screen = { { 0.0f, 0.0f }, { rootWidth, kReferenceHeight } };
+			if (!rect.worldAnchor) { return screen; }
+			Vector2 point;
+			if (!ProjectWorldPoint(world, rect, rootWidth, point)) {
+				visible = false;
+				return screen;
+			}
+			return { point, { 0.0f, 0.0f } };
 		}
 
 		/// <summary>拡大と移動（p → offset + p × scale）。親から子へ掛け合わせる</summary>
@@ -209,7 +252,12 @@ namespace EwanEngine::UILayout {
 			for (size_t child : children[index]) { self(self, child, mine, transform, visible, opacity, depth + 1); }
 		};
 		const Transform2 identity;
-		for (size_t root : roots) { visit(visit, root, screen, identity, true, 1.0f, 0); }
+		for (size_t root : roots) {
+			// 根の親は画面（3D の点に置く物は、写した点）
+			bool rootVisible = true;
+			const Rect parent = missing[root] ? screen : RootParent(world, *items[root].rect, rootWidth, rootVisible);
+			visit(visit, root, parent, identity, rootVisible, 1.0f, 0);
+		}
 		for (size_t i = 0; i < items.size(); ++i) {
 			if (!done[i]) {
 				missing[i] = true;
@@ -227,7 +275,9 @@ namespace EwanEngine::UILayout {
 			if (node.entity != &entity) { continue; }
 			out = node.resolved;
 			if (parentOut) {
-				*parentOut = screen;
+				// 根なら画面（3D の点に置く物は写した点。エディタで動かしても position が画素のずれのまま保たれる）
+				bool rootVisible = true;
+				*parentOut = node.parentMissing ? screen : RootParent(world, *node.rect, rootWidth, rootVisible);
 				for (const Node& candidate : nodes) {
 					if (!node.parentMissing && candidate.entity->GetName() == node.rect->parent) { *parentOut = candidate.resolved; break; }
 				}

@@ -1,0 +1,58 @@
+{
+  "entities": [
+    {
+      "name": "FallingPierceWall",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ]
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 6.0, 1.0, 0.5 ],
+          "center": [ 0.0, 0.5, 0.0 ],
+          "layer": "wall",
+          "hits": [ "*", "player" ],
+          "solid": true,
+          "movable": false,
+          "enabled": false
+        },
+        "FallingWall": {
+          "size": [ 6.0, 1.0, 0.5 ],
+          "warnSeconds": 1.0,
+          "fallSeconds": 0.3,
+          "lifeSeconds": 20.0
+        },
+        "PierceWall": {}
+      }
+    },
+    {
+      "name": "Body",
+      "components": {
+        "Transform": {
+          "parent": "FallingPierceWall",
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.85, 0.12, 0.1, 1.0 ],
+          "shading": "toon"
+        }
+      }
+    },
+    {
+      "name": "Shadow",
+      "components": {
+        "Transform": {
+          "parent": "FallingPierceWall",
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.0, 0.0, 0.0, 0.0 ],
+          "blend": "normal",
+          "shading": "unlit"
+        }
+      }
+    }
+  ]
+}

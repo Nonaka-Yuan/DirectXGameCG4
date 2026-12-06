@@ -1,0 +1,19 @@
+{
+  "entities": [
+    {
+      "name": "AimLineSegment",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.5, 0.0 ],
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 1.0, 0.6, 0.15, 0.55 ],
+          "blend": "normal",
+          "shading": "unlit"
+        }
+      }
+    }
+  ]
+}

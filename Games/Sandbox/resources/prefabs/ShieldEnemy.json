@@ -48,7 +48,7 @@
           "turnDegreesPerSecond": 90.0
         },
         "Enemy": {
-          "hp": 3,
+          "hp": 30,
           "prefab": "ShieldEnemy",
           "respawnSeconds": 1.0
         }
@@ -74,7 +74,8 @@
           "hits": [],
           "solid": true,
           "movable": false
-        }
+        },
+        "Shield": {}
       }
     }
   ]

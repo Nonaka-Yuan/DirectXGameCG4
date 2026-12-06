@@ -71,7 +71,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/character.md` | キャラの体（`CharacterBody`。重力・床・壁・坂・段差・`Move` と `SetVelocity`・Collision との受け持ち） |
 | `docs/design/prefab.md` | プレハブ（ひな形・シーンに置くと違う所だけ保存・C# の `Instantiate` / `Destroy`・名前の付け直し） |
-| `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント） |
+| `docs/design/ui.md` | 画面の 2D（`UIRect` と `Image` / `Label`・基準 1920x1080・フォント・3D の点に置く `worldAnchor`） |
 | `docs/design/ui_editor.md` | UI エディタ（エンティティのまま・専用の UI パネル・Unity と同じ置き方・ゲージ・9 スライス・ボタン・③ 状態ごとの見た目・動き（`.uimotion.json`）とタイムライン＋録画・パッド・キーで選ぶ） |
 | `docs/design/camera.md` | カメラ（カメラに付ける `CameraFollow`・相手の `Look` で回す・壁で寄る・保存してある Transform は書き換えず見せる姿勢に・揺れ・`priority` とブレンド・`CameraZone`） |
 | `docs/design/editor.md` | エディタ（画面の言葉は日本語・データの名前は英語と `EditorLabels`・Hierarchy の木・親を変えても位置はそのまま・Assets・プレハブの書き出し・Tab で Game / Debug ビュー・クリックで選ぶ・ギズモ・再生と停止・窓口からの操作） |
@@ -125,6 +125,6 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 - 次: 殴ってくる敵を1体作り、足りない物を見る（2026-11-07）。攻撃のデータを流す仕組み（`MoveRunner`・`Health`）は**まだゲーム側の C#**。エンジンへ移すかは何本か作ってから決める。
 - ThrustLimit（機体の JSON）はいったん置いておく。ソリューションに戻すときは、止まっている3か所を直す: `FieldLimitRing.cpp` の `min`（`(std::min)` に）、`ExplosionEffect.cpp`・`SparkEffect.cpp` でパーティクルの寿命を秒で渡している所（フレーム数に直す。`0.5f` のままだと0フレームになる）。
 - 少しずつ: 新しいコードを `GetInstance()` から `EngineContext` へ寄せる。公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。
-- まだ作らない: シーンを足して読む（Additive）・UI の「その後」（値をつなぐ・3D の上の UI など）・ゲームの流れのセーブ。
+- まだ作らない: シーンを足して読む（Additive）・UI の「その後」（値をつなぐなど。3D の点に置く・付いていくだけは 2026-12-06 に入れた）・ゲームの流れのセーブ。
 - 決めていない: 部品の中身の持ち方（今は AoS。速さが要れば SoA へ。育て方の段階は `docs/design/ecs.md`）。
 - 参考にしている設計: Zenn の ShozoTanaka「DirectX 12 ゲームエンジン 設計編／実装編」。ただしデータ駆動・スクリプト・エディタは扱っていないので、そこはここで決めたもの。

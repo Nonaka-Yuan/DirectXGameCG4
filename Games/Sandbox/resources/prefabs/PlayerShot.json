@@ -25,7 +25,8 @@
           "speed": 36.0,
           "lifeSeconds": 3.0,
           "hitShake": 0.0,
-          "splitPrefab": "PlayerShot"
+          "splitPrefab": "PlayerShot",
+          "bounceText": "BounceText"
         },
         "EffectEmitter": {
           "effect": "shot_trail"
@@ -43,6 +44,21 @@
           "model": "engine:sphere",
           "color": [ 1.0, 0.7, 0.2, 0.5 ],
           "blend": "add"
+        }
+      }
+    },
+    {
+      "name": "Spike",
+      "components": {
+        "Transform": {
+          "parent": "PlayerShot",
+          "position": [ 0.0, 0.0, 1.5 ],
+          "scale": [ 0.0, 0.0, 0.0 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:sphere",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "shading": "unlit"
         }
       }
     }

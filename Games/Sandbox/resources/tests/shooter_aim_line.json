@@ -1,0 +1,42 @@
+{
+  "description": "全方位シューティング: 弾の予測線。狙う向きに、壁で跳ね返しながら 4 回跳ねる所まで（5 本）引く・跳ねるごとに弾と同じ色・撃った弾は線のとおりに跳ねる・敵に当たる所で止まる・跳ねる回数は AimLine の maxBounces で変えられる",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 12, 0.5, 9 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },
+    { "do": "input.press", "args": { "action": "Aim", "axis": [ 1, 0.5 ], "seconds": 0.05 } },
+    { "wait": 0.6 },
+
+    { "log": "5 lines (4 bounces), each in the color of the shot after that many bounces" },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment" }, "at": "components.Transform.rotation.1", "near": 63.435, "tolerance": 0.1 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment" }, "at": "components.MeshRenderer.color", "near": [ 1, 0.6, 0.15, 0.55 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#2" }, "at": "components.Transform.rotation.1", "near": -63.435, "tolerance": 0.1 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#2" }, "at": "components.MeshRenderer.color", "near": [ 0.3, 0.85, 1, 0.55 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#3" }, "at": "components.MeshRenderer.color", "near": [ 0.55, 1, 0.2, 0.55 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#5" }, "at": "components.MeshRenderer.color", "near": [ 1, 0.2, 0.75, 0.55 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#5" }, "at": "components.Transform.scale.2", "greater": 0.5 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#6" }, "error": "not found" },
+    { "screenshot": "logs/tests/shooter_aim_line.png" },
+
+    { "log": "the shot really goes that way: after the first bounce it flies along the second line" },
+    { "do": "input.press", "args": { "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.7 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Shot.bounced", "equals": 1 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -63.435, "tolerance": 0.5 },
+    { "do": "entity.destroy", "args": { "name": "PlayerShot" } },
+
+    { "log": "an enemy on the line: the line stops there and the rest is hidden" },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 7.1, 0.5, 0.55 ] } } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment" }, "at": "components.Transform.scale.2", "less": 10 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#2" }, "at": "components.Transform.scale", "near": [ 0, 0, 0 ], "tolerance": 0.001 },
+
+    { "log": "maxBounces 1 in the Inspector: 2 lines" },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ 12, 0.5, 9 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "AimLine", "value": { "maxBounces": 1 } } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#2" }, "at": "components.Transform.scale.2", "greater": 0.5 },
+    { "expect": "entity.get", "args": { "name": "AimLineSegment#3" }, "error": "not found" }
+  ]
+}

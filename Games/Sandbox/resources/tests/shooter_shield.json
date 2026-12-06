@@ -21,7 +21,7 @@
     { "wait": 0.2 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Transform.rotation.1", "near": -90, "tolerance": 0.5 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": 2.9 },
-    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 3 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 30 },
     { "wait": 3.0 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
 
@@ -32,7 +32,7 @@
     { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
     { "wait": 0.25 },
     { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
-    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 20 },
     { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Transform.rotation.1", "less": -50 },
 
     { "log": "2 s later it has turned to face the player again (yaw 90)" },

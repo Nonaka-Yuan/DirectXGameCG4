@@ -64,6 +64,7 @@ ECS 本体・部品・システム・シーンの JSON・ImGui のエディタ�
 - 2D を描くシステムは `Draw` ではなく `DrawUI` に書く（トーンマップの後の画面の絵に描く。`Draw` に書くと UI の色が丸められる）。
 - `UIRect`（場所）と `Image` / `Label`（中身）。値は基準の 1920x1080 で書き、`UI` システムが画面の高さに合わせて伸縮する。`"systems"` では Render の後。
 - 置き方は Unity の RectTransform と同じ（anchorMin / anchorMax・親子）。四角を解くのは `UILayout`（描画に依存しない。窓口・Hierarchy・UISystem が同じ関数を使う）。
+- 3D の点に置く UI（`worldAnchor`・`worldFollow`）は、根の UI の親を「点を写した所」に替えるだけ（`UILayout` の `RootParent`）。写すのは RenderSystem が直前に描いたカメラ（`EditorView::GetLastView`）。UI は 3D の物の子にしない（Hierarchy の親子が崩れる）。
 - UI パネル（Debug）は、ゲームと同じ `UISystem::DrawTo` で自分の描き先（`UIPreview`）に描く。**UI の描き方を変えるときは `DrawTo` を直す**（ゲームの絵とパネルが同じ見た目のまま）。パネルの操作の中身は `UIEdit`（ImGui に依存しない。窓口 `ui.drag` などと同じ）。
 - **状態ごとの見た目（`UIStates`）は保存してある値を書き換えない。** 重ねた値は `runtime.shown` に持ち、描くとき（`Resolve(..., shown = true)`）だけ使う。当たり・エディタの操作は保存してある値。状態と動きを重ねた値は UIRect の `runtime.shown`（`UIMotions::Compose`）。**UI の編集の入口を足すときは `SceneEditor::BeginUIEdit` で包む**（録画中は動きのキーへ・状態を直している間は UIStates へ入れ替わる）。詳しくは `docs/design/ui_editor.md` の ③。
 - 動きのファイルは `resources/ui/motions/*.uimotion.json`（`UIMotionLibrary`。書き換えで読み直す）。知らないキーは問題として報告するので、キーを足したら `UIMotionAsset::Parse` の表にも足す。

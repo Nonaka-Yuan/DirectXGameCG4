@@ -31,6 +31,13 @@ namespace EwanEngine {
 			return { a[0].get<float>(), a[1].get<float>() };
 		}
 
+		// ===== 3つの数を読む =====
+		MyMath::Vector3 ReadVector3(const json& j, const char* key, const MyMath::Vector3& fallback) {
+			if (!j.contains(key) || !j[key].is_array() || j[key].size() < 3) { return fallback; }
+			const json& a = j[key];
+			return { a[0].get<float>(), a[1].get<float>(), a[2].get<float>() };
+		}
+
 		// ===== 4つの数を読む =====
 		Vector4 ReadVector4(const json& j, const char* key, const Vector4& fallback) {
 			if (!j.contains(key) || !j[key].is_array() || j[key].size() < 4) { return fallback; }
@@ -64,6 +71,9 @@ namespace EwanEngine {
 		opacity = j.value("opacity", opacity);
 		order = j.value("order", order);
 		visible = j.value("visible", visible);
+		worldAnchor = j.value("worldAnchor", worldAnchor);
+		worldPoint = ReadVector3(j, "worldPoint", worldPoint);
+		worldFollow = j.value("worldFollow", worldFollow);
 	}
 
 	// ===== JSON に書く =====
@@ -81,6 +91,12 @@ namespace EwanEngine {
 		// 拡大と不透明度は、既定のままなら書かない（今のシーンのファイルを変えないように）
 		if (scale.x != 1.0f || scale.y != 1.0f) { j["scale"] = Write(scale); }
 		if (opacity != 1.0f) { j["opacity"] = opacity; }
+		// 3D の点に置くのは、使うときだけ書く（今のシーンのファイルを変えないように）
+		if (worldAnchor) {
+			j["worldAnchor"] = true;
+			j["worldPoint"] = json::array({ worldPoint.x, worldPoint.y, worldPoint.z });
+			if (!worldFollow.empty()) { j["worldFollow"] = worldFollow; }
+		}
 		return j;
 	}
 
@@ -161,6 +177,20 @@ namespace EwanEngine {
 		EditorLabels::Help("order");
 		ImGui::Checkbox(EditorLabels::Label("visible"), &visible);
 		EditorLabels::Help("visible");
+
+		// --- 3D の点に置く（使うときだけ点と付いていく物の欄を出す） ---
+		ImGui::Checkbox(EditorLabels::Label("worldAnchor"), &worldAnchor);
+		EditorLabels::Help("worldAnchor");
+		if (worldAnchor) {
+			ImGui::DragFloat3(EditorLabels::Label("worldPoint"), &worldPoint.x, 0.01f);
+			EditorLabels::Help("worldPoint");
+			std::array<char, 128> buffer{};
+			worldFollow.copy(buffer.data(), buffer.size() - 1);
+			if (ImGui::InputText(EditorLabels::Label("worldFollow"), buffer.data(), buffer.size())) {
+				worldFollow = buffer.data();
+			}
+			EditorLabels::Help("worldFollow");
+		}
 #endif
 	}
 

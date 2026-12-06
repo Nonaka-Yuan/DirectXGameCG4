@@ -83,6 +83,9 @@ namespace EwanEngine {
 	/// - `opacity`: 不透明度。子にも掛かる（親を薄くすれば中身ごと薄くなる）。
 	/// - 状態（UIStates）で変わった値は、ここには書かない（見た目の値だけ。docs/design/ui_editor.md の ③）。
 	/// - 前の `anchor`（1点）は anchorMin = anchorMax として読む（保存は新しいキー）。
+	/// - `worldAnchor`: 3D の点に置く（根の UI だけ）。画面の代わりに「`worldPoint` をカメラで写した点（大きさ 0 の四角）」を親にする。
+	///   `position` はそこからの画素のずれ。`worldFollow` に 3D の物の名前を書くと、`worldPoint` はその物の位置からのずれになる（付いていく）。
+	///   写すのは RenderSystem が直前に描いたカメラ（`EditorView::GetLastView`）。カメラの後ろ・付いていく物が無いときは出さない。
 	/// 四角を解くのは `UILayout`。
 	/// </remarks>
 	class UIRectComponent : public IComponent {
@@ -97,6 +100,12 @@ namespace EwanEngine {
 		float opacity = 1.0f;
 		int order = 0;
 		bool visible = true;
+		/// <summary>3D の点に置く（根の UI だけ。親の UI があれば使わない）</summary>
+		bool worldAnchor = false;
+		/// <summary>置く 3D の点（m）。worldFollow があれば、その物の位置からのずれ</summary>
+		MyMath::Vector3 worldPoint = { 0.0f, 0.0f, 0.0f };
+		/// <summary>付いていく 3D の物の名前。空なら worldPoint そのもの</summary>
+		std::string worldFollow;
 
 		struct Runtime {
 			/// <summary>見た目の値があるか（状態か動きが重なっている）。無ければ保存してある値で描く</summary>

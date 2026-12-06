@@ -3,6 +3,7 @@
     { "atSeconds": 5.0,  "prefab": "FallingWall", "position": [ -6.0, 0.0, 4.0 ],  "yawDegrees": 0 },
     { "atSeconds": 10.0, "prefab": "FallingWall", "position": [ 1.5, 0.0, -6.0 ],  "yawDegrees": 90 },
     { "atSeconds": 15.0, "prefab": "FallingWall", "position": [ -8.0, 0.0, -5.0 ], "yawDegrees": 45 },
-    { "atSeconds": 20.0, "prefab": "FallingSplitWall", "position": [ 8.0, 0.0, 2.0 ], "yawDegrees": 90 }
+    { "atSeconds": 20.0, "prefab": "FallingSplitWall", "position": [ 8.0, 0.0, 2.0 ], "yawDegrees": 90 },
+    { "atSeconds": 25.0, "prefab": "FallingPierceWall", "position": [ 14.0, 0.0, -4.0 ], "yawDegrees": 45 }
   ]
 }

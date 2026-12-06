@@ -1,0 +1,57 @@
+{
+  "description": "全方位シューティング ⑪ 貫通の壁: 跳ねたら貫通になる（槍の形の目印）・敵と盾をすり抜けて、そのときの強さで体力を減らす（同じ敵には1回だけ）・壁ではいつもどおり跳ねる（盾の所で跳ねたことにしない）・跳ね切ったら次の壁で消える・分かれた弾は貫通を引き継ぐ",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "Enemy", "component": "Transform", "value": { "position": [ -6, 0.5, -4 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -2, 0.5, -4 ] } } },
+    { "do": "input.press", "args": { "name": "player", "action": "Aim", "axis": [ 1, 0 ], "seconds": 0.05 } },
+    { "do": "prefab.spawn", "args": { "prefab": "FallingPierceWall", "position": [ 4, 0, -4 ], "rotation": [ 0, 90, 0 ] } },
+    { "do": "prefab.spawn", "args": { "prefab": "ShieldEnemy", "position": [ -10, 0.5, -4 ] } },
+    { "wait": 1.5 },
+    { "expect": "entity.get", "args": { "name": "Shield" }, "at": "worldPosition", "near": [ -9, 0.5, -4 ], "tolerance": 0.01 },
+
+    { "log": "bounced off the red wall: it pierces from now on, and shows a spear (the spike) in the bounce color" },
+    { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.36 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Shot.pierce", "equals": true },
+    { "expect": "entity.get", "args": { "name": "Spike" }, "at": "components.Transform.scale", "near": [ 0.45, 0.45, 4 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "Spike" }, "at": "components.MeshRenderer.color", "near": [ 0.3, 0.85, 1, 1 ], "tolerance": 0.001 },
+    { "screenshot": "logs/tests/shooter_pierce_wall.png" },
+
+    { "log": "it goes through the enemy and through the shield into the body (power 15 each: hp 30 -> 15)" },
+    { "wait": 0.24 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 15 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 15 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": -12 },
+
+    { "log": "it bounces off the left wall where the wall is (not back at the shield it went through)" },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Shot.bounced", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "less": -10 },
+
+    { "log": "on the way back it goes through both again without hurting them twice" },
+    { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "worldPosition.0", "greater": -2 },
+    { "expect": "entity.get", "args": { "name": "Enemy" }, "at": "components.Enemy.hp", "equals": 15 },
+    { "expect": "entity.get", "args": { "name": "ShieldEnemy" }, "at": "components.Enemy.hp", "equals": 15 },
+
+    { "log": "after the 3rd bounce it is gone at the next wall (before its life is up)" },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "error": "not found" },
+    { "do": "entity.destroy", "args": { "name": "ShieldEnemy" } },
+    { "do": "entity.destroy", "args": { "name": "Enemy" } },
+    { "wait": 0.05 },
+
+    { "log": "pierce, then the split wall: all three pierce" },
+    { "do": "prefab.spawn", "args": { "prefab": "FallingSplitWall", "position": [ -8, 0, -4 ], "rotation": [ 0, 90, 0 ] } },
+    { "wait": 1.5 },
+    { "do": "input.press", "args": { "name": "player", "action": "Fire", "seconds": 0.0167 } },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot" }, "at": "components.Shot.bounced", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot#2" }, "at": "components.Shot.pierce", "equals": true },
+    { "expect": "entity.get", "args": { "name": "PlayerShot#3" }, "at": "components.Shot.pierce", "equals": true },
+    { "expect": "entity.get", "args": { "name": "PlayerShot#3" }, "at": "components.MeshRenderer.color", "near": [ 0.55, 1, 0.2, 1 ], "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "PlayerShot#3" }, "at": "components.Shot.split", "equals": true }
+  ]
+}

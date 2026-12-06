@@ -1,0 +1,30 @@
+{
+  "entities": [
+    {
+      "name": "HpLabel",
+      "components": {
+        "UIRect": {
+          "anchorMin": [ 0.0, 0.0 ],
+          "anchorMax": [ 0.0, 0.0 ],
+          "pivot": [ 0.5, 1.0 ],
+          "position": [ 0.0, 0.0 ],
+          "size": [ 200.0, 60.0 ],
+          "order": 40,
+          "visible": true,
+          "worldAnchor": true,
+          "worldPoint": [ 0.0, 0.0, 0.0 ]
+        },
+        "Label": {
+          "text": "",
+          "fontSize": 30,
+          "weight": 700,
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "align": "center",
+          "shadow": [ 3.0, 3.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.85 ]
+        },
+        "FollowLabel": {}
+      }
+    }
+  ]
+}
