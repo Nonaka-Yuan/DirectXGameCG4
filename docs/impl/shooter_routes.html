@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>全方位シューティング: 壁を使ってボスに当てるルート</title>
+<style>
+  :root {
+    --bg: #15181d; --panel: #1d2128; --line: #2c323b; --text: #d7dce3; --dim: #8c95a1;
+    --accent: #5aa0ff; --floor: #59667a; --void: #23272e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; }
+  header { padding: 14px 20px 6px; }
+  header h1 { margin: 0 0 4px; font-size: 19px; font-weight: 600; }
+  header p { margin: 0; color: var(--dim); max-width: 1180px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 10px 20px 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  canvas { display: block; width: 100%; border-radius: 6px; background: var(--void); cursor: crosshair; }
+  #strip { height: 70px; margin-top: 8px; cursor: pointer; }
+  .hint { color: var(--dim); font-size: 12.5px; margin: 6px 2px 0; }
+  h2 { font-size: 14.5px; margin: 0 0 8px; font-weight: 600; }
+  h3 { font-size: 13.5px; margin: 12px 0 6px; font-weight: 600; color: var(--dim); }
+  .presets { display: grid; gap: 6px; }
+  .preset { text-align: left; background: #232832; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; cursor: pointer; font: inherit; }
+  .preset:hover { border-color: #3d4655; }
+  .preset.on { border-color: var(--accent); background: #22303f; }
+  .preset b { font-weight: 600; }
+  .preset .meta { float: right; color: var(--dim); font-size: 12.5px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 5px 0; flex-wrap: wrap; }
+  .row label { min-width: 74px; color: var(--dim); }
+  input[type=number] { width: 72px; background: #12151a; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 5px; font: inherit; }
+  input[type=range] { flex: 1; }
+  button.small { background: #2a303a; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; cursor: pointer; font: inherit; }
+  button.small:hover { border-color: #46505f; }
+  button.wall-normal { border-left: 4px solid #3f7fe0; }
+  button.wall-split { border-left: 4px solid #e6b81f; }
+  button.wall-pierce { border-left: 4px solid #e0443a; }
+  .result { font-variant-numeric: tabular-nums; }
+  .result .big { font-size: 22px; font-weight: 600; }
+  .note { background: #20262e; border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 4px; margin: 8px 0; }
+  pre { background: #12151a; border: 1px solid var(--line); border-radius: 4px; padding: 8px; font-size: 12px; white-space: pre-wrap; margin: 6px 0 0; }
+  #desc p { margin: 0 0 6px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+  .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .catalog { margin-top: 16px; }
+  .catalog table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .catalog th, .catalog td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .catalog th { color: var(--dim); font-weight: 600; }
+  .catalog td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>壁を使ってボスに当てるルート（上から見た図）</h1>
+  <p>右が進む向き（x）、上が奥（z）。座標は<b>プレイヤーの x を 0 にした相対</b>（敵と壁をプレイヤーの x 基準で出す前提）。z は床の帯（-2.49〜7.02）の絶対値。
+  弾の決まりはゲームと同じ: 毎秒 36 m・寿命 3 秒（108 m）・3 回まで跳ね、4 枚目の壁で消える・強さは跳ねるごとに 1.5 倍（10 → 15 → 23 → 34）・分ける壁で左右 30 度の扇に 3 発（分かれた弾はもう分かれない）・貫通の壁で跳ねると敵をすり抜けながら削る（同じ敵には 1 回）。見えない壁（床の上下の端）は弾を跳ね返さない。</p>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <canvas id="view" width="1200" height="400"></canvas>
+      <div class="legend">
+        <span><span class="sw" style="background:#ff9a26"></span>跳ねる前 10</span>
+        <span><span class="sw" style="background:#4dd9ff"></span>1 回 15</span>
+        <span><span class="sw" style="background:#8cff33"></span>2 回 23</span>
+        <span><span class="sw" style="background:#ff33bf"></span>3 回 34</span>
+        <span>点線 = 貫通の弾</span>
+        <span>破線の枠 = だいたいの画面（プレイヤーから ±19 m）</span>
+      </div>
+      <p class="hint">空いた所をドラッグ: 狙う向き ／ 壁をドラッグ: 動かす（ホイールで 15 度回す、Shift で 5 度）／ プレイヤーを上下にドラッグ: z を変える ／ Delete: 選んだ壁を消す</p>
+      <canvas id="strip" width="1200" height="70"></canvas>
+      <p class="hint">下の帯 = 狙う向き（-180〜180 度。0 が奥、90 が右、-90 が左）ごとに、ボスに入るダメージ。色は最後に当たった弾の跳ねた回数。帯の幅が広いほど狙いやすい。クリックでその向きにする。</p>
+    </div>
+    <div class="card catalog">
+      <h2>ルートの一覧（ボスの真ん中 z 2.26・雑魚が出てから 2 秒（貫通は 4 秒）歩いたとき。数は計算で確かめた値）</h2>
+      <table id="catalog"></table>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>ルート</h2>
+      <div class="presets" id="presets"></div>
+      <div id="desc" class="note"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>結果</h2>
+      <div class="result" id="result"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>置き方</h2>
+      <div class="row"><label>狙う向き</label><input type="number" id="aim" step="0.5"> 度 <button class="small" id="best">いちばん削れる向き</button></div>
+      <div class="row"><label>ボスの x</label><input type="range" id="bossX" min="-24" max="-4" step="0.5"><span id="bossXv"></span></div>
+      <div class="row"><label>ボスの z</label>
+        <button class="small" id="bossZc">2.26（床の真ん中・今のシーン）</button>
+        <button class="small" id="bossZ0">0（前のシーン）</button>
+        <span id="bossZv" style="color:var(--dim)"></span></div>
+      <div class="row"><label>雑魚</label><label style="min-width:0;color:var(--text)"><input type="checkbox" id="minions"> このセットの雑魚（弾を止める）</label></div>
+      <div class="row"><label>出てから</label><input type="range" id="walk" min="0" max="9.3" step="0.1"><span id="walkv"></span></div>
+      <p class="hint" style="margin-top:0">雑魚は出たら x だけプレイヤーへ寄る（前からは毎秒 1.2 m、後ろに回ったら 2.5 m で追う。x の差が 0.5 m 以内なら止まる）。壁とプレイヤーでも止まる（ゲームでは斜めの壁に沿って滑る。ボスに触れると消える）。薄い枠が出た所。壁は 1.3 秒で着地して 8 秒で消える。</p>
+      <h3>壁・雑魚を足す（壁はプレイヤーの右上、雑魚は右に出る）</h3>
+      <div class="row">
+        <button class="small wall-normal" data-add="normal">ふつう</button>
+        <button class="small wall-split" data-add="split">分ける</button>
+        <button class="small wall-pierce" data-add="pierce">貫通</button>
+        <button class="small" data-enemy="normal">雑魚</button>
+        <button class="small" data-enemy="shield">盾の雑魚</button>
+      </div>
+      <h3>選んだ壁・雑魚</h3>
+      <div id="sel"></div>
+      <h3>表に書く形（プレイヤーの x からの相対。<code>resources/stages/wall_sets.json</code> のセットの <code>walls</code>・<code>enemies</code> にそのまま貼れる）</h3>
+      <pre id="export"></pre>
+    </div>
+  </aside>
+</main>
+
+<script id="sim">
+// ===== ゲームと同じ決まり（Shot.cs・FallingWall.cs・AL4_2_battle の値） =====
+const RULE = {
+  speed: 36, lifeSeconds: 3, maxBounces: 3, damage: 10, scalePerBounce: 1.5,
+  shotRadius: 0.15, muzzle: 0.8, splitDegrees: 30,
+  wallSize: [6.0, 0.5], // x（長さ）・z（厚み）
+  floor: [-2.49217, 7.02083],
+  boss: { length: 8.4, width: 5.2, offset: -1.37 }, // 頭を +x。当たりの真ん中は原点から x -1.37
+  minions: [[4.65, 2.26433], [8, 4.36433], [8, 0.16433], [12, 2.26433], [4.5, 5.41433], [4.5, -0.88567], [12.5, 5.41433], [12.5, -0.88567], [8, 2.26433]], // 前のシーンの並び（今は使わない）
+  minionSpeed: 1.2, // 雑魚がプレイヤーへ前から寄る速さ（m/秒。ChaseX.approachSpeed）
+  minionChaseSpeed: 2.5, // 後ろから追う速さ（m/秒。ChaseX.chaseSpeed。ボスと同じ）
+  minionStop: 0.5, // x の差がこれ以内なら止まる（m。ChaseX.stopRange）
+};
+const power = b => Math.round(RULE.damage * Math.pow(RULE.scalePerBounce, b));
+
+// yaw はエンジンと同じ: +z を +x へ回す向きが正。ローカルの x 軸 = (cos, -sin)、z 軸 = (sin, cos)
+function axes(yawDeg) {
+  const r = yawDeg * Math.PI / 180;
+  return { ux: [Math.cos(r), -Math.sin(r)], uz: [Math.sin(r), Math.cos(r)] };
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+
+// 半径 r の円が p から d へ進むとき、箱（中心 c・回転 yaw・半分の大きさ hx, hz）に触れる t と面の向き
+function hitBox(p, d, box, r) {
+  const { ux, uz } = axes(box.yaw);
+  const rel = [p[0] - box.c[0], p[1] - box.c[1]];
+  const lp = [dot(rel, ux), dot(rel, uz)];
+  const ld = [dot(d, ux), dot(d, uz)];
+  const half = [box.hx + r, box.hz + r];
+  let tEnter = -Infinity, tExit = Infinity, axis = -1, sign = 0;
+  for (let i = 0; i < 2; ++i) {
+    if (Math.abs(ld[i]) < 1e-12) {
+      if (Math.abs(lp[i]) > half[i]) { return null; }
+      continue;
+    }
+    let t1 = (-half[i] - lp[i]) / ld[i], t2 = (half[i] - lp[i]) / ld[i];
+    let s = -1;
+    if (t1 > t2) { [t1, t2] = [t2, t1]; s = 1; }
+    if (t1 > tEnter) { tEnter = t1; axis = i; sign = s; }
+    if (t2 < tExit) { tExit = t2; }
+  }
+  if (tEnter > tExit || tExit < 0) { return null; }
+  if (tEnter < 1e-6) { return null; } // 中から出ていく間は当たりにしない（出た壁から離れていく弾）
+  const n = axis === 0 ? [ux[0] * sign, ux[1] * sign] : [uz[0] * sign, uz[1] * sign];
+  return { t: tEnter, n };
+}
+
+function wallBox(w) { return { c: [w.x, w.z], yaw: w.yaw, hx: RULE.wallSize[0] / 2, hz: RULE.wallSize[1] / 2 }; }
+function bossBox(s) { return { c: [s.bossX + RULE.boss.offset, s.bossZ], yaw: 0, hx: RULE.boss.length / 2, hz: RULE.boss.width / 2 }; }
+function minionBox(m) { return { c: m, yaw: 0, hx: 0.5, hz: 0.5 }; }
+
+const rotate = (d, deg) => { const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [d[0] * c + d[1] * s, -d[0] * s + d[1] * c]; };
+const reflect = (d, n) => { const k = 2 * dot(d, n); return [d[0] - k * n[0], d[1] - k * n[1]]; };
+
+// 狙う向き（度。0 が +z、90 が +x）で1回撃ったときの全部の弾
+function simulate(s, aimDeg) {
+  const r = aimDeg * Math.PI / 180;
+  const d0 = [Math.sin(r), Math.cos(r)];
+  const start = [d0[0] * RULE.muzzle, s.playerZ + d0[1] * RULE.muzzle];
+  const queue = [{ p: start, d: d0, bounced: 0, pierce: false, canSplit: true, life: RULE.speed * RULE.lifeSeconds, path: [], route: [], pierced: new Set(), skipWall: -1 }];
+  const shots = [];
+  let bossDamage = 0, minionDamage = 0, guard = 0;
+  const boss = bossBox(s);
+  const minions = s.minions ? (s.minionList ?? RULE.minions).map(minionBox) : [];
+  while (queue.length && guard++ < 64) {
+    const sh = queue.shift();
+    let steps = 0, end = 'life';
+    while (steps++ < 32) {
+      let best = null;
+      s.walls.forEach((w, i) => {
+        if (i === sh.skipWall) { return; }
+        const h = hitBox(sh.p, sh.d, wallBox(w), RULE.shotRadius);
+        if (h && h.t <= sh.life && (!best || h.t < best.t)) { best = { ...h, kind: 'wall', i }; }
+      });
+      if (!sh.pierced.has('boss')) {
+        const h = hitBox(sh.p, sh.d, boss, RULE.shotRadius);
+        if (h && h.t <= sh.life && (!best || h.t < best.t)) { best = { ...h, kind: 'boss' }; }
+      }
+      minions.forEach((m, i) => {
+        if (sh.pierced.has('m' + i)) { return; }
+        const h = hitBox(sh.p, sh.d, m, RULE.shotRadius);
+        if (h && h.t <= sh.life && (!best || h.t < best.t)) { best = { ...h, kind: 'minion', i }; }
+      });
+      if (!best) {
+        sh.path.push({ a: sh.p, b: [sh.p[0] + sh.d[0] * sh.life, sh.p[1] + sh.d[1] * sh.life], bounced: sh.bounced, pierce: sh.pierce });
+        break;
+      }
+      const q = [sh.p[0] + sh.d[0] * best.t, sh.p[1] + sh.d[1] * best.t];
+      sh.path.push({ a: sh.p, b: q, bounced: sh.bounced, pierce: sh.pierce });
+      sh.life -= best.t;
+      sh.p = q;
+      if (best.kind === 'wall') {
+        const w = s.walls[best.i];
+        if (sh.bounced >= RULE.maxBounces) { end = 'wall'; sh.route.push('×' + (best.i + 1)); break; }
+        const reflected = reflect(sh.d, best.n);
+        sh.bounced += 1;
+        sh.route.push(String(best.i + 1));
+        if (w.type === 'pierce') { sh.pierce = true; }
+        if (w.type === 'split' && sh.canSplit) {
+          for (const side of [-1, 1]) {
+            let dir = rotate(reflected, side * RULE.splitDegrees);
+            if (dot(dir, best.n) < 0) { dir = reflect(dir, best.n); }
+            queue.push({ p: q, d: dir, bounced: sh.bounced, pierce: sh.pierce, canSplit: false, life: sh.life, path: [], route: [...sh.route], pierced: new Set(sh.pierced), skipWall: best.i });
+          }
+          sh.canSplit = false;
+        }
+        sh.d = reflected;
+        sh.skipWall = best.i;
+        continue;
+      }
+      sh.skipWall = -1;
+      const dmg = power(sh.bounced);
+      if (best.kind === 'boss') { bossDamage += dmg; sh.route.push('ボス'); sh.hitBoss = (sh.hitBoss || 0) + dmg; sh.bossBounced = sh.bounced; }
+      else { minionDamage += dmg; sh.route.push('雑魚'); }
+      if (sh.pierce) { sh.pierced.add(best.kind === 'boss' ? 'boss' : 'm' + best.i); continue; }
+      end = best.kind;
+      break;
+    }
+    sh.end = end;
+    shots.push(sh);
+  }
+  // ルートの見分け: 壁の順とボスに当たったか（雑魚は数えない。雑魚に当たる数で狙いの幅が細切れにならないように）
+  const signature = shots.map(x => x.route.filter(r => r !== '雑魚').join('→')).sort().join(' | ');
+  const lastBounce = Math.max(-1, ...shots.filter(x => x.hitBoss).map(x => x.bossBounced));
+  return { shots, bossDamage, minionDamage, signature, lastBounce };
+}
+
+// 狙う向きを全部試す（0.25 度ごと）
+// 2 つの箱（中心・回転・半分の大きさ）が重なるか（分離軸）
+function overlapBox(A, B) {
+  const a = axes(A.yaw), b = axes(B.yaw); const d = [B.c[0] - A.c[0], B.c[1] - A.c[1]];
+  for (const n of [a.ux, a.uz, b.ux, b.uz]) {
+    const ra = A.hx * Math.abs(dot(a.ux, n)) + A.hz * Math.abs(dot(a.uz, n));
+    const rb = B.hx * Math.abs(dot(b.ux, n)) + B.hz * Math.abs(dot(b.uz, n));
+    if (Math.abs(dot(d, n)) > ra + rb) { return false; }
+  }
+  return true;
+}
+
+// 雑魚が出てから seconds 秒歩いた所。x だけプレイヤー（x 0）へ寄り、差が minionStop 以内なら止まる。壁（着地は 1.3 秒後）とプレイヤーでも止まる
+function walkMinions(s, seconds) {
+  const step = 0.1;
+  let pos = (s.enemies ?? []).map(e => [e.x, e.z]);
+  const player = { c: [0, s.playerZ], yaw: 0, hx: 0.5, hz: 0.5 };
+  for (let t = 0; t < seconds - 1e-6; t += step) {
+    const blockers = [player, ...(t >= 1.3 ? s.walls.map(wallBox) : [])];
+    pos = pos.map(p => {
+      if (Math.abs(p[0]) <= RULE.minionStop) { return p; }
+      const v = p[0] > 0 ? -RULE.minionSpeed : RULE.minionChaseSpeed;
+      const n = [p[0] + v * step, p[1]];
+      return blockers.some(b => overlapBox(minionBox(n), b)) ? p : n;
+    });
+  }
+  return pos;
+}
+
+function scan(s, step = 0.25) {
+  const out = [];
+  for (let a = -180; a < 180; a += step) { const r = simulate(s, a); out.push({ a, dmg: r.bossDamage, sig: r.signature, last: r.lastBounce }); }
+  return out;
+}
+
+// 今の向きと同じルートになる向きの幅（度）
+function aimWindow(s, aimDeg, step = 0.05) {
+  const sig = simulate(s, aimDeg).signature;
+  let lo = aimDeg, hi = aimDeg;
+  while (lo > aimDeg - 60 && simulate(s, lo - step).signature === sig) { lo -= step; }
+  while (hi < aimDeg + 60 && simulate(s, hi + step).signature === sig) { hi += step; }
+  return { lo, hi, width: hi - lo };
+}
+
+// ===== ルートの見本（数はこのページの計算で確かめた） =====
+const PRESETS = [
+  {
+    id: 'direct', enemies: [], name: '直撃', bounces: 0,
+    bossX: -12, aim: -90, walls: [],
+    text: ['ボスへまっすぐ撃つ。跳ねないので 10。', '比べる元。壁を使う得（1.5 倍ずつ）がどれだけ大きいかの物差しにする。'],
+  },
+  {
+    id: 'uturn', range: [8, 24], enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 10, z: 3.5 }, { type: 'normal', x: 13, z: 6.0 }, { type: 'normal', x: 13, z: -1.5 }], name: 'Uターン（前の壁で折り返す）', bounces: 1,
+    bossX: -12, aim: 90, walls: [{ type: 'normal', x: 3.5, z: 2.26, yaw: 90 }],
+    text: ['前（右）に縦の壁。雑魚の居る前へ撃つと、壁で折り返してボスへ 15。', '前を向いたまま後ろのボスを削れる。壁は雑魚の盾にもなる。壁の手前に雑魚が入ると弾が止まる。'],
+  },
+  {
+    id: 'ell', range: [8, 24], enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 11, z: 3.3 }, { type: 'normal', x: 13, z: 5.6 }, { type: 'normal', x: 14, z: -1.2 }], name: 'L 字（奥へ撃って左へ曲げる）', bounces: 1,
+    bossX: -12, aim: 0, walls: [{ type: 'normal', x: 0, z: 4.6, yaw: 45 }],
+    text: ['プレイヤーの奥に 45 度の壁。奥（上）へ撃つと左へ曲がってボスへ 15。', '雑魚の居ない向きで撃てるので安全。壁の z で曲がった後の高さが決まり、ボスの幅（5.2 m）に入る高さに置く必要がある。ボスの z が 0（前のシーン）だと上を素通りして当たらない。手前側は yaw -45 の壁で同じ形（下へ撃つ）。'],
+  },
+  {
+    id: 'rail', range: [13, 19], enemies: [{ type: 'normal', x: 10, z: 2.26 }, { type: 'normal', x: 12, z: 0.4 }, { type: 'shield', x: 12, z: 4.2 }, { type: 'normal', x: 15, z: 2.26 }], name: 'レール（上下の壁でジグザグ）', bounces: 2,
+    bossX: -16, aim: -137.5, walls: [{ type: 'normal', x: -4, z: -1.9, yaw: 0 }, { type: 'normal', x: -9.5, z: 6.4, yaw: 0 }],
+    text: ['床の上下の端に、横向きの壁を互い違いに置く。左下へ撃つと、下・上で跳ねながら左へ進み、ボスへ 23。', '壁の間が長いほど狙いの幅は狭い。ボスが遠い（16 m）ときでも届く。'],
+  },
+  {
+    id: 'zrail', range: [12, 18], enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'normal', x: 9, z: 3.4 }, { type: 'shield', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 4.6 }], name: 'Uターン＋レール（3 回）', bounces: 3,
+    bossX: -14, aim: 48.5, walls: [{ type: 'normal', x: 3, z: 2.26, yaw: 90 }, { type: 'normal', x: -1, z: 6.5, yaw: 0 }, { type: 'normal', x: -8, z: -2.0, yaw: 0 }],
+    text: ['右上へ撃つ。前の縦の壁で折り返し、上のレール・下のレールで跳ねてボスへ 34（直撃の 3.4 倍）。', 'いちばん強いが、3 枚そろったときだけ。狙いの幅は 13 度あるので、予測線（4 回跳ねる所まで出る）を見れば合わせられる。'],
+  },
+  {
+    id: 'split', range: [7, 12], enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'shield', x: 9, z: 3.4 }, { type: 'normal', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 5.6 }], name: 'L 字＋分ける壁', bounces: 1,
+    bossX: -9, aim: -5.5, walls: [{ type: 'split', x: 0, z: 3.9, yaw: 45 }],
+    text: ['L 字の壁を分ける壁（黄）にすると、曲がった所で 3 発に分かれる。真ん中と下の 2 発がボスに入って 15 × 2 = 30。上の 1 発は床の外へ抜ける。', '3 発とも当てるには上にレールが要るが、計算すると狙いの幅が 0.5 度しかなく遊びにならない。分ける壁は「2 発当たればよい」くらいの扱いにする。ボスの z が 0（前のシーン）だと 1 発しか入らない。'],
+  },
+  {
+    id: 'pierce', range: [10, 20], enemies: [{ type: 'normal', x: 11, z: 4.05 }, { type: 'normal', x: 14, z: 3.8 }, { type: 'normal', x: 11, z: 2.6 }, { type: 'normal', x: 14, z: 2.85 }], name: '貫通で雑魚ごと', bounces: 2,
+    bossX: -12, aim: -5.25, minions: true, walkSeconds: 4, walls: [{ type: 'pierce', x: 0, z: 5.6, yaw: -45 }, { type: 'normal', x: 16, z: 3.5, yaw: 90 }],
+    text: ['少し左奥へ撃つ。奥の貫通の壁（赤・yaw -45）で右へ曲がり、雑魚の列を貫いて、右の縦の壁で折り返し、帰りも雑魚を貫いてボスへ 23（このセットの雑魚 4 体にも合わせて 76）。', '雑魚とボスを同時に削る。押し寄せる雑魚が多いほど得をする。同じ敵には 1 回しか当たらない。狙いの幅は 4 度と狭め（帰り道が貫通の壁に当たらない向きだけ）。', 'このセットだけ、雑魚を弾の通り道（行きは z 4 前後・帰りは z 2.7 前後）にわざと並べる。歩いてきてプレイヤーの近くまで来る（出てから 8 秒ほど）と、行きの道をふさいで撃てなくなる。'],
+  },
+];
+if (typeof module !== 'undefined') { module.exports = { RULE, power, simulate, scan, aimWindow, walkMinions, PRESETS }; }
+</script>
+
+<script>
+// ===== 画面 =====
+const view = document.getElementById('view');
+const strip = document.getElementById('strip');
+const ctx = view.getContext('2d');
+const sctx = strip.getContext('2d');
+const X0 = -26, X1 = 22, Z0 = -4.2, Z1 = 8.7;
+const scale = view.width / (X1 - X0);
+view.height = Math.round((Z1 - Z0) * scale);
+const toPx = (x, z) => [(x - X0) * scale, (Z1 - z) * scale];
+const toWorld = (px, py) => [px / scale + X0, Z1 - py / scale];
+
+const COLORS = ['#ff9a26', '#4dd9ff', '#8cff33', '#ff33bf'];
+const WALL_COLORS = { normal: '#3f7fe0', split: '#e6b81f', pierce: '#e0443a' };
+const WALL_NAMES = { normal: 'ふつう', split: '分ける', pierce: '貫通' };
+const PREFABS = { normal: 'FallingWall', split: 'FallingSplitWall', pierce: 'FallingPierceWall' };
+
+const state = { walls: [], enemies: [], bossX: -12, bossZ: 2.26433, playerZ: 2.26433, aim: -90, minions: true, walkSeconds: 2, minionList: null, selected: -1, selectedEnemy: -1, preset: 'direct' };
+const ENEMY_PREFABS = { normal: 'WalkingEnemy', shield: 'WalkingShieldEnemy' };
+const ENEMY_NAMES = { normal: '雑魚', shield: '盾の雑魚' };
+let scanCache = null;
+
+function applyPreset(p) {
+  state.walls = p.walls.map(w => ({ ...w })); state.enemies = (p.enemies ?? []).map(e => ({ ...e }));
+  state.bossX = p.bossX; state.aim = p.aim; state.minions = true; state.walkSeconds = p.walkSeconds ?? 2; state.selected = -1; state.selectedEnemy = -1; state.preset = p.id;
+  state.playerZ = 2.26433;
+  changed();
+}
+
+function changed() { scanCache = null; draw(); }
+function walkNow() { state.minionList = state.minions ? walkMinions(state, state.walkSeconds) : null; }
+
+function drawBox(box, fill, stroke) {
+  const { ux, uz } = axes(box.yaw);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const x = box.c[0] + ux[0] * a * box.hx + uz[0] * b * box.hz;
+    const z = box.c[1] + ux[1] * a * box.hx + uz[1] * b * box.hz;
+    return toPx(x, z);
+  });
+  ctx.beginPath(); corners.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+}
+
+function draw() {
+  walkNow();
+  ctx.clearRect(0, 0, view.width, view.height);
+  // 床の帯と見えない壁
+  const [, fTop] = toPx(0, RULE.floor[1]); const [, fBot] = toPx(0, RULE.floor[0]);
+  ctx.fillStyle = '#3e4756'; ctx.fillRect(0, fTop, view.width, fBot - fTop);
+  ctx.strokeStyle = '#7d8aa0'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1;
+  [fTop, fBot].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(view.width, y); ctx.stroke(); });
+  ctx.setLineDash([]);
+  // 目盛り（5 m ごと）
+  ctx.fillStyle = '#6b7685'; ctx.font = '11px Segoe UI';
+  for (let x = Math.ceil(X0 / 5) * 5; x <= X1; x += 5) {
+    const [px] = toPx(x, 0);
+    ctx.strokeStyle = x === 0 ? '#566273' : '#2b313a'; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, view.height); ctx.stroke();
+    ctx.fillText((x > 0 ? '+' : '') + x, px + 3, view.height - 5);
+  }
+  // だいたいの画面
+  ctx.strokeStyle = '#8899aa55'; ctx.setLineDash([10, 6]);
+  const [sx0, sy0] = toPx(-19, Z1 - 0.2), [sx1, sy1] = toPx(19, Z0 + 0.2);
+  ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.setLineDash([]);
+  // ボス
+  const bb = bossBox(state);
+  drawBox(bb, '#5b5560cc', '#a49aaa');
+  const [hx, hy] = toPx(state.bossX + RULE.boss.offset + RULE.boss.length / 2, state.bossZ);
+  ctx.fillStyle = '#d9cfe0'; ctx.beginPath(); ctx.moveTo(hx + 10, hy); ctx.lineTo(hx - 4, hy - 8); ctx.lineTo(hx - 4, hy + 8); ctx.fill();
+  const [bx, by] = toPx(state.bossX + RULE.boss.offset, state.bossZ);
+  ctx.fillStyle = '#efe7f3'; ctx.font = '600 13px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText('ボス →', bx, by + 5); ctx.textAlign = 'left';
+  // 雑魚
+  if (state.minions) {
+    state.enemies.forEach((e, i) => {
+      drawBox(minionBox([e.x, e.z]), null, '#ff6a7055');
+      const fill = e.type === 'shield' ? '#8c26d9cc' : '#d4232acc';
+      drawBox(minionBox(state.minionList[i]), fill, i === state.selectedEnemy ? '#ffffff' : '#ff6a70');
+    });
+  }
+  // 壁
+  state.walls.forEach((w, i) => {
+    drawBox(wallBox(w), WALL_COLORS[w.type], i === state.selected ? '#ffffff' : '#00000088');
+    const [px, py] = toPx(w.x, w.z);
+    ctx.fillStyle = '#0b0d10'; ctx.font = '600 12px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), px, py + 4); ctx.textAlign = 'left';
+  });
+  // プレイヤー
+  drawBox({ c: [0, state.playerZ], yaw: 0, hx: 0.5, hz: 0.5 }, '#1f4fe0', '#9bb6ff');
+  // 弾
+  const sim = simulate(state, state.aim);
+  sim.shots.forEach(sh => sh.path.forEach(seg => {
+    const [ax, ay] = toPx(...seg.a), [bx2, by2] = toPx(...seg.b);
+    ctx.strokeStyle = COLORS[Math.min(seg.bounced, 3)]; ctx.lineWidth = 2.5; ctx.setLineDash(seg.pierce ? [3, 4] : []);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+  }));
+  ctx.setLineDash([]);
+  sim.shots.forEach(sh => {
+    const last = sh.path[sh.path.length - 1]; if (!last) { return; }
+    if (sh.end === 'boss' || sh.hitBoss) {
+      const [ex, ey] = toPx(...last.b);
+      ctx.fillStyle = '#fff'; ctx.font = '700 15px Segoe UI'; ctx.fillText(String(sh.hitBoss), ex + 4, ey - 6);
+    }
+  });
+  drawStrip(sim);
+  showResult(sim);
+}
+
+function drawStrip(sim) {
+  if (!scanCache) { scanCache = scan(state); }
+  const w = strip.width, h = strip.height;
+  sctx.clearRect(0, 0, w, h);
+  sctx.fillStyle = '#1a1e24'; sctx.fillRect(0, 0, w, h);
+  const maxDmg = Math.max(60, ...scanCache.map(s => s.dmg));
+  const bw = w / scanCache.length;
+  scanCache.forEach((s, i) => {
+    if (s.dmg <= 0) { return; }
+    const bh = (s.dmg / maxDmg) * (h - 16);
+    sctx.fillStyle = COLORS[Math.max(0, Math.min(3, s.last))];
+    sctx.fillRect(i * bw, h - 14 - bh, Math.ceil(bw), bh);
+  });
+  sctx.fillStyle = '#6b7685'; sctx.font = '11px Segoe UI';
+  for (const a of [-180, -135, -90, -45, 0, 45, 90, 135]) { const x = (a + 180) / 360 * w; sctx.fillText(String(a), x + 2, h - 2); sctx.fillStyle = '#2b313a'; sctx.fillRect(x, 0, 1, h - 12); sctx.fillStyle = '#6b7685'; }
+  const ax = (state.aim + 180) / 360 * w;
+  sctx.fillStyle = '#ffffff'; sctx.fillRect(ax - 1, 0, 2, h - 12);
+}
+
+function showResult(sim) {
+  const win = aimWindow(state, state.aim);
+  const ease = win.width >= 6 ? 'やさしい' : win.width >= 2 ? 'ふつう' : '難しい';
+  const lines = sim.shots.map((sh, i) => `<div>弾 ${i + 1}: ${sh.route.length ? sh.route.join(' → ') : '（何にも当たらない）'}${sh.hitBoss ? ` … <b>${sh.hitBoss}</b>` : ''}</div>`).join('');
+  document.getElementById('result').innerHTML =
+    `<div>ボスに入るダメージ <span class="big">${sim.bossDamage}</span>${sim.minionDamage ? `　雑魚へ ${sim.minionDamage}` : ''}</div>` +
+    `<div style="color:var(--dim)">狙いの幅 ${win.width.toFixed(1)} 度（${win.lo.toFixed(1)}〜${win.hi.toFixed(1)}）… ${ease}</div>` +
+    `<div style="margin-top:6px">${lines}</div><div style="color:var(--dim);font-size:12px;margin-top:4px">数字は壁の番号。×n = 跳ね切った後の n 枚目の壁で消えた</div>`;
+  document.getElementById('aim').value = state.aim;
+  document.getElementById('bossX').value = state.bossX;
+  document.getElementById('bossXv').textContent = `${state.bossX} m（頭は ${(state.bossX + RULE.boss.offset + RULE.boss.length / 2).toFixed(1)}）`;
+  document.getElementById('bossZv').textContent = `今 ${state.bossZ.toFixed(2)}`;
+  document.getElementById('minions').checked = state.minions;
+  document.getElementById('walk').value = state.walkSeconds;
+  document.getElementById('walkv').textContent = `${state.walkSeconds.toFixed(1)} 秒${state.walkSeconds < 1.3 ? '（壁はまだ影）' : ''}`;
+  const sel = state.walls[state.selected];
+  const en = state.enemies[state.selectedEnemy];
+  document.getElementById('sel').innerHTML = en ?
+    `<div class="row"><label>${ENEMY_NAMES[en.type]}</label></div>
+     <div class="row"><label>x（相対）</label><input type="number" step="0.1" data-e="x" value="${en.x}"><label style="min-width:0">z</label><input type="number" step="0.1" data-e="z" value="${en.z}"> <button class="small" id="delEnemy">消す</button></div>` : sel ?
+    `<div class="row"><label>${state.selected + 1}: ${WALL_NAMES[sel.type]}</label></div>
+     <div class="row"><label>x（相対）</label><input type="number" step="0.1" data-k="x" value="${sel.x}"><label style="min-width:0">z</label><input type="number" step="0.1" data-k="z" value="${sel.z}"></div>
+     <div class="row"><label>向き yaw</label><input type="number" step="5" data-k="yaw" value="${sel.yaw}"> 度
+       <button class="small" data-rot="-15">-15</button><button class="small" data-rot="15">+15</button><button class="small" id="del">消す</button></div>` :
+    '<div style="color:var(--dim)">壁・雑魚をクリックで選ぶ</div>';
+  const p = PRESETS.find(x => x.id === state.preset);
+  const set = {
+    bossDistance: p?.range ?? [8, 24], lifeSeconds: 8,
+    walls: state.walls.map(w => ({ prefab: PREFABS[w.type], dx: +w.x.toFixed(2), z: +w.z.toFixed(2), yawDegrees: w.yaw })),
+    enemies: state.enemies.map(e => ({ prefab: ENEMY_PREFABS[e.type], dx: +e.x.toFixed(2), z: +e.z.toFixed(2) })),
+  };
+  document.getElementById('export').textContent = `"${state.preset || 'new_set'}": ` + JSON.stringify(set, null, 1)
+    .replace(/\n\s+"(prefab|bossDistance|lifeSeconds|walls|enemies)"/g, (m0, k) => (k === 'prefab' ? ' "' : '\n  "') + k + '"')
+    .replace(/\n\s*}/g, ' }').replace(/\[\n\s+(-?[\d.]+),\n\s+(-?[\d.]+)\n\s*\]/g, '[ $1, $2 ]').replace(/\n\s*\]/g, ' ]').replace(/\n\s+\{/g, '\n    {').replace(/ }$/, '\n}');
+}
+
+// --- 見本の一覧 ---
+const presetBox = document.getElementById('presets');
+PRESETS.forEach(p => {
+  const b = document.createElement('button');
+  b.className = 'preset'; b.dataset.id = p.id;
+  b.innerHTML = `<b>${p.name}</b><span class="meta">${p.bounces} 回跳ね</span>`;
+  b.onclick = () => { applyPreset(p); markPreset(); };
+  presetBox.appendChild(b);
+});
+function markPreset() {
+  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('on', b.dataset.id === state.preset));
+  const p = PRESETS.find(x => x.id === state.preset);
+  document.getElementById('desc').innerHTML = p ? p.text.map(t => `<p>${t}</p>`).join('') : '<p>手で置いた形</p>';
+}
+
+// --- 一覧の表（ボス z 2.26 で計算） ---
+(function buildCatalog() {
+  const rows = PRESETS.map(p => {
+    const s0 = { walls: p.walls, enemies: p.enemies ?? [], bossX: p.bossX, bossZ: 2.26433, playerZ: 2.26433 };
+    const s = { ...s0, minions: true, minionList: walkMinions(s0, p.walkSeconds ?? 2) };
+    const r = simulate(s, p.aim), w = aimWindow(s, p.aim);
+    const walls = p.walls.length ? p.walls.map(x => `${WALL_NAMES[x.type]}（${x.x}, ${x.z}, ${x.yaw}°）`).join('<br>') : '—';
+    return `<tr><td><b>${p.name}</b></td><td>${walls}${p.range ? `<br><span style="color:var(--dim)">出す距離 ${p.range[0]}〜${p.range[1]} m・雑魚 ${(p.enemies ?? []).length}</span>` : ''}</td><td class="num">${p.aim}°</td><td class="num">${r.bossDamage}${r.minionDamage ? `<br><span style="color:var(--dim)">雑魚 ${r.minionDamage}</span>` : ''}</td><td class="num">${w.width.toFixed(1)}°</td></tr>`;
+  });
+  document.getElementById('catalog').innerHTML = '<tr><th>ルート</th><th>壁（種類・x 相対, z, yaw）</th><th>狙い</th><th>ボスへ</th><th>狙いの幅</th></tr>' + rows.join('');
+})();
+
+// --- 操作 ---
+let drag = null;
+function pick(px, py) {
+  const [x, z] = toWorld(px, py);
+  for (let i = state.walls.length - 1; i >= 0; --i) {
+    const b = wallBox(state.walls[i]); const { ux, uz } = axes(b.yaw);
+    const rel = [x - b.c[0], z - b.c[1]];
+    if (Math.abs(dot(rel, ux)) <= b.hx + 0.2 && Math.abs(dot(rel, uz)) <= b.hz + 0.35) { return { kind: 'wall', i, off: rel }; }
+  }
+  if (state.minions) {
+    for (let i = state.enemies.length - 1; i >= 0; --i) {
+      const e = state.enemies[i];
+      if (Math.abs(x - e.x) <= 0.6 && Math.abs(z - e.z) <= 0.6) { return { kind: 'enemy', i, off: [x - e.x, z - e.z] }; }
+    }
+  }
+  if (Math.abs(x) <= 0.7 && Math.abs(z - state.playerZ) <= 0.7) { return { kind: 'player' }; }
+  return { kind: 'aim' };
+}
+function eventPos(e) { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]; }
+function setAimFrom(px, py) {
+  const [x, z] = toWorld(px, py);
+  const a = Math.atan2(x, z - state.playerZ) * 180 / Math.PI;
+  state.aim = Math.round(a * 2) / 2; state.preset = ''; markPreset(); draw();
+}
+view.addEventListener('mousedown', e => {
+  const [px, py] = eventPos(e); drag = pick(px, py);
+  if (drag.kind === 'wall') { state.selected = drag.i; state.selectedEnemy = -1; draw(); }
+  else if (drag.kind === 'enemy') { state.selectedEnemy = drag.i; state.selected = -1; draw(); }
+  else if (drag.kind === 'aim') { setAimFrom(px, py); }
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) { return; }
+  const [px, py] = eventPos(e); const [x, z] = toWorld(px, py);
+  if (drag.kind === 'wall') { const w = state.walls[drag.i]; w.x = Math.round((x - drag.off[0]) * 10) / 10; w.z = Math.round((z - drag.off[1]) * 10) / 10; state.preset = ''; markPreset(); changed(); }
+  else if (drag.kind === 'enemy') { const en = state.enemies[drag.i]; en.x = Math.round((x - drag.off[0]) * 10) / 10; en.z = Math.round((z - drag.off[1]) * 10) / 10; state.preset = ''; markPreset(); changed(); }
+  else if (drag.kind === 'player') { state.playerZ = Math.max(RULE.floor[0] + 0.5, Math.min(RULE.floor[1] - 0.5, Math.round(z * 10) / 10)); changed(); }
+  else { setAimFrom(px, py); }
+});
+window.addEventListener('mouseup', () => { drag = null; });
+view.addEventListener('wheel', e => {
+  const w = state.walls[state.selected]; if (!w) { return; }
+  e.preventDefault(); const step = e.shiftKey ? 5 : 15;
+  w.yaw = ((w.yaw + (e.deltaY > 0 ? step : -step) + 180) % 360 + 360) % 360 - 180; state.preset = ''; markPreset(); changed();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Delete' || document.activeElement.tagName === 'INPUT') { return; }
+  if (state.selected >= 0) { state.walls.splice(state.selected, 1); state.selected = -1; changed(); }
+  else if (state.selectedEnemy >= 0) { state.enemies.splice(state.selectedEnemy, 1); state.selectedEnemy = -1; changed(); }
+});
+strip.addEventListener('click', e => { const r = strip.getBoundingClientRect(); state.aim = Math.round(((e.clientX - r.left) / r.width * 360 - 180) * 4) / 4; state.preset = ''; markPreset(); draw(); });
+document.getElementById('aim').addEventListener('change', e => { state.aim = +e.target.value; draw(); });
+document.getElementById('bossX').addEventListener('input', e => { state.bossX = +e.target.value; changed(); });
+document.getElementById('bossZc').onclick = () => { state.bossZ = 2.26433; changed(); };
+document.getElementById('bossZ0').onclick = () => { state.bossZ = 0; changed(); };
+document.getElementById('minions').addEventListener('change', e => { state.minions = e.target.checked; changed(); });
+document.getElementById('walk').addEventListener('input', e => { state.walkSeconds = +e.target.value; changed(); });
+document.querySelectorAll('[data-enemy]').forEach(b => b.onclick = () => {
+  state.enemies.push({ type: b.dataset.enemy, x: 10, z: 2.26 }); state.selectedEnemy = state.enemies.length - 1; state.selected = -1; state.minions = true; state.preset = ''; markPreset(); changed();
+});
+document.getElementById('best').onclick = () => {
+  if (!scanCache) { scanCache = scan(state); }
+  const best = scanCache.reduce((a, b) => (b.dmg > a.dmg ? b : a), { dmg: -1 });
+  if (best.dmg > 0) { state.aim = best.a; draw(); }
+};
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+  state.walls.push({ type: b.dataset.add, x: 3, z: 5, yaw: 45 }); state.selected = state.walls.length - 1; state.selectedEnemy = -1; state.preset = ''; markPreset(); changed();
+});
+document.getElementById('sel').addEventListener('change', e => {
+  const ek = e.target.dataset.e; const en = state.enemies[state.selectedEnemy];
+  if (ek && en) { en[ek] = +e.target.value; changed(); return; }
+  const k = e.target.dataset.k; const w = state.walls[state.selected]; if (!k || !w) { return; }
+  w[k] = +e.target.value; changed();
+});
+document.getElementById('sel').addEventListener('click', e => {
+  if (e.target.id === 'delEnemy') { state.enemies.splice(state.selectedEnemy, 1); state.selectedEnemy = -1; changed(); return; }
+  const w = state.walls[state.selected]; if (!w) { return; }
+  if (e.target.dataset.rot) { w.yaw += +e.target.dataset.rot; changed(); }
+  if (e.target.id === 'del') { state.walls.splice(state.selected, 1); state.selected = -1; changed(); }
+});
+
+applyPreset(PRESETS[0]); markPreset();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+  "description": "全方位シューティング: 歩いてくる雑魚（WalkingEnemy・WalkingShieldEnemy）。AI の ChaseX が Move を入れ、CommandMove と CharacterBody で x だけプレイヤーへ寄る: 前からは毎秒 1.2 m（床に立ったまま・盾の雑魚も自分の盾に押されない）・後ろに回ったら毎秒 2.5 m で追う・x の差が 0.5 m 以内で止まる・ボスに触れたら消える",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.create", "args": { "name": "Boss", "components": {
+      "Transform": { "position": [ 2, 0.5, 4 ] },
+      "Collider": { "shape": "obb", "size": [ 2, 1, 2 ], "layer": "Enemy", "hits": [ "PlayerShot", "player" ], "solid": true, "movable": false },
+      "Enemy": { "hp": 1000, "destroyOnDeath": false, "prefab": "", "respawnSeconds": 0 },
+      "Boss": { "speedPerSecond": 0, "moveClip": "", "defeatClip": "" } } } },
+    { "do": "prefab.spawn", "args": { "prefab": "WalkingEnemy", "position": [ 8, 0.5, 4 ] } },
+    { "do": "prefab.spawn", "args": { "prefab": "WalkingShieldEnemy", "position": [ 8, 0.5, -4 ] } },
+
+    { "log": "after 1 s both have walked about 1.2 m left, on the floor, without drifting in z" },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "WalkingEnemy" }, "at": "worldPosition", "near": [ 6.8, 0.5, 4 ], "tolerance": 0.15 },
+    { "expect": "entity.get", "args": { "name": "WalkingShieldEnemy" }, "at": "worldPosition", "near": [ 6.8, 0.5, -4 ], "tolerance": 0.15 },
+
+    { "log": "the minion reaches the boss (its right face at x 3) at about 3.75 s: it is gone; the one in the other row walks on" },
+    { "wait": 3.2 },
+    { "expect": "entity.get", "args": { "name": "WalkingEnemy" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "WalkingShieldEnemy" }, "at": "worldPosition", "near": [ 3.0, 0.5, -4 ], "tolerance": 0.2 },
+    { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Enemy.hp", "near": 1000, "tolerance": 0.001 },
+
+    { "log": "the player jumps to x 10: the minion is now behind, so it chases right at 2.5 m/s (z stays)" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 10, 0.5, 0 ] } } },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "WalkingShieldEnemy" }, "at": "worldPosition", "near": [ 5.5, 0.5, -4 ], "tolerance": 0.25 },
+
+    { "log": "it stops when its x is within 0.5 m of the player's" },
+    { "wait": 2.5 },
+    { "expect": "entity.get", "args": { "name": "WalkingShieldEnemy" }, "at": "worldPosition", "near": [ 9.5, 0.5, -4 ], "tolerance": 0.1 }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "setsStartSeconds": 0.3,
+  "setGapSeconds": 0.5,
+  "sets": [ "uturn", "rail" ]
+}

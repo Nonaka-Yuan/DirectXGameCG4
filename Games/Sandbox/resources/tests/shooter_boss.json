@@ -9,11 +9,11 @@
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Animation.clip", "equals": "Swim" },
     { "wait": 1.0 },
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "worldPosition.0", "near": -18.25, "tolerance": 0.06 },
-    { "expect": "entity.get", "args": { "name": "Boss" }, "at": "worldPosition.2", "near": 0, "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "Boss" }, "at": "worldPosition.2", "near": 2.26433, "tolerance": 0.001 },
 
     { "log": "bring it down to 5 hp and shoot it from its front (x -12, heading -x): one shot (10) defeats it" },
     { "do": "entity.set", "args": { "name": "Boss", "component": "Enemy", "value": { "hp": 5 } } },
-    { "do": "prefab.spawn", "args": { "prefab": "PlayerShot", "position": [ -12, 0.5, 0 ], "rotation": [ 0, -90, 0 ] } },
+    { "do": "prefab.spawn", "args": { "prefab": "PlayerShot", "position": [ -12, 0.5, 2.26433 ], "rotation": [ 0, -90, 0 ] } },
     { "wait": 0.4 },
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Enemy.hp", "less": 1 },
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Boss.defeated", "equals": true },

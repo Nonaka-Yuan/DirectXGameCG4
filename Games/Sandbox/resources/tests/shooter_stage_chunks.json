@@ -3,6 +3,8 @@
   "scene": "AL4_2_battle",
   "steps": [
     { "wait": 0.1 },
+    { "log": "this test is about the floor: take the stage table out (its walls and walking minions would block the walks below)" },
+    { "do": "entity.destroy", "args": { "name": "StageTimeline" } },
 
     { "log": "at the start (player x 0) the chunks cover x -60 .. 90 (30 m each)" },
     { "expect": "physics.raycast", "args": { "origin": [ -55, 5, 0 ], "direction": [ 0, -1, 0 ], "maxDistance": 10, "layers": "wall" }, "at": "hit", "equals": true },

@@ -1,0 +1,57 @@
+{
+  "description": "全方位シューティング: 壁と雑魚のセット（wall_sets.json のプリセット）を表の順に出す。雑魚も壁と一緒にプレイヤーの x からの差で出る（次を出す条件には数えない）。プレイヤーの x からの差で置く・ボスとの距離が範囲に入るまで待つ・前のセットが全部消えて setGapSeconds たってから次",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.create", "args": { "name": "Boss", "components": { "Transform": { "position": [ -30, 0, 2 ] } } } },
+    { "do": "entity.create", "args": { "name": "Stage", "components": { "StageTimeline": { "stage": "test_sets", "clearLabel": "" } } } },
+
+    { "log": "the boss is 30 m behind: out of uturn's range (8 to 24), so nothing comes" },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.nextSet", "equals": 0 },
+
+    { "log": "the boss comes to 12 m: uturn falls 3.5 m ahead of the player, turned 90, with the set's lifeSeconds" },
+    { "do": "entity.set", "args": { "name": "Boss", "component": "Transform", "value": { "position": [ -12, 0, 2 ] } } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "worldPosition", "near": [ 3.5, 0, 2.26 ], "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "components.Transform.rotation.1", "near": 90, "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "components.FallingWall.lifeSeconds", "near": 8, "tolerance": 0.001 },
+    { "expect": "entity.get", "args": { "name": "WalkingEnemy" }, "at": "worldPosition", "near": [ 10, 0.5, 1.0 ], "tolerance": 0.3 },
+    { "expect": "entity.get", "args": { "name": "WalkingShieldEnemy" }, "at": "worldPosition", "near": [ 10, 0.5, 3.5 ], "tolerance": 0.3 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.nextSet", "equals": 1 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.setWalls", "equals": "FallingWall" },
+
+    { "log": "the boss is at rail's distance (16), but the uturn wall is still there: wait" },
+    { "do": "entity.set", "args": { "name": "Boss", "component": "Transform", "value": { "position": [ -16, 0, 2 ] } } },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.nextSet", "equals": 1 },
+
+    { "log": "the wall is gone: wait setGapSeconds (0.5), then rail's two walls come" },
+    { "do": "entity.destroy", "args": { "name": "FallingWall" } },
+    { "wait": 0.3 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.nextSet", "equals": 1 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": false },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.nextSet", "equals": 2 },
+    { "expect": "entity.get", "args": { "name": "FallingWall" }, "at": "worldPosition", "near": [ -4, 0, -1.9 ], "tolerance": 0.01 },
+    { "expect": "entity.get", "args": { "name": "FallingWall#2" }, "at": "worldPosition", "near": [ -9.5, 0, 6.4 ], "tolerance": 0.01 },
+
+    { "log": "the table is over, but the walking minions are still there: not cleared" },
+    { "do": "entity.destroy", "args": { "name": "Enemy" } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": false },
+
+    { "log": "all minions are gone: cleared (the boss is not counted)" },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy#2" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy#3" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy#4" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy#5" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingEnemy#6" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingShieldEnemy" } },
+    { "do": "entity.destroy", "args": { "name": "WalkingShieldEnemy#2" } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "Stage" }, "at": "components.StageTimeline.cleared", "equals": true }
+  ]
+}

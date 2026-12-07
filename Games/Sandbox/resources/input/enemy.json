@@ -3,6 +3,10 @@
     "Aim": {
       "type": "axis2",
       "bindings": []
+    },
+    "Move": {
+      "type": "axis2",
+      "bindings": []
     }
   }
 }

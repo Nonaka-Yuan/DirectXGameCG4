@@ -1,0 +1,92 @@
+{
+  "sets": {
+    "uturn": {
+      "description": "Uターン: 前（右）の縦の壁で折り返してボスへ（1 回跳ねて 15）。上を向かず前へ撃つ",
+      "bossDistance": [ 8.0, 24.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingWall", "dx": 3.5, "z": 2.26, "yawDegrees": 90 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 10.0, "z": 1.0 },
+        { "prefab": "WalkingShieldEnemy", "dx": 10.0, "z": 3.5 },
+        { "prefab": "WalkingEnemy", "dx": 13.0, "z": 6.0 },
+        { "prefab": "WalkingEnemy", "dx": 13.0, "z": -1.5 }
+      ]
+    },
+    "ell": {
+      "description": "L 字: 奥の 45 度の壁で左へ曲げてボスへ（1 回跳ねて 15）。奥へ撃つ",
+      "bossDistance": [ 8.0, 24.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingWall", "dx": 0.0, "z": 4.6, "yawDegrees": 45 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 10.0, "z": 1.0 },
+        { "prefab": "WalkingShieldEnemy", "dx": 11.0, "z": 3.3 },
+        { "prefab": "WalkingEnemy", "dx": 13.0, "z": 5.6 },
+        { "prefab": "WalkingEnemy", "dx": 14.0, "z": -1.2 }
+      ]
+    },
+    "rail": {
+      "description": "レール: 上下の端の横の壁で互い違いに跳ねてボスへ（2 回跳ねて 23）。左下へ撃つ。ボスが 11〜17 m で狙える",
+      "bossDistance": [ 13.0, 19.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingWall", "dx": -4.0, "z": -1.9, "yawDegrees": 0 },
+        { "prefab": "FallingWall", "dx": -9.5, "z": 6.4, "yawDegrees": 0 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 10.0, "z": 2.26 },
+        { "prefab": "WalkingEnemy", "dx": 12.0, "z": 0.4 },
+        { "prefab": "WalkingShieldEnemy", "dx": 12.0, "z": 4.2 },
+        { "prefab": "WalkingEnemy", "dx": 15.0, "z": 2.26 }
+      ]
+    },
+    "zrail": {
+      "description": "Uターン＋レール: 前の縦の壁・上・下で跳ねてボスへ（3 回跳ねて 34）。右上へ撃つ。ボスが 10〜16 m で狙える",
+      "bossDistance": [ 12.0, 18.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingWall", "dx": 3.0, "z": 2.26, "yawDegrees": 90 },
+        { "prefab": "FallingWall", "dx": -1.0, "z": 6.5, "yawDegrees": 0 },
+        { "prefab": "FallingWall", "dx": -8.0, "z": -2.0, "yawDegrees": 0 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 9.0, "z": 1.2 },
+        { "prefab": "WalkingEnemy", "dx": 9.0, "z": 3.4 },
+        { "prefab": "WalkingShieldEnemy", "dx": 12.0, "z": 2.26 },
+        { "prefab": "WalkingEnemy", "dx": 12.0, "z": 4.6 }
+      ]
+    },
+    "split": {
+      "description": "L 字＋分ける壁: 曲がった所で 3 発に分かれ、2 発がボスへ（15 × 2）。奥へ撃つ。ボスが近い（4〜10 m）ときだけ",
+      "bossDistance": [ 7.0, 12.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingSplitWall", "dx": 0.0, "z": 3.9, "yawDegrees": 45 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 9.0, "z": 1.2 },
+        { "prefab": "WalkingShieldEnemy", "dx": 9.0, "z": 3.4 },
+        { "prefab": "WalkingEnemy", "dx": 12.0, "z": 2.26 },
+        { "prefab": "WalkingEnemy", "dx": 12.0, "z": 5.6 }
+      ]
+    },
+    "pierce": {
+      "description": "貫通: 奥の貫通の壁で右へ曲げ、雑魚を貫いて右の縦の壁で折り返し、帰りも貫いてボスへ（2 回跳ねて 23）。少し左奥へ撃つ。狙いの幅は 3〜5 度。雑魚 4 体はわざと弾の通り道（行き z 4 前後・帰り z 2.7 前後）に並べる（出てから 8 秒ほどで行きの道をふさぐ）",
+      "bossDistance": [ 10.0, 20.0 ],
+      "lifeSeconds": 8.0,
+      "walls": [
+        { "prefab": "FallingPierceWall", "dx": 0.0, "z": 5.6, "yawDegrees": -45 },
+        { "prefab": "FallingWall", "dx": 16.0, "z": 3.5, "yawDegrees": 90 }
+      ],
+      "enemies": [
+        { "prefab": "WalkingEnemy", "dx": 11.0, "z": 4.05 },
+        { "prefab": "WalkingEnemy", "dx": 14.0, "z": 3.8 },
+        { "prefab": "WalkingEnemy", "dx": 11.0, "z": 2.6 },
+        { "prefab": "WalkingEnemy", "dx": 14.0, "z": 2.85 }
+      ]
+    }
+  }
+}

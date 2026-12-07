@@ -1,0 +1,73 @@
+{
+  "entities": [
+    {
+      "name": "WalkingEnemy",
+      "components": {
+        "Transform": {
+          "position": [ 0, 0.5, 0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.890295, 0.0525913, 0.0525913, 1 ],
+          "model": "engine:sphere",
+          "shading": "toon"
+        },
+        "Material": {
+          "emissiveIntensity": 1,
+          "halftoneAngle": 30,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0,
+          "roughness": 0.5,
+          "toonBandFills": [],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        },
+        "Collider": {
+          "center": [ 0, 0, 0 ],
+          "enabled": true,
+          "hits": [ "*", "PlayerShot", "player" ],
+          "layer": "Enemy",
+          "movable": true,
+          "shape": "obb",
+          "size": [ 1, 1, 1 ],
+          "solid": true
+        },
+        "InputCommand": {
+          "map": "resources/input/enemy.json"
+        },
+        "CommandMove": {
+          "action": "Move",
+          "cameraRelative": false,
+          "enabled": true,
+          "faceMove": false,
+          "speed": 2.5
+        },
+        "CharacterBody": {
+          "drag": 6,
+          "gravity": 30,
+          "maxFallSpeed": 40,
+          "maxSlopeDegrees": 45,
+          "snapDistance": 0.2,
+          "stepHeight": 0.3
+        },
+        "ChaseX": {
+          "approachSpeed": 1.2,
+          "chaseSpeed": 2.5,
+          "stopRange": 0.5,
+          "target": "player"
+        },
+        "Minion": {},
+        "Enemy": {
+          "hp": 30,
+          "prefab": "",
+          "respawnSeconds": 0
+        }
+      }
+    }
+  ]
+}
