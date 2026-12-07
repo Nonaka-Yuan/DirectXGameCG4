@@ -14,8 +14,8 @@
       "components": {
         "Transform": {
           "parent": "StageChunk",
-          "position": [ 0.0, -0.05, 0.0 ],
-          "scale": [ 30.0, 0.1, 22.65 ]
+          "position": [ 0.0, -0.05, 2.26433 ],
+          "scale": [ 30.0, 0.1, 9.513 ]
         },
         "MeshRenderer": {
           "model": "engine:cube",
@@ -37,7 +37,7 @@
       "components": {
         "Transform": {
           "parent": "StageChunk",
-          "position": [ 0.0, 0.75, 12.325 ]
+          "position": [ 0.0, 0.75, 8.02083 ]
         },
         "Collider": {
           "shape": "obb",
@@ -54,7 +54,7 @@
       "components": {
         "Transform": {
           "parent": "StageChunk",
-          "position": [ 0.0, 0.75, -12.325 ]
+          "position": [ 0.0, 0.75, -3.49217 ]
         },
         "Collider": {
           "shape": "obb",

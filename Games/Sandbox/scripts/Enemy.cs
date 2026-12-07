@@ -5,6 +5,7 @@ namespace Sandbox;
 
 /// <summary>
 /// 敵の体力。当てた側（Shot）が <see cref="TakeDamage"/> を呼ぶ。体力が 0 になると消え、EnemyRespawner に復活を頼む。
+/// destroyOnDeath が false なら倒れても消えない（ボス。倒れた後の振る舞いは、同じエンティティの Behaviour が <see cref="IsDead"/> を見て決める）。
 /// 頭の上に体力のゲージを出し（hpGauge。動かすのは HpGauge）、体力が減るたびに減った量を浮かべる（damageText）。
 /// </summary>
 public sealed class Enemy : Behaviour
@@ -16,6 +17,11 @@ public sealed class Enemy : Behaviour
     public float respawnSeconds = 1.0f;
     /// <summary>復活で出すプレハブ（自分の元になった物）</summary>
     public string prefab = "Enemy";
+    /// <summary>体力が 0 になったら消すか。false なら残す（ゲージだけ消す）</summary>
+    public bool destroyOnDeath = true;
+
+    /// <summary>体力が 0 になったか</summary>
+    public bool IsDead => hp <= 0;
 
     /// <summary>減った量を浮かべる文字のプレハブ（PopupText）。空なら出さない</summary>
     public string damageText = "DamageText";
@@ -35,7 +41,8 @@ public sealed class Enemy : Behaviour
     public override void Update()
     {
         if (maxHp <= 0) { maxHp = hp; }
-        if (hpGauge.Length == 0) { return; }
+        // 倒れた後（消さずに残す物）は、消したゲージを作り直さない
+        if (hpGauge.Length == 0 || IsDead) { return; }
         if (gauge is not Entity g || !g.IsAlive)
         {
             gauge = (hpGaugeName.Length > 0 ? World.Find(hpGaugeName) : null) ?? SpawnGauge();
@@ -66,7 +73,8 @@ public sealed class Enemy : Behaviour
 
         if (respawnSeconds > 0.0f) { RequestRespawn(); }
         if (hpGaugeName.Length > 0 && World.Find(hpGaugeName) is Entity shown) { shown.Destroy(); }
-        Entity.Destroy();
+        hpGaugeName = "";
+        if (destroyOnDeath) { Entity.Destroy(); }
     }
 
     void RequestRespawn()

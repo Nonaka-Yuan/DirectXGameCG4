@@ -200,7 +200,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 4.65, 0.5, 0.0 ]
+          "position": [ 4.65, 0.5, 2.26433 ]
         }
       }
     },
@@ -209,7 +209,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 8.0, 0.5, 5.0 ]
+          "position": [ 8.0, 0.5, 4.36433 ]
         }
       }
     },
@@ -218,7 +218,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 8.0, 0.5, -5.0 ]
+          "position": [ 8.0, 0.5, 0.16433 ]
         }
       }
     },
@@ -227,7 +227,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 12.0, 0.5, 0.0 ]
+          "position": [ 12.0, 0.5, 2.26433 ]
         }
       }
     },
@@ -236,7 +236,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 4.5, 0.5, 7.5 ]
+          "position": [ 4.5, 0.5, 5.41433 ]
         }
       }
     },
@@ -245,7 +245,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 4.5, 0.5, -7.5 ]
+          "position": [ 4.5, 0.5, -0.88567 ]
         }
       }
     },
@@ -254,7 +254,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 12.5, 0.5, 7.5 ]
+          "position": [ 12.5, 0.5, 5.41433 ]
         }
       }
     },
@@ -263,7 +263,7 @@
       "prefab": "Enemy",
       "components": {
         "Transform": {
-          "position": [ 12.5, 0.5, -7.5 ]
+          "position": [ 12.5, 0.5, -0.88567 ]
         }
       }
     },
@@ -272,7 +272,7 @@
       "prefab": "ShieldEnemy",
       "components": {
         "Transform": {
-          "position": [ 8.0, 0.5, 0.0 ]
+          "position": [ 8.0, 0.5, 2.26433 ]
         }
       }
     },
@@ -402,6 +402,29 @@
           "upperFadeSeconds": 0.1,
           "upperLoop": false,
           "upperRoot": ""
+        },
+        "Collider": {
+          "center": [ 0.0, 1.04, -1.37 ],
+          "enabled": true,
+          "hits": [ "PlayerShot", "player" ],
+          "layer": "Enemy",
+          "movable": false,
+          "shape": "obb",
+          "size": [ 5.2, 3.3, 8.4 ],
+          "solid": true
+        },
+        "Enemy": {
+          "damageTextHeight": 3.0,
+          "destroyOnDeath": false,
+          "hp": 1000,
+          "hpGaugeHeight": 3.2,
+          "prefab": "",
+          "respawnSeconds": 0.0
+        },
+        "Boss": {
+          "defeatClip": "Defeat",
+          "moveClip": "Swim",
+          "speedPerSecond": 2.5
         }
       }
     },
@@ -417,16 +440,6 @@
           "stopped": false,
           "target": "player",
           "untilGone": "Boss"
-        }
-      }
-    },
-    {
-      "name": "StageChunk",
-      "prefab": "StageChunk",
-      "components": {
-        "Transform": {
-          "position": [ 0.0, 0.0, 2.26433 ],
-          "scale": [ 1.0, 1.0, 0.42 ]
         }
       }
     }

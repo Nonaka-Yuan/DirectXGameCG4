@@ -13,8 +13,8 @@
 - **プレイヤーは右へ進み続け**、降ってくる壁を使いながら戦う。
 - **ボスを倒したらクリア。**（今の「表が終わって敵を全部倒したらクリア」は、それまでの仮）
 - 表の場所は世界の座標で書くので、場が右へ長くなっても、表を右へ書き足していける。
-- ボスのモデルは `resources/Seal/Seal.glb`（ユーザーが作った。長さ約 8.5 m・幅 5.2 m・高さ 3.3 m。アニメは Bite・Damaged・Dash・Defeat・Dive・Idle_Hover・Impact・Rise・Roar・Stun・Swim・WallPound・Windup・Windup_Hold）。2026-12-05 に `AL4_2_battle` の左の外（x -21・頭を +x へ）に `Boss` として置いた。まだ動かない・当たりも無い。
-- 2026-12-05: 床は長さ 30 m の区画（プレハブ `StageChunk`）を `StageChunks` がプレイヤーの前後に並べ続け、`Boss` が居なくなったら前へ足すのをやめる。上下の端は見えない当たり（層 `border`）でプレイヤーだけを止め、弾は抜ける（跳ね返すのは降ってくる壁と盾だけ）。
+- ボスのモデルは `resources/Seal/Seal.glb`（ユーザーが作った。長さ約 8.5 m・幅 5.2 m・高さ 3.3 m。アニメは Bite・Damaged・Dash・Defeat・Dive・Idle_Hover・Impact・Rise・Roar・Stun・Swim・WallPound・Windup・Windup_Hold）。2026-12-05 に `AL4_2_battle` の左の外（x -21・頭を +x へ）に `Boss` として置いた。まだ動かない・当たりも無い。→ 2026-12-07: 体力 1000（`Enemy`）・毎秒 2.5 m で右へ進み続ける（`Boss`）・倒れたら Defeat で止まる。攻撃と「倒したらクリア」はまだ。
+- 2026-12-05: 床は長さ 30 m の区画（プレハブ `StageChunk`）を `StageChunks` がプレイヤーの前後に並べ続け、`Boss` が居なくなったら前へ足すのをやめる。上下の端は見えない当たり（層 `border`）でプレイヤーだけを止め、弾は抜ける（跳ね返すのは降ってくる壁と盾だけ）。→ 2026-12-07: 床の幅を 9.513 m（前の 0.42 倍）・真ん中を z 2.26433 に（ユーザーが手で置いた区画に合わせた。プレハブ `StageChunk` の中身）。
 
 ---
 

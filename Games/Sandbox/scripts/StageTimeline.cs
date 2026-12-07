@@ -58,7 +58,8 @@ public sealed class StageTimeline : Behaviour
         }
 
         if (cleared || next < walls.Count) { return; }
-        if (World.Query("Enemy").Any()) { return; }
+        // ボスは数えない（ボスを倒したらクリアにするかは、まだ決めていない）
+        if (World.Query("Enemy").Any(e => !e.Has("Boss"))) { return; }
         cleared = true;
         Debug.Log($"[Sandbox] StageTimeline: {stage} cleared at {elapsed:F2} s");
         if (clearLabel.Length == 0) { return; }

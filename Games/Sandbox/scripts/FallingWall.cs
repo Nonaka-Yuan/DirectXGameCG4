@@ -91,7 +91,11 @@ public sealed class FallingWall : Behaviour
             $"{{\"enabled\":true,\"size\":[{size.X},{size.Y},{size.Z}],\"center\":[0,{size.Y * 0.5f},0]}}");
         Entity.SetComponentJson("Collider", collider);
         foreach (Entity e in World.Query("CharacterBody")) { PushOut(e); }
-        foreach (Entity e in World.Query("Enemy")) { PushOut(e); }
+        foreach (Entity e in World.Query("Enemy"))
+        {
+            // ボスは大きく、壁をすり抜けて進むので押し出さない
+            if (!e.Has("Boss")) { PushOut(e); }
+        }
         if (landShake > 0.0f) { Camera.Shake(landShake, 0.15f); }
     }
 
