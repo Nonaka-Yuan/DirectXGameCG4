@@ -199,7 +199,8 @@ namespace EwanEngine {
 	/// - `normalColor` など: 同じエンティティの Image の色に掛ける色（normal / hover / pressed / disabled。Unity の Color Tint と同じ）。
 	/// - `interactable`: false なら押せない（disabled の色）。
 	/// - マウスで受けるのは再生中の Game ビューだけ（Debug ビューのマウスはエディタの物）。
-	/// - パッド・キー: 選んでいる物（UISystem::focus）を十字キー・矢印で隣のボタンへ動かし、A・Enter で押す。何も選んでいなければ、十字キー・矢印で `selectFirst` の物を選ぶ（C# の FocusUI でも選べる）。
+	/// - パッド・キー: 選んでいる物（UISystem::focus）を選ぶ操作（Navigate）で隣のボタンへ動かし、決める操作（Submit）で押す。割り当ては UISystem::kInputMapPath。
+	///   `selectFirst` の物は見えるようになった時点で選ぶ（何も選んでいなければ。C# の FocusUI でも選べる）。
 	/// - 同じ物に UIStates があれば、色は掛けない（状態の見た目は UIStates で書く。両方掛かると二重になる）。
 	/// </remarks>
 	class ButtonComponent : public IComponent {
@@ -212,7 +213,7 @@ namespace EwanEngine {
 		MyMath::Vector4 disabledColor = { 0.78f, 0.78f, 0.78f, 0.5f };
 		/// <summary>パッド・キーで選んでいる間の色</summary>
 		MyMath::Vector4 selectedColor = { 0.96f, 0.96f, 0.96f, 1.0f };
-		/// <summary>十字キー・矢印を押したとき、何も選んでいなければこれを選ぶ（Unity の First Selected。メニューの最初のボタンに）</summary>
+		/// <summary>見えるようになったとき・選ぶ操作（Navigate）を入れたとき、何も選んでいなければこれを選ぶ（Unity の First Selected。メニューの最初のボタンに）</summary>
 		bool selectFirst = false;
 
 		enum class State { Normal, Hover, Pressed, Disabled, Selected };

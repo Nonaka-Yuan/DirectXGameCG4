@@ -22,7 +22,7 @@
     },
     "Special": {
       "type": "button",
-      "bindings": [ "Pad.RB", "Key.Q", "Mouse.Right" ]
+      "bindings": [ "Pad.Y", "Key.Q", "Mouse.Right" ]
     },
     "Aim": {
       "type": "axis2",

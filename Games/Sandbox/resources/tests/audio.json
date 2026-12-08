@@ -4,10 +4,10 @@
   "allowProblems": true,
   "steps": [
     {
-      "log": "the scene's music and the campfire's loop are playing"
+      "log": "the scene's music and the campfire's loop are playing (wait until the start scene's music has faded out: 1 second)"
     },
     {
-      "wait": 0.05
+      "wait": 1.1
     },
     {
       "expect": "audio.state",

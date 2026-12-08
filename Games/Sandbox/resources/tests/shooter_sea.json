@@ -1,0 +1,13 @@
+{
+  "description": "全方位シューティング: 背景の海（AL4_2_battle の Sea・SeaGlints）。FollowX でプレイヤーの x にだけ付いていく（y と z はそのまま）",
+  "scene": "AL4_2_battle",
+  "steps": [
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Sea" }, "at": "worldPosition", "near": [ 0, -0.65, 2.26433 ], "tolerance": 0.05 },
+    { "log": "the player jumps to x 20 (z 1): the sea and the ripples follow in x only" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 20, 0.5, 1 ] } } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Sea" }, "at": "worldPosition", "near": [ 20, -0.65, 2.26433 ], "tolerance": 0.05 },
+    { "expect": "entity.get", "args": { "name": "SeaGlints" }, "at": "worldPosition", "near": [ 20, -0.58, 12 ], "tolerance": 0.05 }
+  ]
+}

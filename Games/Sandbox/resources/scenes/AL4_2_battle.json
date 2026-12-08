@@ -2,6 +2,26 @@
   "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render", "Effects", "Audio", "UI", "ColliderGizmo" ],
   "entities": [
     {
+      "name": "Music",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "AudioSource": {
+          "destroyWhenDone": false,
+          "fadeSeconds": 1.0,
+          "loop": true,
+          "music": true,
+          "pitch": 1.0,
+          "playOnStart": true,
+          "sound": "bgm_battle",
+          "volume": 1.0
+        }
+      }
+    },
+    {
       "name": "Light",
       "components": {
         "DirectionalLight": {
@@ -21,7 +41,7 @@
           "cloudWind": [ 0.024, 0.009 ],
           "clouds": true,
           "exposure": 1.6,
-          "groundColor": [ 0.25, 0.24, 0.22 ],
+          "groundColor": [ 0.03, 0.16, 0.27 ],
           "horizonColor": [ 0.62, 0.76, 0.9 ],
           "mode": "atmosphere",
           "sunColor": [ 1.0, 0.95, 0.85 ],
@@ -29,6 +49,80 @@
           "sunSizeDegrees": 0.6,
           "tintSunLight": true,
           "zenithColor": [ 0.18, 0.38, 0.72 ]
+        },
+        "Fog": {
+          "baseHeight": 0.0,
+          "color": [ 0.72, 0.78, 0.85 ],
+          "density": 0.012,
+          "fromSky": true,
+          "heightFalloff": 0.05,
+          "intensity": 1.0,
+          "maxOpacity": 1.0,
+          "startDistance": 25.0
+        }
+      }
+    },
+    {
+      "name": "Sea",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, -0.65, 2.26433 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 2000.0, 0.1, 2000.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 0.06, 0.36, 0.5, 1.0 ],
+          "model": "engine:cube",
+          "shading": "pbr"
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.12,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        },
+        "FollowX": {
+          "target": "player"
+        }
+      }
+    },
+    {
+      "name": "SeaGlints",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, -0.58, 12.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "EffectEmitter": {
+          "destroyWhenDone": false,
+          "effect": "sea_glints",
+          "loop": false,
+          "playOnStart": true,
+          "seed": 0
+        },
+        "FollowX": {
+          "target": "player"
         }
       }
     },
@@ -160,7 +254,7 @@
           "durationFrames": 18,
           "invincibleFrames": 12,
           "moveAction": "Move",
-          "sound": "jump",
+          "sound": "dash",
           "speed": 22
         },
         "TwinBeam": {
@@ -179,7 +273,7 @@
           "damage": 20,
           "damageScalePerBounce": 1.5,
           "fireShake": 0.6,
-          "fireSound": "shot",
+          "fireSound": "beam",
           "gaugeFillName": "UISpecialFill",
           "gaugeName": "UISpecial",
           "hitEffect0": "hit_spark",
@@ -213,7 +307,7 @@
           "automatic": true,
           "cooldownFrames": 12,
           "fireAction": "Fire",
-          "fireSound": "shot",
+          "fireSound": "player_shot",
           "muzzle": 0.8,
           "prefab": "PlayerShot"
         },
@@ -275,27 +369,27 @@
         },
         "Material": {
           "emissive": [ 0.0, 0.0, 0.0 ],
-          "emissiveIntensity": 0.0,
+          "emissiveIntensity": 1.0,
           "halftoneAngle": 30.0,
-          "halftoneDot": 0.0,
-          "halftoneSize": 15.3,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
           "hatchAngle": -35.0,
-          "hatchSpacing": 23.9,
+          "hatchSpacing": 8.0,
           "hatchWidth": 0.35,
           "metallic": 0.0,
           "outlineColor": [ 0.06, 0.05, 0.08 ],
           "outlineFromCenter": false,
-          "outlineWidth": 0.01,
+          "outlineWidth": 0.0,
           "rimColor": [ 1.0, 1.0, 1.0 ],
           "rimIntensity": 0.3,
           "rimPower": 3.0,
-          "roughness": 0.0,
-          "shininess": 28.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
           "specularStrength": 0.5,
-          "toonBandFills": [ "solid", "halftone", "hatch" ],
-          "toonInkColor": [ 0.270497, 0.548523, 0.247645 ],
+          "toonBandFills": [ "halftone", "halftone", "halftone" ],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
           "toonShadowColor": [ 0.55, 0.55, 0.7 ],
-          "toonSmoothness": 0.0,
+          "toonSmoothness": 0.05,
           "toonSteps": 2
         },
         "DodgeRoll": {
@@ -311,6 +405,31 @@
       "components": {
         "EnemyRespawner": {
           "clearRadius": 2.5
+        }
+      }
+    },
+    {
+      "name": "UIspecial",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.5, 0.5 ],
+          "anchorMin": [ 0.5, 0.5 ],
+          "order": 0,
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ 895.0, 166.0 ],
+          "size": [ 240.0, 60.0 ],
+          "visible": true
+        },
+        "Label": {
+          "align": "left",
+          "color": [ 0.45, 0.45, 0.45, 0.6 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 68.04,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
+          "text": "Y 必殺技",
+          "verticalAlign": "middle",
+          "weight": 500
         }
       }
     },
@@ -369,10 +488,14 @@
       "components": {
         "BattleRule": {
           "boss": "Boss",
-          "clearDelaySeconds": 3.0,
+          "clearDelaySeconds": 3,
           "clearLabel": "UIClear",
           "deadDelaySeconds": 2.5,
-          "player": "player"
+          "elapsed": 0,
+          "left": false,
+          "outcome": "",
+          "player": "player",
+          "waitLeft": 0
         }
       }
     },
@@ -448,7 +571,7 @@
           "anchorMin": [ 0.0, 1.0 ],
           "order": 20,
           "pivot": [ 0.0, 1.0 ],
-          "position": [ 60.0, -22.0 ],
+          "position": [ 60.0, -142.0 ],
           "size": [ 560.0, 24.0 ],
           "visible": true
         },
@@ -519,7 +642,7 @@
           "fontSize": 34.0,
           "shadow": [ 2.0, 2.0 ],
           "shadowColor": [ 0.0, 0.0, 0.0, 0.8 ],
-          "text": "必殺技 OK（RB / Q）",
+          "text": "必殺技 OK",
           "verticalAlign": "middle",
           "weight": 700
         }
@@ -533,7 +656,7 @@
           "anchorMin": [ 0.0, 1.0 ],
           "order": 20,
           "pivot": [ 0.0, 1.0 ],
-          "position": [ 60.0, -58.0 ],
+          "position": [ 60.0, -188.0 ],
           "size": [ 560.0, 34.0 ],
           "visible": true
         },
@@ -674,6 +797,31 @@
           "upperLoop": false,
           "upperRoot": ""
         },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "halftone", "halftone", "solid" ],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        },
         "Collider": {
           "center": [ 0.0, 1.04, -1.37 ],
           "enabled": true,
@@ -704,7 +852,7 @@
           "speedPerSecond": 2.5
         },
         "BossGun": {
-          "fireSound": "shot",
+          "fireSound": "enemy_shot",
           "firstSeconds": 3,
           "height": 1.3,
           "intervalSeconds": 3,

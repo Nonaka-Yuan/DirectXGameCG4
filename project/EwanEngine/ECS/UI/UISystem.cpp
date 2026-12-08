@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <unordered_set>
 
+#include "externals/nlohmann/json.hpp"
+
 #include "UIComponents.h"
 #include "UILayout.h"
 #include "UIEvents.h"
@@ -13,6 +15,8 @@
 #include "UIMotion.h"
 #include "ECS/GameClock.h"
 #include "ECS/EditorView.h"
+#include "ECS/Input/InputMap.h"
+#include "ECS/Input/InputMapLibrary.h"
 #include "Framework/Application.h"
 #include "Framework/LaunchOptions.h"
 #include "Input/Input.h"
@@ -361,6 +365,43 @@ namespace EwanEngine {
 
 		// ===== 四角の真ん中 =====
 		MyMath::Vector2 Center(const UILayout::Rect& r) { return { r.min.x + r.size.x * 0.5f, r.min.y + r.size.y * 0.5f }; }
+
+		// ===== エンジンの既定の割り当て =====
+		/// <summary>ゲームに ui.json が無い・操作が書いていないときの割り当て（矢印・十字キーで選ぶ、Enter・A で決める）</summary>
+		const InputMap& DefaultUIInputMap() {
+			static const std::shared_ptr<InputMap> map = InputMap::Parse(nlohmann::ordered_json::parse(R"({ "actions": {
+				"Navigate": { "type": "axis2", "bindings": [
+					{ "up": "Key.Up", "down": "Key.Down", "left": "Key.Left", "right": "Key.Right" },
+					{ "up": "Pad.DPadUp", "down": "Pad.DPadDown", "left": "Pad.DPadLeft", "right": "Pad.DPadRight" } ] },
+				"Submit": { "type": "button", "bindings": [ "Key.Enter", "Pad.A" ] }
+			} })"), "(engine default UI input map)");
+			return *map;
+		}
+
+		// ===== 表の中の操作 =====
+		/// <summary>無ければ nullptr</summary>
+		const InputActionDef* FindAction(const InputMap* map, const char* name) {
+			if (!map) { return nullptr; }
+			const int index = map->FindIndex(name);
+			return index < 0 ? nullptr : &map->GetActions()[index];
+		}
+
+		// ===== Navigate を上下左右の1つに =====
+		/// <summary>
+		/// 2軸の値（上が +Y）→ 画面の向き（下が +Y）の上下左右の1つか 0。深く倒した軸の方にする。
+		/// 前と同じ向きは浅く戻しても（kKeep まで）保つ（スティックが閾値の辺りで震えても、何度も動かないように）
+		/// </summary>
+		MyMath::Vector2 QuantizeNavigate(const MyMath::Vector2& axis, const MyMath::Vector2& previous) {
+			constexpr float kEnter = 0.5f; // ここまで倒したら入れたことにする
+			constexpr float kKeep = 0.3f;  // 入れた向きは、ここまで戻すまで保つ
+			const MyMath::Vector2 screen = { axis.x, -axis.y };
+			if (screen.x * previous.x + screen.y * previous.y > kKeep) { return previous; }
+			const float ax = std::abs(screen.x);
+			const float ay = std::abs(screen.y);
+			if ((std::max)(ax, ay) < kEnter) { return { 0.0f, 0.0f }; }
+			if (ax >= ay) { return { screen.x > 0.0f ? 1.0f : -1.0f, 0.0f }; }
+			return { 0.0f, screen.y > 0.0f ? 1.0f : -1.0f };
+		}
 	}
 
 	// ===== 選ぶ物を決める =====
@@ -383,7 +424,7 @@ namespace EwanEngine {
 			if (node.entity->GetId() == from && Focusable(node)) { current = &node; }
 		}
 		if (!current) {
-			// 何も選んでいない: selectFirst の物（無ければ選ばない。動かす十字キーと取り合わないように、決めた物だけ）
+			// 何も選んでいない: selectFirst の物（無ければ選ばない。ゲームの操作と同じキーを割り当てても取り合わないように、決めた物だけ）
 			for (const UILayout::Node& node : nodes) {
 				if (Focusable(node) && node.entity->Get<ButtonComponent>()->selectFirst) { return node.entity->GetId(); }
 			}
@@ -419,40 +460,80 @@ namespace EwanEngine {
 		}
 		if (mouseClicked) { focus = kInvalidEntity; }
 
-		// --- キーとパッドを読むか ---
-		// キーとパッドは再生中だけ（Debug ビューで右ボタンで飛んでいる間はエディタの物）
-		// 台本（-test）の間も読まない（窓口の ui.nav で動かす）
-		if (!world.IsSimulating() || (EditorView::IsDebug() && EditorView::IsEditorUsingKeys()) || !GetLaunchOptions().test.empty()) {
+		// --- 選ぶのは再生中だけ ---
+		if (!world.IsSimulating()) {
 			submitHeld_ = false;
+			inputPrimed_ = false;
+			firstShown_.clear(); // 再生を始めたら、見えている selectFirst の物は「新しく見えた」ことにする
 			return;
 		}
-		Input* input = Input::GetInstance();
-		XINPUT_STATE pad{}, padBefore{};
-		const bool hasPad = input->GetJoystickState(0, pad) && input->GetJoystickStatePrevious(0, padBefore);
-		auto padTriggered = [&](WORD button) { return hasPad && (pad.Gamepad.wButtons & button) && !(padBefore.Gamepad.wButtons & button); };
-		auto padDown = [&](WORD button) { return hasPad && (pad.Gamepad.wButtons & button); };
 
-		// --- 十字キー・矢印で隣のボタンへ ---
-		Vector2 dir = { 0.0f, 0.0f };
-		if (input->TriggerKey(DIK_UP) || padTriggered(XINPUT_GAMEPAD_DPAD_UP)) { dir = { 0.0f, -1.0f }; }
-		else if (input->TriggerKey(DIK_DOWN) || padTriggered(XINPUT_GAMEPAD_DPAD_DOWN)) { dir = { 0.0f, 1.0f }; }
-		else if (input->TriggerKey(DIK_LEFT) || padTriggered(XINPUT_GAMEPAD_DPAD_LEFT)) { dir = { -1.0f, 0.0f }; }
-		else if (input->TriggerKey(DIK_RIGHT) || padTriggered(XINPUT_GAMEPAD_DPAD_RIGHT)) { dir = { 1.0f, 0.0f }; }
-		if (dir.x != 0.0f || dir.y != 0.0f) {
-			if (const EntityId next = NextFocus(world, focus, dir, rootWidth); next != kInvalidEntity) {
+		// --- selectFirst のボタンが新しく選べるようになったら選ぶ（Unity の First Selected） ---
+		// 出た時点で選ばれていれば、見た目が selected になり、選ぶ操作を入れなくてもすぐ決定で押せる。
+		// 台本の間も同じ（窓口の ui.nav で確かめる挙動と、遊ぶときの挙動を揃える）
+		std::unordered_set<EntityId> shownNow;
+		for (const UILayout::Node& node : nodes) {
+			if (!Focusable(node) || !node.entity->Get<ButtonComponent>()->selectFirst) { continue; }
+			const EntityId id = node.entity->GetId();
+			shownNow.insert(id);
+			if (focus == kInvalidEntity && !firstShown_.contains(id)) { focus = id; }
+		}
+		firstShown_ = std::move(shownNow);
+
+		// --- キーとパッドを読むか ---
+		// Debug ビューで右ボタンで飛んでいる間はエディタの物。台本（-test）の間も読まない（窓口の ui.nav で動かす）
+		if ((EditorView::IsDebug() && EditorView::IsEditorUsingKeys()) || !GetLaunchOptions().test.empty()) {
+			submitHeld_ = false;
+			inputPrimed_ = false;
+			return;
+		}
+
+		// --- 割り当ての表（ゲームの ui.json。無い操作はエンジンの既定） ---
+		// ファイルが無いときに InputMapLibrary へ頼むと「見つからない」が問題になるので、先に有るかを見る
+		std::shared_ptr<InputMap> gameMap;
+		if (std::filesystem::exists(kInputMapPath)) { gameMap = InputMapLibrary::Get(kInputMapPath); }
+		auto action = [&](const char* name) {
+			if (const InputActionDef* def = FindAction(gameMap.get(), name)) { return def; }
+			if (gameMap) { ReportOnce(std::string("uimap:") + name, std::string("[UI] ") + kInputMapPath + " has no action \"" + name + "\" (using the engine default)"); }
+			return FindAction(&DefaultUIInputMap(), name);
+		};
+		const InputActionDef* navigate = action("Navigate");
+		const InputActionDef* submit = action("Submit");
+		if (!navigate || !submit) { return; } // 既定の表は必ず読めるので、ここへは来ない
+
+		// --- 読む（キー・パッド。マウスのボタンは UpdateButtons が見ているので、ここでは生の値） ---
+		Vector2 axis = { 0.0f, 0.0f };
+		for (const InputBinding& binding : navigate->bindings) {
+			const Vector2 v = ReadAxis2(binding, 0);
+			axis = { axis.x + v.x, axis.y + v.y };
+		}
+		const Vector2 nav = QuantizeNavigate(axis, navPrev_);
+		bool submitDown = false;
+		for (const InputBinding& binding : submit->bindings) { submitDown = submitDown || ReadButton(binding, 0); }
+
+		// 入れた瞬間・押した瞬間（読み始めの更新は覚えるだけ）
+		const bool primed = inputPrimed_;
+		const bool navTriggered = primed && (nav.x != 0.0f || nav.y != 0.0f) && (nav.x != navPrev_.x || nav.y != navPrev_.y);
+		const bool submitTriggered = primed && submitDown && !submitPrev_;
+		navPrev_ = nav;
+		submitPrev_ = submitDown;
+		inputPrimed_ = true;
+
+		// --- Navigate で隣のボタンへ ---
+		if (navTriggered) {
+			if (const EntityId next = NextFocus(world, focus, nav, rootWidth); next != kInvalidEntity) {
 				focus = next;
 				submitHeld_ = false;
 			}
 		}
 
 		// --- 決定: 押している間は pressed、離したら押したことにする（選んでいる物があるときだけ） ---
-		const bool submitDown = input->PushKey(DIK_RETURN) || padDown(XINPUT_GAMEPAD_A);
 		if (focus == kInvalidEntity) {
 			submitHeld_ = false;
 			return;
 		}
 		if (submitDown) {
-			if (input->TriggerKey(DIK_RETURN) || padTriggered(XINPUT_GAMEPAD_A)) { submitHeld_ = true; }
+			if (submitTriggered) { submitHeld_ = true; }
 		} else if (submitHeld_) {
 			submitHeld_ = false;
 			if (Entity* entity = world.Find(focus)) {

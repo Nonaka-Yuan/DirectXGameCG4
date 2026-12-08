@@ -31,6 +31,14 @@ public sealed class TwinBeam : Behaviour
     public string gaugeFillName = "UISpecialFill";
     /// <summary>満タンのときだけ出す UI の名前（「撃てる」の札）。空なら出さない</summary>
     public string readyLabel = "UISpecialReady";
+    /// <summary>操作の説明の文字（満タンまでは guideDimColor で暗く、満タンで guideColor にして guideMotion を流す）。空なら触らない</summary>
+    public string guideLabel = "UIspecial";
+    /// <summary>満タンのときの説明の文字の色</summary>
+    public Vector4 guideColor = new(1.0f, 0.85f, 0.2f, 1.0f);
+    /// <summary>満タンの間、説明の文字に流し続ける UI の動き（resources/ui/motions/。繰り返す物）。空なら流さない</summary>
+    public string guideMotion = "ready_pulse";
+    /// <summary>溜まるまでの説明の文字の色（暗く）</summary>
+    public Vector4 guideDimColor = new(0.45f, 0.45f, 0.45f, 0.6f);
 
     // --- 溜め ---
     /// <summary>押してからビームが出るまでの秒（本当の時間。スローでも同じ長さ）</summary>
@@ -86,7 +94,11 @@ public sealed class TwinBeam : Behaviour
     public string hitEffect2 = "hit_spark_2";
     public string hitEffect3 = "hit_spark_3";
     /// <summary>撃ち始めの音とカメラの揺れ</summary>
-    public string fireSound = "shot";
+    public string fireSound = "beam";
+    /// <summary>発動した瞬間（溜めの始まり）の音</summary>
+    public string windupSound = "charge";
+    /// <summary>ゲージが満タンになったときの音（場所なし）</summary>
+    public string readySound = "ui_decide";
     public float fireShake = 0.6f;
 
     // --- 見た目 ---
@@ -163,6 +175,7 @@ public sealed class TwinBeam : Behaviour
         lastHit.Clear();
         Debug.Log($"[Sandbox] TwinBeam: {Entity.Name} begins");
         Time.TimeScale = windupTimeScale;
+        if (windupSound.Length > 0) { Audio.Play(windupSound); }
         SetCamera(cameraPriority);
         Model()?.PlayAnimation(clip, 0.1f, loop: true, restart: true);
         BlockShooter(true);
@@ -445,7 +458,7 @@ public sealed class TwinBeam : Behaviour
     /// <summary>倒れている（PlayerHealth が 0）か</summary>
     bool IsDown() => Entity.GetComponent<PlayerHealth>()?.IsDead == true;
 
-    /// <summary>ゲージの塗りと「撃てる」の札（変わったときだけ書く）</summary>
+    /// <summary>ゲージの塗りと「撃てる」の札と説明の文字の明るさ（変わったときだけ書く）</summary>
     void ShowGauge()
     {
         float ratio = chargeMax > 0 ? Math.Clamp((float)charge / chargeMax, 0.0f, 1.0f) : 0.0f;
@@ -455,13 +468,22 @@ public sealed class TwinBeam : Behaviour
             shownGauge = ratio;
         }
         bool ready = IsReady && !IsActive && !IsDown();
-        if (ready != shownReady && readyLabel.Length > 0)
+        if (ready == shownReady) { return; }
+        // 溜まった瞬間だけ鳴らす（最初の更新・入れ替えの直後に、もう溜まっていたときは鳴らさない）
+        if (ready && shownReady == false && readySound.Length > 0) { Audio.Play(readySound); }
+        if (readyLabel.Length > 0 && World.Find(readyLabel) is Entity label)
         {
-            if (World.Find(readyLabel) is Entity label)
-            {
-                if (ready) { label.ShowUI(); } else { label.HideUI(); }
-            }
-            shownReady = ready;
+            if (ready) { label.ShowUI(); } else { label.HideUI(); }
         }
+        if (guideLabel.Length > 0 && World.Find(guideLabel) is Entity guide)
+        {
+            Vector4 c = ready ? guideColor : guideDimColor;
+            if (guideMotion.Length > 0)
+            {
+                if (ready) { guide.PlayUIMotion(guideMotion); } else { guide.StopUIMotion(guideMotion); }
+            }
+            guide.SetComponentJson("Label", FormattableString.Invariant($"{{\"color\":[{c.X},{c.Y},{c.Z},{c.W}]}}"));
+        }
+        shownReady = ready;
     }
 }

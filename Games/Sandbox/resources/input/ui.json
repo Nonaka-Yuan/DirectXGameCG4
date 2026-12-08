@@ -1,0 +1,30 @@
+{
+  "actions": {
+    "Navigate": {
+      "type": "axis2",
+      "bindings": [
+        {
+          "left": "Key.A",
+          "right": "Key.D"
+        },
+        "Pad.LeftStick",
+        {
+          "up": "Key.Up",
+          "down": "Key.Down",
+          "left": "Key.Left",
+          "right": "Key.Right"
+        },
+        {
+          "up": "Pad.DPadUp",
+          "down": "Pad.DPadDown",
+          "left": "Pad.DPadLeft",
+          "right": "Pad.DPadRight"
+        }
+      ]
+    },
+    "Submit": {
+      "type": "button",
+      "bindings": [ "Key.Space", "Pad.A", "Key.Enter" ]
+    }
+  }
+}

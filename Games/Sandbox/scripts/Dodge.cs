@@ -28,6 +28,8 @@ public sealed class Dodge : Behaviour
     public float deadZone = 0.3f;
     /// <summary>出したときに鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
     public string sound = "";
+    /// <summary>回避が終わったら音を止めるか（長い噴射の音を回避の長さだけ鳴らす）</summary>
+    public bool stopSoundAtEnd = true;
 
     /// <summary>小数の端数で1回遅れないための許し（フレーム）</summary>
     const float Epsilon = 1e-3f;
@@ -37,6 +39,8 @@ public sealed class Dodge : Behaviour
     float cooldown;
     Vector3 direction;
     bool invincible;
+    /// <summary>鳴らしている回避の音（止めるため。0 なら無い）</summary>
+    uint soundId;
 
     public bool IsDodging => elapsed >= 0.0f;
     /// <summary>回避がどこまで進んだか（0〜1）。していなければ 0</summary>
@@ -79,7 +83,7 @@ public sealed class Dodge : Behaviour
             invincible = true;
             SetCollider(false);
         }
-        if (sound.Length > 0) { Audio.Play(sound, Transform.Position); }
+        if (sound.Length > 0) { soundId = Audio.Play(sound, Transform.Position); }
     }
 
     void Advance()
@@ -94,6 +98,8 @@ public sealed class Dodge : Behaviour
     {
         elapsed = -1.0f;
         cooldown = cooldownFrames;
+        if (stopSoundAtEnd && soundId != 0) { Audio.Stop(soundId); }
+        soundId = 0;
         if (invincible) { EndInvincible(); }
         SetWalking(true);
         if (Entity.GetComponent<Shooter>() is Shooter shooter) { shooter.Blocked = false; }

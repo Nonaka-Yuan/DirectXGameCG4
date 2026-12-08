@@ -1,0 +1,17 @@
+{
+  "lengthSeconds": 0.6,
+  "loop": true,
+  "tracks": [
+    { "value": "UIRect.position", "keys": [
+      { "seconds": 0, "value": [0, 0], "ease": "out" },
+      { "seconds": 0.12, "value": [0, -14], "ease": "in" },
+      { "seconds": 0.26, "value": [0, 0], "ease": "out" },
+      { "seconds": 0.34, "value": [0, -4], "ease": "in" },
+      { "seconds": 0.42, "value": [0, 0] },
+      { "seconds": 0.6, "value": [0, 0] } ] },
+    { "value": "Label.color", "keys": [
+      { "seconds": 0, "value": [1, 1, 1, 1], "ease": "inOut" },
+      { "seconds": 0.3, "value": [0.6, 0.6, 0.6, 1], "ease": "inOut" },
+      { "seconds": 0.6, "value": [1, 1, 1, 1] } ] }
+  ]
+}

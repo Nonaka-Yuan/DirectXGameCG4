@@ -658,7 +658,7 @@ public readonly unsafe struct Entity
 
     /// <summary>
     /// このボタンを、パッド・キーで選んでいる物にします（メニューを開いたときに最初の物を選ぶ）。押せない・ボタンでなければ false。
-    /// 選んでいる物は UIStates の selected の見た目になり、十字キー・矢印で隣のボタンへ、A・Enter で押せます
+    /// 選んでいる物は UIStates の selected の見た目になり、選ぶ操作で隣のボタンへ、決める操作で押せます（割り当ては resources/input/ui.json の Navigate / Submit。無ければ十字キー・矢印 / A・Enter）
     /// </summary>
     public unsafe bool FocusUI() => Host.Api->UICommand(World.Ptr, Id, 4, null, 0) != 0;
 

@@ -1,0 +1,33 @@
+{
+  "description": "海の水面の波紋ときらめき（背景。プレイヤーの x に付いていくエンティティに付ける）。水面に寝た輪を広い箱の中に出し続ける: 広がって消える波紋と、小さく光ってすぐ消えるきらめき",
+  "nodes": [
+    {
+      "name": "Ripple",
+      "spawn": { "count": -1, "intervalFrames": 2, "perSpawn": 2 },
+      "shape": { "type": "box", "size": [ 90, 0, 60 ] },
+      "lifeFrames": { "random": [ 60, 100 ] },
+      "color": { "curve": [ [ 0, [ 0.8, 0.95, 1.0, 0.0 ] ], [ 0.2, [ 0.8, 0.95, 1.0, 0.35 ] ], [ 1, [ 0.6, 0.85, 1.0, 0.0 ] ] ] },
+      "intensity": 1.5,
+      "renderer": {
+        "type": "ring",
+        "innerRadius": { "from": 0.1, "to": 1.1, "ease": "out" },
+        "outerRadius": { "from": 0.2, "to": 1.25, "ease": "out" },
+        "blend": "add"
+      }
+    },
+    {
+      "name": "Glint",
+      "spawn": { "count": -1, "intervalFrames": 1, "perSpawn": 5 },
+      "shape": { "type": "box", "size": [ 90, 0, 60 ] },
+      "lifeFrames": { "random": [ 12, 24 ] },
+      "color": { "curve": [ [ 0, [ 1.0, 1.0, 1.0, 0.0 ] ], [ 0.3, [ 1.0, 1.0, 1.0, 0.9 ] ], [ 1, [ 0.8, 0.95, 1.0, 0.0 ] ] ] },
+      "intensity": 4,
+      "renderer": {
+        "type": "ring",
+        "innerRadius": 0.0,
+        "outerRadius": { "random": [ 0.05, 0.12 ] },
+        "blend": "add"
+      }
+    }
+  ]
+}

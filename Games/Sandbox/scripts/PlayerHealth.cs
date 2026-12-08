@@ -32,6 +32,10 @@ public sealed class PlayerHealth : Behaviour, IHitPoints
     public Vector4 damageTextColor = new(1.0f, 0.35f, 0.3f, 1.0f);
     /// <summary>当たったときのカメラの揺れ（強さ 0〜1）。0 なら揺らさない</summary>
     public float hitShake = 0.4f;
+    /// <summary>当たったときの音（resources/sounds/）。空なら鳴らさない</summary>
+    public string hurtSound = "damaged";
+    /// <summary>体力が 0 になったときの音。空なら鳴らさない</summary>
+    public string downSound = "down";
 
     /// <summary>無敵の残りの秒（入れ替えでも続ける。保存する）</summary>
     [SerializeField] float invincibleLeft;
@@ -67,6 +71,7 @@ public sealed class PlayerHealth : Behaviour, IHitPoints
         Debug.Log($"[Sandbox] PlayerHealth: {Entity.Name} took {damage} from {from} (hp {hp})");
         PopupText.Spawn(World, damageText, Transform.Position + new Vector3(0.0f, damageTextHeight, 0.0f), damage.ToString(), Vector2.Zero, damageTextColor);
         if (hitShake > 0.0f) { Camera.Shake(hitShake, 0.3f); }
+        if (hurtSound.Length > 0 && !IsDead) { Audio.Play(hurtSound, Transform.Position); }
         if (IsDead) { GameOver(); }
         return true;
     }
@@ -77,6 +82,7 @@ public sealed class PlayerHealth : Behaviour, IHitPoints
         if (gameOver) { return; }
         gameOver = true;
         invincibleLeft = 0.0f;
+        if (downSound.Length > 0) { Audio.Play(downSound, Transform.Position); }
         Debug.Log($"[Sandbox] PlayerHealth: {Entity.Name} is down (game over)");
         if (gameOverLabel.Length > 0)
         {

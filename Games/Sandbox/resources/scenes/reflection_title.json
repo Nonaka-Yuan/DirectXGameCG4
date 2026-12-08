@@ -2,30 +2,50 @@
   "systems": [ "PlayerInput", "InputCommand", "CommandMove", "Behaviours", "CharacterBody", "Transform", "Collision", "Camera", "Render", "Effects", "Audio", "UI", "ColliderGizmo" ],
   "entities": [
     {
+      "name": "Music",
+      "components": {
+        "Transform": {
+          "position": [ 0.0, 0.0, 0.0 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "AudioSource": {
+          "destroyWhenDone": false,
+          "fadeSeconds": 1.0,
+          "loop": true,
+          "music": true,
+          "pitch": 1.0,
+          "playOnStart": true,
+          "sound": "bgm_title",
+          "volume": 1.0
+        }
+      }
+    },
+    {
       "name": "Light",
       "components": {
         "DirectionalLight": {
-          "color": [ 1, 1, 1, 1 ],
-          "direction": [ 0.3, -1, 0.5 ],
-          "intensity": 1,
-          "shadowSoftness": 0,
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "direction": [ 0.3, -1.0, 0.5 ],
+          "intensity": 1.0,
+          "shadowSoftness": 0.0,
           "shadows": false
         },
         "Sky": {
-          "ambientIntensity": 1,
-          "cloudColor": [ 1, 1, 1 ],
+          "ambientIntensity": 1.0,
+          "cloudColor": [ 1.0, 1.0, 1.0 ],
           "cloudCoverage": 0.45,
           "cloudDensity": 0.9,
-          "cloudHeight": 800,
-          "cloudScale": 1,
+          "cloudHeight": 800.0,
+          "cloudScale": 1.0,
           "cloudWind": [ 0.024, 0.009 ],
           "clouds": true,
           "exposure": 1.6,
           "groundColor": [ 0.25, 0.24, 0.22 ],
           "horizonColor": [ 0.62, 0.76, 0.9 ],
           "mode": "atmosphere",
-          "sunColor": [ 1, 0.95, 0.85 ],
-          "sunIntensity": 20,
+          "sunColor": [ 1.0, 0.95, 0.85 ],
+          "sunIntensity": 20.0,
           "sunSizeDegrees": 0.6,
           "tintSunLight": true,
           "zenithColor": [ 0.18, 0.38, 0.72 ]
@@ -37,14 +57,14 @@
       "components": {
         "Camera": {
           "active": true,
-          "far": 1000,
-          "fov": 50,
+          "far": 1000.0,
+          "fov": 50.0,
           "near": 0.1
         },
         "Transform": {
-          "position": [ -3, 6, -7.5 ],
-          "rotation": [ 28, 0, 0 ],
-          "scale": [ 1, 1, 1 ]
+          "position": [ -3.0, 6.0, -7.5 ],
+          "rotation": [ 28.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
         }
       }
     },
@@ -52,13 +72,13 @@
       "name": "Floor",
       "components": {
         "Transform": {
-          "position": [ 0, -0.05, 2.26433 ],
-          "rotation": [ 0, 0, 0 ],
-          "scale": [ 120, 0.1, 9.513 ]
+          "position": [ 0.0, -0.05, 2.26433 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 120.0, 0.1, 9.513 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [ 0.35, 0.4, 0.45, 1 ],
+          "color": [ 0.35, 0.4, 0.45, 1.0 ],
           "model": "engine:cube",
           "shading": "toon"
         }
@@ -68,13 +88,13 @@
       "name": "EdgeTop",
       "components": {
         "Transform": {
-          "position": [ 0, 0.5, 7.27083 ],
-          "rotation": [ 0, 0, 0 ],
-          "scale": [ 120, 1, 0.5 ]
+          "position": [ 0.0, 0.5, 7.27083 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 120.0, 1.0, 0.5 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [ 0.18, 0.3, 0.46, 1 ],
+          "color": [ 0.18, 0.3, 0.46, 1.0 ],
           "model": "engine:cube",
           "shading": "toon"
         }
@@ -84,13 +104,13 @@
       "name": "EdgeBottom",
       "components": {
         "Transform": {
-          "position": [ 0, 0.5, -2.74217 ],
-          "rotation": [ 0, 0, 0 ],
-          "scale": [ 120, 1, 0.5 ]
+          "position": [ 0.0, 0.5, -2.74217 ],
+          "rotation": [ 0.0, 0.0, 0.0 ],
+          "scale": [ 120.0, 1.0, 0.5 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [ 0.18, 0.3, 0.46, 1 ],
+          "color": [ 0.18, 0.3, 0.46, 1.0 ],
           "model": "engine:cube",
           "shading": "toon"
         }
@@ -98,59 +118,23 @@
     },
     {
       "name": "Boss",
-      "components": {
-        "Transform": {
-          "position": [ -11, 0, 2.26433 ],
-          "rotation": [ 0, 90, 0 ],
-          "scale": [ 1, 1, 1 ]
-        },
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [ 1, 1, 1, 1 ],
-          "model": "Seal",
-          "shading": "toon"
-        },
-        "Animation": {
-          "clip": "Swim",
-          "fadeSeconds": 0.2,
-          "loop": true,
-          "speed": 1
-        }
-      }
+      "prefab": "Boss"
     },
     {
       "name": "Hero",
-      "components": {
-        "Transform": {
-          "position": [ 3, 0, 1.2 ],
-          "rotation": [ 0, -120, 0 ],
-          "scale": [ 1, 1, 1 ]
-        },
-        "MeshRenderer": {
-          "blend": "normal",
-          "color": [ 1, 1, 1, 1 ],
-          "model": "Nyx",
-          "shading": "toon"
-        },
-        "Animation": {
-          "clip": "Shot",
-          "fadeSeconds": 0.2,
-          "loop": true,
-          "speed": 1
-        }
-      }
+      "prefab": "Hero"
     },
     {
       "name": "Beam1",
       "components": {
         "Transform": {
           "position": [ 1.3, 0.9, -0.4 ],
-          "rotation": [ 0, -151.1892, 0 ],
+          "rotation": [ 0.0, -151.189, 0.0 ],
           "scale": [ 0.25, 0.25, 4.5651 ]
         },
         "MeshRenderer": {
           "blend": "add",
-          "color": [ 1, 0.75, 0.3, 1 ],
+          "color": [ 1.0, 0.75, 0.3, 1.0 ],
           "model": "engine:cube",
           "shading": "unlit"
         }
@@ -161,12 +145,12 @@
       "components": {
         "Transform": {
           "position": [ -1.8, 0.9, 2.25 ],
-          "rotation": [ 0, -23.2729, 0 ],
+          "rotation": [ 0.0, -23.2729, 0.0 ],
           "scale": [ 0.25, 0.25, 10.1237 ]
         },
         "MeshRenderer": {
           "blend": "add",
-          "color": [ 0.3, 0.85, 1, 1 ],
+          "color": [ 0.3, 0.85, 1.0, 1.0 ],
           "model": "engine:cube",
           "shading": "unlit"
         }
@@ -177,12 +161,12 @@
       "components": {
         "Transform": {
           "position": [ -5.8, 0.9, 2.25 ],
-          "rotation": [ 0, -156.7271, 0 ],
+          "rotation": [ 0.0, -156.727, 0.0 ],
           "scale": [ 0.25, 0.25, 10.1237 ]
         },
         "MeshRenderer": {
           "blend": "add",
-          "color": [ 0.55, 1, 0.2, 1 ],
+          "color": [ 0.55, 1.0, 0.2, 1.0 ],
           "model": "engine:cube",
           "shading": "unlit"
         }
@@ -193,12 +177,12 @@
       "components": {
         "Transform": {
           "position": [ -8.7, 0.9, -0.3 ],
-          "rotation": [ 0, -23.1986, 0 ],
+          "rotation": [ 0.0, -23.1986, 0.0 ],
           "scale": [ 0.25, 0.25, 4.5695 ]
         },
         "MeshRenderer": {
           "blend": "add",
-          "color": [ 1, 0.2, 0.75, 1 ],
+          "color": [ 1.0, 0.2, 0.75, 1.0 ],
           "model": "engine:cube",
           "shading": "unlit"
         }
@@ -208,21 +192,24 @@
       "name": "TitleLabel",
       "components": {
         "UIRect": {
-          "anchorMin": [ 0.5, 0.24 ],
           "anchorMax": [ 0.5, 0.24 ],
+          "anchorMin": [ 0.5, 0.24 ],
+          "order": 0,
           "pivot": [ 0.5, 0.5 ],
-          "position": [ 0, 0 ],
-          "size": [ 1400, 200 ]
+          "position": [ 0.0, 0.0 ],
+          "size": [ 1400.0, 200.0 ],
+          "visible": true
         },
         "Label": {
-          "text": "リフレクション",
-          "fontSize": 150,
-          "weight": 800,
           "align": "center",
-          "verticalAlign": "middle",
-          "shadow": [ 5, 5 ],
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 150.0,
+          "shadow": [ 5.0, 5.0 ],
           "shadowColor": [ 0.05, 0.25, 0.45, 0.85 ],
-          "color": [ 1, 1, 1, 1 ]
+          "text": "リフレクション",
+          "verticalAlign": "middle",
+          "weight": 800
         }
       }
     },
@@ -230,21 +217,24 @@
       "name": "SubLabel",
       "components": {
         "UIRect": {
-          "anchorMin": [ 0.5, 0.24 ],
           "anchorMax": [ 0.5, 0.24 ],
+          "anchorMin": [ 0.5, 0.24 ],
+          "order": 0,
           "pivot": [ 0.5, 0.5 ],
-          "position": [ 0, 110 ],
-          "size": [ 1000, 60 ]
+          "position": [ 0.0, 110.0 ],
+          "size": [ 1000.0, 60.0 ],
+          "visible": true
         },
         "Label": {
-          "text": "跳ね返すほど、強くなる。",
-          "fontSize": 40,
-          "weight": 600,
-          "color": [ 0.75, 0.92, 1, 1 ],
           "align": "center",
+          "color": [ 0.75, 0.92, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 40.0,
+          "shadow": [ 3.0, 3.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ],
+          "text": "跳ね返すほど、強くなる。",
           "verticalAlign": "middle",
-          "shadow": [ 3, 3 ],
-          "shadowColor": [ 0, 0, 0, 0.7 ]
+          "weight": 600
         }
       }
     },
@@ -252,11 +242,13 @@
       "name": "Menu",
       "components": {
         "UIRect": {
-          "anchorMin": [ 0.5, 0.72 ],
           "anchorMax": [ 0.5, 0.72 ],
+          "anchorMin": [ 0.5, 0.72 ],
+          "order": 0,
           "pivot": [ 0.5, 0.5 ],
-          "position": [ 0, 0 ],
-          "size": [ 420, 90 ]
+          "position": [ 0.0, 0.0 ],
+          "size": [ 420.0, 90.0 ],
+          "visible": true
         },
         "ExitOnButton": {}
       }
@@ -265,40 +257,52 @@
       "name": "StartButton",
       "components": {
         "UIRect": {
-          "parent": "Menu",
-          "anchorMin": [ 0.5, 0.5 ],
           "anchorMax": [ 0.5, 0.5 ],
+          "anchorMin": [ 0.5, 0.5 ],
+          "order": 0,
+          "parent": "Menu",
           "pivot": [ 0.5, 0.5 ],
-          "position": [ 0, 0 ],
-          "size": [ 420, 90 ]
+          "position": [ 0.0, 0.0 ],
+          "size": [ 420.0, 90.0 ],
+          "visible": true
         },
         "Image": {
-          "texture": "resources/textures/ui_frame.png",
-          "color": [ 0.35, 0.8, 1, 1 ],
+          "color": [ 0.35, 0.8, 1.0, 1.0 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
           "slice": {
-            "left": 16,
-            "right": 16,
-            "top": 16,
-            "bottom": 16
-          }
+            "bottom": 16.0,
+            "left": 16.0,
+            "right": 16.0,
+            "top": 16.0
+          },
+          "texture": "resources/textures/ui_frame.png"
         },
         "Button": {
           "action": "start",
+          "disabledColor": [ 0.78, 0.78, 0.78, 0.5 ],
+          "hoverColor": [ 0.96, 0.96, 0.96, 1.0 ],
           "interactable": true,
-          "selectFirst": true
+          "normalColor": [ 1.0, 1.0, 1.0, 1.0 ],
+          "pressedColor": [ 0.78, 0.78, 0.78, 1.0 ],
+          "selectFirst": true,
+          "selectedColor": [ 0.96, 0.96, 0.96, 1.0 ]
         },
         "UIStates": {
-          "seconds": 0.08,
           "ease": "out",
           "hover": {
-            "UIRect.scale": [ 1.06, 1.06 ]
-          },
-          "selected": {
             "UIRect.scale": [ 1.06, 1.06 ]
           },
           "pressed": {
             "UIRect.scale": [ 0.94, 0.94 ],
             "seconds": 0.04
+          },
+          "seconds": 0.08,
+          "selected": {
+            "UIRect.scale": [ 1.06, 1.06 ]
           }
         }
       }
@@ -307,41 +311,25 @@
       "name": "StartLabel",
       "components": {
         "UIRect": {
+          "anchorMax": [ 1.0, 1.0 ],
+          "anchorMin": [ 0.0, 0.0 ],
+          "order": 0,
           "parent": "StartButton",
-          "anchorMin": [ 0, 0 ],
-          "anchorMax": [ 1, 1 ],
           "pivot": [ 0.5, 0.5 ],
-          "position": [ 0, 0 ],
-          "size": [ 0, 0 ]
+          "position": [ 0.0, 0.0 ],
+          "size": [ 0.0, 0.0 ],
+          "visible": true
         },
         "Label": {
+          "align": "center",
+          "color": [ 0.05, 0.1, 0.15, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 40.0,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.0 ],
           "text": "はじめる",
-          "fontSize": 40,
-          "weight": 700,
-          "color": [ 0.05, 0.1, 0.15, 1 ],
-          "align": "center",
-          "verticalAlign": "middle"
-        }
-      }
-    },
-    {
-      "name": "HintLabel",
-      "components": {
-        "UIRect": {
-          "anchorMin": [ 0.5, 1 ],
-          "anchorMax": [ 0.5, 1 ],
-          "pivot": [ 0.5, 1 ],
-          "position": [ 0, -40 ],
-          "size": [ 100, 100 ]
-        },
-        "Label": {
-          "text": "RT / 左クリック 射撃　LT / Space 回避　RB / Q 必殺技",
-          "fontSize": 30,
-          "weight": 500,
-          "align": "center",
           "verticalAlign": "middle",
-          "shadow": [ 3, 3 ],
-          "shadowColor": [ 0, 0, 0, 0.7 ]
+          "weight": 700
         }
       }
     }

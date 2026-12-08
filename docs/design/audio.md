@@ -66,7 +66,7 @@ Audio.SetGroupVolume("bgm", 0.5f);    // 設定画面のスライダーに
 - **読むのは初めて鳴らすときで、全部を PCM にしてメモリに置く**（`Audio::SoundLoadWave`。同期）。長い BGM は読むときに少し止まる。ストリーミングはまだ無い。
 - 再生の開始は更新の刻みに揃う（1/60 秒）。音は固定の刻みで渡す。
 - 繰り返しの音を試聴すると、Audio パネルの「全部止める」まで鳴り続ける。
-- Sandbox の音（`resources/sounds/`）は計算で作った仮の物（`project/tools/gen/gen_sounds.mjs`）。
+- Sandbox の音（`resources/sounds/`）は計算で作った仮の物（`project/tools/gen/gen_sounds.mjs`）。`resources/sounds/convoy/` は Convoy の音を写して名前を付け直した物（2026-12-09。全方位シューティングの BGM・射撃・被弾・爆発・回避・必殺技・決定）。
 - 台本 `audio`（シーンの BGM とたき火・C# の音・左右と距離・長さで終わる・同時に鳴らす数・グループ・時間・BGM のつなぎ）。
 - 旧 API のゲーム（Convoy）は `Audio` を直接使ったまま（グループを通らない）。
 

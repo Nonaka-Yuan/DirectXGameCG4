@@ -3,6 +3,9 @@
   "scene": "ui_demo",
   "steps": [
     { "wait": 0.5 },
+    { "log": "DamageButton (selectFirst) is selected when shown; choose none to see the pointer states alone" },
+    { "do": "ui.focus", "args": {} },
+    { "wait": 0.2 },
     { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "normal" },
     { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1, 1] },
 

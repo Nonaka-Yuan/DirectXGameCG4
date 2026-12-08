@@ -33,6 +33,37 @@
       }
     },
     {
+      "name": "FloorSide",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, -0.6, 2.26433 ],
+          "scale": [ 30.0, 1.0, 9.413 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.2, 0.23, 0.27, 1.0 ],
+          "shading": "toon"
+        }
+      }
+    },
+    {
+      "name": "Foam",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, -0.59, 2.26433 ],
+          "scale": [ 30.0, 0.01, 10.6 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.85, 0.95, 1.0, 0.45 ],
+          "blend": "normal",
+          "shading": "unlit"
+        }
+      }
+    },
+    {
       "name": "BorderTop",
       "components": {
         "Transform": {

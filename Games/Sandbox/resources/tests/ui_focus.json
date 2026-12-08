@@ -1,13 +1,10 @@
 {
-  "description": "パッド・キーで選ぶ（UISystem::focus）: 何も選んでいなければ selectFirst の物・下へ / 上へで隣のボタン・押せないボタンは飛ばす・選んだ物は selected の見た目・決定で押せる・押せない物は選べない・隠れたら選ぶのをやめる",
+  "description": "パッド・キーで選ぶ（UISystem::focus）: selectFirst の物は出た時点で選ばれる・隠して出し直すとまた選ばれる・下へ / 上へで隣のボタン・押せないボタンは飛ばす・選んだ物は selected の見た目・決定で押せる・押せない物は選べない・隠れたら選ぶのをやめる",
   "scene": "ui_demo",
   "steps": [
     { "wait": 0.5 },
-    { "expect": "ui.focus", "args": {}, "at": "focus", "equals": null },
-
-    { "log": "down with nothing selected: the selectFirst button (DamageButton), drawn in the selected look" },
-    { "expect": "ui.nav", "args": { "move": "down" }, "at": "focus", "equals": "DamageButton" },
-    { "wait": 0.15 },
+    { "log": "the selectFirst button (DamageButton) is selected as soon as it is shown, drawn in the selected look" },
+    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": "DamageButton" },
     { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "state", "equals": "selected" },
     { "expect": "ui.rect", "args": { "name": "DamageButton", "shown": true }, "at": "scale", "near": [1.06, 1.06] },
 
@@ -30,6 +27,11 @@
     { "expect": "ui.focus", "args": { "name": "SpellButton" }, "at": "focus", "equals": "SpellButton" },
     { "do": "ui.hide", "args": { "name": "Panel" } },
     { "wait": 0.4 },
-    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": null }
+    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": null },
+
+    { "log": "shown again with nothing selected: the selectFirst button is selected again" },
+    { "do": "ui.show", "args": { "name": "Panel" } },
+    { "wait": 0.4 },
+    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": "DamageButton" }
   ]
 }

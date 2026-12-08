@@ -4,7 +4,7 @@
   "steps": [
     { "wait": 0.1 },
     { "expect": "entity.get", "args": { "name": "TitleLabel" }, "at": "components.Label.text", "equals": "リフレクション" },
-    { "do": "ui.nav", "args": { "move": "down" } },
+    { "expect": "ui.nav", "args": {}, "at": "focus", "equals": "StartButton" },
     { "do": "ui.nav", "args": { "submit": true } },
     { "wait": 1.0 },
     { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "" },
@@ -23,7 +23,6 @@
     { "expect": "entity.get", "args": { "name": "ResultDamage" }, "at": "components.Label.text", "contains": "ボスに与えたダメージ" },
 
     { "log": "retry, then the player goes down: GAME OVER result" },
-    { "do": "ui.nav", "args": { "move": "down" } },
     { "do": "ui.nav", "args": { "submit": true } },
     { "wait": 1.0 },
     { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "" },
@@ -35,7 +34,6 @@
     { "expect": "entity.get", "args": { "name": "ResultDamage" }, "at": "components.Label.text", "contains": "ボスに与えたダメージ  0 / " },
 
     { "log": "back to the title" },
-    { "do": "ui.nav", "args": { "move": "right" } },
     { "do": "ui.nav", "args": { "move": "right" } },
     { "do": "ui.nav", "args": { "submit": true } },
     { "wait": 1.0 },

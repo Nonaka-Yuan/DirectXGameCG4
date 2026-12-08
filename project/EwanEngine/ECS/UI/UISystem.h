@@ -75,10 +75,16 @@ namespace EwanEngine {
 
 		// --- パッド・キーで選ぶ ---
 		/// <summary>
-		/// パッド・キーで選んでいるボタン（無ければ kInvalidEntity）。UIStates の selected の見た目になり、A・Enter で押せる。
-		/// 選ぶのは十字キー・矢印（何も選んでいなければ Button.selectFirst の物）、C# の FocusUI、窓口の ui.focus。シーンを読み直すと消える
+		/// パッド・キーで選んでいるボタン（無ければ kInvalidEntity）。UIStates の selected の見た目になり、決定（Submit）で押せる。
+		/// 選ぶのは Navigate（何も選んでいなければ Button.selectFirst の物）、C# の FocusUI、窓口の ui.focus。
+		/// 再生中、selectFirst のボタンが選べるようになった（見えた）とき、何も選んでいなければそれを選ぶ。シーンを読み直すと消える
 		/// </summary>
 		static inline EntityId focus = kInvalidEntity;
+		/// <summary>
+		/// 選ぶ・決めるの割り当ての表（ゲームのフォルダから）。操作は `Navigate`（2軸）と `Submit`（ボタン）。
+		/// ファイルが無い・操作が書いていなければ、エンジンの既定（矢印・十字キー / Enter・A）
+		/// </summary>
+		static constexpr const char* kInputMapPath = "resources/input/ui.json";
 		/// <summary>選べるか（見えていて押せるボタン）を確かめて選ぶ</summary>
 		static bool SetFocus(World& world, EntityId id);
 		/// <summary>from から dir（画面の向き。下が +Y）の方の、いちばん近い選べるボタン。無ければ kInvalidEntity。from が無ければ selectFirst の物</summary>
@@ -104,11 +110,25 @@ namespace EwanEngine {
 		World* world_ = nullptr;
 		/// <summary>前の更新で remotePointer が押していたか（押した瞬間・離した瞬間を作る）</summary>
 		bool remoteWasDown_ = false;
-		/// <summary>決定（A・Enter）を押している間（離したら押したことにする）</summary>
+		/// <summary>決定（Submit）を押している間（離したら押したことにする）</summary>
 		bool submitHeld_ = false;
+		/// <summary>前の更新で決定を押していたか（押した瞬間を作る）</summary>
+		bool submitPrev_ = false;
+		/// <summary>前の更新の Navigate の向き（画面の向き。上下左右のどれか1つか 0。入れた瞬間だけ動かす）</summary>
+		MyMath::Vector2 navPrev_ = { 0.0f, 0.0f };
+		/// <summary>
+		/// 前の更新でも読んでいたか。読み始め（シーンに入った・再生を始めた）は、今の押し具合を覚えるだけで動かさない
+		/// （前のシーンで決定を押したまま移ると、次のシーンのボタンを押してしまうため）
+		/// </summary>
+		bool inputPrimed_ = false;
+		/// <summary>
+		/// 前の更新で選べた selectFirst のボタン。新しく選べるようになった物（シーンに入った・メニューを開いた）を、何も選んでいなければ選ぶ。
+		/// 毎回選び直さないのは、マウスで外したのを次に出るまで尊重するため
+		/// </summary>
+		std::unordered_set<EntityId> firstShown_;
 
 		// --- パッド・キーで選ぶ（内部） ---
-		/// <summary>パッド・キーで選ぶ（十字キー・矢印で動かす・決定で押す）。UpdateButtons の中で</summary>
+		/// <summary>パッド・キーで選ぶ（Navigate で動かす・Submit で押す。割り当ては kInputMapPath）。UpdateButtons の中で</summary>
 		void UpdateFocus(World& world, const std::vector<UILayout::Node>& nodes, float rootWidth, bool mouseClicked);
 	};
 }

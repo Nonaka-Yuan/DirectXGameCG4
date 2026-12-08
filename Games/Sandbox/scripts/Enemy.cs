@@ -19,6 +19,8 @@ public sealed class Enemy : Behaviour, IHitPoints
     public string prefab = "Enemy";
     /// <summary>体力が 0 になったら消すか。false なら残す（ゲージだけ消す）</summary>
     public bool destroyOnDeath = true;
+    /// <summary>体力が 0 になったときに鳴らす音（resources/sounds/）。空なら鳴らさない</summary>
+    public string deathSound = "explosion";
 
     /// <summary>体力が 0 になったか</summary>
     public bool IsDead => hp <= 0;
@@ -73,6 +75,7 @@ public sealed class Enemy : Behaviour, IHitPoints
         PopupText.Spawn(World, damageText, Transform.Position + new Vector3(0.0f, damageTextHeight, 0.0f), damage.ToString(), damageTextOffset);
         if (hp > 0) { return; }
 
+        if (deathSound.Length > 0) { Audio.Play(deathSound, Transform.Position); }
         if (respawnSeconds > 0.0f) { RequestRespawn(); }
         if (hpGaugeName.Length > 0 && World.Find(hpGaugeName) is Entity shown) { shown.Destroy(); }
         hpGaugeName = "";

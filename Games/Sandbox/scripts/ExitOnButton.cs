@@ -10,6 +10,9 @@ namespace Sandbox;
 /// </remarks>
 public sealed class ExitOnButton : Behaviour
 {
+    /// <summary>出口を通ったときに鳴らす音（場所なし）。空なら鳴らさない</summary>
+    public string submitSound = "ui_decide";
+
     bool leaving;
 
     public override void OnUIAction(string action, Entity source)
@@ -17,5 +20,6 @@ public sealed class ExitOnButton : Behaviour
         // 暗転の間に2回押されても1回だけ。無い出口なら false（問題として出る）なので、もう一度押せる
         if (leaving) { return; }
         leaving = Scene.Exit(action);
+        if (leaving && submitSound.Length > 0) { Audio.Play(submitSound); }
     }
 }

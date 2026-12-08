@@ -1,0 +1,55 @@
+{
+  "entities": [
+    {
+      "name": "Hero",
+      "components": {
+        "Transform": {
+          "position": [ 3.0, 0.0, 1.2 ],
+          "rotation": [ 0.0, -120.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "MeshRenderer": {
+          "blend": "normal",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "model": "Nyx",
+          "shading": "toon"
+        },
+        "Animation": {
+          "clip": "Shot",
+          "fadeSeconds": 0.2,
+          "loop": true,
+          "speed": 1.0,
+          "upperClip": "",
+          "upperFadeSeconds": 0.1,
+          "upperLoop": false,
+          "upperRoot": ""
+        },
+        "Material": {
+          "emissive": [ 0.0, 0.0, 0.0 ],
+          "emissiveIntensity": 1.0,
+          "halftoneAngle": 30.0,
+          "halftoneDot": 0.6,
+          "halftoneSize": 8.0,
+          "hatchAngle": -35.0,
+          "hatchSpacing": 8.0,
+          "hatchWidth": 0.35,
+          "metallic": 0.0,
+          "outlineColor": [ 0.06, 0.05, 0.08 ],
+          "outlineFromCenter": false,
+          "outlineWidth": 0.0,
+          "rimColor": [ 1.0, 1.0, 1.0 ],
+          "rimIntensity": 0.3,
+          "rimPower": 3.0,
+          "roughness": 0.5,
+          "shininess": 32.0,
+          "specularStrength": 0.5,
+          "toonBandFills": [ "halftone", "halftone", "halftone" ],
+          "toonInkColor": [ 0.17, 0.1, 0.22 ],
+          "toonShadowColor": [ 0.55, 0.55, 0.7 ],
+          "toonSmoothness": 0.05,
+          "toonSteps": 2
+        }
+      }
+    }
+  ]
+}

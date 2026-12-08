@@ -16,6 +16,11 @@ public sealed class BattleResultView : Behaviour
     public System.Numerics.Vector4 clearColor = new(1.0f, 0.85f, 0.3f, 1.0f);
     /// <summary>ゲームオーバーの見出しの色</summary>
     public System.Numerics.Vector4 deadColor = new(1.0f, 0.35f, 0.3f, 1.0f);
+    /// <summary>クリア・ゲームオーバーの BGM（resources/sounds/）。空なら変えない</summary>
+    public string clearMusic = "bgm_clear";
+    public string deadMusic = "bgm_gameover";
+    /// <summary>BGM をつなぐ秒</summary>
+    public float musicFadeSeconds = 1.0f;
 
     public override void Start()
     {
@@ -26,6 +31,8 @@ public sealed class BattleResultView : Behaviour
             "dead" => "GAME OVER",
             _ => "RESULT",
         });
+        string music = outcome == "dead" ? deadMusic : clearMusic;
+        if (music.Length > 0) { Music.Play(music, musicFadeSeconds); }
         System.Numerics.Vector4 c = outcome == "dead" ? deadColor : clearColor;
         Entity.SetComponentJson("Label", FormattableString.Invariant($"{{\"color\":[{c.X},{c.Y},{c.Z},{c.W}]}}"));
 
