@@ -20,6 +20,10 @@
       "type": "button",
       "bindings": [ "Pad.RT", "Key.J", "Mouse.Left" ]
     },
+    "Special": {
+      "type": "button",
+      "bindings": [ "Pad.RB", "Key.Q", "Mouse.Right" ]
+    },
     "Aim": {
       "type": "axis2",
       "bindings": [ "Pad.RightStick", "Mouse.Aim" ]

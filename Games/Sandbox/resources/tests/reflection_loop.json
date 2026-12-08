@@ -1,0 +1,44 @@
+{
+  "description": "リフレクションのゲームの流れ: タイトルの「はじめる」で戦闘へ・ボスが倒れたら CLEAR を出して 3 秒後に結果（CLEAR・タイム・ボスに与えたダメージ）・「もう一度」で戦闘へ・体力 0 なら 2.5 秒後に結果（GAME OVER）・「タイトルへ」で戻る",
+  "scene": "reflection_title",
+  "steps": [
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "TitleLabel" }, "at": "components.Label.text", "equals": "リフレクション" },
+    { "do": "ui.nav", "args": { "move": "down" } },
+    { "do": "ui.nav", "args": { "submit": true } },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "" },
+
+    { "log": "the boss goes down: CLEAR shows at once, the result comes 3 s later" },
+    { "do": "entity.set", "args": { "name": "player", "component": "PlayerHealth", "value": { "hp": 100000 } } },
+    { "do": "entity.set", "args": { "name": "Boss", "component": "Enemy", "value": { "hp": 0 } } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "clear" },
+    { "expect": "entity.get", "args": { "name": "UIClear" }, "at": "components.UIRect.visible", "equals": true },
+    { "wait": 2.0 },
+    { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.left", "equals": false },
+    { "wait": 2.5 },
+    { "expect": "entity.get", "args": { "name": "OutcomeLabel" }, "at": "components.Label.text", "equals": "CLEAR" },
+    { "expect": "entity.get", "args": { "name": "ResultTime" }, "at": "components.Label.text", "contains": "タイム  0:0" },
+    { "expect": "entity.get", "args": { "name": "ResultDamage" }, "at": "components.Label.text", "contains": "ボスに与えたダメージ" },
+
+    { "log": "retry, then the player goes down: GAME OVER result" },
+    { "do": "ui.nav", "args": { "move": "down" } },
+    { "do": "ui.nav", "args": { "submit": true } },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "" },
+    { "do": "entity.set", "args": { "name": "player", "component": "PlayerHealth", "value": { "hp": 0 } } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "BattleRule" }, "at": "components.BattleRule.outcome", "equals": "dead" },
+    { "wait": 4.0 },
+    { "expect": "entity.get", "args": { "name": "OutcomeLabel" }, "at": "components.Label.text", "equals": "GAME OVER" },
+    { "expect": "entity.get", "args": { "name": "ResultDamage" }, "at": "components.Label.text", "contains": "ボスに与えたダメージ  0 / " },
+
+    { "log": "back to the title" },
+    { "do": "ui.nav", "args": { "move": "right" } },
+    { "do": "ui.nav", "args": { "move": "right" } },
+    { "do": "ui.nav", "args": { "submit": true } },
+    { "wait": 1.0 },
+    { "expect": "entity.get", "args": { "name": "TitleLabel" }, "at": "components.Label.text", "equals": "リフレクション" }
+  ]
+}

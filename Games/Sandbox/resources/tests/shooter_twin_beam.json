@@ -1,0 +1,51 @@
+{
+  "description": "全方位シューティング: 必殺技（TwinBeam）。自機の弾が敵の体力を減らした分だけゲージが溜まる・満タンでないと押しても出ない・押すと溜め（本当の時間）→ 反対向きの2本のビームが回る（1回転 0.5 秒 × 3）→ 終わったら線が消えてゲージは空・ビームは敵を貫き、壁で跳ね返るたびに 1.5 倍（20 → 30 → 45 → 68）",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.add", "args": { "name": "player", "component": "TwinBeam", "value": {
+      "chargeMax": 100, "windupSeconds": 0.2, "specialCamera": "", "gaugeName": "", "readyLabel": "", "clip": "", "modelName": "", "fireSound": "", "fireShake": 0 } } },
+
+    { "log": "a player shot hits the enemy (10): the gauge has 10" },
+    { "do": "prefab.spawn", "args": { "prefab": "PlayerShot", "name": "shot", "position": [ 3, 0.5, 0 ], "rotation": [ 0, 90, 0 ] } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.charge", "equals": 10 },
+
+    { "log": "not full: pressing does nothing" },
+    { "do": "input.press", "args": { "action": "Special", "name": "player" } },
+    { "wait": 0.05 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.phase", "equals": "" },
+
+    { "log": "full: press -> windup, then the beams spin" },
+    { "do": "entity.create", "args": { "name": "Dummy", "components": {
+      "Transform": { "position": [ 0, 0.5, 6 ] },
+      "Collider": { "shape": "obb", "size": [ 1, 1, 1 ], "layer": "Enemy", "hits": [ "PlayerShot" ] },
+      "Enemy": { "hp": 10000, "destroyOnDeath": false, "prefab": "", "respawnSeconds": 0, "hpGauge": "", "damageText": "" } } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "TwinBeam", "value": { "charge": 100 } } },
+    { "do": "input.press", "args": { "action": "Special", "name": "player" } },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.phase", "equals": "windup" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.charge", "equals": 0 },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.phase", "equals": "beam" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.segmentNames", "contains": "BeamSegment" },
+
+    { "log": "the dummy (in front, 6 m) is swept 6 times by the two beams (20 each at least)" },
+    { "wait": 1.6 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.phase", "equals": "" },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.segmentNames", "equals": "" },
+    { "expect": "entity.get", "args": { "name": "BeamSegment" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "Dummy" }, "at": "components.Enemy.hp", "less": 9881 },
+
+    { "log": "a beam held still along x (between the walls at x -15.5 and 17.2): the dummy on the line is hit once by the 3-times-bounced part (68)" },
+    { "do": "entity.set", "args": { "name": "Dummy", "component": "Transform", "value": { "position": [ -5, 0.5, 0 ] } } },
+    { "do": "entity.set", "args": { "name": "Dummy", "component": "Enemy", "value": { "hp": 10000 } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ 0, 0.5, 0 ], "rotation": [ 0, -90, 0 ] } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "TwinBeam", "value": { "charge": 100, "turns": 0.001, "maxLength": 200 } } },
+    { "wait": 0.05 },
+    { "do": "input.press", "args": { "action": "Special", "name": "player" } },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.TwinBeam.phase", "equals": "" },
+    { "expect": "entity.get", "args": { "name": "Dummy" }, "at": "components.Enemy.hp", "equals": 9932 }
+  ]
+}

@@ -105,7 +105,7 @@ public sealed class Shot : Behaviour
         // 当たった手応え: カメラを少しだけ揺らす（見た目だけ。本当の時間で消える）
         if(hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
         if (bouncedNow) { return; }
-        hit.Other.GetComponent<Enemy>()?.TakeDamage(Power);
+        if (hit.Other.GetComponent<Enemy>() is Enemy target) { Hurt(target, Power); }
         if (hit.Other.Has("Collectible"))
         {
             int points = ReadInt(hit.Other, "Collectible", "points");
@@ -131,8 +131,16 @@ public sealed class Shot : Behaviour
         if (hitSound.Length > 0) { Audio.Play(hitSound, hit.Point); }
         if (hitShake > 0.0f) { Camera.Shake(hitShake, 0.2f); }
         Debug.Log($"[Sandbox] {Entity.Name} pierced {hit.Other.Name} ({Power})");
-        enemy.TakeDamage(Power);
+        Hurt(enemy, Power);
         return true;
+    }
+
+    /// <summary>敵の体力を減らし、減った分だけ必殺技のゲージ（TwinBeam）を溜める</summary>
+    void Hurt(Enemy enemy, int power)
+    {
+        int before = Math.Max(enemy.hp, 0);
+        enemy.TakeDamage(power);
+        TwinBeam.Charge(World, before - Math.Max(enemy.hp, 0));
     }
 
     /// <summary>跳ね返れたら true。跳ねない相手・もう跳ね切ったときは false（消える）</summary>

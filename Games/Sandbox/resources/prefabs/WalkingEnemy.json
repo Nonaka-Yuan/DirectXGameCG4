@@ -62,6 +62,9 @@
           "target": "player"
         },
         "Minion": {},
+        "ContactDamage": {
+          "damage": 10
+        },
         "Enemy": {
           "hp": 30,
           "prefab": "",

@@ -37,6 +37,7 @@
       "components": {
         "Camera": {
           "active": true,
+          "blendSeconds": 0.5,
           "far": 1000.0,
           "fov": 60.6,
           "near": 0.1
@@ -59,6 +60,44 @@
           "pitchSpeedDegrees": 120.0,
           "pivot": [ 0.0, 1.4, 0.0 ],
           "startBehind": true,
+          "target": "player",
+          "wallLayers": [],
+          "wallMargin": 0.25,
+          "wallReturnSeconds": 0.3,
+          "yawDegrees": 0.0,
+          "yawSpeedDegrees": 180.0
+        }
+      }
+    },
+    {
+      "name": "SpecialCam",
+      "components": {
+        "Camera": {
+          "active": true,
+          "blendEase": "out",
+          "blendSeconds": 0.3,
+          "far": 1000.0,
+          "fov": 40.0,
+          "near": 0.1
+        },
+        "Transform": {
+          "position": [ 0.0, 2.0, -4.0 ],
+          "rotation": [ 15.0, 0.0, 0.0 ],
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "CameraFollow": {
+          "avoidWalls": false,
+          "distance": 4.5,
+          "followSeconds": 0.0,
+          "invertY": false,
+          "look": "",
+          "minDistance": 0.6,
+          "pitchDegrees": 10.0,
+          "pitchMaxDegrees": 70.0,
+          "pitchMinDegrees": -30.0,
+          "pitchSpeedDegrees": 120.0,
+          "pivot": [ 0.0, 0.7, 0.0 ],
+          "startBehind": false,
           "target": "player",
           "wallLayers": [],
           "wallMargin": 0.25,
@@ -124,6 +163,52 @@
           "sound": "jump",
           "speed": 22
         },
+        "TwinBeam": {
+          "action": "Special",
+          "beamHeight": 0.3,
+          "bounceLayer": "wall",
+          "bounceRadius": 0.2,
+          "cameraPriority": 10,
+          "charge": 0,
+          "chargeMax": 600,
+          "clip": "TwinShot",
+          "color0": [ 1, 0.75, 0.3, 1 ],
+          "color1": [ 0.3, 0.85, 1, 1 ],
+          "color2": [ 0.55, 1, 0.2, 1 ],
+          "color3": [ 1, 0.2, 0.75, 1 ],
+          "damage": 20,
+          "damageScalePerBounce": 1.5,
+          "fireShake": 0.6,
+          "fireSound": "shot",
+          "gaugeFillName": "UISpecialFill",
+          "gaugeName": "UISpecial",
+          "hitEffect0": "hit_spark",
+          "hitEffect1": "hit_spark_1",
+          "hitEffect2": "hit_spark_2",
+          "hitEffect3": "hit_spark_3",
+          "hitIntervalSeconds": 0.1,
+          "hitLayer": "Enemy",
+          "idleClip": "Shot",
+          "maxBounces": 3,
+          "maxLength": 60,
+          "modelName": "PlayerModel",
+          "modelYawOffsetDegrees": 0,
+          "muzzle": 0.6,
+          "phase": "",
+          "phaseTime": 0,
+          "readyLabel": "UISpecialReady",
+          "secondsPerTurn": 0.5,
+          "segmentNames": "",
+          "segmentPrefab": "BeamSegment",
+          "specialCamera": "SpecialCam",
+          "startYaw": 0,
+          "substeps": 6,
+          "turnDirection": 1,
+          "turns": 3,
+          "width": 0.7,
+          "windupSeconds": 0.6,
+          "windupTimeScale": 0.25
+        },
         "Shooter": {
           "automatic": true,
           "cooldownFrames": 12,
@@ -146,6 +231,20 @@
           "segmentPrefab": "AimLineSegment",
           "stopLayer": "Enemy",
           "width": 0.06
+        },
+        "PlayerHealth": {
+          "blinkSeconds": 0.08,
+          "damageText": "DamageText",
+          "damageTextColor": [ 1, 0.35, 0.3, 1 ],
+          "damageTextHeight": 1.2,
+          "gameOver": false,
+          "gameOverLabel": "UIGameOver",
+          "hitShake": 0.4,
+          "hp": 100,
+          "invincibleLeft": 0,
+          "invincibleSeconds": 1,
+          "maxHp": 0,
+          "modelName": "PlayerModel"
         }
       }
     },
@@ -154,15 +253,25 @@
       "components": {
         "Transform": {
           "parent": "player",
-          "position": [ 0.0, 0.0, 0.0 ],
+          "position": [ 0.0, -0.5, 0.0 ],
           "rotation": [ 0.0, 0.0, 0.0 ],
           "scale": [ 1.0, 1.0, 1.0 ]
         },
         "MeshRenderer": {
           "blend": "normal",
-          "color": [ 0.0, 0.253165, 1.0, 1.0 ],
-          "model": "engine:cube",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "model": "Nyx",
           "shading": "toon"
+        },
+        "Animation": {
+          "clip": "Shot",
+          "fadeSeconds": 0.2,
+          "loop": true,
+          "speed": 1.0,
+          "upperClip": "",
+          "upperFadeSeconds": 0.1,
+          "upperLoop": false,
+          "upperRoot": ""
         },
         "Material": {
           "emissive": [ 0.0, 0.0, 0.0 ],
@@ -175,8 +284,8 @@
           "hatchWidth": 0.35,
           "metallic": 0.0,
           "outlineColor": [ 0.06, 0.05, 0.08 ],
-          "outlineFromCenter": true,
-          "outlineWidth": 0.02,
+          "outlineFromCenter": false,
+          "outlineWidth": 0.01,
           "rimColor": [ 1.0, 1.0, 1.0 ],
           "rimIntensity": 0.3,
           "rimPower": 3.0,
@@ -190,7 +299,9 @@
           "toonSteps": 2
         },
         "DodgeRoll": {
-          "halfSize": [ 0.5, 0.5, 0.5 ],
+          "boxCenter": [ 0, 0.82, 0 ],
+          "halfSize": [ 0.35, 0.82, 0.3 ],
+          "restPosition": [ 0, -0.5, 0 ],
           "turns": 1
         }
       }
@@ -211,7 +322,7 @@
           "anchorMin": [ 0.5, 0.5 ],
           "order": 0,
           "pivot": [ 0.5, 0.5 ],
-          "position": [ -879.0, 282.0 ],
+          "position": [ 880.0, 282.0 ],
           "size": [ 240.0, 60.0 ],
           "visible": true
         },
@@ -236,7 +347,7 @@
           "anchorMin": [ 0.5, 0.5 ],
           "order": 0,
           "pivot": [ 0.5, 0.5 ],
-          "position": [ -879.0, 398.0 ],
+          "position": [ 880.0, 398.0 ],
           "size": [ 240.0, 60.0 ],
           "visible": true
         },
@@ -254,12 +365,27 @@
       }
     },
     {
+      "name": "BattleRule",
+      "components": {
+        "BattleRule": {
+          "boss": "Boss",
+          "clearDelaySeconds": 3.0,
+          "clearLabel": "UIClear",
+          "deadDelaySeconds": 2.5,
+          "player": "player"
+        }
+      }
+    },
+    {
       "name": "StageTimeline",
       "components": {
         "StageTimeline": {
-          "clearLabel": "UIClear",
+          "boss": "Boss",
+          "clearLabel": "",
           "cleared": false,
           "elapsed": 0,
+          "nextSet": 0,
+          "setWalls": "",
           "stage": "AL4_2_battle"
         }
       }
@@ -284,6 +410,241 @@
           "shadow": [ 4.0, 4.0 ],
           "shadowColor": [ 0.0, 0.0, 0.0, 0.8 ],
           "text": "CLEAR",
+          "verticalAlign": "middle",
+          "weight": 700
+        }
+      }
+    },
+    {
+      "name": "UIGameOver",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.5, 0.5 ],
+          "anchorMin": [ 0.5, 0.5 ],
+          "order": 10,
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ 0.0, 0.0 ],
+          "size": [ 1200.0, 200.0 ],
+          "visible": false
+        },
+        "Label": {
+          "align": "center",
+          "color": [ 1.0, 0.3, 0.25, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 140.0,
+          "shadow": [ 4.0, 4.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.8 ],
+          "text": "GAME OVER",
+          "verticalAlign": "middle",
+          "weight": 700
+        }
+      }
+    },
+    {
+      "name": "UISpecial",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.0, 1.0 ],
+          "anchorMin": [ 0.0, 1.0 ],
+          "order": 20,
+          "pivot": [ 0.0, 1.0 ],
+          "position": [ 60.0, -22.0 ],
+          "size": [ 560.0, 24.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 0.04, 0.04, 0.06, 0.75 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
+          "texture": "engine:white1x1.png"
+        }
+      }
+    },
+    {
+      "name": "UISpecialFill",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 1.0, 1.0 ],
+          "anchorMin": [ 0.0, 0.0 ],
+          "order": 1,
+          "parent": "UISpecial",
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ 0.0, 0.0 ],
+          "size": [ -6.0, -6.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 1.0, 0.8, 0.15, 1.0 ],
+          "fill": {
+            "amount": 0.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
+          "texture": "engine:white1x1.png"
+        }
+      }
+    },
+    {
+      "name": "UISpecialReady",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 1.0, 0.5 ],
+          "anchorMin": [ 1.0, 0.5 ],
+          "order": 2,
+          "parent": "UISpecial",
+          "pivot": [ 0.0, 0.5 ],
+          "position": [ 16.0, 0.0 ],
+          "size": [ 400.0, 40.0 ],
+          "visible": false
+        },
+        "Label": {
+          "align": "left",
+          "color": [ 1.0, 0.85, 0.2, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 34.0,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.8 ],
+          "text": "必殺技 OK（RB / Q）",
+          "verticalAlign": "middle",
+          "weight": 700
+        }
+      }
+    },
+    {
+      "name": "UIPlayerHp",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.0, 1.0 ],
+          "anchorMin": [ 0.0, 1.0 ],
+          "order": 20,
+          "pivot": [ 0.0, 1.0 ],
+          "position": [ 60.0, -58.0 ],
+          "size": [ 560.0, 34.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 0.04, 0.04, 0.06, 0.75 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
+          "texture": "engine:white1x1.png"
+        },
+        "HpGauge": {
+          "delayHoldSeconds": 0.4,
+          "delayName": "UIPlayerHpDelay",
+          "delayShrinkPerSecond": 1.5,
+          "fillName": "UIPlayerHpFill",
+          "holdLeft": 0,
+          "shownDelay": 1,
+          "shownFill": 1,
+          "target": "player"
+        }
+      }
+    },
+    {
+      "name": "UIPlayerHpDelay",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 1.0, 1.0 ],
+          "anchorMin": [ 0.0, 0.0 ],
+          "order": 0,
+          "parent": "UIPlayerHp",
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ 0.0, 0.0 ],
+          "size": [ -6.0, -6.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 1.0, 1.0, 1.0, 0.95 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
+          "texture": "engine:white1x1.png"
+        }
+      }
+    },
+    {
+      "name": "UIPlayerHpFill",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 1.0, 1.0 ],
+          "anchorMin": [ 0.0, 0.0 ],
+          "order": 1,
+          "parent": "UIPlayerHp",
+          "pivot": [ 0.5, 0.5 ],
+          "position": [ 0.0, 0.0 ],
+          "size": [ -6.0, -6.0 ],
+          "visible": true
+        },
+        "Image": {
+          "color": [ 0.2, 0.9, 0.35, 1.0 ],
+          "fill": {
+            "amount": 1.0,
+            "method": "horizontal",
+            "origin": "left"
+          },
+          "slice": {
+            "bottom": 0.0,
+            "left": 0.0,
+            "right": 0.0,
+            "top": 0.0
+          },
+          "texture": "engine:white1x1.png"
+        }
+      }
+    },
+    {
+      "name": "UIPlayerHpLabel",
+      "components": {
+        "UIRect": {
+          "anchorMax": [ 0.0, 0.0 ],
+          "anchorMin": [ 0.0, 0.0 ],
+          "order": 2,
+          "parent": "UIPlayerHp",
+          "pivot": [ 0.0, 1.0 ],
+          "position": [ 0.0, -6.0 ],
+          "size": [ 200.0, 44.0 ],
+          "visible": true
+        },
+        "Label": {
+          "align": "left",
+          "color": [ 1.0, 1.0, 1.0, 1.0 ],
+          "font": "engine:NotoSansJP",
+          "fontSize": 36.0,
+          "shadow": [ 2.0, 2.0 ],
+          "shadowColor": [ 0.0, 0.0, 0.0, 0.8 ],
+          "text": "HP",
           "verticalAlign": "middle",
           "weight": 700
         }
@@ -324,17 +685,33 @@
           "solid": true
         },
         "Enemy": {
-          "damageTextHeight": 3.0,
+          "damageText": "DamageText",
+          "damageTextHeight": 3,
+          "damageTextOffset": [ 0, -40 ],
           "destroyOnDeath": false,
-          "hp": 1000,
+          "hp": 5000,
+          "hpGauge": "HpGauge",
           "hpGaugeHeight": 3.2,
+          "hpGaugeName": "",
+          "maxHp": 0,
           "prefab": "",
-          "respawnSeconds": 0.0
+          "respawnSeconds": 0
         },
         "Boss": {
           "defeatClip": "Defeat",
+          "defeated": false,
           "moveClip": "Swim",
           "speedPerSecond": 2.5
+        },
+        "BossGun": {
+          "fireSound": "shot",
+          "firstSeconds": 3,
+          "height": 1.3,
+          "intervalSeconds": 3,
+          "muzzle": 0.5,
+          "prefab": "Fireball",
+          "target": "player",
+          "wait": -1
         }
       }
     },
@@ -345,6 +722,9 @@
           "aheadMeters": 60,
           "behindMeters": 40,
           "chunkLength": 30,
+          "edgeBottom": "EdgeBottom",
+          "edgeSeed": 1,
+          "edgeTop": "EdgeTop",
           "lastIndex": 0,
           "prefab": "StageChunk",
           "stopped": false,

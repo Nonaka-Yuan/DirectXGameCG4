@@ -1,0 +1,29 @@
+{
+  "description": "全方位シューティング: ボスの火球（BossGun）。決めた秒ごとに、撃った瞬間のプレイヤーの場所へ向けて、当たりの箱のいちばん前（+x）から高さ 1.3 m で火球を出す・ボスが倒れたら撃たない",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -7, 0.5, 6 ] } } },
+    { "do": "entity.create", "args": { "name": "Boss", "components": {
+      "Transform": { "position": [ -8, 0.5, 0 ] },
+      "Collider": { "shape": "obb", "size": [ 2, 1, 2 ], "layer": "Enemy", "hits": [ "PlayerShot", "player" ], "solid": true, "movable": false },
+      "Enemy": { "hp": 100, "destroyOnDeath": false, "prefab": "", "respawnSeconds": 0, "hpGauge": "" },
+      "BossGun": { "firstSeconds": 0.2, "intervalSeconds": 1.0, "prefab": "Fireball", "target": "player", "fireSound": "" } } } },
+
+    { "log": "not yet at 0.1 s" },
+    { "wait": 0.1 },
+    { "expect": "entity.get", "args": { "name": "Fireball" }, "error": "not found" },
+
+    { "log": "fired at 0.2 s from the front of the box (x -7) toward the player (straight +z): about 2.1 m along at 0.45 s" },
+    { "wait": 0.35 },
+    { "expect": "entity.get", "args": { "name": "Fireball" }, "at": "worldPosition", "near": [ -7, 1.3, 2.3 ], "tolerance": 0.5 },
+
+    { "log": "it reaches the player and is gone; the boss goes down before the next shot (1.2 s) and fires no more" },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "Fireball" }, "error": "not found" },
+    { "do": "entity.set", "args": { "name": "Boss", "component": "Enemy", "value": { "hp": 0 } } },
+    { "wait": 1.5 },
+    { "expect": "entity.get", "args": { "name": "Fireball" }, "error": "not found" },
+    { "expect": "entity.get", "args": { "name": "Fireball#2" }, "error": "not found" }
+  ]
+}

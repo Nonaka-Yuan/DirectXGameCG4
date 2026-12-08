@@ -8,7 +8,7 @@ namespace Sandbox;
 /// destroyOnDeath が false なら倒れても消えない（ボス。倒れた後の振る舞いは、同じエンティティの Behaviour が <see cref="IsDead"/> を見て決める）。
 /// 頭の上に体力のゲージを出し（hpGauge。動かすのは HpGauge）、体力が減るたびに減った量を浮かべる（damageText）。
 /// </summary>
-public sealed class Enemy : Behaviour
+public sealed class Enemy : Behaviour, IHitPoints
 {
     public int hp = 30;
     /// <summary>満タンの体力（ゲージの長さの元）。0 なら最初の更新の hp</summary>
@@ -22,6 +22,8 @@ public sealed class Enemy : Behaviour
 
     /// <summary>体力が 0 になったか</summary>
     public bool IsDead => hp <= 0;
+    public int Hp => hp;
+    public int MaxHp => maxHp > 0 ? maxHp : hp;
 
     /// <summary>減った量を浮かべる文字のプレハブ（PopupText）。空なら出さない</summary>
     public string damageText = "DamageText";

@@ -1,0 +1,42 @@
+{
+  "entities": [
+    {
+      "name": "Fireball",
+      "components": {
+        "Transform": {
+          "scale": [ 2.4, 2.4, 2.4 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:sphere",
+          "color": [ 1, 0.55, 0.15, 1 ],
+          "shading": "unlit"
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 0.5,
+          "layer": "BossShot",
+          "hits": [ "player", "wall" ],
+          "sweep": true
+        },
+        "Fireball": {},
+        "EffectEmitter": {
+          "effect": "fireball_flame"
+        }
+      }
+    },
+    {
+      "name": "Glow",
+      "components": {
+        "Transform": {
+          "parent": "Fireball",
+          "scale": [ 1.35, 1.35, 1.35 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:sphere",
+          "color": [ 1, 0.25, 0.05, 0.6 ],
+          "blend": "add"
+        }
+      }
+    }
+  ]
+}

@@ -17,6 +17,18 @@
       "position": [ 134.0, 320.0 ]
     },
     {
+      "scene": "reflection_title",
+      "position": [ -148.0, 560.0 ]
+    },
+    {
+      "scene": "AL4_2_battle",
+      "position": [ 134.0, 560.0 ]
+    },
+    {
+      "scene": "reflection_result",
+      "position": [ 460.0, 560.0 ]
+    },
+    {
       "scene": "*",
       "position": [ -148.0, 320.0 ]
     }
@@ -69,6 +81,40 @@
       "fadeFrames": 12
     },
     {
+      "from": "reflection_title",
+      "exit": "start",
+      "to": "AL4_2_battle",
+      "fadeFrames": 20,
+      "resetValues": true
+    },
+    {
+      "from": "AL4_2_battle",
+      "exit": "clear",
+      "to": "reflection_result",
+      "fadeFrames": 40,
+      "fadeColor": [ 1.0, 1.0, 1.0 ]
+    },
+    {
+      "from": "AL4_2_battle",
+      "exit": "dead",
+      "to": "reflection_result",
+      "fadeFrames": 40,
+      "fadeColor": [ 0.35, 0.0, 0.0 ]
+    },
+    {
+      "from": "reflection_result",
+      "exit": "retry",
+      "to": "AL4_2_battle",
+      "fadeFrames": 20,
+      "resetValues": true
+    },
+    {
+      "from": "reflection_result",
+      "exit": "title",
+      "to": "reflection_title",
+      "fadeFrames": 20
+    },
+    {
       "from": "*",
       "exit": "restart",
       "to": "main",
@@ -97,6 +143,21 @@
       "name": "outcome",
       "type": "string",
       "default": ""
+    },
+    {
+      "name": "battleSeconds",
+      "type": "float",
+      "default": 0.0
+    },
+    {
+      "name": "bossDamage",
+      "type": "int",
+      "default": 0
+    },
+    {
+      "name": "bossMaxHp",
+      "type": "int",
+      "default": 0
     }
   ]
 }

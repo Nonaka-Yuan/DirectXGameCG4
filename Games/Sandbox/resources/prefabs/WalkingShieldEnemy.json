@@ -62,6 +62,9 @@
           "target": "player"
         },
         "Minion": {},
+        "ContactDamage": {
+          "damage": 10
+        },
         "AimAtTarget": {
           "target": "player"
         },
