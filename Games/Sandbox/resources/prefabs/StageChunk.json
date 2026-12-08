@@ -65,6 +65,52 @@
           "movable": false
         }
       }
+    },
+    {
+      "name": "EdgeTop",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, 0.5, 7.27083 ],
+          "scale": [ 30.0, 1.0, 0.5 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.18, 0.3, 0.46, 1.0 ],
+          "shading": "toon"
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "layer": "wall",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
+    },
+    {
+      "name": "EdgeBottom",
+      "components": {
+        "Transform": {
+          "parent": "StageChunk",
+          "position": [ 0.0, 0.5, -2.74217 ],
+          "scale": [ 30.0, 1.0, 0.5 ]
+        },
+        "MeshRenderer": {
+          "model": "engine:cube",
+          "color": [ 0.18, 0.3, 0.46, 1.0 ],
+          "shading": "toon"
+        },
+        "Collider": {
+          "shape": "obb",
+          "size": [ 1.0, 1.0, 1.0 ],
+          "layer": "wall",
+          "hits": [],
+          "solid": true,
+          "movable": false
+        }
+      }
     }
   ]
 }

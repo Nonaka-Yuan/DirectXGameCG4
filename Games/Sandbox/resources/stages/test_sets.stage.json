@@ -1,5 +1,5 @@
 {
   "setsStartSeconds": 0.3,
-  "setGapSeconds": 0.5,
-  "sets": [ "uturn", "rail" ]
+  "setIntervalSeconds": 1.0,
+  "sets": [ "pocket", "rail", "zigzag" ]
 }

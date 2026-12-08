@@ -44,6 +44,16 @@ public sealed class FallingWall : Behaviour
     /// <summary>今の影の濃さ（-1 はまだ書いていない）</summary>
     float shownAlpha = -1.0f;
 
+    /// <summary>出てから消えるまでの秒（影を出す間＋落ちる間＋着地から消えるまで）</summary>
+    public float TotalSeconds => warnSeconds + fallSeconds + lifeSeconds;
+
+    /// <summary>y 軸の周りに yawDegrees 回したとき、真ん中から x の向きにどこまで届くか（m。長さと厚みの両方から）</summary>
+    public float HalfExtentX(float yawDegrees)
+    {
+        float r = yawDegrees * (MathF.PI / 180.0f);
+        return size.X * 0.5f * MathF.Abs(MathF.Cos(r)) + size.Z * 0.5f * MathF.Abs(MathF.Sin(r));
+    }
+
     public override void Update()
     {
         age += Time.DeltaTime;

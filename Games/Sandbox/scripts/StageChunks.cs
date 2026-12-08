@@ -11,6 +11,8 @@ namespace Sandbox;
 /// 区画 i は x が i * chunkLength から (i + 1) * chunkLength まで（区画の真ん中に出す）。区画の根には印の StageChunk が付いている。
 /// 今ある区画は毎回 StageChunk から数え直すので、C# の入れ替えでも二重に出ない。
 /// 区画の中身（床・見えない壁）はプレハブに書く。中身を変えたいときは、プレハブを直すか、別のプレハブの名前を prefab に書く。
+/// 端の壁: プレハブに上と下の壁（子の edgeTop・edgeBottom）を両方置いておき、出すときに片方を消す。どちらを残すかは区画の番号と edgeSeed から決める
+/// （ばらばらに見えるが、同じ番号ならいつも同じ。同じ入力なら同じ結果にするため、乱数は使わない）。子が無いプレハブなら何もしない。
 /// </remarks>
 public sealed class StageChunks : Behaviour
 {
@@ -26,6 +28,12 @@ public sealed class StageChunks : Behaviour
     public float behindMeters = 45.0f;
     /// <summary>この名前の物が居なくなったら、前へ足すのをやめる。空ならやめない</summary>
     public string untilGone = "Boss";
+    /// <summary>上の端の壁（プレハブの子の名前）。区画ごとに、これか edgeBottom のどちらか一方だけを残す</summary>
+    public string edgeTop = "EdgeTop";
+    /// <summary>下の端の壁（プレハブの子の名前）</summary>
+    public string edgeBottom = "EdgeBottom";
+    /// <summary>上下の並びを変える数。変えると別の並びになる（同じ数ならいつも同じ並び）</summary>
+    public int edgeSeed = 1;
 
     /// <summary>前へ足すのをやめたか（保存する）</summary>
     [SerializeField] bool stopped;
@@ -77,10 +85,28 @@ public sealed class StageChunks : Behaviour
     void Spawn(int index)
     {
         var position = new Vector3((index + 0.5f) * chunkLength, 0.0f, 0.0f);
-        if (World.Instantiate(prefab, position) is null)
+        if (World.Instantiate(prefab, position) is not Entity chunk)
         {
             Report($"[Sandbox] StageChunks: prefab \"{prefab}\" was not found (resources/prefabs/{prefab}.json)");
+            return;
         }
+        // 端の壁は片方だけ残す
+        string drop = EdgeIsTop(index) ? edgeBottom : edgeTop;
+        if (drop != "") { chunk.FindChild(drop)?.Destroy(); }
+    }
+
+    /// <summary>
+    /// 区画 index で上の壁を残すか。番号と edgeSeed を混ぜた数のいちばん上のビットで決める（ばらばらに見えて、いつも同じ）
+    /// </summary>
+    public bool EdgeIsTop(int index)
+    {
+        uint h = unchecked((uint)index * 0x9E3779B1u + (uint)edgeSeed * 0x85EBCA77u);
+        h ^= h >> 16;
+        h = unchecked(h * 0x7FEB352Du);
+        h ^= h >> 15;
+        h = unchecked(h * 0x846CA68Bu);
+        h ^= h >> 16;
+        return (h >> 31) == 0u;
     }
 
     /// <summary>毎回出ると読めないので、1回だけ問題として出す</summary>

@@ -52,8 +52,8 @@
 <body>
 <header>
   <h1>壁を使ってボスに当てるルート（上から見た図）</h1>
-  <p>右が進む向き（x）、上が奥（z）。座標は<b>プレイヤーの x を 0 にした相対</b>（敵と壁をプレイヤーの x 基準で出す前提）。z は床の帯（-2.49〜7.02）の絶対値。
-  弾の決まりはゲームと同じ: 毎秒 36 m・寿命 3 秒（108 m）・3 回まで跳ね、4 枚目の壁で消える・強さは跳ねるごとに 1.5 倍（10 → 15 → 23 → 34）・分ける壁で左右 30 度の扇に 3 発（分かれた弾はもう分かれない）・貫通の壁で跳ねると敵をすり抜けながら削る（同じ敵には 1 回）。見えない壁（床の上下の端）は弾を跳ね返さない。</p>
+  <p>右が進む向き（x）、上が奥（z）。座標は<b>プレイヤーの x を 0 にした相対</b>（ここでは見やすいようにプレイヤー基準で考える。ゲームではセットを時間ごとに<b>ボスのかなり先</b>へ出し、いちばん左の壁の左端に、その壁が消えるときちょうどボスの頭が届く所へ置く。プレイヤーの x 0 が、その置き場所の基準（「立つ所」）になる）。z は床の帯（-2.49〜7.02）の絶対値。
+  弾の決まりはゲームと同じ: 毎秒 36 m・寿命 3 秒（108 m）・3 回まで跳ね、4 枚目の壁で消える・強さは跳ねるごとに 1.5 倍（10 → 15 → 23 → 34）・分ける壁で左右 30 度の扇に 3 発（分かれた弾はもう分かれない）・貫通の壁で跳ねると敵をすり抜けながら削る（同じ敵には 1 回）。見えない壁（床の上下の端）は弾を跳ね返さないが、床の区画（30 m）ごとに上か下のどちらかに跳ね返す端の壁がある（下の「端の壁」で選ぶ）。</p>
 </header>
 <main>
   <section>
@@ -94,6 +94,11 @@
         <button class="small" id="bossZc">2.26（床の真ん中・今のシーン）</button>
         <button class="small" id="bossZ0">0（前のシーン）</button>
         <span id="bossZv" style="color:var(--dim)"></span></div>
+      <div class="row"><label>端の壁</label>
+        <button class="small" id="edgeNone">なし</button>
+        <button class="small" id="edgeTop">上</button>
+        <button class="small" id="edgeBottom">下</button>
+        <span id="edgev" style="color:var(--dim)"></span></div>
       <div class="row"><label>雑魚</label><label style="min-width:0;color:var(--text)"><input type="checkbox" id="minions"> このセットの雑魚（弾を止める）</label></div>
       <div class="row"><label>出てから</label><input type="range" id="walk" min="0" max="9.3" step="0.1"><span id="walkv"></span></div>
       <p class="hint" style="margin-top:0">雑魚は出たら x だけプレイヤーへ寄る（前からは毎秒 1.2 m、後ろに回ったら 2.5 m で追う。x の差が 0.5 m 以内なら止まる）。壁とプレイヤーでも止まる（ゲームでは斜めの壁に沿って滑る。ボスに触れると消える）。薄い枠が出た所。壁は 1.3 秒で着地して 8 秒で消える。</p>
@@ -107,7 +112,7 @@
       </div>
       <h3>選んだ壁・雑魚</h3>
       <div id="sel"></div>
-      <h3>表に書く形（プレイヤーの x からの相対。<code>resources/stages/wall_sets.json</code> のセットの <code>walls</code>・<code>enemies</code> にそのまま貼れる）</h3>
+      <h3>表に書く形（プレイヤーの x 0 を基準にした差 dx。<code>resources/stages/wall_sets.json</code> のセットの <code>walls</code>・<code>enemies</code> にそのまま貼れる）</h3>
       <pre id="export"></pre>
     </div>
   </aside>
@@ -120,12 +125,21 @@ const RULE = {
   shotRadius: 0.15, muzzle: 0.8, splitDegrees: 30,
   wallSize: [6.0, 0.5], // x（長さ）・z（厚み）
   floor: [-2.49217, 7.02083],
+  edgeZ: { top: 7.27083, bottom: -2.74217 }, // 区画の端の壁（StageChunk の EdgeTop / EdgeBottom。床の端のすぐ外・厚み 0.5）。区画ごとに上か下のどちらか一方
   boss: { length: 8.4, width: 5.2, offset: -1.37 }, // 頭を +x。当たりの真ん中は原点から x -1.37
   minions: [[4.65, 2.26433], [8, 4.36433], [8, 0.16433], [12, 2.26433], [4.5, 5.41433], [4.5, -0.88567], [12.5, 5.41433], [12.5, -0.88567], [8, 2.26433]], // 前のシーンの並び（今は使わない）
   minionSpeed: 1.2, // 雑魚がプレイヤーへ前から寄る速さ（m/秒。ChaseX.approachSpeed）
   minionChaseSpeed: 2.5, // 後ろから追う速さ（m/秒。ChaseX.chaseSpeed。ボスと同じ）
   minionStop: 0.5, // x の差がこれ以内なら止まる（m。ChaseX.stopRange）
+  bossSpeed: 2.5, // ボスが右へ進む速さ（m/秒。Boss.speedPerSecond）
+  landSeconds: 1.3, // セットの壁が出てから着地するまで（秒。FallingWall の warnSeconds + fallSeconds）
 };
+// セットの「立つ所」（出したときのボスの x からの差）。いちばん左の壁の左端に、壁が消えるときボスの頭が届く所（StageTimeline と同じ計算）
+function standOf(walls, lifeSeconds = 8) {
+  const half = w => RULE.wallSize[0] / 2 * Math.abs(Math.cos(w.yaw * Math.PI / 180)) + RULE.wallSize[1] / 2 * Math.abs(Math.sin(w.yaw * Math.PI / 180));
+  const left = walls.length ? Math.min(...walls.map(w => w.x - half(w))) : 0;
+  return RULE.boss.offset + RULE.boss.length / 2 + RULE.bossSpeed * (RULE.landSeconds + lifeSeconds) - left;
+}
 const power = b => Math.round(RULE.damage * Math.pow(RULE.scalePerBounce, b));
 
 // yaw はエンジンと同じ: +z を +x へ回す向きが正。ローカルの x 軸 = (cos, -sin)、z 軸 = (sin, cos)
@@ -160,7 +174,9 @@ function hitBox(p, d, box, r) {
   return { t: tEnter, n };
 }
 
-function wallBox(w) { return { c: [w.x, w.z], yaw: w.yaw, hx: RULE.wallSize[0] / 2, hz: RULE.wallSize[1] / 2 }; }
+function wallBox(w) { return { c: [w.x, w.z], yaw: w.yaw, hx: (w.length ?? RULE.wallSize[0]) / 2, hz: RULE.wallSize[1] / 2 }; }
+// 端の壁（s.edge が 'top' か 'bottom'）を足した壁の並び。長さはどこまでも続くとみなす（区画ごとに上下が変わる所は見ない）
+function wallsOf(s) { return s.edge ? [...s.walls, { type: 'normal', x: 0, z: RULE.edgeZ[s.edge], yaw: 0, length: 400, edge: true }] : s.walls; }
 function bossBox(s) { return { c: [s.bossX + RULE.boss.offset, s.bossZ], yaw: 0, hx: RULE.boss.length / 2, hz: RULE.boss.width / 2 }; }
 function minionBox(m) { return { c: m, yaw: 0, hx: 0.5, hz: 0.5 }; }
 
@@ -177,12 +193,13 @@ function simulate(s, aimDeg) {
   let bossDamage = 0, minionDamage = 0, guard = 0;
   const boss = bossBox(s);
   const minions = s.minions ? (s.minionList ?? RULE.minions).map(minionBox) : [];
+  const walls = wallsOf(s);
   while (queue.length && guard++ < 64) {
     const sh = queue.shift();
     let steps = 0, end = 'life';
     while (steps++ < 32) {
       let best = null;
-      s.walls.forEach((w, i) => {
+      walls.forEach((w, i) => {
         if (i === sh.skipWall) { return; }
         const h = hitBox(sh.p, sh.d, wallBox(w), RULE.shotRadius);
         if (h && h.t <= sh.life && (!best || h.t < best.t)) { best = { ...h, kind: 'wall', i }; }
@@ -205,7 +222,7 @@ function simulate(s, aimDeg) {
       sh.life -= best.t;
       sh.p = q;
       if (best.kind === 'wall') {
-        const w = s.walls[best.i];
+        const w = walls[best.i];
         if (sh.bounced >= RULE.maxBounces) { end = 'wall'; sh.route.push('×' + (best.i + 1)); break; }
         const reflected = reflect(sh.d, best.n);
         sh.bounced += 1;
@@ -258,7 +275,7 @@ function walkMinions(s, seconds) {
   let pos = (s.enemies ?? []).map(e => [e.x, e.z]);
   const player = { c: [0, s.playerZ], yaw: 0, hx: 0.5, hz: 0.5 };
   for (let t = 0; t < seconds - 1e-6; t += step) {
-    const blockers = [player, ...(t >= 1.3 ? s.walls.map(wallBox) : [])];
+    const blockers = [player, ...(t >= 1.3 ? wallsOf(s).map(wallBox) : [])];
     pos = pos.map(p => {
       if (Math.abs(p[0]) <= RULE.minionStop) { return p; }
       const v = p[0] > 0 ? -RULE.minionSpeed : RULE.minionChaseSpeed;
@@ -292,37 +309,47 @@ const PRESETS = [
     text: ['ボスへまっすぐ撃つ。跳ねないので 10。', '比べる元。壁を使う得（1.5 倍ずつ）がどれだけ大きいかの物差しにする。'],
   },
   {
-    id: 'uturn', range: [8, 24], enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 10, z: 3.5 }, { type: 'normal', x: 13, z: 6.0 }, { type: 'normal', x: 13, z: -1.5 }], name: 'Uターン（前の壁で折り返す）', bounces: 1,
+    id: 'uturn', enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 10, z: 3.5 }, { type: 'normal', x: 13, z: 6.0 }, { type: 'normal', x: 13, z: -1.5 }], name: 'Uターン（前の壁で折り返す。基本の形）', bounces: 1,
     bossX: -12, aim: 90, walls: [{ type: 'normal', x: 3.5, z: 2.26, yaw: 90 }],
-    text: ['前（右）に縦の壁。雑魚の居る前へ撃つと、壁で折り返してボスへ 15。', '前を向いたまま後ろのボスを削れる。壁は雑魚の盾にもなる。壁の手前に雑魚が入ると弾が止まる。'],
+    text: ['前（右）に縦の壁。雑魚の居る前へ撃つと、壁で折り返してボスへ 15。', '前を向いたまま後ろのボスを削れる。壁は雑魚の盾にもなる。壁の手前に雑魚が入ると弾が止まる。', '1 回しか跳ねないので、ゲームのセット（wall_sets.json）からは外した（2026-12-08）。zrail の元の形として残す。'],
   },
   {
-    id: 'ell', range: [8, 24], enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 11, z: 3.3 }, { type: 'normal', x: 13, z: 5.6 }, { type: 'normal', x: 14, z: -1.2 }], name: 'L 字（奥へ撃って左へ曲げる）', bounces: 1,
+    id: 'ell', enemies: [{ type: 'normal', x: 10, z: 1.0 }, { type: 'shield', x: 11, z: 3.3 }, { type: 'normal', x: 13, z: 5.6 }, { type: 'normal', x: 14, z: -1.2 }], name: 'L 字（奥へ撃って左へ曲げる。基本の形）', bounces: 1,
     bossX: -12, aim: 0, walls: [{ type: 'normal', x: 0, z: 4.6, yaw: 45 }],
-    text: ['プレイヤーの奥に 45 度の壁。奥（上）へ撃つと左へ曲がってボスへ 15。', '雑魚の居ない向きで撃てるので安全。壁の z で曲がった後の高さが決まり、ボスの幅（5.2 m）に入る高さに置く必要がある。ボスの z が 0（前のシーン）だと上を素通りして当たらない。手前側は yaw -45 の壁で同じ形（下へ撃つ）。'],
+    text: ['プレイヤーの奥に 45 度の壁。奥（上）へ撃つと左へ曲がってボスへ 15。', '雑魚の居ない向きで撃てるので安全。壁の z で曲がった後の高さが決まり、ボスの幅（5.2 m）に入る高さに置く必要がある。ボスの z が 0（前のシーン）だと上を素通りして当たらない。手前側は yaw -45 の壁で同じ形（下へ撃つ）。', '1 回しか跳ねないので、ゲームのセット（wall_sets.json）からは外した（2026-12-08）。split の元の形として残す。'],
   },
   {
-    id: 'rail', range: [13, 19], enemies: [{ type: 'normal', x: 10, z: 2.26 }, { type: 'normal', x: 12, z: 0.4 }, { type: 'shield', x: 12, z: 4.2 }, { type: 'normal', x: 15, z: 2.26 }], name: 'レール（上下の壁でジグザグ）', bounces: 2,
+    id: 'rail', lifeSeconds: 12, enemies: [{ type: 'normal', x: 10, z: 2.26 }, { type: 'normal', x: 12, z: 0.4 }, { type: 'shield', x: 12, z: 4.2 }, { type: 'normal', x: 15, z: 2.26 }], name: 'レール（上下の壁でジグザグ）', bounces: 2,
     bossX: -16, aim: -137.5, walls: [{ type: 'normal', x: -4, z: -1.9, yaw: 0 }, { type: 'normal', x: -9.5, z: 6.4, yaw: 0 }],
     text: ['床の上下の端に、横向きの壁を互い違いに置く。左下へ撃つと、下・上で跳ねながら左へ進み、ボスへ 23。', '壁の間が長いほど狙いの幅は狭い。ボスが遠い（16 m）ときでも届く。'],
   },
   {
-    id: 'zrail', range: [12, 18], enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'normal', x: 9, z: 3.4 }, { type: 'shield', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 4.6 }], name: 'Uターン＋レール（3 回）', bounces: 3,
+    id: 'zrail', lifeSeconds: 12, enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'normal', x: 9, z: 3.4 }, { type: 'shield', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 4.6 }], name: 'Uターン＋レール（3 回）', bounces: 3,
     bossX: -14, aim: 48.5, walls: [{ type: 'normal', x: 3, z: 2.26, yaw: 90 }, { type: 'normal', x: -1, z: 6.5, yaw: 0 }, { type: 'normal', x: -8, z: -2.0, yaw: 0 }],
     text: ['右上へ撃つ。前の縦の壁で折り返し、上のレール・下のレールで跳ねてボスへ 34（直撃の 3.4 倍）。', 'いちばん強いが、3 枚そろったときだけ。狙いの幅は 13 度あるので、予測線（4 回跳ねる所まで出る）を見れば合わせられる。'],
   },
   {
-    id: 'split', range: [7, 12], enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'shield', x: 9, z: 3.4 }, { type: 'normal', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 5.6 }], name: 'L 字＋分ける壁', bounces: 1,
+    id: 'pocket', enemies: [{ type: 'normal', x: 10, z: -1.5 }, { type: 'shield', x: 11, z: 5.8 }, { type: 'normal', x: 13, z: -0.6 }, { type: 'normal', x: 14, z: 6.5 }], name: 'ポケット（前の 2 枚で 3 回）', bounces: 3,
+    bossX: -14, aim: 90.25, walls: [{ type: 'normal', x: 4, z: 1.2, yaw: -45 }, { type: 'normal', x: 5, z: 4.6, yaw: 0 }],
+    text: ['前（真右）へ撃つ。45 度の壁で上へ曲がり、上の横の壁で跳ね返って、もう一度 45 度の壁で左へ曲がり、プレイヤーの横を抜けてボスへ 34。', '2 枚の壁が「ポケット」になっていて、跳ね返りが 1 か所に集まるので、狙いの幅が 11〜16 度と広い（ボスが近いほど広い）。雑魚は下（z -1.5・-0.6）と上（z 5.8・6.5）の外側を歩かせ、壁で止まるので通り道をふさがない。'],
+  },
+  {
+    id: 'zigzag', enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'shield', x: 10, z: 3.4 }, { type: 'normal', x: 12, z: 5.6 }, { type: 'normal', x: 13, z: -1.0 }], name: 'ジグザグ（後ろの 2 枚で 3 回）', bounces: 3,
+    bossX: -14, aim: -80.5, walls: [{ type: 'normal', x: -5.5, z: 0.6, yaw: -45 }, { type: 'normal', x: -5.5, z: 6.2, yaw: 0 }],
+    text: ['左（真左から 10 度上）へ撃つ。後ろの 45 度の壁で上へ、上の横の壁で下へ、もう一度 45 度の壁で左へ曲がってボスへ 34。', 'ポケットを後ろ向きにした形。前から来る雑魚に背を向けずに撃てる（撃つのは後ろ）。狙いの幅は 6〜8 度（ボスが遠いほど狭い）。ボスは壁をすり抜けて来るが、最後に曲がる所（プレイヤーの 4.3 m 後ろ）より手前に来るまでは使える（距離 8 m でも 7 度）。'],
+  },
+  {
+    id: 'split', lifeSeconds: 12, enemies: [{ type: 'normal', x: 9, z: 1.2 }, { type: 'shield', x: 9, z: 3.4 }, { type: 'normal', x: 12, z: 2.26 }, { type: 'normal', x: 12, z: 5.6 }], name: 'L 字＋分ける壁', bounces: 1,
     bossX: -9, aim: -5.5, walls: [{ type: 'split', x: 0, z: 3.9, yaw: 45 }],
     text: ['L 字の壁を分ける壁（黄）にすると、曲がった所で 3 発に分かれる。真ん中と下の 2 発がボスに入って 15 × 2 = 30。上の 1 発は床の外へ抜ける。', '3 発とも当てるには上にレールが要るが、計算すると狙いの幅が 0.5 度しかなく遊びにならない。分ける壁は「2 発当たればよい」くらいの扱いにする。ボスの z が 0（前のシーン）だと 1 発しか入らない。'],
   },
   {
-    id: 'pierce', range: [10, 20], enemies: [{ type: 'normal', x: 11, z: 4.05 }, { type: 'normal', x: 14, z: 3.8 }, { type: 'normal', x: 11, z: 2.6 }, { type: 'normal', x: 14, z: 2.85 }], name: '貫通で雑魚ごと', bounces: 2,
+    id: 'pierce', enemies: [{ type: 'normal', x: 11, z: 4.05 }, { type: 'normal', x: 14, z: 3.8 }, { type: 'normal', x: 11, z: 2.6 }, { type: 'normal', x: 14, z: 2.85 }], name: '貫通で雑魚ごと', bounces: 2,
     bossX: -12, aim: -5.25, minions: true, walkSeconds: 4, walls: [{ type: 'pierce', x: 0, z: 5.6, yaw: -45 }, { type: 'normal', x: 16, z: 3.5, yaw: 90 }],
     text: ['少し左奥へ撃つ。奥の貫通の壁（赤・yaw -45）で右へ曲がり、雑魚の列を貫いて、右の縦の壁で折り返し、帰りも雑魚を貫いてボスへ 23（このセットの雑魚 4 体にも合わせて 76）。', '雑魚とボスを同時に削る。押し寄せる雑魚が多いほど得をする。同じ敵には 1 回しか当たらない。狙いの幅は 4 度と狭め（帰り道が貫通の壁に当たらない向きだけ）。', 'このセットだけ、雑魚を弾の通り道（行きは z 4 前後・帰りは z 2.7 前後）にわざと並べる。歩いてきてプレイヤーの近くまで来る（出てから 8 秒ほど）と、行きの道をふさいで撃てなくなる。'],
   },
 ];
-if (typeof module !== 'undefined') { module.exports = { RULE, power, simulate, scan, aimWindow, walkMinions, PRESETS }; }
+if (typeof module !== 'undefined') { module.exports = { RULE, standOf, power, wallsOf, simulate, scan, aimWindow, walkMinions, PRESETS }; }
 </script>
 
 <script>
@@ -342,7 +369,7 @@ const WALL_COLORS = { normal: '#3f7fe0', split: '#e6b81f', pierce: '#e0443a' };
 const WALL_NAMES = { normal: 'ふつう', split: '分ける', pierce: '貫通' };
 const PREFABS = { normal: 'FallingWall', split: 'FallingSplitWall', pierce: 'FallingPierceWall' };
 
-const state = { walls: [], enemies: [], bossX: -12, bossZ: 2.26433, playerZ: 2.26433, aim: -90, minions: true, walkSeconds: 2, minionList: null, selected: -1, selectedEnemy: -1, preset: 'direct' };
+const state = { walls: [], enemies: [], bossX: -12, bossZ: 2.26433, playerZ: 2.26433, aim: -90, minions: true, walkSeconds: 2, minionList: null, selected: -1, selectedEnemy: -1, preset: 'direct', edge: null };
 const ENEMY_PREFABS = { normal: 'WalkingEnemy', shield: 'WalkingShieldEnemy' };
 const ENEMY_NAMES = { normal: '雑魚', shield: '盾の雑魚' };
 let scanCache = null;
@@ -378,6 +405,11 @@ function draw() {
   ctx.strokeStyle = '#7d8aa0'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1;
   [fTop, fBot].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(view.width, y); ctx.stroke(); });
   ctx.setLineDash([]);
+  // 区画の端の壁（区画ごとに上か下。ここでは横いっぱいに続くとみなす）
+  if (state.edge) {
+    const [, ey0] = toPx(0, RULE.edgeZ[state.edge] + RULE.wallSize[1] / 2); const [, ey1] = toPx(0, RULE.edgeZ[state.edge] - RULE.wallSize[1] / 2);
+    ctx.fillStyle = '#2e4c75'; ctx.fillRect(0, ey0, view.width, ey1 - ey0);
+  }
   // 目盛り（5 m ごと）
   ctx.fillStyle = '#6b7685'; ctx.font = '11px Segoe UI';
   for (let x = Math.ceil(X0 / 5) * 5; x <= X1; x += 5) {
@@ -462,6 +494,7 @@ function showResult(sim) {
   document.getElementById('bossX').value = state.bossX;
   document.getElementById('bossXv').textContent = `${state.bossX} m（頭は ${(state.bossX + RULE.boss.offset + RULE.boss.length / 2).toFixed(1)}）`;
   document.getElementById('bossZv').textContent = `今 ${state.bossZ.toFixed(2)}`;
+  document.getElementById('edgev').textContent = `今 ${({ top: '上', bottom: '下' })[state.edge] ?? 'なし'}（ゲームでは区画 30 m ごとに上か下のどちらか一方）`;
   document.getElementById('minions').checked = state.minions;
   document.getElementById('walk').value = state.walkSeconds;
   document.getElementById('walkv').textContent = `${state.walkSeconds.toFixed(1)} 秒${state.walkSeconds < 1.3 ? '（壁はまだ影）' : ''}`;
@@ -477,12 +510,12 @@ function showResult(sim) {
     '<div style="color:var(--dim)">壁・雑魚をクリックで選ぶ</div>';
   const p = PRESETS.find(x => x.id === state.preset);
   const set = {
-    bossDistance: p?.range ?? [8, 24], lifeSeconds: 8,
+    lifeSeconds: p?.lifeSeconds ?? 8,
     walls: state.walls.map(w => ({ prefab: PREFABS[w.type], dx: +w.x.toFixed(2), z: +w.z.toFixed(2), yawDegrees: w.yaw })),
     enemies: state.enemies.map(e => ({ prefab: ENEMY_PREFABS[e.type], dx: +e.x.toFixed(2), z: +e.z.toFixed(2) })),
   };
   document.getElementById('export').textContent = `"${state.preset || 'new_set'}": ` + JSON.stringify(set, null, 1)
-    .replace(/\n\s+"(prefab|bossDistance|lifeSeconds|walls|enemies)"/g, (m0, k) => (k === 'prefab' ? ' "' : '\n  "') + k + '"')
+    .replace(/\n\s+"(prefab|lifeSeconds|walls|enemies)"/g, (m0, k) => (k === 'prefab' ? ' "' : '\n  "') + k + '"')
     .replace(/\n\s*}/g, ' }').replace(/\[\n\s+(-?[\d.]+),\n\s+(-?[\d.]+)\n\s*\]/g, '[ $1, $2 ]').replace(/\n\s*\]/g, ' ]').replace(/\n\s+\{/g, '\n    {').replace(/ }$/, '\n}');
 }
 
@@ -507,8 +540,10 @@ function markPreset() {
     const s0 = { walls: p.walls, enemies: p.enemies ?? [], bossX: p.bossX, bossZ: 2.26433, playerZ: 2.26433 };
     const s = { ...s0, minions: true, minionList: walkMinions(s0, p.walkSeconds ?? 2) };
     const r = simulate(s, p.aim), w = aimWindow(s, p.aim);
+    const byEdge = ['top', 'bottom'].map(edge => { const se = { ...s0, edge }; return simulate({ ...se, minions: true, minionList: walkMinions(se, p.walkSeconds ?? 2) }, p.aim).bossDamage; });
+    const edgeNote = byEdge.some(d => d !== r.bossDamage) ? `<br><span style="color:var(--dim)">端の壁 上 ${byEdge[0]}・下 ${byEdge[1]}</span>` : '';
     const walls = p.walls.length ? p.walls.map(x => `${WALL_NAMES[x.type]}（${x.x}, ${x.z}, ${x.yaw}°）`).join('<br>') : '—';
-    return `<tr><td><b>${p.name}</b></td><td>${walls}${p.range ? `<br><span style="color:var(--dim)">出す距離 ${p.range[0]}〜${p.range[1]} m・雑魚 ${(p.enemies ?? []).length}</span>` : ''}</td><td class="num">${p.aim}°</td><td class="num">${r.bossDamage}${r.minionDamage ? `<br><span style="color:var(--dim)">雑魚 ${r.minionDamage}</span>` : ''}</td><td class="num">${w.width.toFixed(1)}°</td></tr>`;
+    return `<tr><td><b>${p.name}</b></td><td>${walls}${p.enemies?.length ? `<br><span style="color:var(--dim)">立つ所 ボス +${standOf(p.walls, p.lifeSeconds).toFixed(1)} m（着地のときボスは ${(standOf(p.walls, p.lifeSeconds) - RULE.bossSpeed * RULE.landSeconds).toFixed(1)} m 後ろ・寿命 ${p.lifeSeconds ?? 8} 秒）・雑魚 ${p.enemies.length}</span>` : ''}</td><td class="num">${p.aim}°</td><td class="num">${r.bossDamage}${r.minionDamage ? `<br><span style="color:var(--dim)">雑魚 ${r.minionDamage}</span>` : ''}${edgeNote}</td><td class="num">${w.width.toFixed(1)}°</td></tr>`;
   });
   document.getElementById('catalog').innerHTML = '<tr><th>ルート</th><th>壁（種類・x 相対, z, yaw）</th><th>狙い</th><th>ボスへ</th><th>狙いの幅</th></tr>' + rows.join('');
 })();
@@ -567,6 +602,9 @@ document.getElementById('aim').addEventListener('change', e => { state.aim = +e.
 document.getElementById('bossX').addEventListener('input', e => { state.bossX = +e.target.value; changed(); });
 document.getElementById('bossZc').onclick = () => { state.bossZ = 2.26433; changed(); };
 document.getElementById('bossZ0').onclick = () => { state.bossZ = 0; changed(); };
+document.getElementById('edgeNone').onclick = () => { state.edge = null; changed(); };
+document.getElementById('edgeTop').onclick = () => { state.edge = 'top'; changed(); };
+document.getElementById('edgeBottom').onclick = () => { state.edge = 'bottom'; changed(); };
 document.getElementById('minions').addEventListener('change', e => { state.minions = e.target.checked; changed(); });
 document.getElementById('walk').addEventListener('input', e => { state.walkSeconds = +e.target.value; changed(); });
 document.querySelectorAll('[data-enemy]').forEach(b => b.onclick = () => {

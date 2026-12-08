@@ -9,16 +9,18 @@ namespace Sandbox;
 /// ステージの表（resources/stages/名前.stage.json）を読み、壁を出す。出し方は2つ（1つの表に両方書いてもよい）。
 /// <list type="bullet">
 /// <item><c>walls</c>: ゲームの時間で決めた時刻に、決めた物を決めた場所（ワールドの位置）へ出す。</item>
-/// <item><c>sets</c>: 壁と雑魚のセット（resources/stages/wall_sets.json に名前で書いたプリセット）を、書いた順に1つずつ出す。
-/// 置く場所はプレイヤーの x からの差（dx）と z。出すのは「前のセットの壁が全部消えた」かつ「ボスとの距離がそのセットの範囲に入った」とき。
-/// 雑魚は壁と一緒に出るが、次を出す条件には数えない（倒し残しは歩き続ける）。</item>
+/// <item><c>sets</c>: 壁と雑魚のセット（resources/stages/wall_sets.json に名前で書いたプリセット）を、書いた順に時間で出す。
+/// i 番目は setsStartSeconds + i × setIntervalSeconds に出す（前のセットの壁が残っていても出す）。
+/// 置く場所: プリセットの dx はセットの中の並び（見本の自機の位置が 0）。セットはボスのかなり先に出し、
+/// いちばん左の壁の左端に、その壁が消えるときちょうどボスの頭（当たりの箱の右端）が届く所へ置く
+/// （基準の x ＝ 出したときのボスの頭 ＋ ボスの速さ × 壁が出てから消えるまでの秒 − いちばん左の壁の左端の dx）。
+/// ボスの速さは Boss.speedPerSecond、壁の秒と大きさは FallingWall から読むので、変えても合ったまま。ボスが居ない・倒れたら、残りのセットは出さずに表を終える。</item>
 /// </list>
 /// 表が最後まで進み、敵（Enemy。ボスは数えない）が全部いなくなったらクリア。シーンに1つ置く。
 /// </summary>
 /// <remarks>
 /// ランダムは使わない（毎回同じ。覚えて上手くなれる）。時間はゲームの時間（スロー・ヒットストップで遅れる）。
 /// 表とプリセットは始まったときに1回だけ読む。書き換えたら再生し直す。
-/// ボスとの距離は「プレイヤーの x − ボスの x」（ボスが左に居ると正）。ボスが居ない・倒れたときは距離を見ない。
 /// </remarks>
 public sealed class StageTimeline : Behaviour
 {
@@ -26,9 +28,7 @@ public sealed class StageTimeline : Behaviour
     public string stage = "";
     /// <summary>クリアで出す UI（名前）。空なら出さない</summary>
     public string clearLabel = "UIClear";
-    /// <summary>セットを置く基準（名前）。この x に dx を足した所へ置き、ボスとの距離もここから測る</summary>
-    public string player = "player";
-    /// <summary>ボス（名前）。セットを出す距離を測る相手</summary>
+    /// <summary>ボス（名前）。セットの置き場所はこの頭と速さから決める。居ない・倒れたら残りのセットは出さない</summary>
     public string boss = "Boss";
 
     /// <summary>始まってからの秒（入れ替えでも続きから。保存する）</summary>
@@ -37,10 +37,8 @@ public sealed class StageTimeline : Behaviour
     [SerializeField] bool cleared;
     /// <summary>次に出すセット（sets の何番目。保存する）</summary>
     [SerializeField] int nextSet;
-    /// <summary>今出ているセットの壁の名前（, で区切る。入れ替えでも数え直せるように名前で持つ。保存する）</summary>
+    /// <summary>最後に出したセットの壁の名前（, で区切る。確かめる用。保存する）</summary>
     [SerializeField] string setWalls = "";
-    /// <summary>前のセットの壁が全部消えた時刻（秒。保存する）</summary>
-    [SerializeField] float setGoneAt;
 
     sealed class WallEntry
     {
@@ -53,7 +51,7 @@ public sealed class StageTimeline : Behaviour
         public Vector3? Size;
     }
 
-    /// <summary>プリセットの壁1枚。x はプレイヤーからの差、z はワールドの値</summary>
+    /// <summary>プリセットの壁1枚。x はセットの基準（見本の自機の位置）からの差、z はワールドの値</summary>
     sealed class SetWall
     {
         public required string Prefab;
@@ -62,7 +60,7 @@ public sealed class StageTimeline : Behaviour
         public float YawDegrees;
     }
 
-    /// <summary>プリセットの雑魚1体。x はプレイヤーからの差、z はワールドの値。高さはプレハブのまま</summary>
+    /// <summary>プリセットの雑魚1体。x はセットの基準からの差、z はワールドの値。高さはプレハブのまま</summary>
     sealed class SetEnemy
     {
         public required string Prefab;
@@ -73,9 +71,6 @@ public sealed class StageTimeline : Behaviour
     sealed class WallSet
     {
         public required string Name;
-        /// <summary>出してよいボスとの距離（m）。この範囲に入るまで待つ</summary>
-        public float MinBossDistance;
-        public float MaxBossDistance;
         /// <summary>書いてあれば、壁の FallingWall.lifeSeconds を上書きする</summary>
         public float? LifeSeconds;
         public readonly List<SetWall> Walls = new();
@@ -89,8 +84,8 @@ public sealed class StageTimeline : Behaviour
     readonly List<WallSet> sets = new();
     /// <summary>最初のセットを出してよい時刻（秒）</summary>
     float setsStartSeconds;
-    /// <summary>前のセットが消えてから次を出すまで、少なくとも待つ秒</summary>
-    float setGapSeconds = 1.0f;
+    /// <summary>セットを出す間（秒）</summary>
+    float setIntervalSeconds = 10.0f;
 
     public override void Start()
     {
@@ -143,38 +138,86 @@ public sealed class StageTimeline : Behaviour
 
     void UpdateSets()
     {
-        if (nextSet >= sets.Count || elapsed < setsStartSeconds) { return; }
+        if (nextSet >= sets.Count) { return; }
+        // 出すのは時間だけで決める（i 番目は setsStartSeconds + i × setIntervalSeconds）
+        if (elapsed < setsStartSeconds + nextSet * setIntervalSeconds) { return; }
 
-        // 前のセットの壁が1枚でも残っていれば待つ
-        if (setWalls.Length > 0)
+        if (BossEntity() is not Entity bossEntity)
         {
-            if (setWalls.Split(',').Any(name => World.Find(name) is not null)) { return; }
-            setWalls = "";
-            setGoneAt = elapsed;
+            Debug.Log($"[Sandbox] StageTimeline: {boss} is gone, the remaining {sets.Count - nextSet} set(s) are skipped at {elapsed:F2} s");
+            nextSet = sets.Count;
+            return;
         }
-        if (nextSet > 0 && elapsed - setGoneAt < setGapSeconds) { return; }
-
-        if (World.Find(player) is not Entity who) { return; }
         WallSet set = sets[nextSet];
-        float x = who.Transform.Position.X;
-        float? distance = BossDistance(x);
-        if (distance is float d && (d < set.MinBossDistance || d > set.MaxBossDistance)) { return; }
+        float bossX = bossEntity.Transform.Position.X;
 
-        var names = new List<string>();
+        // 壁を先に出し（置く x はあとで決める）、寿命の上書きをしてから、置き場所を決めて動かす
+        var placed = new List<(Entity Entity, SetWall Wall)>();
         foreach (SetWall w in set.Walls)
         {
-            if (Place(w.Prefab, new Vector3(x + w.Dx, 0.0f, w.Z), w.YawDegrees) is not Entity entity) { continue; }
+            if (Place(w.Prefab, new Vector3(bossX + w.Dx, 0.0f, w.Z), w.YawDegrees) is not Entity entity) { continue; }
             if (set.LifeSeconds is float life) { entity.SetComponentJson("FallingWall", new JsonObject { ["lifeSeconds"] = life }.ToJsonString()); }
-            names.Add(entity.Name);
+            placed.Add((entity, w));
         }
-        setWalls = string.Join(',', names);
-        foreach (SetEnemy e in set.Enemies) { PlaceEnemy(e, x); }
-        string at = distance is float shown ? $"boss {shown:F1} m behind" : "no boss";
-        Debug.Log($"[Sandbox] StageTimeline: set {nextSet} \"{set.Name}\" at x {x:F1} ({at}) at {elapsed:F2} s");
+        float anchor = Anchor(placed, bossEntity, out float meetSeconds);
+        foreach ((Entity entity, SetWall w) in placed)
+        {
+            Transform t = entity.Transform;
+            t.Position = new Vector3(anchor + w.Dx, t.Position.Y, t.Position.Z);
+            entity.Transform = t;
+        }
+        setWalls = string.Join(',', placed.Select(p => p.Entity.Name));
+        foreach (SetEnemy e in set.Enemies) { PlaceEnemy(e, anchor); }
+        Debug.Log($"[Sandbox] StageTimeline: set {nextSet} \"{set.Name}\" at x {anchor:F1} (boss x {bossX:F1}, {anchor - bossX:F1} m ahead; the boss reaches its left wall in {meetSeconds:F1} s) at {elapsed:F2} s");
         ++nextSet;
     }
 
-    void PlaceEnemy(SetEnemy e, float playerX)
+    /// <summary>
+    /// セットの基準の x。いちばん左の壁の左端に、その壁が消えるときボスの頭が届く所。
+    /// meetSeconds は、そこにボスが届くまでの秒（＝いちばん左の壁が出てから消えるまで）。壁が無ければボスの頭の所
+    /// </summary>
+    float Anchor(List<(Entity Entity, SetWall Wall)> placed, Entity bossEntity, out float meetSeconds)
+    {
+        float leftEdge = float.MaxValue;
+        meetSeconds = 0.0f;
+        foreach ((Entity entity, SetWall w) in placed)
+        {
+            if (entity.GetComponent<FallingWall>() is not FallingWall wall)
+            {
+                Debug.LogError($"[Sandbox] StageTimeline: {entity.Name} has no FallingWall (the set's place comes from its size and seconds)");
+                continue;
+            }
+            float left = w.Dx - wall.HalfExtentX(w.YawDegrees);
+            if (left < leftEdge)
+            {
+                leftEdge = left;
+                meetSeconds = wall.TotalSeconds;
+            }
+        }
+        float front = BossFront(bossEntity);
+        if (leftEdge == float.MaxValue) { return front; }
+        float speed = bossEntity.GetComponent<Boss>()?.speedPerSecond ?? 0.0f;
+        return front + speed * meetSeconds - leftEdge;
+    }
+
+    /// <summary>ボスの頭の x（当たりの箱の、ワールドでいちばん右の所）。当たりが無ければ真ん中の x</summary>
+    static float BossFront(Entity b)
+    {
+        Transform t = b.Transform;
+        if (b.GetComponentJson("Collider") is not string json || JsonNode.Parse(json) is not JsonObject collider) { return t.Position.X; }
+        Vector3 center = collider["center"] is JsonNode c ? ReadVector3(c) : Vector3.Zero;
+        Vector3 half = (collider["size"] is JsonNode s ? ReadVector3(s) : Vector3.One) * 0.5f;
+        float front = float.MinValue;
+        for (int i = 0; i < 8; ++i)
+        {
+            var corner = new Vector3((i & 1) == 0 ? -half.X : half.X, (i & 2) == 0 ? -half.Y : half.Y, (i & 4) == 0 ? -half.Z : half.Z);
+            Vector3 local = (center + corner) * t.Scale;
+            front = MathF.Max(front, t.Position.X + Rotations.Rotate(t.Rotation, local).X);
+        }
+        return front;
+    }
+
+    void PlaceEnemy(SetEnemy e, float anchor)
     {
         if (World.Instantiate(e.Prefab) is not Entity entity)
         {
@@ -182,24 +225,24 @@ public sealed class StageTimeline : Behaviour
             return;
         }
         Transform t = entity.Transform;
-        t.Position = new Vector3(playerX + e.Dx, t.Position.Y, e.Z);
+        t.Position = new Vector3(anchor + e.Dx, t.Position.Y, e.Z);
         entity.Transform = t;
     }
 
-    /// <summary>プレイヤーの x − ボスの x。ボスが居ない・倒れたときは null（距離を見ない）</summary>
-    float? BossDistance(float playerX)
+    /// <summary>ボス。居ない・倒れたときは null</summary>
+    Entity? BossEntity()
     {
         if (boss.Length == 0 || World.Find(boss) is not Entity b) { return null; }
         if (b.GetComponent<Enemy>() is Enemy enemy && enemy.IsDead) { return null; }
-        return playerX - b.Transform.Position.X;
+        return b;
     }
 
     // ---- 表を読む（JsonNode で読む。自分のクラスへ JsonSerializer で読まない: 入れ替えで古いコードを捨てられなくなる） ----
 
     const string kSetsPath = "resources/stages/wall_sets.json";
-    static readonly string[] kTopKeys = [ "walls", "sets", "setsStartSeconds", "setGapSeconds" ];
+    static readonly string[] kTopKeys = [ "walls", "sets", "setsStartSeconds", "setIntervalSeconds" ];
     static readonly string[] kWallKeys = [ "atSeconds", "prefab", "position", "yawDegrees", "lifeSeconds", "size" ];
-    static readonly string[] kPresetKeys = [ "description", "bossDistance", "lifeSeconds", "walls", "enemies" ];
+    static readonly string[] kPresetKeys = [ "description", "lifeSeconds", "walls", "enemies" ];
     static readonly string[] kSetWallKeys = [ "prefab", "dx", "z", "yawDegrees" ];
     static readonly string[] kSetEnemyKeys = [ "prefab", "dx", "z" ];
 
@@ -239,7 +282,8 @@ public sealed class StageTimeline : Behaviour
             walls.AddRange(sorted);
 
             setsStartSeconds = root["setsStartSeconds"]?.GetValue<float>() ?? 0.0f;
-            setGapSeconds = root["setGapSeconds"]?.GetValue<float>() ?? 1.0f;
+            setIntervalSeconds = root["setIntervalSeconds"]?.GetValue<float>() ?? 10.0f;
+            if (setIntervalSeconds <= 0.0f) { throw new FormatException($"\"setIntervalSeconds\" must be more than 0 (now {setIntervalSeconds})"); }
             if (root["sets"] is JsonNode order)
             {
                 if (order is not JsonArray names) { throw new FormatException("\"sets\" must be a list of preset names"); }
@@ -272,18 +316,11 @@ public sealed class StageTimeline : Behaviour
             }
             string where = $"{kSetsPath} sets.{name}";
             CheckKeys(preset, kPresetKeys, where);
-            if (Required(preset, "bossDistance", where) is not JsonArray range || range.Count != 2)
-            {
-                throw new FormatException($"{where}: \"bossDistance\" must be [min, max]");
-            }
             var set = new WallSet
             {
                 Name = name,
-                MinBossDistance = range[0]!.GetValue<float>(),
-                MaxBossDistance = range[1]!.GetValue<float>(),
                 LifeSeconds = preset["lifeSeconds"]?.GetValue<float>(),
             };
-            if (set.MinBossDistance > set.MaxBossDistance) { Debug.LogError($"[Sandbox] StageTimeline: {where}: bossDistance min is more than max"); }
             if (Required(preset, "walls", where) is not JsonArray list) { throw new FormatException($"{where}: \"walls\" must be a list"); }
             for (int i = 0; i < list.Count; ++i)
             {
