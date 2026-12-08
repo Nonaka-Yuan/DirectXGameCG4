@@ -232,7 +232,7 @@
           "fontSize": 40.0,
           "shadow": [ 3.0, 3.0 ],
           "shadowColor": [ 0.0, 0.0, 0.0, 0.7 ],
-          "text": "跳ね返すほど、強くなる。",
+          "text": "反射するほど、強くなる。",
           "verticalAlign": "middle",
           "weight": 600
         }
@@ -250,7 +250,9 @@
           "size": [ 420.0, 90.0 ],
           "visible": true
         },
-        "ExitOnButton": {}
+        "ExitOnButton": {
+          "submitSound": "ui_decide"
+        }
       }
     },
     {
