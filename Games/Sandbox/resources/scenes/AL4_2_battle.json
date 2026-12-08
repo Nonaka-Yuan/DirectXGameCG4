@@ -412,16 +412,16 @@
       "name": "UIspecial",
       "components": {
         "UIRect": {
-          "anchorMax": [ 0.5, 0.5 ],
-          "anchorMin": [ 0.5, 0.5 ],
+          "anchorMax": [ 1.0, 0.5 ],
+          "anchorMin": [ 1.0, 0.5 ],
           "order": 0,
-          "pivot": [ 0.5, 0.5 ],
-          "position": [ 895.0, 166.0 ],
+          "pivot": [ 1.0, 0.5 ],
+          "position": [ -50.0, 166.0 ],
           "size": [ 240.0, 60.0 ],
           "visible": true
         },
         "Label": {
-          "align": "left",
+          "align": "right",
           "color": [ 0.45, 0.45, 0.45, 0.6 ],
           "font": "engine:NotoSansJP",
           "fontSize": 68.04,
@@ -437,16 +437,16 @@
       "name": "UIdodge",
       "components": {
         "UIRect": {
-          "anchorMax": [ 0.5, 0.5 ],
-          "anchorMin": [ 0.5, 0.5 ],
+          "anchorMax": [ 1.0, 0.5 ],
+          "anchorMin": [ 1.0, 0.5 ],
           "order": 0,
-          "pivot": [ 0.5, 0.5 ],
-          "position": [ 880.0, 282.0 ],
+          "pivot": [ 1.0, 0.5 ],
+          "position": [ -50.0, 282.0 ],
           "size": [ 240.0, 60.0 ],
           "visible": true
         },
         "Label": {
-          "align": "left",
+          "align": "right",
           "color": [ 1.0, 1.0, 1.0, 1.0 ],
           "font": "engine:NotoSansJP",
           "fontSize": 68.04,
@@ -462,16 +462,16 @@
       "name": "UIshot",
       "components": {
         "UIRect": {
-          "anchorMax": [ 0.5, 0.5 ],
-          "anchorMin": [ 0.5, 0.5 ],
+          "anchorMax": [ 1.0, 0.5 ],
+          "anchorMin": [ 1.0, 0.5 ],
           "order": 0,
-          "pivot": [ 0.5, 0.5 ],
-          "position": [ 880.0, 398.0 ],
+          "pivot": [ 1.0, 0.5 ],
+          "position": [ -50.0, 398.0 ],
           "size": [ 240.0, 60.0 ],
           "visible": true
         },
         "Label": {
-          "align": "left",
+          "align": "right",
           "color": [ 1.0, 1.0, 1.0, 1.0 ],
           "font": "engine:NotoSansJP",
           "fontSize": 66.45,
