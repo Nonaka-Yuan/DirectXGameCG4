@@ -194,27 +194,10 @@ public sealed class StageTimeline : Behaviour
                 meetSeconds = wall.TotalSeconds;
             }
         }
-        float front = BossFront(bossEntity);
+        float front = ColliderBox.FrontX(bossEntity);
         if (leftEdge == float.MaxValue) { return front; }
         float speed = bossEntity.GetComponent<Boss>()?.speedPerSecond ?? 0.0f;
         return front + speed * meetSeconds - leftEdge;
-    }
-
-    /// <summary>ボスの頭の x（当たりの箱の、ワールドでいちばん右の所）。当たりが無ければ真ん中の x</summary>
-    static float BossFront(Entity b)
-    {
-        Transform t = b.Transform;
-        if (b.GetComponentJson("Collider") is not string json || JsonNode.Parse(json) is not JsonObject collider) { return t.Position.X; }
-        Vector3 center = collider["center"] is JsonNode c ? ReadVector3(c) : Vector3.Zero;
-        Vector3 half = (collider["size"] is JsonNode s ? ReadVector3(s) : Vector3.One) * 0.5f;
-        float front = float.MinValue;
-        for (int i = 0; i < 8; ++i)
-        {
-            var corner = new Vector3((i & 1) == 0 ? -half.X : half.X, (i & 2) == 0 ? -half.Y : half.Y, (i & 4) == 0 ? -half.Z : half.Z);
-            Vector3 local = (center + corner) * t.Scale;
-            front = MathF.Max(front, t.Position.X + Rotations.Rotate(t.Rotation, local).X);
-        }
-        return front;
     }
 
     void PlaceEnemy(SetEnemy e, float anchor)

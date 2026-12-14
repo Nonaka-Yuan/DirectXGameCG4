@@ -153,7 +153,7 @@
           "pitchMinDegrees": -30.0,
           "pitchSpeedDegrees": 120.0,
           "pivot": [ 0.0, 1.4, 0.0 ],
-          "startBehind": true,
+          "startBehind": false,
           "target": "player",
           "wallLayers": [],
           "wallMargin": 0.25,
@@ -326,6 +326,7 @@
           "stopLayer": "Enemy",
           "width": 0.06
         },
+        "Knockback": {},
         "PlayerHealth": {
           "blinkSeconds": 0.08,
           "damageText": "DamageText",
@@ -850,6 +851,11 @@
           "defeated": false,
           "moveClip": "Swim",
           "speedPerSecond": 2.5
+        },
+        "BossBackGuard": {
+          "frontMargin": 1.5,
+          "knockbackSeconds": 0.4,
+          "target": "player"
         },
         "BossGun": {
           "fireSound": "enemy_shot",

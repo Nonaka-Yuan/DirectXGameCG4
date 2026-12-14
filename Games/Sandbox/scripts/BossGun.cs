@@ -46,7 +46,7 @@ public sealed class BossGun : Behaviour
         if (World.Find(target) is not Entity player) { return; }
         if (player.GetComponent<PlayerHealth>() is PlayerHealth health && health.IsDead) { return; }
 
-        Vector3 head = new(Front(), height, Transform.Position.Z);
+        Vector3 head = new(ColliderBox.FrontX(Entity), height, Transform.Position.Z);
         Vector3 to = player.Transform.Position - head;
         to.Y = 0.0f;
         if (to.LengthSquared() < 1e-6f) { to = Vector3.UnitX; }
@@ -62,27 +62,4 @@ public sealed class BossGun : Behaviour
         if (fireSound.Length > 0) { Audio.Play(fireSound, start); }
         Debug.Log($"[Sandbox] BossGun: {Entity.Name} fired {shot.Name} at {player.Name}");
     }
-
-    /// <summary>当たりの箱のいちばん前（ワールドの x）。箱が無ければ自分の位置</summary>
-    float Front()
-    {
-        string? json = Entity.GetComponentJson("Collider");
-        var node = json is null ? null : System.Text.Json.Nodes.JsonNode.Parse(json);
-        if (node?["size"] is not System.Text.Json.Nodes.JsonArray s || s.Count < 3) { return Transform.Position.X; }
-        Vector3 center = Vec(node["center"]);
-        Vector3 half = new(s[0]!.GetValue<float>() * 0.5f, s[1]!.GetValue<float>() * 0.5f, s[2]!.GetValue<float>() * 0.5f);
-        Transform t = Transform;
-        float front = float.MinValue;
-        for (int i = 0; i < 8; ++i)
-        {
-            Vector3 corner = center + new Vector3((i & 1) != 0 ? half.X : -half.X, (i & 2) != 0 ? half.Y : -half.Y, (i & 4) != 0 ? half.Z : -half.Z);
-            front = MathF.Max(front, t.Position.X + Rotations.Rotate(t.Rotation, corner * t.Scale).X);
-        }
-        return front;
-    }
-
-    static Vector3 Vec(System.Text.Json.Nodes.JsonNode? node) =>
-        node is System.Text.Json.Nodes.JsonArray a && a.Count >= 3
-            ? new Vector3(a[0]!.GetValue<float>(), a[1]!.GetValue<float>(), a[2]!.GetValue<float>())
-            : Vector3.Zero;
 }

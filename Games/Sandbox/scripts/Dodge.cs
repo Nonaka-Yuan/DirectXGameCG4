@@ -64,7 +64,16 @@ public sealed class Dodge : Behaviour
             return;
         }
         if (cooldown > 0.0f) { cooldown -= Time.FrameDelta; }
-        if (Input(dodgeAction).Pressed && cooldown <= Epsilon) { Begin(); }
+        if (!Blocked && Input(dodgeAction).Pressed && cooldown <= Epsilon) { Begin(); }
+    }
+
+    /// <summary>true の間は回避を出せない（吹き飛ばされている間など。止める側が戻す）</summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>回避の途中ならやめる（歩きと当たりを戻す。待ち時間は普通に終わったときと同じ）</summary>
+    public void Cancel()
+    {
+        if (IsDodging) { End(); }
     }
 
     void Begin()

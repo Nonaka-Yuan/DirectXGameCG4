@@ -1,0 +1,42 @@
+{
+  "description": "全方位シューティング: ボスの後ろへ回らせない（BossBackGuard と Knockback）。プレイヤーがボスの真ん中（位置の x）より左へ行くと、0.4 秒で頭（当たりの箱の右端）＋ 1.5 m まで右へ飛ばされる（その間は歩けず、当たりを切って雑魚や火球をすり抜ける・ダメージは無い）・ボスの真後ろ（箱の z の幅の中）に居たら、先に近いほうの横へよけてから右へ・真ん中より右なら飛ばさない・ボスが倒れたら飛ばさない",
+  "scene": "shooter_test",
+  "steps": [
+    { "wait": 0.1 },
+    { "do": "entity.add", "args": { "name": "player", "component": "Knockback", "value": {} } },
+    { "do": "entity.add", "args": { "name": "player", "component": "PlayerHealth", "value": { "hp": 100 } } },
+    { "do": "entity.create", "args": { "name": "Boss", "components": {
+      "Transform": { "position": [ -8, 0.5, 0 ] },
+      "Collider": { "shape": "obb", "size": [ 2, 1, 2 ], "layer": "Enemy", "hits": [ "PlayerShot", "player" ], "solid": true, "movable": false },
+      "Enemy": { "hp": 100, "destroyOnDeath": false, "prefab": "", "respawnSeconds": 0, "hpGauge": "" },
+      "Boss": { "speedPerSecond": 0, "moveClip": "", "defeatClip": "" },
+      "BossBackGuard": { "target": "player", "knockbackSeconds": 0.4, "frontMargin": 1.5 } } } },
+
+    { "log": "beside the boss (z 3) but left of its middle (x -8.5): pushed right to the head (x -7) + 1.5, walking stops meanwhile, no damage" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -8.5, 0.5, 3 ] } } },
+    { "wait": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.CommandMove.enabled", "equals": false },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": false },
+    { "wait": 0.4 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -5.5, 0.5, 3 ], "tolerance": 0.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.CommandMove.enabled", "equals": true },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.Collider.enabled", "equals": true },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "components.PlayerHealth.hp", "near": 100, "tolerance": 0.001 },
+
+    { "log": "right behind the boss (z 0.3, inside its width): first steps aside to z 1.6 (the nearer side), then right to x -5.5" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -10.5, 0.5, 0.3 ] } } },
+    { "wait": 1.2 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -5.5, 0.5, 1.6 ], "tolerance": 0.25 },
+
+    { "log": "right of the middle (x -7.5, z 3): not pushed" },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -7.5, 0.5, 3 ] } } },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -7.5, 0.5, 3 ], "tolerance": 0.05 },
+
+    { "log": "the boss is down: not pushed any more" },
+    { "do": "entity.set", "args": { "name": "Boss", "component": "Enemy", "value": { "hp": 0 } } },
+    { "do": "entity.set", "args": { "name": "player", "component": "Transform", "value": { "position": [ -9.5, 0.5, 3 ] } } },
+    { "wait": 0.5 },
+    { "expect": "entity.get", "args": { "name": "player" }, "at": "worldPosition", "near": [ -9.5, 0.5, 3 ], "tolerance": 0.05 }
+  ]
+}
