@@ -1,10 +1,10 @@
 {
-  "description": "全方位シューティング: ボスは体力 1000 で、左から右へ毎秒 2.5 m で進み続ける・体力が 0 になると消えずに止まり、Defeat を流し、当たりを切る（弾は抜ける）・ゲージは消える",
+  "description": "全方位シューティング: ボスは体力 5000 で、左から右へ毎秒 2.5 m で進み続ける・体力が 0 になると消えずに止まり、Defeat を流し、当たりを切る（弾は抜ける）・ゲージは消える",
   "scene": "AL4_2_battle",
   "steps": [
     { "wait": 0.1 },
-    { "log": "the boss starts at x -21 with 1000 hp and swims to the right at 2.5 m/s" },
-    { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Enemy.hp", "equals": 1000 },
+    { "log": "the boss starts at x -21 with 5000 hp and swims to the right at 2.5 m/s" },
+    { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Enemy.hp", "equals": 5000 },
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "worldPosition.0", "near": -20.75, "tolerance": 0.06 },
     { "expect": "entity.get", "args": { "name": "Boss" }, "at": "components.Animation.clip", "equals": "Swim" },
     { "wait": 1.0 },
