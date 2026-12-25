@@ -39,7 +39,7 @@ EwanEngine はバイブコーディングで作ったので、作った本人が
 | 3 | 時間と入力 | `Base/FrameTimer`・`ECS/GameClock.h`・`ECS/Input/`（`InputCommand`） | `docs/design/time.md` | |
 | 4 | ECS の核 | `Framework/DataDrivenGame.cpp` → `ECS/World`・`Registry`・`Entity`・`IComponent`・`ISystem.h`・`BuiltinEcs`・`SceneSystems` | `docs/design/ecs.md` 全部 → `ECS/CLAUDE.md` | |
 | 5 | 部品を1つ通しで追う | シーンの JSON → `ECS/SceneSerializer` → `Components` → `Systems.cpp` → `Graphics/RenderQueue.h` → 画面 | `docs/design/rendering.md` | |
-| 6 | DX12 の土台 | `Base/DirectXCommon`・`Graphics/FrameUploadRing`・`PerFrameBuffer`・`GraphicsPipeline`・`shaders/` の1本 | `docs/design/graphics.md` → `Graphics/CLAUDE.md` | |
+| 6 | DX12 の土台 | `Base/GraphicsDevice`・`Graphics/FrameUploadRing`・`PerFrameBuffer`・`GraphicsPipeline`・`shaders/` の1本 | `docs/design/graphics.md` → `Graphics/CLAUDE.md` | |
 | 7 | C# との境目 | `Scripting/ScriptHost`・`ScriptInterop.h`・`Scripting/Managed/`（`Interop.cs`・`Api.cs`・`Behaviour.cs`） | `docs/design/scripting.md` → `Scripting/CLAUDE.md` | |
 | 8〜 | 枝（必要になったら） | 当たり・キャラの体・カメラ・アニメ・音・UI・エフェクト・プレハブ・エディタ・窓口 | それぞれの設計文書 | |
 

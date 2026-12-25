@@ -5,7 +5,7 @@
 #include <cmath>
 
 #include "Base/GpuCheck.h"
-#include "base/DirectXCommon.h"
+#include "base/GraphicsDevice.h"
 #include "Graphics/ShaderCompiler.h"
 #include "Base/AssetPath.h"
 #include "Math/MyMath.h"
@@ -178,7 +178,7 @@ namespace EwanEngine {
         hasViewProjection_ = false;
         if ((indexLine_ == 0 && onTopLines_ == 0) || (!useMatrix && !camera_)) return;
 
-        auto commandList = EwanEngine::DirectXCommon::GetInstance()->GetCommandList();
+        auto commandList = EwanEngine::GraphicsDevice::GetInstance()->GetCommandList();
 
         // カメラの行列を取得してWVPバッファを更新
         wvpData_->WVP = useMatrix ? viewProjection_ : MyMath::Multiply(camera_->matView, camera_->matProjection);
@@ -333,8 +333,8 @@ namespace EwanEngine {
         gpsDesc.DepthStencilState = depthStencilDesc;
         gpsDesc.NumRenderTargets = 1;
         // 線はゲームの絵（HDR）へ描く（Application が game->Draw のすぐあとに描く）
-        gpsDesc.RTVFormats[0] = DirectXCommon::kSceneColorFormat;
-        gpsDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        gpsDesc.RTVFormats[0] = kSceneColorFormat;
+        gpsDesc.DSVFormat = kDepthFormat;
         gpsDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // トポロジタイプをLINEに指定
         gpsDesc.SampleDesc.Count = 1;
         gpsDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;

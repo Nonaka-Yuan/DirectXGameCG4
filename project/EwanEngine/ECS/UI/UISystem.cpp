@@ -25,7 +25,7 @@
 #include "2D/Sprite.h"
 #include "2D/Text.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
 #include "Graphics/TextureManager.h"
 
@@ -154,7 +154,7 @@ namespace EwanEngine {
 	// ===== 壊す（分身とフォントは GPU が使い終わってから捨てる） =====
 	UISystem::~UISystem() {
 		// 前のフレームはまだ GPU が描いているかもしれない。分身とフォントは GPU が使い終わってから捨てる
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (auto& [id, proxy] : proxies_) { dx->DeferDelete(std::move(proxy)); }
 		for (auto& [key, font] : fonts_) { dx->DeferDelete(std::move(font)); }
 		// 読まれなかったボタンの控えを、次の World に持ち越さない
@@ -168,7 +168,7 @@ namespace EwanEngine {
 
 	// ===== 今の画面の倍率 =====
 	float UISystem::CurrentScale() const {
-		const float height = static_cast<float>(DirectXCommon::GetInstance()->GetHeight());
+		const float height = static_cast<float>(GraphicsDevice::GetInstance()->GetHeight());
 		return height > 0.0f ? height / kReferenceHeight : 1.0f;
 	}
 
@@ -202,7 +202,7 @@ namespace EwanEngine {
 	// ===== ボタン・状態・動きを進めて分身を用意する =====
 	void UISystem::Update(World& world) {
 		// --- ボタンの控えを空にする ---
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		// 前の更新で押されたボタンの控えは、Behaviours が読み終わっている（UI は Behaviours より後に回る）
 		UIEvents::Clear(world);
 		world_ = &world;

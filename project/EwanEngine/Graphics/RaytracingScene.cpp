@@ -5,13 +5,13 @@
 #include <vector>
 
 #include "3D/Model.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GpuResource.h"
 
 namespace EwanEngine {
 
-	static_assert(DirectXCommon::kFramesInFlight == 2, "RaytracingScene はフレームの枠ごとに2つずつ持っている");
+	static_assert(GraphicsDevice::kFramesInFlight == 2, "RaytracingScene はフレームの枠ごとに2つずつ持っている");
 
 	//=============================================================================
 	// 内部の道具
@@ -61,7 +61,7 @@ namespace EwanEngine {
 
 	// ===== 壊す（木を GPU の後で捨てる） =====
 	RaytracingScene::~RaytracingScene() {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (auto& [key, blas] : staticBlas_) { dx->ReleaseAfterGpu(std::move(blas.result.resource)); }
 		for (auto& [key, blas] : dynamicBlas_) {
 			for (Buffer& b : blas.result) { dx->ReleaseAfterGpu(std::move(b.resource)); }
@@ -74,7 +74,7 @@ namespace EwanEngine {
 	// ===== 足りなければ置き場を作り直す =====
 	void RaytracingScene::Ensure(Buffer& buffer, uint64_t size, bool accelerationStructure) {
 		if (buffer.resource && buffer.size >= size) { return; }
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		dx->ReleaseAfterGpu(std::move(buffer.resource));
 		// 何度も作り直さないよう、少し大きめに取る
 		const uint64_t bytes = (std::max)(size + size / 2, uint64_t{ 256 });
@@ -108,7 +108,7 @@ namespace EwanEngine {
 	// ===== BLAS と TLAS を作る命令を積む =====
 	// instances は std::span（呼ぶ側の配列を写さずに「先頭と数」で借りる物）
 	D3D12_GPU_VIRTUAL_ADDRESS RaytracingScene::Build(std::span<const Instance> instances) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12Device5* device = dx->GetDevice5();
 		if (!device || instances.empty()) { return 0; }
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> commandList;

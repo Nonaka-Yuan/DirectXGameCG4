@@ -41,9 +41,9 @@ namespace EwanEngine {
 	}
 
 	// ===== DirectX の土台を受け取る =====
-	void TextureManager::Initialize(DirectXCommon* dxCommon) {
-		assert(dxCommon);
-		dxCommon_ = dxCommon;
+	void TextureManager::Initialize(GraphicsDevice* graphicsDevice) {
+		assert(graphicsDevice);
+		graphicsDevice_ = graphicsDevice;
 	}
 
 	// ===== 全部手放す =====
@@ -53,7 +53,7 @@ namespace EwanEngine {
 		freeSlots_.clear();
 
 		// ポインタも初期化
-		dxCommon_ = nullptr;
+		graphicsDevice_ = nullptr;
 	}
 
 	// ===== ゲームが読んだテクスチャを手放す =====
@@ -66,7 +66,7 @@ namespace EwanEngine {
 			}
 
 			// SRV枠はGPUが読み終わるまで1フレーム寝かせてから返る（FreeSrvIndex 側の決まり）
-			dxCommon_->FreeSrvIndex(data.srvIndex);
+			graphicsDevice_->FreeSrvIndex(data.srvIndex);
 			data = TextureData{};
 			freeSlots_.push_back(it->second);
 			it = textureHandleMap_.erase(it);
@@ -133,7 +133,7 @@ namespace EwanEngine {
 		DirectX::ScratchImage image = MakeImageFromPixels(rgba, data.width, data.height);
 
 		// 転送先にしてから書く（UploadTextureData の最後で読む状態へ戻る）。前の状態は覚えてあるので書かない
-		TransitionNow(dxCommon_->GetCommandList(), data.resource, D3D12_RESOURCE_STATE_COPY_DEST);
+		TransitionNow(graphicsDevice_->GetCommandList(), data.resource, D3D12_RESOURCE_STATE_COPY_DEST);
 
 		UploadTextureData(data.resource, image);
 	}
@@ -166,7 +166,7 @@ namespace EwanEngine {
 		UploadTextureData(textureData.resource, mipImages);
 
 		// --- 3. SRVの作成 ---
-		textureData.srvIndex = dxCommon_->AllocateSrvIndex();
+		textureData.srvIndex = graphicsDevice_->AllocateSrvIndex();
 
 		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 		srvDesc.Format = metadata.format;
@@ -181,11 +181,11 @@ namespace EwanEngine {
 			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 			srvDesc.Texture2D.MipLevels = UINT(metadata.mipLevels);
 		}
-		// DirectXCommonからハンドルの取得
-		textureData.cpuHandle = dxCommon_->GetSrvCPUHandle(textureData.srvIndex);
-		textureData.gpuHandle = dxCommon_->GetSrvGPUHandle(textureData.srvIndex);
+		// GraphicsDeviceからハンドルの取得
+		textureData.cpuHandle = graphicsDevice_->GetSrvCPUHandle(textureData.srvIndex);
+		textureData.gpuHandle = graphicsDevice_->GetSrvGPUHandle(textureData.srvIndex);
 
-		dxCommon_->GetDevice()->CreateShaderResourceView(textureData.resource.Get(), &srvDesc, dxCommon_->GetSrvCPUHandle(textureData.srvIndex));
+		graphicsDevice_->GetDevice()->CreateShaderResourceView(textureData.resource.Get(), &srvDesc, graphicsDevice_->GetSrvCPUHandle(textureData.srvIndex));
 
 		// エンジンの素材はゲームを片付けても残す。エンジン側が番号を覚えたまま使い続けるため
 		textureData.persistent = IsEngineAsset(key);
@@ -326,7 +326,7 @@ namespace EwanEngine {
 		heapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
 
 		Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
-		HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(
+		HRESULT hr = graphicsDevice_->GetDevice()->CreateCommittedResource(
 			&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
 			D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&resource));
 		EW_CHECK_HR(hr);
@@ -337,8 +337,8 @@ namespace EwanEngine {
 	void TextureManager::UploadTextureData(
 		GpuResource& texture,
 		const DirectX::ScratchImage& mipImages) {
-		auto device = dxCommon_->GetDevice();
-		auto commandList = dxCommon_->GetCommandList();
+		auto device = graphicsDevice_->GetDevice();
+		auto commandList = graphicsDevice_->GetCommandList();
 
 		// DEFAULT ヒープのテクスチャには CPU から書けないので、upload ヒープの中間バッファに置いてから GPU に写させる。
 		// PrepareUpload はミップと面ごとの置き場の説明を作り、GetRequiredIntermediateSize はその合計の大きさ、
@@ -347,13 +347,13 @@ namespace EwanEngine {
 		DirectX::PrepareUpload(device.Get(), mipImages.GetImages(), mipImages.GetImageCount(), mipImages.GetMetadata(), subResources);
 		uint64_t intermediateSize = GetRequiredIntermediateSize(texture.Get(), 0, UINT(subResources.size()));
 
-		Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource = dxCommon_->CreateBufferResource(intermediateSize);
+		Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource = graphicsDevice_->CreateBufferResource(intermediateSize);
 		UpdateSubresources(commandList, texture.Get(), intermediateResource.Get(), 0, 0, UINT(subResources.size()), subResources.data());
 
 		TransitionNow(commandList, texture, D3D12_RESOURCE_STATE_GENERIC_READ);
 
 		// 転送用のバッファは、この転送を GPU が終えたら要らない。持ち続けるとテクスチャと同じ大きさの
 		// CPU 側メモリがずっと無駄になるので、GPU が読み終わったところで手放す
-		dxCommon_->ReleaseAfterGpu(std::move(intermediateResource));
+		graphicsDevice_->ReleaseAfterGpu(std::move(intermediateResource));
 	}
 }

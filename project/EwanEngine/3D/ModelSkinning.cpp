@@ -73,7 +73,7 @@ namespace EwanEngine {
 	SkinCluster Model::CreateInstanceSkinCluster() {
 		assert(resource_ && resource_->hasSkeleton);
 
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 		SkinCluster skinCluster;
 
 		const size_t jointCount = skeleton_.joints.size();
@@ -81,15 +81,15 @@ namespace EwanEngine {
 		// 1. palette用のResourceを確保。ここだけは体ごとに違う姿勢が入るので共有できない。
 		//    GPU が前のフレームの姿勢を読んでいる間に次の姿勢を書けるよう、フレームの数だけ持つ
 		for (auto& copy : skinCluster.palettes) {
-			copy.resource = dxCommon->CreateBufferResource(sizeof(WellForGPU) * jointCount);
+			copy.resource = graphicsDevice->CreateBufferResource(sizeof(WellForGPU) * jointCount);
 			WellForGPU* mapped = nullptr;
 			copy.resource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
 			copy.mapped = { mapped, jointCount };
-			copy.srvIndex = dxCommon->AllocateSrvIndex();
-			dxCommon->CreateBufferSRV(copy.resource.Get(), copy.srvIndex, static_cast<UINT>(jointCount), sizeof(WellForGPU));
-			copy.srvHandle = { dxCommon->GetSrvCPUHandle(copy.srvIndex), dxCommon->GetSrvGPUHandle(copy.srvIndex) };
+			copy.srvIndex = graphicsDevice->AllocateSrvIndex();
+			graphicsDevice->CreateBufferSRV(copy.resource.Get(), copy.srvIndex, static_cast<UINT>(jointCount), sizeof(WellForGPU));
+			copy.srvHandle = { graphicsDevice->GetSrvCPUHandle(copy.srvIndex), graphicsDevice->GetSrvGPUHandle(copy.srvIndex) };
 		}
-		skinCluster.SelectFrame(dxCommon->GetFrameIndex());
+		skinCluster.SelectFrame(graphicsDevice->GetFrameIndex());
 
 		// 2. 逆バインド行列はジョイント数ぶんの小さな配列なので複製で済ませる。
 		//    頂点ウェイトのバッファは resource_ が持ったままで、ここには持ち込まない
@@ -100,7 +100,7 @@ namespace EwanEngine {
 
 	// ===== 変形した頂点の書き込み先を作る =====
 	void Model::InitializeComputeSkinning() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// ①② 入力（バインドポーズ頂点・ウェイト）のSRVは ModelResource が1組だけ作って共有する。
 		//     ここで体数ぶん作ると、敵を増やしたときにSRVヒープを一番食うのがこの2つになる
@@ -108,16 +108,16 @@ namespace EwanEngine {
 		// ③ 出力先（UAV）。中身はVertexDataと同じレイアウト。
 		//    スキニング結果は体ごとに違うので、これだけは個別に確保する
 		// UAV のバッファは COMMON で作られる（前の状態は GpuResource が覚える）
-		outputVerticesResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(VertexData) * vertexCount), D3D12_RESOURCE_STATE_COMMON);
-		outputUavIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferUAV(outputVerticesResource_.Get(), outputUavIndex_, vertexCount, sizeof(VertexData));
+		outputVerticesResource_.Attach(graphicsDevice->CreateUAVBufferResource(sizeof(VertexData) * vertexCount), D3D12_RESOURCE_STATE_COMMON);
+		outputUavIndex_ = graphicsDevice->AllocateSrvIndex();
+		graphicsDevice->CreateBufferUAV(outputVerticesResource_.Get(), outputUavIndex_, vertexCount, sizeof(VertexData));
 
 		outputVertexBufferView_.BufferLocation = outputVerticesResource_.Get()->GetGPUVirtualAddress();
 		outputVertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount;
 		outputVertexBufferView_.StrideInBytes = sizeof(VertexData);
 
 		// ④ SkinningInformation（頂点数を渡すだけの小さなCB）
-		skinningInfoResource_ = dxCommon->CreateBufferResource(sizeof(SkinningInformation));
+		skinningInfoResource_ = graphicsDevice->CreateBufferResource(sizeof(SkinningInformation));
 		skinningInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinningInfoData_));
 		skinningInfoData_->numVertices = vertexCount;
 	}
@@ -130,7 +130,7 @@ namespace EwanEngine {
 	// ===== コンピュートシェーダで頂点を変形する =====
 	void Model::DispatchSkinning() {
 		// --- 書き込み先にしてパイプラインを積む ---
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		// 書き込み先（UAV）にする。前の状態（初回は COMMON、2回目からは頂点バッファ）は覚えてある
 		TransitionNow(commandList, outputVerticesResource_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -139,7 +139,7 @@ namespace EwanEngine {
 		commandList->SetComputeRootSignature(ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kSkinning));
 		commandList->SetPipelineState(ComputePipeline::GetInstance()->GetPipelineState(ComputePipelineType::kSkinning));
 
-		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { DirectXCommon::GetInstance()->GetSrvHeap() };
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { GraphicsDevice::GetInstance()->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
 		// --- 入力と出力をつないで走らせる ---
@@ -147,7 +147,7 @@ namespace EwanEngine {
 		commandList->SetComputeRootDescriptorTable(0, skinCluster_.paletteSrvHandle.second); // t0
 		commandList->SetComputeRootDescriptorTable(1, resource_->inputVertexSrvHandle);       // t1
 		commandList->SetComputeRootDescriptorTable(2, resource_->influenceSrvHandle);         // t2
-		commandList->SetComputeRootDescriptorTable(3, DirectXCommon::GetInstance()->GetSrvGPUHandle(outputUavIndex_)); // u0
+		commandList->SetComputeRootDescriptorTable(3, GraphicsDevice::GetInstance()->GetSrvGPUHandle(outputUavIndex_)); // u0
 		commandList->SetComputeRootConstantBufferView(4, skinningInfoResource_->GetGPUVirtualAddress());
 
 		// スキニング用のスレッドグループ数を計算してディパッチを実行

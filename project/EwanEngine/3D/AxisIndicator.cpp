@@ -2,7 +2,7 @@
 
 #include <numbers>
 
-#include "EwanEngine\Base\DirectXCommon.h"
+#include "EwanEngine\Base\GraphicsDevice.h"
 #include "Base/AssetPath.h"
 
 using namespace EwanEngine;
@@ -71,10 +71,10 @@ namespace EwanEngine {
         camera_->TransferMatrix();
 
         // --- 2. 描画処理 ---
-        auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+        auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
         // 現在の実際のウィンドウ幅を動的に取得（フルスクリーン対応）
-        const float clientWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
+        const float clientWidth = static_cast<float>(GraphicsDevice::GetInstance()->GetWidth());
 
         D3D12_VIEWPORT viewport{};
         viewport.Width = kViewPortSize;

@@ -9,6 +9,8 @@
 
 namespace EwanEngine {
 
+	class SceneRenderTargets;
+
 	//=============================================================================
 	// 仕上げの決まり
 	//=============================================================================
@@ -65,7 +67,7 @@ namespace EwanEngine {
 	/// HDR のゲームの絵（オフスクリーン）に、ブルームとトーンマップを掛けて画面の絵（ポストエフェクトの結果）にします。
 	/// </summary>
 	/// <remarks>
-	/// - ゲームの絵は `DirectXCommon::kSceneColorFormat`（16bit の小数）で、1 を超える明るさを持てる。
+	/// - ゲームの絵は `kSceneColorFormat`（16bit の小数）で、1 を超える明るさを持てる。
 	///   画面に出す前にここで1回だけ丸める（物ごと・空ごとに丸めると、明るさの基準がそろわない）。
 	/// - 決まりは毎フレーム `SetFrameSettings` で受け取る（ECS では RenderSystem が PostProcess 部品から）。
 	///   受け取らなかったフレームは既定（丸めない・sRGB に直さない・にじまない）＝旧 API のゲームの今までの見た目。
@@ -97,8 +99,9 @@ namespace EwanEngine {
 		/// ブルームを作り、ポストエフェクトの結果へトーンマップして描く。**オフスクリーンを描き終えた後に呼ぶ**。
 		/// 終わったとき、描画先はポストエフェクトの結果（画面の絵）のまま（この後に UI を描く）
 		/// </summary>
+		/// <param name="targets">読む絵（ゲームの絵）と描く絵（仕上げた絵）の持ち主</param>
 		/// <param name="grayscale">白黒にする（デバッグの PostEffect パネルの Grayscale）</param>
-		void Resolve(bool grayscale);
+		void Resolve(SceneRenderTargets& targets, bool grayscale);
 
 		/// <summary>
 		/// 好きな HDR の絵（src。テクスチャとして読める状態）を、好きな描画先（dst。kDisplayFormat・描画先の状態）へ仕上げる。

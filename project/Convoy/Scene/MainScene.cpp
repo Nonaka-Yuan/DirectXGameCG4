@@ -46,7 +46,7 @@ void MainScene::Initialize() {
 	camera_.TransferMatrix();
 	
 	directionalLight_ = std::make_unique<DirectionalLight>();
-	directionalLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	directionalLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	directionalLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	directionalLight_->data->direction = { 0.3f, -1.0f, 0.5f };
 	directionalLight_->data->intensity = 1.0f;
@@ -244,7 +244,7 @@ void MainScene::QueueHud() {
 		shapes->DrawQuad(Quad::FromRect(leftTop, kHpPipSize), i < player_.GetHp() ? kHpPipColor : kHpPipEmptyColor);
 	}
 
-	const float screenWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
+	const float screenWidth = static_cast<float>(GraphicsDevice::GetInstance()->GetWidth());
 
 	// --- ボスの体力。出ているあいだだけ ---
 	float bossRate = 0.0f;
@@ -324,7 +324,7 @@ void MainScene::Draw() {
 	const float fade = GetFadeAlpha();
 	if (fade > 0.0f) {
 		fadeSprite_->SetPosition({ 0.0f, 0.0f });
-		fadeSprite_->SetSize({ static_cast<float>(DirectXCommon::GetInstance()->GetWidth()), static_cast<float>(DirectXCommon::GetInstance()->GetHeight()) });
+		fadeSprite_->SetSize({ static_cast<float>(GraphicsDevice::GetInstance()->GetWidth()), static_cast<float>(GraphicsDevice::GetInstance()->GetHeight()) });
 		fadeSprite_->SetColor({ 0.0f, 0.0f, 0.0f, fade });
 		fadeSprite_->Update();
 	}

@@ -6,7 +6,7 @@
 #include <wrl.h>
 #include <d3d12.h>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 // DirectXTex は TextureManager.cpp だけで使う。ヘッダでは名前だけ（使う側に DirectXTex を巻き込まない）
 namespace DirectX {
 	class ScratchImage;
@@ -34,8 +34,8 @@ namespace EwanEngine {
 		/// <summary>
 		/// マネージャーの初期化を行います。
 		/// </summary>
-		/// <param name="dxCommon">共通のDirectXコンテキストへのポインタ</param>
-		void Initialize(DirectXCommon* dxCommon);
+		/// <param name="graphicsDevice">共通のDirectXコンテキストへのポインタ</param>
+		void Initialize(GraphicsDevice* graphicsDevice);
 
 		/// <summary>
 		/// 管理している全リソースを解放し、終了処理を行います。
@@ -113,7 +113,7 @@ namespace EwanEngine {
 		/// ゲームが読んだテクスチャを全部手放します。エンジンの素材（`EngineAsset` のパス）は残します。
 		/// </summary>
 		/// <remarks>
-		/// **GPUが使い終わっている状態で呼んでください**（`DirectXCommon::WaitForGPU` の後）。
+		/// **GPUが使い終わっている状態で呼んでください**（`GraphicsDevice::WaitForGPU` の後）。
 		/// 手放したハンドルを持ち続けている側がいると、次に読んだ別の絵を指すことになります。
 		/// </remarks>
 		void UnloadGameTextures();
@@ -174,7 +174,7 @@ namespace EwanEngine {
 
 	private:
 		/// <summary>DirectXの基盤コンテキスト</summary>
-		DirectXCommon* dxCommon_ = nullptr;
+		GraphicsDevice* graphicsDevice_ = nullptr;
 
 		/// <summary>
 		/// 1つのテクスチャに関する各種リソースやハンドルをまとめた内部構造体
@@ -182,7 +182,7 @@ namespace EwanEngine {
 		struct TextureData {
 			/// <summary>GPU側のテクスチャリソース本体 (Default Heap)</summary>
 			GpuResource resource;
-			/// <summary>DirectXCommon内で割り当てられたSRVインデックス</summary>
+			/// <summary>GraphicsDevice内で割り当てられたSRVインデックス</summary>
 			uint32_t srvIndex;
 			/// <summary>CPU側記述子ハンドル</summary>
 			D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;

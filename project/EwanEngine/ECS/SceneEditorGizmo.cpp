@@ -12,7 +12,7 @@
 #include "Hierarchy.h"
 #include "Systems.h"
 #include "3D/PrimitiveDrawer.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -208,7 +208,7 @@ namespace EwanEngine {
 		// ビュー×射影の逆行列で、画面の箱（NDC）の角をワールドの位置に戻す
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 		constexpr float kShowFar = 30.0f;
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		const float aspect = dx->GetHeight() > 0 ? static_cast<float>(dx->GetWidth()) / static_cast<float>(dx->GetHeight()) : 16.0f / 9.0f;
 		const float farZ = (std::min)(camera->farZ, kShowFar);
 		const Matrix4x4 projection = MyMath::MakePerspectiveFovMatrix(camera->runtime.fovDegrees * kDegToRad, aspect, camera->nearZ, farZ);

@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Debug/ImGuiManager.h"
 #include "Debug/EditorPanels.h"
@@ -48,7 +48,7 @@ namespace EwanEngine {
 
 	// ===== 効果を指定して全画面に描く =====
 	void PostEffect::Draw(PostEffectType type, D3D12_GPU_DESCRIPTOR_HANDLE srcSRV) {
-		ID3D12GraphicsCommandList* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		ID3D12GraphicsCommandList* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 		GraphicsPipeline* pipeline = GraphicsPipeline::GetInstance();
 
 		const PipelineType pipelineType = ToPipelineType(type);

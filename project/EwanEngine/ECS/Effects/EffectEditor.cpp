@@ -19,7 +19,7 @@
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
 #include "Framework/EngineCommands.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 using nlohmann::json;
 using nlohmann::ordered_json;

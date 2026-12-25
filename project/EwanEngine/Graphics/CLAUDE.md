@@ -1,4 +1,4 @@
-# 描画の約束（`project/EwanEngine/Graphics/` と `Base/DirectXCommon`）
+# 描画の約束（`project/EwanEngine/Graphics/` と `Base/GraphicsDevice`）
 
 全体の決まりはリポジトリ直下の CLAUDE.md、なぜこの形かは `docs/design/graphics.md`。
 
@@ -12,7 +12,7 @@
 - ゲームの絵は HDR（`kSceneColorFormat`）、画面の絵は `kDisplayFormat`。PSO は今の描画先の形式で選ぶので、`pipelines.json` に形式は書かない。自分で描画先を設定したら `SetRenderTargetFormat`（`docs/design/rendering.md`）。
 - レイトレ（DXR 1.1 のインライン RayQuery）の木は `RaytracingScene`。DXR が無い GPU でも動くよう、使う版のパイプラインは `"requires": "raytracing"` にして、無ければ普通の版で描く（`docs/design/sky_and_shadows.md`）。
 
-## 2フレーム同時に積む（`DirectXCommon::kFramesInFlight` = 2）
+## 2フレーム同時に積む（`GraphicsDevice::kFramesInFlight` = 2）
 GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU は止まっている」は**成り立たない**。
 - **捨てる**: GPU の物を持つ物は `DeferDelete` / `ReleaseAfterGpu`、SRV の番号は `FreeSrvIndex` に渡す（その枠のフレームを GPU が終えたら返る）。
 - **CPU が毎フレーム書くバッファ**は同じ場所に書かない（GPU がまだ読んでいる）。3通り:
@@ -28,8 +28,9 @@ GPU は最大2フレーム遅れて描いている。「更新の頭なら GPU �
 - 頂点は `PerFrameBuffer`。線を積むのはそのフレームの描画の間だけにする。
 
 ## 自分の描画先を ImGui に出す
-- パイプラインは a（不透明度）を書かない（書き込みマスクが RGB）。描く前に不透明の色で消しておく（消す色は作ったときの ClearValue と同じに）。
+- 描画先は `RenderTexture`（と深度の `DepthTexture`）で作る。自分で `CreateCommittedResource` から書かない。`BeginDraw` で描く形にして消し、`EndDraw` で読める形に戻す。描画先が変わるので、ゲームの絵の途中で使ったら `SceneRenderTargets::BindScene` で戻す。
+- パイプラインは a（不透明度）を書かない（書き込みマスクが RGB）。描く前に不透明の色で消しておく（`RenderTexture::Create` に不透明の色を渡せば、`BeginDraw` がその色で消す）。
 - Sprite（と Text）を画面以外の描き先へ描くときは、`Sprite::SetTargetSize(幅, 高さ)` で描き先の大きさを渡し、終わったら `(0, 0)` に戻す（射影が画面の大きさのままになる）。見本は `ECS/UI/UIPreview`。
 
 ## 絵の取り込み
-`DirectXCommon::CaptureFinalImage` はポストエフェクト後の絵（ImGui なし）を PNG に書く。GPU の完了を待つので、そのフレームは少し止まる。使い方は `docs/design/remote_console.md`。
+`SaveTextureToPng`（`Graphics/TextureCapture`）は描き終えた絵（`kDisplayFormat`）を PNG に書く。最終の絵は `SceneRenderTargets::GetFinalImage()`、ImGui も入った画面は `GetBackBuffer()`（`PreDraw` と `PostDraw` の間）。GPU の完了を待ってコマンドリストを開き直すので、そのフレームは少し止まり、続けて描くなら描画先を設定し直す。使い方は `docs/design/remote_console.md`。

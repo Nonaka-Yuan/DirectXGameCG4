@@ -10,7 +10,7 @@
 #include "Base/GpuCheck.h"
 #include "ShaderCompiler.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
 
 namespace EwanEngine {
@@ -208,7 +208,7 @@ namespace EwanEngine {
 		for (const auto& [name, desc] : pipelines.items()) {
 			if (!desc.is_object()) { continue; }
 			// "requires": "raytracing" のものは、レイトレが使えない GPU では作らない（使う側は無ければ普通の版で描く）
-			if (desc.value("requires", std::string()) == "raytracing" && !DirectXCommon::GetInstance()->IsRaytracingSupported()) {
+			if (desc.value("requires", std::string()) == "raytracing" && !GraphicsDevice::GetInstance()->IsRaytracingSupported()) {
 				Log("[GPU] pipeline '" + name + "' skipped (needs raytracing)\n");
 				continue;
 			}
@@ -347,8 +347,8 @@ namespace EwanEngine {
 		// --- 作ってあればそれを返す ---
 		const int b = static_cast<int>(blendMode);
 		// PSO は描画先の色の形式も決めている。今の描画先に合わせて選ぶ（同じパイプラインを HDR の絵にも画面の絵にも描ける）
-		const DXGI_FORMAT format = DirectXCommon::GetInstance()->GetRenderTargetFormat();
-		const int f = format == DirectXCommon::kSceneColorFormat ? 1 : 0;
+		const DXGI_FORMAT format = GraphicsDevice::GetInstance()->GetRenderTargetFormat();
+		const int f = format == kSceneColorFormat ? 1 : 0;
 		if (entry.pso[f][b]) { return entry.pso[f][b].Get(); }
 		if (!entry.allowedBlends[b]) { return nullptr; }
 
@@ -365,10 +365,10 @@ namespace EwanEngine {
 		if (entry.depthEnable) {
 			psoDesc.DepthStencilState.DepthWriteMask = entry.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
 			psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-			psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+			psoDesc.DSVFormat = kDepthFormat;
 		}
 		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = f == 1 ? DirectXCommon::kSceneColorFormat : DirectXCommon::kDisplayFormat;
+		psoDesc.RTVFormats[0] = f == 1 ? kSceneColorFormat : kDisplayFormat;
 		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 		psoDesc.SampleDesc.Count = 1;
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;

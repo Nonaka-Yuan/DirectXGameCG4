@@ -12,7 +12,7 @@ namespace EwanEngine {
 	// ===== フレームの数だけ複製を作る =====
 	void PerFrameBuffer::Create(size_t bytes) {
 		Release();
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		size_ = bytes;
 		for (Copy& copy : copies_) {
 			copy.resource = dx->CreateBufferResource(bytes);
@@ -24,7 +24,7 @@ namespace EwanEngine {
 
 	// ===== 複製ごとに StructuredBuffer の SRV を作る =====
 	void PerFrameBuffer::CreateStructuredSrv(uint32_t elementCount, uint32_t stride) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (Copy& copy : copies_) {
 			copy.srvIndex = dx->AllocateSrvIndex();
 			dx->CreateBufferSRV(copy.resource.Get(), copy.srvIndex, elementCount, stride);
@@ -34,7 +34,7 @@ namespace EwanEngine {
 
 	// ===== GPU が使い終わってから手放す =====
 	void PerFrameBuffer::Release() {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (Copy& copy : copies_) {
 			if (copy.srvIndex != UINT32_MAX) {
 				dx->FreeSrvIndex(copy.srvIndex);

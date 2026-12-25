@@ -108,7 +108,7 @@ namespace EwanEngine {
 		static void PostDraw();
 
 		/// <summary>
-		/// 描き先の大きさ（画素）を決める。0 なら画面（DirectXCommon の幅・高さ）。自分の描き先へ描くとき（UI パネルのプレビュー）に使い、終わったら 0 に戻す
+		/// 描き先の大きさ（画素）を決める。0 なら画面（GraphicsDevice の幅・高さ）。自分の描き先へ描くとき（UI パネルのプレビュー）に使い、終わったら 0 に戻す
 		/// </summary>
 		static void SetTargetSize(float width, float height);
 

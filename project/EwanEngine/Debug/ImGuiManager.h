@@ -1,5 +1,5 @@
 #pragma once
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 #ifdef USE_IMGUI
 #include <d3d12.h>
@@ -49,7 +49,7 @@ namespace EwanEngine {
 		void End();
 
 		/// <summary>
-		/// End() によってビルドされたUIの描画データを、DirectXCommonのメインコマンドリストに登録（記録）します。
+		/// End() によってビルドされたUIの描画データを、GraphicsDeviceのメインコマンドリストに登録（記録）します。
 		/// レンダーターゲットへの直接描画となるため、ゲーム画面の描画後・パイプラインの最終段付近で呼び出してください。
 		/// </summary>
 		void Draw();
@@ -72,7 +72,7 @@ namespace EwanEngine {
 		// --- 持っている物 ---
 #ifdef USE_IMGUI
 		// エンジン更新用のキャッシュ参照ポインタ
-		DirectXCommon* dxCommon_ = nullptr;
+		GraphicsDevice* graphicsDevice_ = nullptr;
 
 		// 自前で別個にテクスチャ用ヒープなどを確保・拡張する場合に使用する予約コンポーネント
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvHeap_;

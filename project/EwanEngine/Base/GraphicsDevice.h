@@ -7,11 +7,11 @@
 
 #include <d3d12.h>
 #include <dxgi1_6.h>
-#include <dxgidebug.h>
 #include <wrl.h>
 
 #include "Graphics/FrameUploadRing.h"
 #include "Graphics/GpuResource.h"
+#include "Graphics/RenderFormats.h"
 
 // リンクするライブラリ
 #pragma comment(lib, "d3d12.lib")
@@ -21,42 +21,25 @@
 namespace EwanEngine {
 
 	//=============================================================================
-	// リークの確認（D3DResourceLeakChecker）
+	// DirectX12 の土台（GraphicsDevice）
 	//=============================================================================
 
 
 	/// <summary>
-	/// アプリケーション終了時に DirectX12 関連リソースのメモリリークを検出し、
-	/// 出力ウィンドウに詳細レポートを生成する開発デバッグ用ユーティリティ構造体。
+	/// DirectX12 のデバイスと、それに結びついた物（コマンド・スワップチェーン・2フレーム同時の管理・SRV の枠）を持つ土台。
 	/// </summary>
-	struct D3DResourceLeakChecker {
-		~D3DResourceLeakChecker() {
-			Microsoft::WRL::ComPtr<IDXGIDebug1> debug;
-			if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&debug)))) {
-				debug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
-				debug->ReportLiveObjects(DXGI_DEBUG_APP, DXGI_DEBUG_RLO_ALL);
-				debug->ReportLiveObjects(DXGI_DEBUG_D3D12, DXGI_DEBUG_RLO_ALL);
-			}
-		}
-	};
-
-	//=============================================================================
-	// DirectX12 の土台（DirectXCommon）
-	//=============================================================================
-
-
-	/// <summary>
-	/// DirectX12 のデバイス生成、コマンド管理、スワップチェーン、および
-	/// ポストエフェクト用オフスクリーン描画基盤を一括管理する低レイヤグラフィックスコアクラス。
-	/// </summary>
-	class DirectXCommon {
+	/// <remarks>
+	/// **「ゲームの絵をどう作るか」はここに書かない。** 描画先の絵は SceneRenderTargets、PNG への書き出しは TextureCapture。
+	/// 絵の作り方を変えたときにここも変わるなら、置き場所が違う。
+	/// </remarks>
+	class GraphicsDevice {
 	public:
 		// --- 初期化・終了 ---
 		/// <summary>
-		/// DirectXCommon の唯一のインスタンスを取得します（シングルトンパターン）。
+		/// GraphicsDevice の唯一のインスタンスを取得します（シングルトンパターン）。
 		/// </summary>
-		/// <returns>DirectXCommon のインスタンスポインタ</returns>
-		static DirectXCommon* GetInstance();
+		/// <returns>GraphicsDevice のインスタンスポインタ</returns>
+		static GraphicsDevice* GetInstance();
 
 		/// <summary>
 		/// ソフトウェアの GPU（WARP）を使う。**初期化より前に呼ぶ**（起動の引数 -warp）。GPU の無い CI の機械で起動テスト・自動テストを流すため。
@@ -136,33 +119,12 @@ namespace EwanEngine {
 			if (object) { DeferDelete(std::shared_ptr<void>(std::move(object))); }
 		}
 
-		// --- デバイスが落ちたとき・絵の書き出し ---
+		// --- デバイスが落ちたとき ---
 		/// <summary>
 		/// デバイスが落ちたときの理由と DRED（GPU が最後にどの命令まで進んでいたか・どこのメモリで落ちたか）をログに書きます。
 		/// EW_CHECK_HR から呼ばれます
 		/// </summary>
 		void ReportDeviceRemoved() const;
-
-		/// <summary>
-		/// ゲームの最終の絵（ポストエフェクトの後。ImGui やウィンドウの状態とは関係ない）を PNG に書きます。
-		/// **ポストエフェクトの描画の後、画面へ写す前に呼ぶこと。** GPU の完了を待つので、そのフレームは少し止まる
-		/// </summary>
-		/// <returns>書けたか。失敗の理由は error へ</returns>
-		bool CaptureFinalImage(const std::wstring& path, std::string& error);
-
-		/// <summary>
-		/// 画面に出す絵（ImGui のパネルも入った、ウィンドウの中身そのもの）を PNG に書きます。エディタの見た目を確かめる用。
-		/// **ImGui を描いた後、PostDraw の前に呼ぶこと**（このとき画面の絵は描き込み中の状態）。
-		/// </summary>
-		bool CaptureScreen(const std::wstring& path, std::string& error);
-
-		/// <summary>
-		/// 自分で持っている描画先（R8G8B8A8・テクスチャとして読める状態）を PNG に書く（エフェクトエディタのプレビュー）。
-		/// GPU の完了を待ち、コマンドリストを開き直すので、**呼んだ後は描画先を設定し直すこと**
-		/// </summary>
-		bool CaptureTexture(GpuResource& texture, const std::wstring& path, std::string& error) {
-			return CaptureResource(texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, path, error);
-		}
 
 		// --- 画面の大きさ ---
 		/// <summary>
@@ -262,26 +224,9 @@ namespace EwanEngine {
 		/// <summary>レイトレ用の形（BLAS / TLAS）を作るための版。使えないときは nullptr</summary>
 		ID3D12Device5* GetDevice5() const { return raytracingSupported_ ? device5_.Get() : nullptr; }
 		ID3D12GraphicsCommandList4* GetCommandList4() const;
-		size_t GetBackBufferCount() const { return backBuffers_.size(); }
 
-		/// <summary>現在のスワップチェーンのバックバッファに対応するRTV（RenderTargetView）のCPUハンドルを取得します。</summary>
-		D3D12_CPU_DESCRIPTOR_HANDLE GetRTVHandle() const {
-			uint32_t index = swapChain_->GetCurrentBackBufferIndex();
-			D3D12_CPU_DESCRIPTOR_HANDLE handle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
-			uint32_t descriptorSize = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-			handle.ptr += (index * descriptorSize);
-			return handle;
-		}
-
-		/// <summary>メイン深度ステンシルバッファのDSV（DepthStencilView）CPUハンドルを取得します。</summary>
-		D3D12_CPU_DESCRIPTOR_HANDLE GetDSVHandle() const {
-			return dsvHeap_->GetCPUDescriptorHandleForHeapStart();
-		}
-
-		/// <summary>パイプラインステート(PSO)構築時に必要な、バックバッファのリソース設定情報を取得します。</summary>
-		const D3D12_RESOURCE_DESC GetBackBufferDesc() const {
-			return backBuffers_[0].resource->GetDesc();
-		}
+		/// <summary>今描いている画面の絵（バックバッファ）。PreDraw と PostDraw の間に、画面を PNG に書くとき</summary>
+		GpuResource& GetBackBuffer() { return backBuffers_[swapChain_->GetCurrentBackBufferIndex()]; }
 
 		ID3D12DescriptorHeap* GetSrvHeap() const { return srvDescriptorHeap.Get(); }
 		Microsoft::WRL::ComPtr<ID3D12CommandQueue> GetCommandQueue() const { return commandQueue_; }
@@ -290,35 +235,7 @@ namespace EwanEngine {
 		D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCPUHandle(uint32_t index) const;
 		D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGPUHandle(uint32_t index) const;
 
-		// --- 描画先のテクスチャ（オフスクリーン・ポストエフェクト） ---
-		/// <summary>RenderTextureのクリア色。生成時のClearValueと、実際のクリアで必ず同じ値を使います。</summary>
-		/// <remarks>
-		/// D3D12はリソース生成時の ClearValue を見てハードウェア側のクリア最適化を仕込みます。
-		/// ClearRenderTargetView にこれと違う色を渡すと最適化が外れたうえ警告も出るので、定数で共有します。
-		/// </remarks>
-		static constexpr std::array<float, 4> kRenderTextureClearColor = { 0.1f, 0.2f, 0.3f, 1.0f };
-
-		/// <summary>
-		/// RenderTexture（描画先にもテクスチャにもなるリソース）と、そのRTV・SRVをまとめて生成します。
-		/// </summary>
-		/// <param name="resource">生成先。中身があれば解放してから作り直します（リサイズ時に再利用）</param>
-		/// <param name="rtvHandle">RTVを書き込むディスクリプタ位置</param>
-		/// <param name="srvIndex">共通SRVヒープ上の配置先インデックス</param>
-		/// <param name="format">色の形式（ゲームの絵は kSceneColorFormat、画面に出す絵は kDisplayFormat）</param>
-		void CreateRenderTexture(
-			GpuResource& target,
-			D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle,
-			uint32_t srvIndex,
-			DXGI_FORMAT format);
-
-		/// <summary>
-		/// ゲームの絵（オフスクリーン）の色の形式。1 を超える明るさを持てる HDR（16bit の小数）。
-		/// 最後に HdrPostProcess がトーンマップして kDisplayFormat の絵にする
-		/// </summary>
-		static constexpr DXGI_FORMAT kSceneColorFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
-		/// <summary>画面に出す絵（ポストエフェクトの結果・スワップチェーン）の色の形式</summary>
-		static constexpr DXGI_FORMAT kDisplayFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
-
+		// --- 今の描画先の形式 ---
 		/// <summary>
 		/// 今の描画先の色の形式。PSO は描画先と形式が合っていないと描けないので、GraphicsPipeline がこれを見て
 		/// 形式ごとの PSO を選ぶ（同じパイプラインを HDR の絵にも画面の絵にも描けるように）
@@ -326,51 +243,6 @@ namespace EwanEngine {
 		DXGI_FORMAT GetRenderTargetFormat() const { return renderTargetFormat_; }
 		/// <summary>自分で描画先を設定したとき（ブルームの縮小した絵など）に、その形式を知らせる</summary>
 		void SetRenderTargetFormat(DXGI_FORMAT format) { renderTargetFormat_ = format; }
-
-		/// <summary>水面エフェクトなどのポストプロセス処理に必要な、描画先兼テクスチャとなるオフスクリーンリソースと専用ビューを生成します。</summary>
-		void InitializeOffscreen();
-
-		/// <summary>
-		/// 描画の出力先をメイン画面から「オフスクリーンSurface」へと切り替えます。
-		/// 内部でテクスチャ状態からレンダーターゲット状態へのリソースバリア遷移、および画面クリアを行います。
-		/// </summary>
-		void PreDrawToOffscreen();
-
-		/// <summary>
-		/// オフスクリーンへの描画を締めくくり、状態をレンダーターゲットから「PixelShaderResource（テクスチャ読込可能状態）」へと戻すリソースバリアを張ります。
-		/// </summary>
-		void PostDrawToOffscreen();
-
-		/// <summary>
-		/// 描画先をオフスクリーン（と深度）に戻す。消さない。ゲームの描画の途中で別の絵に描いた後（空を立方体に焼くなど）に使う
-		/// </summary>
-		void BindOffscreen();
-
-		/// <summary>オフスクリーンSurfaceに描画された結果をテクスチャとしてスプライトや3DモデルにマッピングするためのGPUハンドルを取得します。</summary>
-		D3D12_GPU_DESCRIPTOR_HANDLE GetSurfaceSRV() const { return GetSrvGPUHandle(srvIndexSurface_); }
-
-		/// <summary>ポストエフェクトの結果を受け取る2枚目のRenderTextureと、その専用ビューを生成します。</summary>
-		void InitializePostEffect();
-
-		/// <summary>
-		/// 描画の出力先をポストエフェクト結果用のRenderTextureへ切り替えます。
-		/// 全画面を必ず塗りつぶすため深度バッファはバインドしません。
-		/// </summary>
-		void PreDrawToPostEffect();
-
-		/// <summary>
-		/// ポストエフェクト結果への描画を締めくくり、テクスチャとして読める状態へ戻します。
-		/// </summary>
-		void PostDrawToPostEffect();
-
-		/// <summary>
-		/// ポストエフェクト適用後の絵をテクスチャとして参照するためのGPUハンドルを取得します。
-		/// </summary>
-		/// <remarks>
-		/// Swapchainへの最終コピーも、ImGuiの「Game」ビューも、どちらもこのハンドルを見ます。
-		/// そのおかげで Debug と Release で同じ絵になります。
-		/// </remarks>
-		D3D12_GPU_DESCRIPTOR_HANDLE GetPostEffectSRV() const { return GetSrvGPUHandle(srvIndexPostEffect_); }
 
 		// --- 画面の情報・Present の設定 ---
 		int32_t GetWidth()  const { return width_; }
@@ -387,14 +259,10 @@ namespace EwanEngine {
 
 	private:
 		// --- 内部の処理 ---
-		/// <summary>描き終えたテクスチャを PNG に書く。写したあと `restore` の状態に戻す</summary>
-		bool CaptureResource(GpuResource& resource, D3D12_RESOURCE_STATES restore, const std::wstring& path, std::string& error);
-
 		void InitializeDXGIDevice();
 		void InitializeCommand();
 		void InitializeSwapChain();
 		void InitializeRenderTargets();
-		void InitializeDepthStencil();
 		void InitializeFence();
 
 		// --- 持っている物 ---
@@ -424,10 +292,6 @@ namespace EwanEngine {
 		std::vector<GpuResource> backBuffers_;
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_;
 
-		// 深度バッファオブジェクト
-		Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvHeap_;
-
 		// シェーダリソース用ヒープ
 		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
 		uint32_t descriptorSizeSRV;
@@ -443,8 +307,8 @@ namespace EwanEngine {
 		/// </remarks>
 		static constexpr uint32_t kMaxSrvCount = 1024;
 
-		/// <summary>0〜4 はオフスクリーン・ポストエフェクト・ImGui用にシステムが予約済み</summary>
-		static constexpr uint32_t kReservedSrvCount = 5;
+		/// <summary>0 は ImGui のフォント用に予約（ImGuiManager.cpp）</summary>
+		static constexpr uint32_t kReservedSrvCount = 1;
 
 		/// <summary>まだ一度も使われていない枠の先頭</summary>
 		uint32_t nextSrvIndex_ = kReservedSrvCount;
@@ -465,22 +329,6 @@ namespace EwanEngine {
 		std::array<std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>>, kFramesInFlight> pendingReleases_;
 		/// <summary>DeferDelete で預かったもの（枠ごと）</summary>
 		std::array<std::vector<std::shared_ptr<void>>, kFramesInFlight> deferredDeletes_;
-
-		// オフスクリーン・レンダリングターゲット資源
-		GpuResource offscreenResource_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapOffscreen_;
-		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleOffscreen_{};
-
-		// オフスクリーン用テクスチャに割り当てるSRV固定インデックス
-		uint32_t srvIndexSurface_ = 3;
-
-		// ポストエフェクト結果用レンダーターゲット資源（深度は持たない）
-		GpuResource postEffectResource_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeapPostEffect_;
-		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandlePostEffect_{};
-
-		// ポストエフェクト結果用テクスチャに割り当てるSRV固定インデックス
-		uint32_t srvIndexPostEffect_ = 4;
 
 		// CPU-GPU同期オブジェクト
 		Microsoft::WRL::ComPtr<ID3D12Fence> fence_;
@@ -509,13 +357,13 @@ namespace EwanEngine {
 
 		// --- シングルトン ---
 		// シングルトン化に伴うデストラクタの隠蔽。消せるのは instance（unique_ptr）だけ
-		~DirectXCommon() = default;
-		friend struct std::default_delete<DirectXCommon>;
+		~GraphicsDevice() = default;
+		friend struct std::default_delete<GraphicsDevice>;
 
 		/// <summary>
 		/// Destroy() でいつでも消せるよう unique_ptr で持つ（関数内 static だと、終了時のリーク検出より後に消える）
 		/// </summary>
-		static std::unique_ptr<DirectXCommon> instance;
+		static std::unique_ptr<GraphicsDevice> instance;
 
 	public:
 		/// <summary>
@@ -524,10 +372,10 @@ namespace EwanEngine {
 		/// </summary>
 		class ConstructionKey {
 			ConstructionKey() = default;
-			friend class DirectXCommon;
+			friend class GraphicsDevice;
 		};
-		explicit DirectXCommon(ConstructionKey) {}
-		DirectXCommon(const DirectXCommon&) = delete;
-		DirectXCommon& operator=(const DirectXCommon&) = delete;
+		explicit GraphicsDevice(ConstructionKey) {}
+		GraphicsDevice(const GraphicsDevice&) = delete;
+		GraphicsDevice& operator=(const GraphicsDevice&) = delete;
 	};
 }

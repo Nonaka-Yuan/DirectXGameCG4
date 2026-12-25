@@ -6,7 +6,7 @@
 
 #include <timeapi.h>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/WinApp.h"
 #include "Debug/EditorPanels.h"
 
@@ -156,7 +156,7 @@ namespace EwanEngine {
 		frameMsHistory_[historyOffset_] = static_cast<float>(lastFrameSeconds_ * 1000.0);
 		historyOffset_ = (historyOffset_ + 1) % kHistorySize;
 
-		DirectXCommon::GetInstance()->SetPresentSyncInterval(GetSyncInterval());
+		GraphicsDevice::GetInstance()->SetPresentSyncInterval(GetSyncInterval());
 
 		return updates;
 	}
@@ -318,7 +318,7 @@ namespace EwanEngine {
 				"画面の書き換えの間隔の倍数に近いフレームの時間を、ちょうどその値として扱う\n"
 				"60 Hz の画面で、更新が 0 回・2 回とばらつくのを防ぐ");
 		} else {
-			ImGui::TextDisabled(DirectXCommon::GetInstance()->IsTearingSupported()
+			ImGui::TextDisabled(GraphicsDevice::GetInstance()->IsTearingSupported()
 				? "ティアリング: 使える（表示で待たない）"
 				: "ティアリング: 使えない（Windows が上限を掛けることがある）");
 		}

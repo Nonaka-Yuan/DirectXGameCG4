@@ -1,13 +1,11 @@
 #pragma once
-#include <cstdint>
 #include <string>
 #include <vector>
 
 #include <d3d12.h>
-#include <wrl.h>
 
-#include "Graphics/GpuResource.h"
 #include "Graphics/HdrPostProcess.h"
+#include "Graphics/RenderTexture.h"
 #include "Math/MyMath.h"
 
 namespace EwanEngine {
@@ -22,7 +20,7 @@ namespace EwanEngine {
 	/// <remarks>
 	/// - 背景は暗い色と床のグリッド（パイプライン EffectGrid。床は深さも書くので、エフェクトが床に隠れる）。
 	/// - 仕上げは自分の HdrPostProcess で（ブルームの縮小した絵はプレビュー用に別に持つ）。
-	/// - **ゲームの描画の途中（Draw）で呼ぶ。描画先とビューポートが変わるので、呼んだ側が戻す**（`DirectXCommon::BindOffscreen`）。
+	/// - **ゲームの描画の途中（Draw）で呼ぶ。描画先とビューポートが変わるので、呼んだ側が戻す**（`SceneRenderTargets::BindScene`）。
 	/// - 大きさが変わったら作り直す（前の物は GPU が使い終わってから捨てる）。
 	/// </remarks>
 	class EffectPreview {
@@ -49,7 +47,7 @@ namespace EwanEngine {
 
 		// --- 絵を渡す ---
 		/// <summary>仕上げた絵（ImGui::Image に渡す）。まだ一度も描いていなければ ptr が 0</summary>
-		D3D12_GPU_DESCRIPTOR_HANDLE GetImage() const;
+		D3D12_GPU_DESCRIPTOR_HANDLE GetImage() const { return display_.GetSrv(); }
 		int GetSize() const { return size_; }
 		/// <summary>前に描いた物の数</summary>
 		int GetLastDrawn() const { return lastDrawn_; }
@@ -58,18 +56,13 @@ namespace EwanEngine {
 		bool Capture(const std::wstring& path, std::string& error);
 
 	private:
-		// --- 描画先を作る・捨てる ---
+		/// <summary>大きさに合った描画先を用意する（前の物は GPU が使い終わってから捨てる）</summary>
 		void Ensure(int size);
-		void Release();
 
 		// --- 持っている物 ---
-		GpuResource color_;
-		GpuResource depth_;
-		GpuResource display_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_;
-		Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvHeap_;
-		uint32_t colorSrv_ = UINT32_MAX;
-		uint32_t displaySrv_ = UINT32_MAX;
+		RenderTexture color_;   // HDR の絵
+		DepthTexture depth_;
+		RenderTexture display_; // 仕上げた絵（ImGui に出す）
 		int size_ = 0;
 		int lastDrawn_ = 0;
 		HdrPostProcess post_;

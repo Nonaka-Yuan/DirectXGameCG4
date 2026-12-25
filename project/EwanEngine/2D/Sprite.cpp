@@ -22,10 +22,10 @@ namespace EwanEngine {
 		float g_targetHeight = 0.0f;
 
 		// ===== 描き先の幅 =====
-		float TargetWidth() { return g_targetWidth > 0.0f ? g_targetWidth : static_cast<float>(DirectXCommon::GetInstance()->GetWidth()); }
+		float TargetWidth() { return g_targetWidth > 0.0f ? g_targetWidth : static_cast<float>(GraphicsDevice::GetInstance()->GetWidth()); }
 
 		// ===== 描き先の高さ =====
-		float TargetHeight() { return g_targetHeight > 0.0f ? g_targetHeight : static_cast<float>(DirectXCommon::GetInstance()->GetHeight()); }
+		float TargetHeight() { return g_targetHeight > 0.0f ? g_targetHeight : static_cast<float>(GraphicsDevice::GetInstance()->GetHeight()); }
 	}
 
 	//=============================================================================
@@ -54,7 +54,7 @@ namespace EwanEngine {
 		vertexCount_ = 4;
 		indexCount_ = 6;
 
-		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+		GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// --- 1. 頂点。CPU 側に持ち、描く直前にそのフレームのリングへ写す（UploadVertices） ---
 
@@ -75,7 +75,7 @@ namespace EwanEngine {
 		vertexData[3].texcoord = { 1.0f, 0.0f };
 
 		// --- 2. インデックスリソースの作成 ---
-		indexResource = DirectXCommon::GetInstance()->CreateBufferResource(sizeof(uint32_t) * indexCount_);
+		indexResource = GraphicsDevice::GetInstance()->CreateBufferResource(sizeof(uint32_t) * indexCount_);
 
 		indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
 		indexBufferView.SizeInBytes = sizeof(uint32_t) * 6;
@@ -113,7 +113,7 @@ namespace EwanEngine {
 		vertexCount_ = 3; // 三角形なので頂点は3つ
 		indexCount_ = 3;  // インデックスも3つ
 
-		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+		GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 1. 頂点リソースの作成
 		// 頂点は CPU 側に持ち、描く直前にそのフレームのリングへ写す（毎フレーム Update するとは限らないので複製方式にしない）
@@ -122,7 +122,7 @@ namespace EwanEngine {
 		VertexData* vertexData = vertices_.data();
 
 		// 2. インデックスリソースの作成
-		indexResource = dxCommon->CreateBufferResource(sizeof(uint32_t) * indexCount_);
+		indexResource = graphicsDevice->CreateBufferResource(sizeof(uint32_t) * indexCount_);
 		indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
 		indexBufferView.SizeInBytes = sizeof(uint32_t) * indexCount_;
 		indexBufferView.Format = DXGI_FORMAT_R32_UINT;
@@ -187,7 +187,7 @@ namespace EwanEngine {
 
 	// ===== 描く前の共通の設定 =====
 	void Sprite::PreDraw() {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	}
 
@@ -198,7 +198,7 @@ namespace EwanEngine {
 
 	// ===== テクスチャの番号で描く =====
 	void Sprite::Draw(uint32_t textureIndex) {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType_));
@@ -227,7 +227,7 @@ namespace EwanEngine {
 
 	// ===== SRV のハンドルで描く =====
 	void Sprite::DrawSrv(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle) {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType_));
 		const D3D12_VERTEX_BUFFER_VIEW vertexBufferView = UploadVertices();
@@ -241,7 +241,7 @@ namespace EwanEngine {
 
 	// ===== テクスチャを2枚使って描く =====
 	void Sprite::DrawWithHandle(D3D12_GPU_DESCRIPTOR_HANDLE srvHandle, uint32_t myTextureIndex) {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(GraphicsPipeline::GetInstance()->GetRootSignature(pipelineType_));
 		commandList->SetPipelineState(GraphicsPipeline::GetInstance()->GetPipelineState(pipelineType_));
@@ -354,7 +354,7 @@ namespace EwanEngine {
 	D3D12_VERTEX_BUFFER_VIEW Sprite::UploadVertices() const {
 		// そのフレームのリングに写す。GPU が前のフレームの頂点を読んでいる間も、別の場所なので壊れない
 		const UINT bytes = static_cast<UINT>(sizeof(VertexData) * vertexCount_);
-		const auto allocation = DirectXCommon::GetInstance()->AllocateUpload(bytes);
+		const auto allocation = GraphicsDevice::GetInstance()->AllocateUpload(bytes);
 		std::memcpy(allocation.cpu, vertices_.data(), bytes);
 		return D3D12_VERTEX_BUFFER_VIEW{ allocation.gpu, bytes, static_cast<UINT>(sizeof(VertexData)) };
 	}

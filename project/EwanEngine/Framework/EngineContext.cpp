@@ -4,6 +4,7 @@
 #include "EwanEngine.h"
 #include "3D/Model.h"
 #include "Base/GpuCheck.h"
+#include "Graphics/SceneRenderTargets.h"
 
 namespace EwanEngine {
 
@@ -36,8 +37,15 @@ namespace EwanEngine {
 			},
 			[] { WinApp::GetInstance()->Finalize(); } });
 		t.push_back({ "DirectX",
-			[width, height] { DirectXCommon::GetInstance()->Initialize(width, height); },
-			[] { DirectXCommon::GetInstance()->Finalize(); DirectXCommon::Destroy(); } });
+			[width, height] { GraphicsDevice::GetInstance()->Initialize(width, height); },
+			[] { GraphicsDevice::GetInstance()->Finalize(); GraphicsDevice::Destroy(); } });
+		// ゲームの絵と仕上げた絵。GPU の物なので DirectX の後に作り、先に壊す
+		t.push_back({ "SceneRenderTargets",
+			[] {
+				GraphicsDevice* dx = GraphicsDevice::GetInstance();
+				SceneRenderTargets::GetInstance()->Initialize(dx->GetWidth(), dx->GetHeight());
+			},
+			[] { SceneRenderTargets::GetInstance()->Finalize(); } });
 		// ウィンドウ（モニタのリフレッシュレートを測る）と DirectX（同期間隔を渡す）の後
 		t.push_back({ "FrameTimer",
 			[] { FrameTimer::GetInstance()->Initialize(); },
@@ -46,17 +54,17 @@ namespace EwanEngine {
 		// --- 描画の土台 ---
 		t.push_back({ "ShaderCompiler", [] { ShaderCompiler::GetInstance()->Initialize(); }, nullptr });
 		t.push_back({ "GraphicsPipeline",
-			[] { GraphicsPipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get()); },
+			[] { GraphicsPipeline::GetInstance()->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get()); },
 			[] { GraphicsPipeline::GetInstance()->Finalize(); } });
 		t.push_back({ "ComputePipeline",
-			[] { ComputePipeline::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get()); },
+			[] { ComputePipeline::GetInstance()->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get()); },
 			[] { ComputePipeline::GetInstance()->Finalize(); } });
 		t.push_back({ "TextureManager",
-			[] { TextureManager::GetInstance()->Initialize(DirectXCommon::GetInstance()); },
+			[] { TextureManager::GetInstance()->Initialize(GraphicsDevice::GetInstance()); },
 			[] { TextureManager::GetInstance()->Finalize(); } });
 		// 前は作られていなかった（壊す側にだけ載っていた）。デバッグの線を描くと落ちていたはず
 		t.push_back({ "PrimitiveDrawer",
-			[] { PrimitiveDrawer::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get()); },
+			[] { PrimitiveDrawer::GetInstance()->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get()); },
 			[] { PrimitiveDrawer::GetInstance()->Finalize(); } });
 		// ブルームの縮小した絵（GPU の物）。片付けは GPU の完了を待った後
 		t.push_back({ "HdrPostProcess", nullptr, [] { HdrPostProcess::GetInstance()->Finalize(); } });
@@ -122,7 +130,10 @@ namespace EwanEngine {
 	WinApp& EngineContext::Window() const { return *WinApp::GetInstance(); }
 
 	// ===== GPU（DirectX） =====
-	DirectXCommon& EngineContext::Gpu() const { return *DirectXCommon::GetInstance(); }
+	GraphicsDevice& EngineContext::Gpu() const { return *GraphicsDevice::GetInstance(); }
+
+	// ===== ゲームの絵と仕上げた絵 =====
+	SceneRenderTargets& EngineContext::SceneTargets() const { return *SceneRenderTargets::GetInstance(); }
 
 	// ===== 時間 =====
 	FrameTimer& EngineContext::Time() const { return *FrameTimer::GetInstance(); }

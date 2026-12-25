@@ -4,7 +4,7 @@
 
 #include "2D/Sprite.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Graphics/TextureManager.h"
 
 namespace EwanEngine {
@@ -21,7 +21,7 @@ namespace EwanEngine {
 	// ===== 覆いの絵を GPU の後で捨てる =====
 	FadeTransition::~FadeTransition() {
 		// 最後の覆いをまだ GPU が描いているかもしれない
-		DirectXCommon::GetInstance()->DeferDelete(std::move(sprite_));
+		GraphicsDevice::GetInstance()->DeferDelete(std::move(sprite_));
 	}
 
 	//=============================================================================
@@ -48,7 +48,7 @@ namespace EwanEngine {
 			textureHandle_ = TextureManager::GetInstance()->Load(EngineAsset("resources/white1x1.png"));
 			sprite_ = Sprite::Create(textureHandle_, { 0.0f, 0.0f });
 		}
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		sprite_->SetAnchorPoint({ 0.0f, 0.0f });
 		sprite_->SetPosition({ 0.0f, 0.0f });
 		sprite_->SetSize({ static_cast<float>(dx->GetWidth()), static_cast<float>(dx->GetHeight()) });

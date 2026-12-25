@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/AssetPath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/TextureManager.h"
@@ -66,7 +66,7 @@ namespace EwanEngine {
 			return;
 		}
 
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// --- 頂点バッファ。毎フレーム書き換えるので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない） ---
 		vertices_.Create(sizeof(VertexData) * kMaxQuads * 4);
@@ -74,7 +74,7 @@ namespace EwanEngine {
 		vertexBufferView_.StrideInBytes = sizeof(VertexData);
 
 		// --- インデックスバッファ。並びは固定なので一度書いたら触らない ---
-		indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * kMaxQuads * 6);
+		indexResource_ = graphicsDevice->CreateBufferResource(sizeof(uint32_t) * kMaxQuads * 6);
 
 		indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
 		indexBufferView_.SizeInBytes = sizeof(uint32_t) * kMaxQuads * 6;
@@ -199,15 +199,15 @@ namespace EwanEngine {
 			return;
 		}
 
-		auto* dxCommon = DirectXCommon::GetInstance();
-		auto* commandList = dxCommon->GetCommandList();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
+		auto* commandList = graphicsDevice->GetCommandList();
 
 		// --- 射影とパイプライン ---
 		// 画面サイズは実行中に変わりうるので毎回作り直す
 		mappedWvp_->WVP = MakeOrthographicMatrix(
 			0.0f, 0.0f,
-			static_cast<float>(dxCommon->GetWidth()),
-			static_cast<float>(dxCommon->GetHeight()),
+			static_cast<float>(graphicsDevice->GetWidth()),
+			static_cast<float>(graphicsDevice->GetHeight()),
 			0.0f, 1.0f);
 
 		auto* pipeline = GraphicsPipeline::GetInstance();

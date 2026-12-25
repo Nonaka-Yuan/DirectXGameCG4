@@ -4,9 +4,11 @@
 #include <array>
 #include <cstring>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GraphicsPipeline.h"
+#include "Graphics/RenderFormats.h"
+#include "Graphics/SceneRenderTargets.h"
 
 namespace EwanEngine {
 
@@ -147,7 +149,7 @@ namespace EwanEngine {
 
 	// ===== 縮小した絵を全部捨てる =====
 	void HdrPostProcess::ReleaseLevels() {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (Level& level : levels_) {
 			if (level.texture) { dx->ReleaseAfterGpu(std::move(level.texture.resource)); }
 			level.texture.Reset();
@@ -163,7 +165,7 @@ namespace EwanEngine {
 	void HdrPostProcess::EnsureLevels(int width, int height) {
 		if (levelCount_ > 0 && builtWidth_ == width && builtHeight_ == height) { return; }
 		ReleaseLevels();
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12Device* device = dx->GetDevice().Get();
 		// --- 描画先のビューの置き場 ---
 		if (!rtvHeap_) {
@@ -192,7 +194,7 @@ namespace EwanEngine {
 			desc.Height = static_cast<UINT>(h);
 			desc.DepthOrArraySize = 1;
 			desc.MipLevels = 1;
-			desc.Format = DirectXCommon::kSceneColorFormat;
+			desc.Format = kSceneColorFormat;
 			desc.SampleDesc.Count = 1;
 			desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 			D3D12_HEAP_PROPERTIES heap{};
@@ -205,13 +207,13 @@ namespace EwanEngine {
 			level.rtv = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 			level.rtv.ptr += static_cast<SIZE_T>(rtvSize) * i;
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-			rtvDesc.Format = DirectXCommon::kSceneColorFormat;
+			rtvDesc.Format = kSceneColorFormat;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			device->CreateRenderTargetView(level.texture.Get(), &rtvDesc, level.rtv);
 
 			level.srvIndex = dx->AllocateSrvIndex();
 			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-			srvDesc.Format = DirectXCommon::kSceneColorFormat;
+			srvDesc.Format = kSceneColorFormat;
 			srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 			srvDesc.Texture2D.MipLevels = 1;
@@ -230,7 +232,7 @@ namespace EwanEngine {
 	// ===== 全画面の三角形1枚で1段描く =====
 	void HdrPostProcess::DrawPass(const char* pipeline, bool additive, Level& target, D3D12_GPU_DESCRIPTOR_HANDLE src,
 		const void* params, size_t paramsSize) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		// --- 描画先にする ---
 		BarrierBatch barriers;
@@ -238,7 +240,7 @@ namespace EwanEngine {
 		barriers.Flush(commandList);
 
 		commandList->OMSetRenderTargets(1, &target.rtv, false, nullptr);
-		dx->SetRenderTargetFormat(DirectXCommon::kSceneColorFormat);
+		dx->SetRenderTargetFormat(kSceneColorFormat);
 		const D3D12_VIEWPORT viewport = { 0.0f, 0.0f, static_cast<float>(target.width), static_cast<float>(target.height), 0.0f, 1.0f };
 		const D3D12_RECT scissor = { 0, 0, target.width, target.height };
 		commandList->RSSetViewports(1, &viewport);
@@ -262,7 +264,7 @@ namespace EwanEngine {
 
 	// ===== ブルームのにじみの絵を作る =====
 	D3D12_GPU_DESCRIPTOR_HANDLE HdrPostProcess::BuildBloom(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int width, int height, float& outIntensity) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		outIntensity = 0.0f;
 		// にじみなしのときは何か有効な物を渡す（強さ 0）
 		if (!settings.bloom || settings.bloomIntensity <= 0.0f) { return src; }
@@ -298,7 +300,7 @@ namespace EwanEngine {
 
 	// ===== 今の描画先へトーンマップと画面の効果を掛ける =====
 	void HdrPostProcess::DrawTonemap(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, D3D12_GPU_DESCRIPTOR_HANDLE bloom, float bloomIntensity, bool grayscale, float aspect) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		// --- パイプラインと読む絵 ---
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
@@ -350,30 +352,29 @@ namespace EwanEngine {
 
 
 	// ===== ゲームの絵を画面の絵へ仕上げる =====
-	void HdrPostProcess::Resolve(bool grayscale) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+	void HdrPostProcess::Resolve(SceneRenderTargets& targets, bool grayscale) {
 		const HdrSettings settings = settings_;
 		settings_ = HdrSettings{}; // 次のフレームは、また受け取らなければ既定
 
 		float bloomIntensity = 0.0f;
-		const D3D12_GPU_DESCRIPTOR_HANDLE bloom = BuildBloom(settings, dx->GetSurfaceSRV(), dx->GetWidth(), dx->GetHeight(), bloomIntensity);
+		const D3D12_GPU_DESCRIPTOR_HANDLE bloom = BuildBloom(settings, targets.GetSceneSrv(), targets.GetWidth(), targets.GetHeight(), bloomIntensity);
 
-		// --- トーンマップ: 画面の絵へ（PreDrawToPostEffect で描画先・画面いっぱいのビューポートに戻る） ---
-		dx->PreDrawToPostEffect();
-		DrawTonemap(settings, dx->GetSurfaceSRV(), bloom, bloomIntensity, grayscale,
-			static_cast<float>(dx->GetWidth()) / static_cast<float>((std::max)(dx->GetHeight(), 1)));
+		// --- トーンマップ: 画面の絵へ（BeginFinal で描画先・画面いっぱいのビューポートに戻る） ---
+		targets.BeginFinal();
+		DrawTonemap(settings, targets.GetSceneSrv(), bloom, bloomIntensity, grayscale,
+			static_cast<float>(targets.GetWidth()) / static_cast<float>((std::max)(targets.GetHeight(), 1)));
 	}
 
 	// ===== 好きな絵を好きな描画先へ仕上げる =====
 	void HdrPostProcess::ResolveTo(const HdrSettings& settings, D3D12_GPU_DESCRIPTOR_HANDLE src, int srcWidth, int srcHeight,
 		D3D12_CPU_DESCRIPTOR_HANDLE dst, int dstWidth, int dstHeight) {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		float bloomIntensity = 0.0f;
 		const D3D12_GPU_DESCRIPTOR_HANDLE bloom = BuildBloom(settings, src, srcWidth, srcHeight, bloomIntensity);
 
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		commandList->OMSetRenderTargets(1, &dst, false, nullptr);
-		dx->SetRenderTargetFormat(DirectXCommon::kDisplayFormat);
+		dx->SetRenderTargetFormat(kDisplayFormat);
 		const D3D12_VIEWPORT viewport = { 0.0f, 0.0f, static_cast<float>(dstWidth), static_cast<float>(dstHeight), 0.0f, 1.0f };
 		const D3D12_RECT scissor = { 0, 0, dstWidth, dstHeight };
 		commandList->RSSetViewports(1, &viewport);

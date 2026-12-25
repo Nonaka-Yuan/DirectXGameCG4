@@ -15,7 +15,7 @@
 #include "ECS/GameClock.h"
 #include "ECS/Systems.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/TextureManager.h"
@@ -211,7 +211,7 @@ namespace EwanEngine {
 	// ===== 壊す（GPU の物は使い終わってから捨てる） =====
 	EffectDrawer::~EffectDrawer() {
 		// 前のフレームはまだ GPU が描いているかもしれない。モデルは GPU が使い終わってから捨てる
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (auto& [name, model] : models_) { dx->DeferDelete(std::move(model)); }
 		dx->DeferDelete(std::move(gpu_));
 	}
@@ -465,7 +465,7 @@ namespace EwanEngine {
 		std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.key < b.key; });
 
 		// --- 描く。同じ描き方・ブレンド・絵・モデルが続く所を1回にまとめ、その分の並びをフレームのリングに書く ---
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		TextureManager* textures = TextureManager::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();

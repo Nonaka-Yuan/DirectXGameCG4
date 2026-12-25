@@ -39,14 +39,14 @@ void BattleWorld::Initialize() {
 
 	// ライト初期化
 	directionalLight_ = std::make_unique<DirectionalLight>();
-	directionalLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	directionalLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	directionalLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f }; // 白色
 	directionalLight_->data->direction = { 0.0f, -1.0f, 0.5f };
 	directionalLight_->data->intensity = 1.0f; // 輝度
 	Model::SetDefaultDirectionalLight(directionalLight_.get());
 
 	pointLight_ = std::make_unique<PointLight>();
-	pointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	pointLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	pointLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f }; // 白色
 	pointLight_->data->position = { 0.0f, 2.0f, -3.0f }; 
 	pointLight_->data->intensity = 0.0f; // 輝度
@@ -55,7 +55,7 @@ void BattleWorld::Initialize() {
 	Model::SetDefaultPointLight(pointLight_.get());
 
 	spotLight_ = std::make_unique<SpotLight>();
-	spotLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	spotLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	spotLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f }; // 白色
 	spotLight_->data->position = { 0.0f, 5.0f, -3.0f };
 	spotLight_->data->intensity = 0.0f; // 輝度
@@ -171,11 +171,11 @@ void BattleWorld::Initialize() {
 	AxisIndicator::GetInstance()->SetVisible(true);
 	AxisIndicator::GetInstance()->SetTargetCamera(&camera_);
 
-	PrimitiveDrawer::GetInstance()->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	PrimitiveDrawer::GetInstance()->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	PrimitiveDrawer::GetInstance()->SetCamera(&camera_);
 
 	// GPUへの転送を待つ
-	DirectXCommon::GetInstance()->WaitForGPU();
+	GraphicsDevice::GetInstance()->WaitForGPU();
 }
 
 void BattleWorld::UpdateWave() {

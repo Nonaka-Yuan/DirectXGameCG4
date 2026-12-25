@@ -68,7 +68,7 @@ void ControlGuide::QueueCircle(ShapeDrawer& shapes, const Vector2& center, float
 }
 
 void ControlGuide::Queue(ShapeDrawer& shapes) {
-	const float screenWidth = static_cast<float>(DirectXCommon::GetInstance()->GetWidth());
+	const float screenWidth = static_cast<float>(GraphicsDevice::GetInstance()->GetWidth());
 	const float actionLeft = screenWidth - kMargin.x - kActionWidth;
 	const float badgeRight = actionLeft - kGap;
 	const bool isUsingPad = InputDevice::IsUsingPad();

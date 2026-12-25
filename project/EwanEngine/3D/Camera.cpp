@@ -3,7 +3,7 @@
 #include <cassert>
 
 #include "Base/GpuCheck.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 namespace EwanEngine {
 	//=============================================================================

@@ -19,7 +19,7 @@ namespace EwanEngine {
 	namespace {
 		// ImGuiバックエンドのコールバックは素の関数ポインタなので、
 		// SRVヒープの割り当て状態はここ（無名名前空間）で保持する。
-		DirectXCommon* g_srvAllocDxCommon = nullptr;
+		GraphicsDevice* g_srvAllocDevice = nullptr;
 		bool g_srvSlot0Used = false;              // ヒープ先頭(0番)はImGui用の予約枠
 		std::vector<uint32_t> g_srvFreeIndices;   // 解放されたスロットの再利用プール
 
@@ -31,8 +31,8 @@ namespace EwanEngine {
 		// ===== CPU ハンドルから枠の番号を出す =====
 		// CPUハンドルからSRVヒープのインデックスを逆算する
 		uint32_t SrvIndexFromCPUHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) {
-			const SIZE_T start = g_srvAllocDxCommon->GetSrvCPUHandle(0).ptr;
-			const UINT stride = g_srvAllocDxCommon->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+			const SIZE_T start = g_srvAllocDevice->GetSrvCPUHandle(0).ptr;
+			const UINT stride = g_srvAllocDevice->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 			return static_cast<uint32_t>((handle.ptr - start) / stride);
 		}
 
@@ -47,10 +47,10 @@ namespace EwanEngine {
 				index = g_srvFreeIndices.back();
 				g_srvFreeIndices.pop_back();
 			} else {
-				index = g_srvAllocDxCommon->AllocateSrvIndex();
+				index = g_srvAllocDevice->AllocateSrvIndex();
 			}
-			*outCpuHandle = g_srvAllocDxCommon->GetSrvCPUHandle(index);
-			*outGpuHandle = g_srvAllocDxCommon->GetSrvGPUHandle(index);
+			*outCpuHandle = g_srvAllocDevice->GetSrvCPUHandle(index);
+			*outGpuHandle = g_srvAllocDevice->GetSrvGPUHandle(index);
 		}
 
 		// ===== 枠を返す =====
@@ -137,7 +137,7 @@ namespace EwanEngine {
 	void ImGuiManager::Initialize() {
 #ifdef USE_IMGUI
 		// エンジンの最新インスタンスへの参照をローカルキャッシュに同期
-		dxCommon_ = DirectXCommon::GetInstance();
+		graphicsDevice_ = GraphicsDevice::GetInstance();
 
 		// --- コンテキストとバックエンド ---
 		// 1. ImGuiコンテキストの作成とバージョンチェック
@@ -158,15 +158,15 @@ namespace EwanEngine {
 		//   これを避けるため InitInfo 版を使い、エンジン本体のコマンドキューを明示的に渡す。
 		// ※ヒープの先頭(0番スロット)はImGuiのフォント用予約枠。動的フォントアトラスが追加テクスチャを
 		//   要求した場合はコールバック経由でエンジンのSRVアロケータから確保する。
-		g_srvAllocDxCommon = dxCommon_;
+		g_srvAllocDevice = graphicsDevice_;
 
 		ImGui_ImplDX12_InitInfo initInfo{};
-		initInfo.Device = dxCommon_->GetDevice().Get();
-		initInfo.CommandQueue = dxCommon_->GetCommandQueue().Get();  // 描画と同一のキューでテクスチャ転送を行う
+		initInfo.Device = graphicsDevice_->GetDevice().Get();
+		initInfo.CommandQueue = graphicsDevice_->GetCommandQueue().Get();  // 描画と同一のキューでテクスチャ転送を行う
 		initInfo.NumFramesInFlight = 2;                              // ダブルバッファリング構成
-		initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM;             // バックバッファのレンダーターゲット形式に一致
-		initInfo.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;          // PreDrawでバインドされる深度バッファの形式に一致
-		initInfo.SrvDescriptorHeap = dxCommon_->GetSrvHeap();        // エンジン側で一括管理しているメインSRVヒープ
+		initInfo.RTVFormat = kDisplayFormat;                         // バックバッファの形式に一致
+		initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;                    // 画面へ写すときは深度を使わない（PreDraw）
+		initInfo.SrvDescriptorHeap = graphicsDevice_->GetSrvHeap();        // エンジン側で一括管理しているメインSRVヒープ
 		initInfo.SrvDescriptorAllocFn = ImGuiSrvDescriptorAlloc;
 		initInfo.SrvDescriptorFreeFn = ImGuiSrvDescriptorFree;
 		ImGui_ImplDX12_Init(&initInfo);
@@ -236,7 +236,7 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 		// エンジンの最新コマンドリストを取得し、ImGuiのレンダリングコマンドを書き込む
 		// ※必ず事前に対象のレンダーターゲットがセットされ、OMSetRenderTargets が有効な状態で呼び出すこと
-		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), dxCommon_->GetCommandList());
+		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), graphicsDevice_->GetCommandList());
 #endif
 	}
 
@@ -258,10 +258,10 @@ namespace EwanEngine {
 
 		// メンバ資源のクリア
 		srvHeap_.Reset();
-		dxCommon_ = nullptr;
+		graphicsDevice_ = nullptr;
 
 		// SRVスロット管理状態のリセット
-		g_srvAllocDxCommon = nullptr;
+		g_srvAllocDevice = nullptr;
 		g_srvSlot0Used = false;
 		g_srvFreeIndices.clear();
 #endif

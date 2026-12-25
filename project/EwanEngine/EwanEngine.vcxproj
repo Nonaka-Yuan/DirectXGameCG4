@@ -72,6 +72,9 @@
     <ClCompile Include="ECS\GameFlow.cpp" />
     <ClCompile Include="ECS\GameFlowEditor.cpp" />
     <ClCompile Include="Graphics\SkyEnvironment.cpp" />
+    <ClCompile Include="Graphics\RenderTexture.cpp" />
+    <ClCompile Include="Graphics\SceneRenderTargets.cpp" />
+    <ClCompile Include="Graphics\TextureCapture.cpp" />
     <ClCompile Include="Graphics\HdrPostProcess.cpp" />
     <ClCompile Include="2D\GPUParticle.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64' And '$(LivePPActive)'!='true'">MaxSpeed</Optimization>
@@ -102,7 +105,7 @@
     <ClCompile Include="Animation\Skeleton.cpp" />
     <ClCompile Include="Audio\Audio.cpp" />
     <ClCompile Include="Base\AssetPath.cpp" />
-    <ClCompile Include="Base\DirectXCommon.cpp" />
+    <ClCompile Include="Base\GraphicsDevice.cpp" />
     <ClCompile Include="Base\FrameTimer.cpp" />
     <ClCompile Include="Base\Logger.cpp" />
     <ClCompile Include="Base\WinApp.cpp" />
@@ -248,6 +251,10 @@
     <ClInclude Include="ECS\GameFlow.h" />
     <ClInclude Include="ECS\GameFlowEditor.h" />
     <ClInclude Include="Graphics\SkyEnvironment.h" />
+    <ClInclude Include="Graphics\RenderFormats.h" />
+    <ClInclude Include="Graphics\RenderTexture.h" />
+    <ClInclude Include="Graphics\SceneRenderTargets.h" />
+    <ClInclude Include="Graphics\TextureCapture.h" />
     <ClInclude Include="Graphics\HdrPostProcess.h" />
     <ClInclude Include="2D\GPUParticle.h" />
     <ClInclude Include="2D\Particle2D.h" />
@@ -272,7 +279,7 @@
     <ClInclude Include="Animation\Skeleton.h" />
     <ClInclude Include="Audio\Audio.h" />
     <ClInclude Include="Base\AssetPath.h" />
-    <ClInclude Include="Base\DirectXCommon.h" />
+    <ClInclude Include="Base\GraphicsDevice.h" />
     <ClInclude Include="Base\FrameTimer.h" />
     <ClInclude Include="Base\Logger.h" />
     <ClInclude Include="Base\WinApp.h" />

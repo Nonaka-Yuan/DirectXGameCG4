@@ -5,7 +5,7 @@
 #include <cassert>
 #include <algorithm>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
 
@@ -21,7 +21,7 @@ namespace EwanEngine {
 	// ===== 壊す（GPU の物は持ち主が後で手放す） =====
 	Primitive::~Primitive() {
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
-		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
+		if (GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance()) {
 			// インスタンスの配列（instancing_）は自分で GPU が使い終わってから手放す
 		}
 	}
@@ -298,9 +298,9 @@ namespace EwanEngine {
 	// ===== 頂点バッファを作る =====
 	// 頂点バッファリソースを作成し、頂点データをGPUへ転送
 	void Primitive::CreateVertexResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
-		vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount_);
+		vertexResource_ = graphicsDevice->CreateBufferResource(sizeof(VertexData) * vertexCount_);
 		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 		vertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount_;
 		vertexBufferView_.StrideInBytes = sizeof(VertexData);
@@ -314,9 +314,9 @@ namespace EwanEngine {
 	// ===== インデックスバッファを作る =====
 	// インデックスバッファリソースを作成し、インデックスデータをGPUへ転送
 	void Primitive::CreateIndexResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
-		indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * indexCount_);
+		indexResource_ = graphicsDevice->CreateBufferResource(sizeof(uint32_t) * indexCount_);
 		indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
 		indexBufferView_.SizeInBytes = sizeof(uint32_t) * indexCount_;
 		indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
@@ -330,7 +330,7 @@ namespace EwanEngine {
 	// ===== マテリアルの値を用意する =====
 	// マテリアルの値を用意する（専用の定数バッファは作らない）
 	void Primitive::CreateMaterialResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
 		materialData_ = materialConstant_.Data();
@@ -342,7 +342,7 @@ namespace EwanEngine {
 	// ===== インスタンスの値の入れ物を作る =====
 	// インスタンシング用の構造化バッファリソースを作成し、マッピングを行う
 	void Primitive::CreateInstancingResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない）
 		instancing_.Create(sizeof(TransformationMatrix) * kInstanceCount);
@@ -355,11 +355,11 @@ namespace EwanEngine {
 	// ===== インスタンスの値の SRV を作る =====
 	// インスタンシングバッファ用のShaderResourceView（SRV）を作成・登録
 	void Primitive::CreateInstancingSRV() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		instancing_.CreateStructuredSrv(kInstanceCount, sizeof(TransformationMatrix));
 
-		(void)dxCommon;
+		(void)graphicsDevice;
 	}
 
 	//=============================================================================
@@ -533,7 +533,7 @@ namespace EwanEngine {
 		UpdateInstancingData(camera);
 
 		// --- パイプラインと形と値を積んで描く ---
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(
 			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kParticle2D)

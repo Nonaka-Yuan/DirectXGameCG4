@@ -9,7 +9,7 @@
 #include "Math/MyMath.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/GpuResource.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/FrameTimer.h"
 #include "Graphics/FrameConstant.h"
 #include "Animation/Animator.h"
@@ -165,7 +165,7 @@ namespace EwanEngine {
 			std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> srvHandle;
 			uint32_t srvIndex = 0;
 		};
-		std::array<PaletteCopy, DirectXCommon::kFramesInFlight> palettes;
+		std::array<PaletteCopy, GraphicsDevice::kFramesInFlight> palettes;
 
 		/// <summary>今のフレームで書く・読むもの（SelectFrame で切り替わる）</summary>
 		std::span<WellForGPU> mappedPalette;

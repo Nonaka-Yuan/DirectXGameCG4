@@ -4,7 +4,7 @@
 #include <array>
 #include <cstring>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/GpuCheck.h"
 #include "Graphics/GraphicsPipeline.h"
 
@@ -73,7 +73,7 @@ namespace EwanEngine {
 
 	// ===== 壊す（絵と SRV を GPU の後で返す） =====
 	SkyEnvironment::~SkyEnvironment() {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		dx->ReleaseAfterGpu(std::move(source_.resource));
 		dx->ReleaseAfterGpu(std::move(prefiltered_.resource));
 		if (sourceSrv_ != UINT32_MAX) { dx->FreeSrvIndex(sourceSrv_); }
@@ -82,7 +82,7 @@ namespace EwanEngine {
 
 	// ===== 立方体の絵を2枚作る =====
 	void SkyEnvironment::Create() {
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12Device* device = dx->GetDevice().Get();
 		// --- 描画先のビューの置き場（元の絵の6面＋ぼかした絵の段 × 6面） ---
 		D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
@@ -99,7 +99,7 @@ namespace EwanEngine {
 			desc.Height = kSize;
 			desc.DepthOrArraySize = kFaces;
 			desc.MipLevels = static_cast<UINT16>(mips);
-			desc.Format = DirectXCommon::kSceneColorFormat;
+			desc.Format = kSceneColorFormat;
 			desc.SampleDesc.Count = 1;
 			desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 			D3D12_HEAP_PROPERTIES heap{};
@@ -113,7 +113,7 @@ namespace EwanEngine {
 			for (int mip = 0; mip < mips; ++mip) {
 				for (int face = 0; face < kFaces; ++face) {
 					D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-					rtvDesc.Format = DirectXCommon::kSceneColorFormat;
+					rtvDesc.Format = kSceneColorFormat;
 					rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
 					rtvDesc.Texture2DArray.MipSlice = mip;
 					rtvDesc.Texture2DArray.FirstArraySlice = face;
@@ -126,7 +126,7 @@ namespace EwanEngine {
 			// 読むときは立方体として
 			srvIndex = dx->AllocateSrvIndex();
 			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-			srvDesc.Format = DirectXCommon::kSceneColorFormat;
+			srvDesc.Format = kSceneColorFormat;
 			srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
 			srvDesc.TextureCube.MipLevels = mips;
@@ -139,7 +139,7 @@ namespace EwanEngine {
 	// ===== ぼかした立方体の絵の SRV =====
 	D3D12_GPU_DESCRIPTOR_HANDLE SkyEnvironment::GetSrv() const {
 		if (!baked_) { return {}; }
-		return DirectXCommon::GetInstance()->GetSrvGPUHandle(prefilteredSrv_);
+		return GraphicsDevice::GetInstance()->GetSrvGPUHandle(prefilteredSrv_);
 	}
 
 	//=============================================================================
@@ -149,7 +149,7 @@ namespace EwanEngine {
 
 	// ===== 1つの面に全画面の三角形を描く =====
 	void SkyEnvironment::DrawFace(D3D12_CPU_DESCRIPTOR_HANDLE rtv, int size) {
-		ID3D12GraphicsCommandList* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		ID3D12GraphicsCommandList* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 		commandList->OMSetRenderTargets(1, &rtv, false, nullptr);
 		const D3D12_VIEWPORT viewport = { 0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f };
 		const D3D12_RECT scissor = { 0, 0, size, size };
@@ -166,7 +166,7 @@ namespace EwanEngine {
 		last_ = key;
 		if (!source_) { Create(); }
 
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 		ID3D12Device* device = dx->GetDevice().Get();
 		const UINT rtvSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -176,7 +176,7 @@ namespace EwanEngine {
 			return handle;
 		};
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
-		dx->SetRenderTargetFormat(DirectXCommon::kSceneColorFormat);
+		dx->SetRenderTargetFormat(kSceneColorFormat);
 		commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 		// --- 1. 6つの面に空を描く（太陽の円盤なし） ---

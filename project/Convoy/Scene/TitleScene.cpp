@@ -60,7 +60,7 @@ void TitleScene::Initialize() {
 	camera_.TransferMatrix();
 
 	directionalLight_ = std::make_unique<DirectionalLight>();
-	directionalLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+	directionalLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 	directionalLight_->data->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	directionalLight_->data->direction = { 0.3f, -1.0f, 0.5f };
 	directionalLight_->data->intensity = 1.0f;
@@ -159,7 +159,7 @@ void TitleScene::Draw() {
 	model_->Draw(modelTransform_, camera_);
 	Model::PostDraw();
 
-	DirectXCommon* dx = DirectXCommon::GetInstance();
+	GraphicsDevice* dx = GraphicsDevice::GetInstance();
 	const float screenWidth = static_cast<float>(dx->GetWidth());
 	const float screenHeight = static_cast<float>(dx->GetHeight());
 	const float frame = static_cast<float>(GetFrame());

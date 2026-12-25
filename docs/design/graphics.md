@@ -4,7 +4,7 @@
 1フレームに何をどう描くか（HDR・PBR・光・空・霧）は `docs/design/rendering.md`、細かい決まりとハマりどころは `project/EwanEngine/Graphics/CLAUDE.md`。
 
 ## 1. CPU と GPU は同時に動く（2フレーム同時に積む）
-- `DirectXCommon::kFramesInFlight` = 2。CPU が次のフレームを積んでいる間、GPU は前のフレームを描いている。CPU は GPU を待たずに、最大2フレーム先まで進む。
+- `GraphicsDevice::kFramesInFlight` = 2。CPU が次のフレームを積んでいる間、GPU は前のフレームを描いている。CPU は GPU を待たずに、最大2フレーム先まで進む。
 - **なぜ**: 毎フレーム GPU の終わりを待つと、CPU が積む時間と GPU が描く時間が足し算になる。重ねれば遅い方の時間で済む。
 - そのかわり **「更新の頭なら GPU は止まっている」は成り立たない。** 前のフレームが使っている物を、今のフレームでは消せないし書き換えられない。下の 2 と 3 はその結果の決まり。
 
@@ -47,6 +47,24 @@
 - COM → ログ → ウィンドウ → DirectX → … → ImGui のように、サブシステムを **上から作り、下から壊す**。下の行は上の行に頼ってよいが、逆はだめ。
 - 新しいコードは `EngineContext::Get()` から取る（`GetInstance()` からは少しずつ寄せる）。
 - **なぜ**: シングルトンをばらばらに作ると、壊す順が決まらず「DirectX を壊した後に GPU の物を手放す」ような落ち方が起きる（実際に PrimitiveDrawer は作られずに壊す側にだけ載っていた）。表1つなら順番を目で確かめられる。
+
+## 8. `GraphicsDevice` が持つ物・持たない物（2026-12-25）
+`GraphicsDevice`（前の名前は `DirectXCommon`）が持つのは、デバイスと、それに結びついた物だけ。
+デバイス・キュー・コマンドリスト・フェンス・スワップチェーン（`PreDraw` / `PostDraw`）・2フレーム同時の管理・SRV の枠・バッファとビューの作成。
+- **分ける基準: 「ゲームの絵の作り方を変えたら、このコードも変わるか」。** 変わる物はデバイスの外に置く。
+
+| 仕事 | 置き場所 |
+|---|---|
+| 描画先にもテクスチャにもなる絵1枚・深度 | `Graphics/RenderTexture`（`RenderTexture` / `DepthTexture`） |
+| ゲームの絵（HDR と深度）と仕上げた絵 | `Graphics/SceneRenderTargets`（`BeginScene` 〜 `EndScene`・`BindScene`・`BeginFinal` 〜 `EndFinal`） |
+| 描き終えた絵を PNG に書く | `Graphics/TextureCapture`（`SaveTextureToPng`） |
+| 描画先の形式（色・深度） | `Graphics/RenderFormats.h` |
+| リークの確認 | `Base/GpuCheck`（`D3DResourceLeakChecker`） |
+
+- **なぜ**: 前は1つのクラスに「GPU の土台」と「このエンジンの絵の流れ（オフスクリーン → ポストエフェクト）」が混ざり、名前からも受け持ちが分からなかった。描画先を作るコードも、デバイス・エフェクトのプレビュー・UI のプレビューの3か所に同じ物があった。
+- デバイスは何を描くかを知らず、`SceneRenderTargets` は画面への出し方を知らない。2つをつなぐのは `Framework/Application.cpp` だけ。
+- 画面へ写すとき（`PreDraw`）は深度をつながない（仕上げた絵を写して ImGui を重ねるだけ）。
+- SRV の予約は ImGui の 0 番だけ。描画先の絵もほかと同じく `AllocateSrvIndex` で借りるので、大きさを変えると番号が変わる。**ハンドルは覚えず、使うときに `GetSrv()` で取る。**
 
 ## これから
 - 公開ヘッダから DX12 を外す（Pimpl）のは、触るついでに。ゲーム側が `d3d12.h` を知らずに済むようにするため。

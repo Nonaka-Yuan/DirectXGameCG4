@@ -3,7 +3,7 @@
 #include <array>
 #include <cassert>
 
-#include "base/DirectXCommon.h"
+#include "base/GraphicsDevice.h"
 #include "Base/FrameTimer.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/ComputePipeline.h"
@@ -21,11 +21,11 @@ namespace EwanEngine {
 	GPUParticle::~GPUParticle() {
 		// 返さないと、ゲームを作り直すたびに1024枠のヒープが一方通行で埋まります。
 		// 0（未確保）は FreeSrvIndex が予約枠として無視します
-		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
-			dxCommon->FreeSrvIndex(particleUavIndex_);
-			dxCommon->FreeSrvIndex(particleSrvIndex_);
-			dxCommon->FreeSrvIndex(freeListIndexUavIndex_);
-			dxCommon->FreeSrvIndex(freeListUavIndex_);
+		if (GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance()) {
+			graphicsDevice->FreeSrvIndex(particleUavIndex_);
+			graphicsDevice->FreeSrvIndex(particleSrvIndex_);
+			graphicsDevice->FreeSrvIndex(freeListIndexUavIndex_);
+			graphicsDevice->FreeSrvIndex(freeListUavIndex_);
 		}
 	}
 
@@ -79,9 +79,9 @@ namespace EwanEngine {
 
 	// ===== 板ポリの頂点を作る =====
 	void GPUParticle::CreateVertexResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
-		vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount_);
+		vertexResource_ = graphicsDevice->CreateBufferResource(sizeof(VertexData) * vertexCount_);
 		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 		vertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount_;
 		vertexBufferView_.StrideInBytes = sizeof(VertexData);
@@ -104,49 +104,49 @@ namespace EwanEngine {
 
 	// ===== 粒の本体のバッファを作る =====
 	void GPUParticle::CreateParticleResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// DEFAULTヒープ + UAV許可フラグ。CPUから直接Mapはできない。
 		// 今回は「描画パイプラインが通るか」の確認が目的なので、初期データの
 		// アップロード（Upload->Copy）やCompute Shaderでの初期化はまだ行わない。
 		// scaleが0（未初期化域はCOMMON状態のゼロクリアに依存）の場合は
 		// 何も見えなくて正しい。
-		particleResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(Particle) * maxParticleCount_), D3D12_RESOURCE_STATE_COMMON);
+		particleResource_.Attach(graphicsDevice->CreateUAVBufferResource(sizeof(Particle) * maxParticleCount_), D3D12_RESOURCE_STATE_COMMON);
 	}
 
 	// ===== 粒を書く窓（UAV）を作る =====
 	void GPUParticle::CreateParticleUAV() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
-		particleUavIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferUAV(
+		particleUavIndex_ = graphicsDevice->AllocateSrvIndex();
+		graphicsDevice->CreateBufferUAV(
 			particleResource_.Get(),
 			particleUavIndex_,
 			maxParticleCount_,
 			sizeof(Particle)
 		);
 
-		particleUavHandleGPU_ = dxCommon->GetSrvGPUHandle(particleUavIndex_);
+		particleUavHandleGPU_ = graphicsDevice->GetSrvGPUHandle(particleUavIndex_);
 	}
 
 	// ===== 粒を読む窓（SRV）を作る =====
 	void GPUParticle::CreateParticleSRV() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
-		particleSrvIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferSRV(
+		particleSrvIndex_ = graphicsDevice->AllocateSrvIndex();
+		graphicsDevice->CreateBufferSRV(
 			particleResource_.Get(),
 			particleSrvIndex_,
 			maxParticleCount_,
 			sizeof(Particle)
 		);
 
-		particleSrvHandleGPU_ = dxCommon->GetSrvGPUHandle(particleSrvIndex_);
+		particleSrvHandleGPU_ = graphicsDevice->GetSrvGPUHandle(particleSrvIndex_);
 	}
 
 	// ===== カメラの値の初期値 =====
 	void GPUParticle::CreatePerViewResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
 		perViewData_ = perViewConstant_.Data();
@@ -157,7 +157,7 @@ namespace EwanEngine {
 
 	// ===== 見た目の値の初期値 =====
 	void GPUParticle::CreateMaterialResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
 		materialData_ = materialConstant_.Data();
@@ -168,7 +168,7 @@ namespace EwanEngine {
 
 	// ===== 発生源の値の初期値 =====
 	void GPUParticle::CreateEmitterResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// CBufferとして送るのでUploadHeapに作成する
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
@@ -196,7 +196,7 @@ namespace EwanEngine {
 
 	// ===== フレームごとの値の初期値 =====
 	void GPUParticle::CreatePerFrameResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
 		perFrameData_ = perFrameConstant_.Data();
 
@@ -207,7 +207,7 @@ namespace EwanEngine {
 
 	// ===== 寿命に沿った変化の初期値 =====
 	void GPUParticle::CreateLifeCurveResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
 		lifeCurveData_ = lifeCurveConstant_.Data();
 
@@ -223,35 +223,35 @@ namespace EwanEngine {
 
 	// ===== 空き番号のスタックを作る =====
 	void GPUParticle::CreateFreeListResources() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// gFreeListIndex: int32_t 1個。FreeList(スタック)の現在位置
-		freeListIndexResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(int32_t)), D3D12_RESOURCE_STATE_COMMON);
-		freeListIndexUavIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferUAV(
+		freeListIndexResource_.Attach(graphicsDevice->CreateUAVBufferResource(sizeof(int32_t)), D3D12_RESOURCE_STATE_COMMON);
+		freeListIndexUavIndex_ = graphicsDevice->AllocateSrvIndex();
+		graphicsDevice->CreateBufferUAV(
 			freeListIndexResource_.Get(),
 			freeListIndexUavIndex_,
 			1,
 			sizeof(int32_t)
 		);
-		freeListIndexUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListIndexUavIndex_);
+		freeListIndexUavHandleGPU_ = graphicsDevice->GetSrvGPUHandle(freeListIndexUavIndex_);
 
 		// gFreeList: uint32_t × maxParticleCount_。死んでいるParticleのIndexを積むスタック本体
-		freeListResource_.Attach(dxCommon->CreateUAVBufferResource(sizeof(uint32_t) * maxParticleCount_), D3D12_RESOURCE_STATE_COMMON);
-		freeListUavIndex_ = dxCommon->AllocateSrvIndex();
-		dxCommon->CreateBufferUAV(
+		freeListResource_.Attach(graphicsDevice->CreateUAVBufferResource(sizeof(uint32_t) * maxParticleCount_), D3D12_RESOURCE_STATE_COMMON);
+		freeListUavIndex_ = graphicsDevice->AllocateSrvIndex();
+		graphicsDevice->CreateBufferUAV(
 			freeListResource_.Get(),
 			freeListUavIndex_,
 			maxParticleCount_,
 			sizeof(uint32_t)
 		);
-		freeListUavHandleGPU_ = dxCommon->GetSrvGPUHandle(freeListUavIndex_);
+		freeListUavHandleGPU_ = graphicsDevice->GetSrvGPUHandle(freeListUavIndex_);
 	}
 
 	// ===== 粒と空き番号を GPU で初期状態にする =====
 	void GPUParticle::InitializeParticlesOnGPU() {
-		auto* dxCommon = DirectXCommon::GetInstance();
-		auto* commandList = dxCommon->GetCommandList();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
+		auto* commandList = graphicsDevice->GetCommandList();
 
 		// --- 書き込める状態にする ---
 		// 3つとも書き込み先（UAV）へ。初回か Clear() からの撃ち直しかで前の状態が違うが、GpuResource が覚えている
@@ -273,7 +273,7 @@ namespace EwanEngine {
 		// PreDraw()より前（メインループ開始前）に呼ばれるため、まだ
 		// ディスクリプタヒープがコマンドリストにセットされていない。
 		// SetComputeRootDescriptorTableの前に明示的にセットしておく。
-		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { dxCommon->GetSrvHeap() };
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { graphicsDevice->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
 		commandList->SetComputeRootDescriptorTable(0, particleUavHandleGPU_);      // u0
@@ -370,7 +370,7 @@ namespace EwanEngine {
 
 	// ===== 粒を出すシェーダを撃つ =====
 	void GPUParticle::EmitParticleOnGPU() {
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetComputeRootSignature(
 			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kEmitParticle)
@@ -392,7 +392,7 @@ namespace EwanEngine {
 
 	// ===== 粒を動かすシェーダを撃つ =====
 	void GPUParticle::UpdateParticleOnGPU() {
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetComputeRootSignature(
 			ComputePipeline::GetInstance()->GetRootSignature(ComputePipelineType::kUpdateParticle)
@@ -416,13 +416,13 @@ namespace EwanEngine {
 
 	// ===== 出す → 動かすを続けて撃つ =====
 	void GPUParticle::DispatchParticleComputeShaders() {
-		auto* dxCommon = DirectXCommon::GetInstance();
-		auto* commandList = dxCommon->GetCommandList();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
+		auto* commandList = graphicsDevice->GetCommandList();
 
 		// --- 書き込める状態にする ---
 		// Update()はPreDraw()より前に呼ばれる可能性があるため、念のため
 		// ディスクリプタヒープを明示的にセットしておく（何度呼んでも問題ない）。
-		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { dxCommon->GetSrvHeap() };
+		std::array<ID3D12DescriptorHeap*, 1> descriptorHeaps = { graphicsDevice->GetSrvHeap() };
 		commandList->SetDescriptorHeaps(static_cast<UINT>(descriptorHeaps.size()), descriptorHeaps.data());
 
 		// EmitParticle→UpdateParticle の両方を実行する間だけ UAV にする
@@ -476,7 +476,7 @@ namespace EwanEngine {
 	void GPUParticle::Draw(const Camera& camera) {
 		UpdatePerViewData(camera);
 
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(
 			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kGPUParticle)

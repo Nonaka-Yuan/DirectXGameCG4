@@ -4,7 +4,7 @@
 
 #include <Windows.h>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/FrameTimer.h"
 #include "Debug/EditorPanels.h"
 
@@ -382,7 +382,7 @@ namespace EwanEngine {
 		// GPU は最大 kFramesInFlight フレーム遅れて描いている。外したフレームからそれだけ進めば、もう誰も使っていない
 		const uint64_t now = FrameTimer::GetInstance()->GetFrameCount();
 		// std::erase_if: 条件に合う要素を vector から全部消す
-		std::erase_if(retired_, [now](const Retired& retired) { return retired.frame + DirectXCommon::kFramesInFlight <= now; });
+		std::erase_if(retired_, [now](const Retired& retired) { return retired.frame + GraphicsDevice::kFramesInFlight <= now; });
 	}
 
 	//=============================================================================

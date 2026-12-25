@@ -375,12 +375,12 @@ namespace EwanEngine {
 include。置き換え前:
 ```cpp
 #pragma once
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 ```
 置き換え後:
 ```cpp
 #pragma once
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Debug/EditorTheme.h"
 ```
 

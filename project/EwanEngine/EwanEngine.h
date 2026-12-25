@@ -7,7 +7,7 @@
 
 #include "EwanEngine\Base\AssetPath.h"
 #include "EwanEngine\Base\WinApp.h"
-#include "EwanEngine\Base\DirectXCommon.h"
+#include "EwanEngine\Base\GraphicsDevice.h"
 #include "EwanEngine\Base\FrameTimer.h"
 #include "EwanEngine\3D\Model.h"
 #include "EwanEngine\3D\Camera.h"

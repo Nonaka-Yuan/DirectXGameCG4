@@ -10,7 +10,7 @@
 #include "3D/Model.h"
 #include "ECS/GameClock.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/GpuCheck.h"
 #include "Base/Logger.h"
 #include "Graphics/GraphicsPipeline.h"
@@ -197,7 +197,7 @@ namespace EwanEngine {
 	// ===== GPU の入れ物を作る =====
 	void EffectGpuParticles::CreateResources() {
 		// --- 粒のプールと一覧（コンピュートが読み書きする UAV） ---
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		auto create = [&](GpuResource& target, size_t size) {
 			target.Attach(dx->CreateUAVBufferResource(size), D3D12_RESOURCE_STATE_COMMON);
 		};
@@ -230,7 +230,7 @@ namespace EwanEngine {
 
 	// ===== コンピュートのパイプラインを作る =====
 	void EffectGpuParticles::CreatePipelines() {
-		ID3D12Device* device = DirectXCommon::GetInstance()->GetDevice().Get();
+		ID3D12Device* device = GraphicsDevice::GetInstance()->GetDevice().Get();
 
 		// --- ルートシグネチャ（全部のコンピュートシェーダで同じ） ---
 		std::array<D3D12_ROOT_PARAMETER, kRootCount> parameters = {};
@@ -317,7 +317,7 @@ namespace EwanEngine {
 			return;
 		}
 		// --- 点を撒いて書き足す ---
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		if (!pointsBuffer_) {
 			pointsBuffer_ = dx->CreateBufferResource(sizeof(SurfacePointGpu) * kMaxPoints);
 			EW_CHECK_HR(pointsBuffer_->Map(0, nullptr, &pointsMapped_));
@@ -540,9 +540,9 @@ namespace EwanEngine {
 
 	// ===== 生きている数を GPU から読む =====
 	void EffectGpuParticles::ReadCounters() {
-		const uint32_t frame = DirectXCommon::GetInstance()->GetFrameIndex();
+		const uint32_t frame = GraphicsDevice::GetInstance()->GetFrameIndex();
 		if (!readbackUsed_[frame]) { return; }
-		// この枠のフレームは GPU が終えている（DirectXCommon がフレームの頭で待った）
+		// この枠のフレームは GPU が終えている（GraphicsDevice がフレームの頭で待った）
 		const D3D12_RANGE range{ 0, kCountersSize };
 		void* mapped = nullptr;
 		if (FAILED(readbacks_[frame]->Map(0, &range, &mapped))) { return; }
@@ -568,7 +568,7 @@ namespace EwanEngine {
 			return;
 		}
 
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		ID3D12GraphicsCommandList* commandList = dx->GetCommandList();
 
 		// --- ノードの表と曲線をこのフレームのリングへ ---

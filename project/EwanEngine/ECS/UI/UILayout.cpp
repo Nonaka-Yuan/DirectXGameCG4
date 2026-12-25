@@ -9,7 +9,7 @@
 #include "ECS/Components.h"
 #include "ECS/EditorView.h"
 #include "ECS/World.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 using MyMath::Vector2;
 
@@ -164,7 +164,7 @@ namespace EwanEngine::UILayout {
 
 	// ===== 今の画面での根の横幅 =====
 	float RootWidthForScreen() {
-		const DirectXCommon* dx = DirectXCommon::GetInstance();
+		const GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		const float height = static_cast<float>(dx->GetHeight());
 		return height > 0.0f ? static_cast<float>(dx->GetWidth()) * kReferenceHeight / height : kReferenceHeight * 16.0f / 9.0f;
 	}

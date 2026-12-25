@@ -6,7 +6,8 @@
 namespace EwanEngine {
 
 	class WinApp;
-	class DirectXCommon;
+	class GraphicsDevice;
+	class SceneRenderTargets;
 	class FrameTimer;
 	class ShaderCompiler;
 	class GraphicsPipeline;
@@ -40,7 +41,8 @@ namespace EwanEngine {
 
 		// --- サブシステムを取る ---
 		WinApp& Window() const;
-		DirectXCommon& Gpu() const;
+		GraphicsDevice& Gpu() const;
+		SceneRenderTargets& SceneTargets() const;
 		FrameTimer& Time() const;
 		ShaderCompiler& Shaders() const;
 		GraphicsPipeline& Pipelines() const;

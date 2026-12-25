@@ -8,9 +8,13 @@
 #include "EwanEngine.h"
 #include "EwanEngine/Debug/LivePP.h"
 #include "Debug/RemoteConsole.h"
+#include "Base/GpuCheck.h"
 #include "Framework/EngineCommands.h"
+#include "Framework/EngineContext.h"
 #include "Framework/LaunchOptions.h"
 #include "Framework/TestRunner.h"
+#include "Graphics/SceneRenderTargets.h"
+#include "Graphics/TextureCapture.h"
 #include "Debug/HelpMenu.h"
 #include "Debug/PackageWindow.h"
 #include "Debug/CommandPalette.h"
@@ -113,12 +117,12 @@ namespace EwanEngine {
 			SetWindowTextW(WinApp::GetInstance()->GetHwnd(), overridden ? g_titleOverride.c_str() : game.GetTitle());
 			game.Initialize();
 			// 読み込みで積んだ転送を済ませてから始める
-			DirectXCommon::GetInstance()->WaitForGPU();
+			GraphicsDevice::GetInstance()->WaitForGPU();
 		}
 
 		// ===== ゲームを終える =====
 		void EndGame(std::unique_ptr<IGame>& game) {
-			DirectXCommon::GetInstance()->WaitForGPU();
+			GraphicsDevice::GetInstance()->WaitForGPU();
 			game->Finalize();
 			game.reset();
 			UnloadGameResources();
@@ -129,7 +133,7 @@ namespace EwanEngine {
 #ifdef USE_IMGUI
 			// 操作の言葉は日本語、データの名前（部品・キー）とパネルの名前は英語（docs/design/editor.md）
 			if (!EditorPanels::Begin("Engine")) { return; }
-			ImGui::Text("使っている SRV: %u", DirectXCommon::GetInstance()->GetSrvInUseCount());
+			ImGui::Text("使っている SRV: %u", GraphicsDevice::GetInstance()->GetSrvInUseCount());
 			ImGui::Text("テクスチャ: エンジン %zu / ゲーム %zu",
 				TextureManager::GetInstance()->GetLoadedCount(true),
 				TextureManager::GetInstance()->GetLoadedCount(false));
@@ -225,14 +229,15 @@ namespace EwanEngine {
 #endif
 
 		// --- エンジンの初期化 ---
-		DirectXCommon::UseWarpAdapter(options.warp);
-		DirectXCommon::UseGpuValidation(options.gpuValidation);
+		GraphicsDevice::UseWarpAdapter(options.warp);
+		GraphicsDevice::UseGpuValidation(options.gpuValidation);
 		// WARP（ソフトウェアの GPU）は描く画素の数でほぼ時間が決まる。CI の自動テストが時間内に終わるよう、縦横半分（画素は 1/4）で描く。
 		// UI は画面の高さに合わせて伸縮し、クリックで選ぶのも 0〜1 の位置なので、結果は変わらない
 		const int32_t clientDivisor = options.warp ? 2 : 1;
 		Initialize(game->GetTitle(), kClientWidth / clientDivisor, kClientHeight / clientDivisor);
 
-		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+		GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance();
+		SceneRenderTargets& sceneTargets = EngineContext::Get().SceneTargets();
 		WinApp* winApp = WinApp::GetInstance();
 		ImGuiManager* imGuiManager = ImGuiManager::GetInstance();
 		FrameTimer* frameTimer = FrameTimer::GetInstance();
@@ -299,9 +304,10 @@ namespace EwanEngine {
 			// WM_SIZE が来たタイミングでフラグが立つので、
 			// フレームの先頭でスワップチェーンを再構築する
 			if (winApp->IsSizeDirty()) {
-				dxCommon->ResizeBuffers(
+				graphicsDevice->ResizeBuffers(
 					winApp->GetPendingWidth(),
 					winApp->GetPendingHeight());
+				sceneTargets.Resize(graphicsDevice->GetWidth(), graphicsDevice->GetHeight());
 				winApp->ClearSizeDirty();
 			}
 
@@ -392,7 +398,7 @@ namespace EwanEngine {
 				// 球が卵形に見えるなど、ゲームが正しく描いた形がこのパネルの中だけで歪みます。
 				// 余った分は上下か左右に残し、絵は真ん中に置きます
 				const ImVec2 available = ImGui::GetContentRegionAvail();
-				const float targetAspect = static_cast<float>(dxCommon->GetWidth()) / static_cast<float>(dxCommon->GetHeight());
+				const float targetAspect = static_cast<float>(graphicsDevice->GetWidth()) / static_cast<float>(graphicsDevice->GetHeight());
 				bool isImageHovered = false;
 
 				if (available.x > 0.0f && available.y > 0.0f) {
@@ -425,7 +431,7 @@ namespace EwanEngine {
 					}
 					const ImVec2 imageMin = ImGui::GetItemRectMin();
 					const ImVec2 imageMax = ImGui::GetItemRectMax();
-					ImTextureID texId = (ImTextureID)dxCommon->GetPostEffectSRV().ptr;
+					ImTextureID texId = (ImTextureID)sceneTargets.GetFinalSrv().ptr;
 					ImGui::GetWindowDrawList()->AddImage(texId, imageMin, imageMax);
 					// エディタのギズモなどを絵の上に重ねる（ゲームが決める）
 					game->DrawGameViewOverlay(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
@@ -446,8 +452,8 @@ namespace EwanEngine {
 			// 製品版は絵がウィンドウ全体に出ている
 			g_gameViewRect.left = 0.0f;
 			g_gameViewRect.top = 0.0f;
-			g_gameViewRect.width = static_cast<float>(dxCommon->GetWidth());
-			g_gameViewRect.height = static_cast<float>(dxCommon->GetHeight());
+			g_gameViewRect.width = static_cast<float>(graphicsDevice->GetWidth());
+			g_gameViewRect.height = static_cast<float>(graphicsDevice->GetHeight());
 			g_gameViewRect.isHovered = IsCursorInside(g_gameViewRect);
 			winApp->SetCursorVisible(g_isGameViewCursorVisible);
 #endif
@@ -473,24 +479,24 @@ namespace EwanEngine {
 			// 経路を1本に保つほうが値打ちがあるので毎フレーム通しています
 
 			// ① ゲームの絵をRenderTextureへ
-			dxCommon->PreDrawToOffscreen();
+			sceneTargets.BeginScene();
 			game->Draw();
 			// デバッグの線は、どのシステムが積んだものもここでまとめて描く（システムの並び順に左右されないように）。
 			// カメラは RenderSystem が渡す。渡されなかったフレームは描かない
 			PrimitiveDrawer::GetInstance()->ExecuteDraw();
 			PrimitiveDrawer::GetInstance()->Reset();
-			dxCommon->PostDrawToOffscreen();
+			sceneTargets.EndScene();
 
 			// ② HDR のゲームの絵 → 画面の絵（ブルーム・トーンマップ。決まりを受け取らなかったフレームは素通し）。
 			//    その上に画面の 2D（UI・場面の切り替え）を描く。トーンマップの後なので、UI の色は丸められない
-			HdrPostProcess::GetInstance()->Resolve(PostEffect::GetInstance()->GetEffect() == PostEffectType::kGrayscale);
+			HdrPostProcess::GetInstance()->Resolve(sceneTargets, PostEffect::GetInstance()->GetEffect() == PostEffectType::kGrayscale);
 			game->DrawUI();
-			dxCommon->PostDrawToPostEffect();
+			sceneTargets.EndFinal();
 
 			// 最終の絵ができた所。起動テストの最後のフレームと、screenshot の命令はここで取り込む
 			if (options.smoke && !options.screenshot.empty() && EngineCommands::GetRenderedFrames() == options.smokeFrames) {
 				std::string error;
-				if (dxCommon->CaptureFinalImage(options.screenshot, error)) {
+				if (SaveTextureToPng(sceneTargets.GetFinalImage(), options.screenshot, error)) {
 					Log("[Smoke] screenshot: " + ConvertString(options.screenshot) + "\n");
 				} else {
 					ReportProblem("[Smoke] screenshot failed: " + error);
@@ -499,11 +505,11 @@ namespace EwanEngine {
 			EngineCommands::AfterFinalImage();
 
 			// ③ 画面へ。ImGuiManager::Draw は Release では何もしません
-			dxCommon->PreDraw();
-			PostEffect::GetInstance()->Draw(PostEffectType::kNone, dxCommon->GetPostEffectSRV());
+			graphicsDevice->PreDraw();
+			PostEffect::GetInstance()->Draw(PostEffectType::kNone, sceneTargets.GetFinalSrv());
 			imGuiManager->Draw();
 			EngineCommands::BeforePresent();
-			dxCommon->PostDraw();
+			graphicsDevice->PostDraw();
 
 			// 描画の上限（設定したときだけ）。垂直同期を切ったときに効きます
 			frameTimer->EndFrame();

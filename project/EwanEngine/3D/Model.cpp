@@ -63,16 +63,16 @@ namespace EwanEngine {
 
 	// ===== この体だけの SRV 枠を返す =====
 	Model::~Model() {
-		auto* dxCommon = DirectXCommon::GetInstance();
-		if (!dxCommon) {
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
+		if (!graphicsDevice) {
 			return;
 		}
 
 		// この機体専用に確保したSRV枠を返す。共有部（入力頂点・ウェイト）は ModelResource が返します。
 		// これを忘れると、敵を沸かせ続けたときに128枠のヒープが一方通行で埋まります
 		if (hasSkeleton_) {
-			for (const auto& copy : skinCluster_.palettes) { dxCommon->FreeSrvIndex(copy.srvIndex); }
-			dxCommon->FreeSrvIndex(outputUavIndex_);
+			for (const auto& copy : skinCluster_.palettes) { graphicsDevice->FreeSrvIndex(copy.srvIndex); }
+			graphicsDevice->FreeSrvIndex(outputUavIndex_);
 		}
 	}
 
@@ -125,7 +125,7 @@ namespace EwanEngine {
 	// ===== 共有部を借りて、この体の状態を用意する =====
 	void Model::Initialize(const std::string& directoryPath, const std::string& filename) {
 
-		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+		GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// --- 共有部の取得 ---
 		// 同じファイルから作る2体目以降は、パースも頂点バッファ確保もSRV確保も一切走らない
@@ -219,7 +219,7 @@ namespace EwanEngine {
 	void Model::InitializeSphere(uint32_t textureHandle) {
 		// --- 頂点を作る ---
 		textureHandle_ = textureHandle;
-		DirectXCommon* dxCommon = DirectXCommon::GetInstance();
+		GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance();
 
 		const uint32_t kSubdivision = 16;
 		const float pi = std::numbers::pi_v<float>;
@@ -262,7 +262,7 @@ namespace EwanEngine {
 
 		// --- 頂点バッファ ---
 		// 頂点バッファの割り当て
-		vertexResource = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount);
+		vertexResource = graphicsDevice->CreateBufferResource(sizeof(VertexData) * vertexCount);
 		vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
 		vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
 		vertexBufferView.StrideInBytes = sizeof(VertexData);
@@ -361,7 +361,7 @@ namespace EwanEngine {
 		// スケルトンの有無によってワールド行列の適用方法やスキニングの実行を分ける
 		if (hasSkeleton_) {
 			// 今のフレームの枠のパレットに書く（前のフレームの分は GPU が読んでいるかもしれない）
-			skinCluster_.SelectFrame(DirectXCommon::GetInstance()->GetFrameIndex());
+			skinCluster_.SelectFrame(GraphicsDevice::GetInstance()->GetFrameIndex());
 			EwanEngine::Update(skeleton_);
 			EwanEngine::Update(skinCluster_, skeleton_);
 			DispatchSkinning(); // GPUスキニングのコンピュートシェーダを実行
@@ -379,7 +379,7 @@ namespace EwanEngine {
 
 	// ===== 描く前にパイプラインを積む =====
 	void Model::PreDraw(BlendMode blendMode) {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		commandList->SetGraphicsRootSignature(
 			GraphicsPipeline::GetInstance()->GetRootSignature(PipelineType::kObject3d)
@@ -418,7 +418,7 @@ namespace EwanEngine {
 
 	// ===== パイプラインを積む =====
 	void Model::BindPipeline() const {
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 		const PipelineType pipelineType = GetPipelineType();
 		GraphicsPipeline* pipelines = GraphicsPipeline::GetInstance();
 		// ブレンドはモデルごとに持つ。PreDraw の引数はここで上書きされるので届かない（SetBlendMode 参照）
@@ -517,17 +517,17 @@ namespace EwanEngine {
 	// ===== 積んだパイプラインのまま描く =====
 	void Model::DrawBound(const WorldTransform& worldTransform, const Camera& camera, uint32_t textureHandle, ObjectColor* objectColor) {
 		// --- 光が無いとき用の消えた光を用意する ---
-		auto commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		// ダミー用静的ライトオブジェクトの初期生成
 		if (!dummyPointLight_) {
 			dummyPointLight_ = std::make_unique<PointLight>();
-			dummyPointLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+			dummyPointLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 			dummyPointLight_->data->intensity = 0.0f;
 		}
 		if (!dummySpotLight_) {
 			dummySpotLight_ = std::make_unique<SpotLight>();
-			dummySpotLight_->Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+			dummySpotLight_->Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 			dummySpotLight_->data->active = 0;
 		}
 
@@ -537,7 +537,7 @@ namespace EwanEngine {
 		if (!clothVertices_.empty()) {
 			// 布はそのフレームのリングに写して描く（GPU が前のフレームの形を読んでいる間に上書きしない）
 			const UINT bytes = static_cast<UINT>(sizeof(VertexData) * clothVertices_.size());
-			const auto allocation = DirectXCommon::GetInstance()->AllocateUpload(bytes);
+			const auto allocation = GraphicsDevice::GetInstance()->AllocateUpload(bytes);
 			std::memcpy(allocation.cpu, clothVertices_.data(), bytes);
 			vbv = { allocation.gpu, bytes, static_cast<UINT>(sizeof(VertexData)) };
 		}

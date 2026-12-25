@@ -53,7 +53,7 @@ namespace EwanEngine {
 		/// <summary>
 		/// フレームの頭で呼びます。今回回すべき更新の回数を返します（0もありえます）。
 		/// </summary>
-		/// <remarks>Present の同期間隔もここで `DirectXCommon` へ渡します。</remarks>
+		/// <remarks>Present の同期間隔もここで `GraphicsDevice` へ渡します。</remarks>
 		int BeginFrame();
 
 		/// <summary>Present の後で呼びます。描画の上限があれば、ここで待ちます。</summary>
@@ -68,7 +68,7 @@ namespace EwanEngine {
 		/// </summary>
 		/// <remarks>
 		/// 「このフレームのGPUの仕事が終わったか」の判定に使います。
-		/// GPU は最大2フレーム遅れて描く（`DirectXCommon::kFramesInFlight`）ので、番号が2つ進めばそのフレームの仕事は終わっています。
+		/// GPU は最大2フレーム遅れて描く（`GraphicsDevice::kFramesInFlight`）ので、番号が2つ進めばそのフレームの仕事は終わっています。
 		/// </remarks>
 		uint64_t GetFrameCount() const { return frameCount_; }
 

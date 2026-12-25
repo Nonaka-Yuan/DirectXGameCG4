@@ -67,7 +67,7 @@ namespace EwanEngine {
 		// --- 大きさの変更 ---
 		/// <summary>
 		/// OS側（WM_SIZE）で解像度の変更が発生したかどうかを判定するフラグを取得します。
-		/// メインループ側でこのフラグを監視し、true であれば DirectXCommon::ResizeBuffers を呼び出します。
+		/// メインループ側でこのフラグを監視し、true であれば GraphicsDevice::ResizeBuffers を呼び出します。
 		/// </summary>
 		bool IsSizeDirty() const { return isSizeDirty_; }
 

@@ -23,13 +23,15 @@
 #include "EditorView.h"
 #include "3D/WorldTransform.h"
 #include "Base/AssetPath.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
+#include "Framework/EngineContext.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "Graphics/HdrPostProcess.h"
 #include "Graphics/RaytracingScene.h"
 #include "Graphics/SkyEnvironment.h"
 #include "Graphics/RenderQueue.h"
+#include "Graphics/SceneRenderTargets.h"
 #include "Graphics/TextureManager.h"
 
 using MyMath::Vector3;
@@ -402,7 +404,7 @@ namespace EwanEngine {
 	RenderSystem::~RenderSystem() {
 		// シーンの読み直しやスクリプトの入れ替えで壊されるとき、前のフレームはまだ GPU が描いているかもしれない。
 		// 分身とカメラ・光は GPU が使い終わってから捨てる
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		for (auto& [id, proxy] : proxies_) { dx->DeferDelete(std::move(proxy)); }
 		dx->DeferDelete(std::move(gpu_));
 	}
@@ -594,7 +596,7 @@ namespace EwanEngine {
 				// 読めなくても同じ名前で毎フレーム探し直さないよう、名前は覚えておく
 				proxy->loadedName = mesh.model;
 				proxy->loadedGeneration = generation;
-				DirectXCommon::GetInstance()->DeferDelete(std::move(proxy->model));
+				GraphicsDevice::GetInstance()->DeferDelete(std::move(proxy->model));
 				proxy->model = LoadModelByName(mesh.model, proxy->directory, proxy->file);
 				if (!proxy->model) {
 					ReportProblem("[ECS] model not found: " + mesh.model + " (entity " + entity.GetName() + ")\n");
@@ -603,7 +605,7 @@ namespace EwanEngine {
 		});
 		for (auto it = proxies_.begin(); it != proxies_.end();) {
 			if (alive.contains(it->first)) { ++it; continue; }
-			DirectXCommon::GetInstance()->DeferDelete(std::move(it->second));
+			GraphicsDevice::GetInstance()->DeferDelete(std::move(it->second));
 			it = proxies_.erase(it);
 		}
 
@@ -634,7 +636,7 @@ namespace EwanEngine {
 		if (!gpu_) {
 			gpu_ = std::make_unique<GpuState>();
 			gpu_->camera.Initialize();
-			gpu_->light.Initialize(DirectXCommon::GetInstance()->GetDevice().Get());
+			gpu_->light.Initialize(GraphicsDevice::GetInstance()->GetDevice().Get());
 		}
 	}
 
@@ -657,7 +659,7 @@ namespace EwanEngine {
 			// 初めて Debug ビューにしたときは、ゲームのカメラの所から始める
 			EditorView::CopyFromWorld(MyMath::Inverse(camera->runtime.view), camera->runtime.fovDegrees);
 		}
-		DirectXCommon* dx = DirectXCommon::GetInstance();
+		GraphicsDevice* dx = GraphicsDevice::GetInstance();
 		Camera& cam = gpu_->camera;
 		constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 		cam.fovAngleY = (debugView ? free.fovDegrees : camera->runtime.fovDegrees) * kDegToRad;
@@ -772,7 +774,7 @@ namespace EwanEngine {
 			p.cloudsEnabled = sky->clouds ? 1 : 0;
 
 			// 映り込み用に、空を立方体の絵に焼く（空の値が変わったときだけ）。焼くと描画先が変わるので戻す
-			if (gpu_->environment.Update(p)) { dx->BindOffscreen(); }
+			if (gpu_->environment.Update(p)) { EngineContext::Get().SceneTargets().BindScene(); }
 
 			const auto upload = dx->AllocateUpload(sizeof(p));
 			std::memcpy(upload.cpu, &p, sizeof(p));

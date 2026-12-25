@@ -69,7 +69,7 @@ namespace EwanEngine {
         bool isVisible_ = false;
 
         // --- 設定値 ---
-        // kClientWidth は削除（DirectXCommon::GetWidth() で動的に取得する）
+        // kClientWidth は削除（GraphicsDevice::GetWidth() で動的に取得する）
         const float kViewPortSize = 120.0f;
         const float kMargin = 20.0f;
         const float kCameraDistance = 5.0f;

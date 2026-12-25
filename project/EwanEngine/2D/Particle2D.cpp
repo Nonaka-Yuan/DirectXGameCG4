@@ -3,7 +3,7 @@
 #include <cassert>
 #include <algorithm>
 
-#include "base/DirectXCommon.h"
+#include "base/GraphicsDevice.h"
 #include "Base/FrameTimer.h"
 #include "3D/PrimitiveDrawer.h"
 #include "Graphics/TextureManager.h"
@@ -22,7 +22,7 @@ namespace EwanEngine {
 	Particle2D::~Particle2D() {
 		// 返す物は無い。インスタンスの配列（instancing_）は PerFrameBuffer が壊れるときに、
 		// GPU が使い終わってから手放す（ReleaseAfterGpu / FreeSrvIndex）
-		if (DirectXCommon* dxCommon = DirectXCommon::GetInstance()) {
+		if (GraphicsDevice* graphicsDevice = GraphicsDevice::GetInstance()) {
 			// インスタンスの配列（instancing_）は自分で GPU が使い終わってから手放す
 		}
 	}
@@ -60,10 +60,10 @@ namespace EwanEngine {
 
 	// ===== 板ポリの頂点を作る =====
 	void Particle2D::CreateVertexResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 頂点バッファの生成とビュー(VBV)の設定
-		vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexCount_);
+		vertexResource_ = graphicsDevice->CreateBufferResource(sizeof(VertexData) * vertexCount_);
 		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 		vertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount_;
 		vertexBufferView_.StrideInBytes = sizeof(VertexData);
@@ -93,10 +93,10 @@ namespace EwanEngine {
 
 	// ===== 板ポリの頂点の番号を作る =====
 	void Particle2D::CreateIndexResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// インデックスバッファの生成とビュー(IBV)の設定
-		indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * indexCount_);
+		indexResource_ = graphicsDevice->CreateBufferResource(sizeof(uint32_t) * indexCount_);
 		indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
 		indexBufferView_.SizeInBytes = sizeof(uint32_t) * indexCount_;
 		indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
@@ -120,7 +120,7 @@ namespace EwanEngine {
 
 	// ===== 見た目の値の初期値 =====
 	void Particle2D::CreateMaterialResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// マテリアル用定数バッファの生成と初期化
 		// 専用の定数バッファは持たない。CPU 側の値を、描くときにそのフレームのリングへ写す（FrameConstant）
@@ -133,7 +133,7 @@ namespace EwanEngine {
 
 	// ===== インスタンスの配列を作る =====
 	void Particle2D::CreateInstancingResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// 構造化バッファ(Structured Buffer)用のインスタンシングリソースを生成
 		// 毎フレーム書き直すので、フレームの数だけ複製を持つ（GPU が前のフレームの分を読んでいる間に上書きしない）
@@ -149,13 +149,13 @@ namespace EwanEngine {
 
 	// ===== インスタンスの配列を読む窓（SRV）を作る =====
 	void Particle2D::CreateInstancingSRV() {
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 
 		// SRVヒープからインデックスを確保し、インスタンシング用のバッファSRVを作成
 		instancing_.CreateStructuredSrv(maxInstanceCount_, sizeof(TransformationMatrix));
 
 		// GPU側のディスクリプタハンドルを取得してキャッシュ
-		(void)dxCommon;
+		(void)graphicsDevice;
 	}
 
 	//=============================================================================
@@ -574,7 +574,7 @@ namespace EwanEngine {
 			return;
 		}
 
-		auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+		auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
 		// --- パイプラインと頂点 ---
 		// パイプライン状態(ルートシグネチャ、グラフィックスパイプライン)の設定

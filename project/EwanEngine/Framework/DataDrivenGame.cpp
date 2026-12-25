@@ -12,7 +12,8 @@
 #include "ECS/Input/InputMapLibrary.h"
 #include "ECS/Input/InputMapEditor.h"
 #include "Debug/CommandPalette.h"
-#include "Base/DirectXCommon.h"
+#include "Framework/EngineContext.h"
+#include "Graphics/SceneRenderTargets.h"
 #include "Scripting/ScriptFiles.h"
 #include "Scripting/ScriptHost.h"
 #include "Application.h"
@@ -132,7 +133,7 @@ namespace EwanEngine {
 		if (effectEditor_) {
 			// プレビューは自分の描画先へ描くので、終わったらゲームの絵（オフスクリーン）に戻す
 			effectEditor_->Draw();
-			DirectXCommon::GetInstance()->BindOffscreen();
+			EngineContext::Get().SceneTargets().BindScene();
 		}
 	}
 

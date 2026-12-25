@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Graphics/TextureManager.h"
 #include "Graphics/GraphicsPipeline.h"
 #include "3D/Camera.h"
@@ -20,7 +20,7 @@ namespace EwanEngine {
 
     // ===== 内側を向いた立方体を作る =====
     void Skybox::CreateMesh() {
-        auto* dxCommon = DirectXCommon::GetInstance();
+        auto* graphicsDevice = GraphicsDevice::GetInstance();
 
         // --- 頂点（面ごとに4つ） ---
         std::array<SkyboxVertex, 24> vertexData{};
@@ -69,7 +69,7 @@ namespace EwanEngine {
         }
 
         // --- GPU のバッファへ写す ---
-        vertexResource_ = dxCommon->CreateBufferResource(sizeof(vertexData));
+        vertexResource_ = graphicsDevice->CreateBufferResource(sizeof(vertexData));
         SkyboxVertex* mappedVertex = nullptr;
         vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVertex));
         std::memcpy(mappedVertex, vertexData.data(), sizeof(vertexData));
@@ -79,7 +79,7 @@ namespace EwanEngine {
         vertexBufferView_.SizeInBytes = sizeof(vertexData);
         vertexBufferView_.StrideInBytes = sizeof(SkyboxVertex);
 
-        indexResource_ = dxCommon->CreateBufferResource(sizeof(indexData));
+        indexResource_ = graphicsDevice->CreateBufferResource(sizeof(indexData));
         uint32_t* mappedIndex = nullptr;
         indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIndex));
         std::memcpy(mappedIndex, indexData.data(), sizeof(indexData));
@@ -106,7 +106,7 @@ namespace EwanEngine {
 
     // ===== カメラの向きだけで立方体を描く =====
     void Skybox::Draw(const Camera& camera) {
-        auto* commandList = DirectXCommon::GetInstance()->GetCommandList();
+        auto* commandList = GraphicsDevice::GetInstance()->GetCommandList();
 
         // --- 行列（平行移動を消して、カメラがどこにいても空が無限に遠く見えるように） ---
         Matrix4x4 viewNoTranslation = camera.matView;

@@ -2,7 +2,7 @@
 #include <array>
 #include <cstdint>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 namespace EwanEngine {
 
@@ -46,7 +46,7 @@ namespace EwanEngine {
 
 	private:
 		// --- 複製 ---
-		static uint32_t Index() { return DirectXCommon::GetInstance()->GetFrameIndex(); }
+		static uint32_t Index() { return GraphicsDevice::GetInstance()->GetFrameIndex(); }
 
 		struct Copy {
 			Microsoft::WRL::ComPtr<ID3D12Resource> resource;
@@ -55,7 +55,7 @@ namespace EwanEngine {
 			uint32_t srvIndex = UINT32_MAX;
 			D3D12_GPU_DESCRIPTOR_HANDLE srvGpu{};
 		};
-		std::array<Copy, DirectXCommon::kFramesInFlight> copies_{};
+		std::array<Copy, GraphicsDevice::kFramesInFlight> copies_{};
 		size_t size_ = 0;
 	};
 }

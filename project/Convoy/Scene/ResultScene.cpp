@@ -53,7 +53,7 @@ namespace {
 
 void ResultScene::Initialize() {
 	const bool isClear = info_.kind == Kind::kClear;
-	const float centerX = static_cast<float>(DirectXCommon::GetInstance()->GetWidth()) * 0.5f;
+	const float centerX = static_cast<float>(GraphicsDevice::GetInstance()->GetWidth()) * 0.5f;
 
 	heading_.SetFont(fonts_.heading.get());
 	heading_.SetText(isClear ? "STAGE CLEAR" : "GAME OVER");
@@ -102,7 +102,7 @@ void ResultScene::Update() {
 }
 
 void ResultScene::Draw() {
-	DirectXCommon* dx = DirectXCommon::GetInstance();
+	GraphicsDevice* dx = GraphicsDevice::GetInstance();
 	const float screenWidth = static_cast<float>(dx->GetWidth());
 	const float screenHeight = static_cast<float>(dx->GetHeight());
 	const float centerX = screenWidth * 0.5f;

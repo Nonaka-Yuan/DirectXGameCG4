@@ -1,7 +1,7 @@
 #pragma once
 #include <cstring>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 
 namespace EwanEngine {
 
@@ -27,7 +27,7 @@ namespace EwanEngine {
 		void MarkDirty() { dirty_ = true; }
 
 		D3D12_GPU_VIRTUAL_ADDRESS GpuAddress() const {
-			DirectXCommon* dx = DirectXCommon::GetInstance();
+			GraphicsDevice* dx = GraphicsDevice::GetInstance();
 			const uint64_t frame = dx->GetFrameNumber();
 			if (dirty_ || uploadedFrame_ != frame || address_ == 0) {
 				const auto allocation = dx->AllocateUpload(sizeof(T));

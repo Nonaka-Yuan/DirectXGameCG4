@@ -90,6 +90,15 @@
     <ClCompile Include="Graphics\SkyEnvironment.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RenderTexture.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\SceneRenderTargets.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\TextureCapture.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\HdrPostProcess.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -162,7 +171,7 @@
     <ClCompile Include="Base\AssetPath.cpp">
       <Filter>Base</Filter>
     </ClCompile>
-    <ClCompile Include="Base\DirectXCommon.cpp">
+    <ClCompile Include="Base\GraphicsDevice.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="Base\FrameTimer.cpp">
@@ -516,6 +525,18 @@
     <ClInclude Include="Graphics\SkyEnvironment.h">
       <Filter>Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Graphics\RenderFormats.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\RenderTexture.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\SceneRenderTargets.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\TextureCapture.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Graphics\HdrPostProcess.h">
       <Filter>Graphics</Filter>
     </ClInclude>
@@ -588,7 +609,7 @@
     <ClInclude Include="Base\AssetPath.h">
       <Filter>Base</Filter>
     </ClInclude>
-    <ClInclude Include="Base\DirectXCommon.h">
+    <ClInclude Include="Base\GraphicsDevice.h">
       <Filter>Base</Filter>
     </ClInclude>
     <ClInclude Include="Base\FrameTimer.h">

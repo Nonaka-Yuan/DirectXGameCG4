@@ -11,9 +11,11 @@
 #include "SceneSystems.h"
 #include "Systems.h"
 #include "UI/UISystem.h"
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
+#include "Framework/EngineContext.h"
 #include "Framework/LaunchOptions.h"
+#include "Graphics/SceneRenderTargets.h"
 
 namespace EwanEngine {
 
@@ -269,7 +271,7 @@ namespace EwanEngine {
 		for (auto& system : scene_.systems) {
 			if (auto* found = dynamic_cast<UISystem*>(system.get())) { ui = found; break; }
 		}
-		if (editor_.RenderUIPreview(world_, ui)) { DirectXCommon::GetInstance()->BindOffscreen(); }
+		if (editor_.RenderUIPreview(world_, ui)) { EngineContext::Get().SceneTargets().BindScene(); }
 	}
 
 	// ===== 画面の 2D を描く =====

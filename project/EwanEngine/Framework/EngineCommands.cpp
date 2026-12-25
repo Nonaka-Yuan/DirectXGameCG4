@@ -4,9 +4,12 @@
 #include <filesystem>
 #include <vector>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/Logger.h"
 #include "Debug/RemoteConsole.h"
+#include "Framework/EngineContext.h"
+#include "Graphics/SceneRenderTargets.h"
+#include "Graphics/TextureCapture.h"
 #include "Graphics/TextureManager.h"
 
 using nlohmann::json;
@@ -56,7 +59,7 @@ namespace EwanEngine::EngineCommands {
 		});
 
 		RemoteConsole::Register("stats", "frame, problems, GPU memory in use", [](const json&, uint64_t) -> Result {
-			DirectXCommon* dx = DirectXCommon::GetInstance();
+			GraphicsDevice* dx = GraphicsDevice::GetInstance();
 			TextureManager* textures = TextureManager::GetInstance();
 			return json{
 				{ "frame", g_frames },
@@ -150,12 +153,12 @@ namespace EwanEngine::EngineCommands {
 		std::vector<std::function<void()>> calls;
 		calls.swap(g_afterFinalImage);
 		for (auto& call : calls) { call(); }
-		RunCaptures(g_captures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureFinalImage(path, error); });
+		RunCaptures(g_captures, [](const std::wstring& path, std::string& error) { return SaveTextureToPng(EngineContext::Get().SceneTargets().GetFinalImage(), path, error); });
 	}
 
 	// ===== 画面へ出す直前（エディタ込みの取り込み） =====
 	void BeforePresent() {
-		RunCaptures(g_screenCaptures, [](const std::wstring& path, std::string& error) { return DirectXCommon::GetInstance()->CaptureScreen(path, error); });
+		RunCaptures(g_screenCaptures, [](const std::wstring& path, std::string& error) { return SaveTextureToPng(EngineContext::Get().Gpu().GetBackBuffer(), path, error); });
 	}
 
 	//=============================================================================

@@ -10,12 +10,13 @@ ECS のゲームの物の描き方。空とレイトレの影は `docs/design/sk
 ③ 画面の 2D            game->DrawUI()  UISystem（UI）・場面の切り替えの絵
 ④ スワップチェーンへ   （Debug では ImGui を重ねる）
 ```
-- ① のゲームの絵は `R16G16B16A16_FLOAT`（`DirectXCommon::kSceneColorFormat`）。1 を超える明るさを持てる。
+- 描画先は `SceneRenderTargets`（`docs/design/graphics.md` の 8）。① は `BeginScene` 〜 `EndScene`、②③ は `BeginFinal` 〜 `EndFinal`（仕上げた絵）、④ はデバイスの `PreDraw` 〜 `PostDraw`。
+- ① のゲームの絵は `R16G16B16A16_FLOAT`（`kSceneColorFormat`。`Graphics/RenderFormats.h`）。1 を超える明るさを持てる。
 - 明るさを丸めるのは ② の1か所だけ。空も物も線形の明るさのまま描く（物ごとに丸めると、明るさの基準がそろわない）。
 - UI は ③ でトーンマップの後の絵に描く。トーンマップが UI の色に掛からないように。**2D を描くシステムは `ISystem::DrawUI` に書く**（`Draw` に書くとトーンマップされる）。
 
 ### PSO は描画先の形式ごと
-同じパイプラインを HDR の絵にも画面の絵にも描けるよう、`GraphicsPipeline` は今の描画先の形式（`DirectXCommon::GetRenderTargetFormat`）を見て PSO を選ぶ（「名前 × ブレンド × 形式」）。
+同じパイプラインを HDR の絵にも画面の絵にも描けるよう、`GraphicsPipeline` は今の描画先の形式（`GraphicsDevice::GetRenderTargetFormat`）を見て PSO を選ぶ（「名前 × ブレンド × 形式」）。
 自分で描画先を設定したら `SetRenderTargetFormat` で知らせる。`pipelines.json` には形式を書かない。
 
 ## 仕上げ（`PostProcess` 部品・`Graphics/HdrPostProcess`）

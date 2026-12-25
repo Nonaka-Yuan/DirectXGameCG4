@@ -4,7 +4,7 @@
 #include <cstring>
 #include <unordered_map>
 
-#include "Base/DirectXCommon.h"
+#include "Base/GraphicsDevice.h"
 #include "Base/AssetPath.h"
 #include "Graphics/TextureManager.h"
 
@@ -59,15 +59,15 @@ namespace EwanEngine {
 
 	// ===== 共有の SRV 枠を返す =====
 	ModelResource::~ModelResource() {
-		auto* dxCommon = DirectXCommon::GetInstance();
-		if (!dxCommon) {
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
+		if (!graphicsDevice) {
 			return;
 		}
 
 		// 共有SRV枠を返す。インスタンス側（パレット・出力UAV）は Model のデストラクタが返します
 		if (hasSkeleton) {
-			dxCommon->FreeSrvIndex(inputVertexSrvIndex);
-			dxCommon->FreeSrvIndex(influenceSrvIndex);
+			graphicsDevice->FreeSrvIndex(inputVertexSrvIndex);
+			graphicsDevice->FreeSrvIndex(influenceSrvIndex);
 		}
 	}
 
@@ -91,7 +91,7 @@ namespace EwanEngine {
 	// ===== 解析したモデルから GPU の物を作ってキャッシュに入れる =====
 	std::shared_ptr<ModelResource> ModelResource::Build(const std::string& key, const ModelData& modelData) {
 		// --- CPU 側の種 ---
-		auto* dxCommon = DirectXCommon::GetInstance();
+		auto* graphicsDevice = GraphicsDevice::GetInstance();
 		auto resource = std::make_shared<ModelResource>();
 
 		resource->source = &modelData;
@@ -104,7 +104,7 @@ namespace EwanEngine {
 		resource->baseUvScale = modelData.material.uvScale;
 
 		// --- 頂点バッファ（バインドポーズ） ---
-		resource->vertexResource = dxCommon->CreateBufferResource(sizeof(Model::VertexData) * resource->vertexCount);
+		resource->vertexResource = graphicsDevice->CreateBufferResource(sizeof(Model::VertexData) * resource->vertexCount);
 		resource->vertexBufferView.BufferLocation = resource->vertexResource->GetGPUVirtualAddress();
 		resource->vertexBufferView.SizeInBytes = sizeof(Model::VertexData) * resource->vertexCount;
 		resource->vertexBufferView.StrideInBytes = sizeof(Model::VertexData);
@@ -116,7 +116,7 @@ namespace EwanEngine {
 
 		// --- インデックスバッファ ---
 		if (resource->indexCount > 0) {
-			resource->indexResource = dxCommon->CreateBufferResource(sizeof(uint32_t) * resource->indexCount);
+			resource->indexResource = graphicsDevice->CreateBufferResource(sizeof(uint32_t) * resource->indexCount);
 			resource->indexBufferView.BufferLocation = resource->indexResource->GetGPUVirtualAddress();
 			resource->indexBufferView.SizeInBytes = sizeof(uint32_t) * resource->indexCount;
 			resource->indexBufferView.Format = DXGI_FORMAT_R32_UINT;
@@ -131,7 +131,7 @@ namespace EwanEngine {
 		if (resource->hasSkeleton) {
 			const Skeleton& skeleton = resource->bindPoseSkeleton;
 
-			resource->influenceResource = dxCommon->CreateBufferResource(sizeof(VertexInfluence) * resource->vertexCount);
+			resource->influenceResource = graphicsDevice->CreateBufferResource(sizeof(VertexInfluence) * resource->vertexCount);
 
 			VertexInfluence* mappedInfluence = nullptr;
 			resource->influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
@@ -171,15 +171,15 @@ namespace EwanEngine {
 			resource->influenceResource->Unmap(0, nullptr);
 
 			// スキニングCSの入力側SRVは全個体で同じものを見るので、ここで1組だけ作る
-			resource->inputVertexSrvIndex = dxCommon->AllocateSrvIndex();
-			dxCommon->CreateBufferSRV(resource->vertexResource.Get(), resource->inputVertexSrvIndex,
+			resource->inputVertexSrvIndex = graphicsDevice->AllocateSrvIndex();
+			graphicsDevice->CreateBufferSRV(resource->vertexResource.Get(), resource->inputVertexSrvIndex,
 				resource->vertexCount, sizeof(Model::VertexData));
-			resource->inputVertexSrvHandle = dxCommon->GetSrvGPUHandle(resource->inputVertexSrvIndex);
+			resource->inputVertexSrvHandle = graphicsDevice->GetSrvGPUHandle(resource->inputVertexSrvIndex);
 
-			resource->influenceSrvIndex = dxCommon->AllocateSrvIndex();
-			dxCommon->CreateBufferSRV(resource->influenceResource.Get(), resource->influenceSrvIndex,
+			resource->influenceSrvIndex = graphicsDevice->AllocateSrvIndex();
+			graphicsDevice->CreateBufferSRV(resource->influenceResource.Get(), resource->influenceSrvIndex,
 				resource->vertexCount, sizeof(VertexInfluence));
-			resource->influenceSrvHandle = dxCommon->GetSrvGPUHandle(resource->influenceSrvIndex);
+			resource->influenceSrvHandle = graphicsDevice->GetSrvGPUHandle(resource->influenceSrvIndex);
 		}
 
 		// --- サブメッシュ（形状とテクスチャだけ。マテリアルCBはインスタンス側） ---
