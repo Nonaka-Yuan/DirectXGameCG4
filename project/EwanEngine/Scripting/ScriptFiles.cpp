@@ -65,7 +65,8 @@ namespace EwanEngine::ScriptFiles {
 					if (name == L"obj" || name == L"bin") { it.disable_recursion_pending(); }
 					continue;
 				}
-				if (it->path().extension() == L".cs") { files.push_back(it->path()); }
+				const std::wstring ext = it->path().extension().wstring();
+				if (ext == L".cs" || ext == L".cpp" || ext == L".h") { files.push_back(it->path()); }
 			}
 			return files;
 		}

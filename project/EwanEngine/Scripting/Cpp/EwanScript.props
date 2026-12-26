@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ゲームの C++ スクリプト（Games/名前/scripts/*.vcxproj）のビルドの設定。ゲームの vcxproj には設定を書かず、ここに集める。
+
+  Common.props は読まない。エンジンとは関数の表だけでつながるので、エンジンと同じ設定にそろえる必要が無い。
+  EwanScriptOutDir と EwanScriptPdbName は、エンジンがビルドするときに渡す（Visual Studio でビルドするときは空で、普通の場所に出る）。
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<PropertyGroup>
+		<EwanScriptDir>$(MSBuildThisFileDirectory)</EwanScriptDir>
+		<EwanEngineDir>$(MSBuildThisFileDirectory)..\..\</EwanEngineDir>
+		<OutDir Condition="'$(EwanScriptOutDir)' != ''">$(EwanScriptOutDir)\</OutDir>
+		<OutDir Condition="'$(EwanScriptOutDir)' == ''">$(EwanEngineDir)..\..\generated\outputs\$(ProjectName)\$(Configuration)\</OutDir>
+		<IntDir Condition="'$(EwanScriptOutDir)' != ''">$(EwanScriptOutDir)\obj\</IntDir>
+		<IntDir Condition="'$(EwanScriptOutDir)' == ''">$(EwanEngineDir)..\..\generated\obj\$(ProjectName)\$(Configuration)\</IntDir>
+		<EwanScriptPdbName Condition="'$(EwanScriptPdbName)' == ''">$(ProjectName)</EwanScriptPdbName>
+		<LinkIncremental>false</LinkIncremental>
+	</PropertyGroup>
+
+	<ItemDefinitionGroup>
+		<ClCompile>
+			<LanguageStandard>stdcpp20</LanguageStandard>
+			<ConformanceMode>true</ConformanceMode>
+			<WarningLevel>Level3</WarningLevel>
+			<SDLCheck>true</SDLCheck>
+			<AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+			<MultiProcessorCompilation>true</MultiProcessorCompilation>
+			<AdditionalIncludeDirectories>$(EwanScriptDir);$(EwanEngineDir);$(EwanEngineDir)..\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+			<!-- null を触ったときの例外を catch で受けるため（ScriptModule.cpp の HardwareExceptionScope） -->
+			<ExceptionHandling>Async</ExceptionHandling>
+			<!-- デバッグの情報は .obj に入れる（Visual Studio をつないだままでも作り直せるように） -->
+			<DebugInformationFormat>OldStyle</DebugInformationFormat>
+			<!-- 全部の .cpp の頭に EwanScript.h を入れ、読むのは1回で済ませる -->
+			<PrecompiledHeader>Use</PrecompiledHeader>
+			<PrecompiledHeaderFile>EwanScript.h</PrecompiledHeaderFile>
+			<ForcedIncludeFiles>EwanScript.h</ForcedIncludeFiles>
+		</ClCompile>
+		<Link>
+			<SubSystem>Windows</SubSystem>
+			<GenerateDebugInformation>true</GenerateDebugInformation>
+			<!-- pdb はビルドごとに別の名前にする。デバッガが前の pdb を掴んでいても、リンクが止まらないように -->
+			<ProgramDatabaseFile>$(OutDir)$(EwanScriptPdbName).pdb</ProgramDatabaseFile>
+		</Link>
+	</ItemDefinitionGroup>
+	<ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+		<ClCompile>
+			<PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+			<Optimization>Disabled</Optimization>
+		</ClCompile>
+	</ItemDefinitionGroup>
+	<ItemDefinitionGroup Condition="'$(Configuration)'=='Development'">
+		<ClCompile>
+			<PreprocessorDefinitions>_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+			<Optimization>Disabled</Optimization>
+		</ClCompile>
+	</ItemDefinitionGroup>
+	<ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+		<ClCompile>
+			<PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+			<Optimization>MaxSpeed</Optimization>
+		</ClCompile>
+	</ItemDefinitionGroup>
+
+	<!-- どのゲームの DLL にも入る物 -->
+	<ItemGroup>
+		<ClCompile Include="$(EwanScriptDir)ScriptModule.cpp">
+			<PrecompiledHeader>Create</PrecompiledHeader>
+		</ClCompile>
+		<ClCompile Include="$(EwanEngineDir)Math\MyMath.cpp">
+			<PrecompiledHeader>NotUsing</PrecompiledHeader>
+			<ForcedIncludeFiles></ForcedIncludeFiles>
+		</ClCompile>
+		<ClInclude Include="$(EwanScriptDir)EwanScript.h" />
+	</ItemGroup>
+</Project>

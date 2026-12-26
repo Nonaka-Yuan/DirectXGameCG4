@@ -4,6 +4,10 @@ C# の組み込み（C++ 側）と `Managed/`（C# 側の API）。全体の決�
 
 - .NET 10 を **hostfxr** で起動する（1プロセスに1回）。`nethost.dll` はスクリプトを使うときだけ `LoadLibrary` する（C# を使わないゲームは dll 無しで動く）。
 - **C++ と C# の境目は関数の表2枚だけ。`ScriptInterop.h` と `Managed/Interop.cs` は1対1。片方だけ変えると壊れる。** 境目を渡るのは int / float / ポインタだけ。表に足すときは両方の末尾に同じ順で足す。
+- **C++ のスクリプト（`docs/design/scripting_cpp.md`）も同じ表2枚を使う。** 表に足すときは、`ScriptInterop.h`・`Managed/Interop.cs` に加えて `Cpp/EwanScript.h` と `Cpp/ScriptModule.cpp` の API も足す。
+- `Cpp/` の中は**ゲームの DLL に入る側**。`EwanEngine.vcxproj` に足さない。エンジンのクラスを include しない（使ってよいのは `ScriptInterop.h`・`MyMath`・nlohmann/json）。
+- DLL を捨てる前に、必ずスクリプトを全部壊す（`UnloadScripts` の順番）。
+- C# と C++ の間では `GetComponent` できない（番号が組ごとに別）。同じ名前の部品は C++ が勝つ。
 - **境目を越えて例外を出さない。** C# の入口は全部 try で受ける。例外を出した Behaviour・システムは止めて `Debug.LogError` で出す（C++ の `ReportProblem` に届き、起動テストで数えられる）。
 - 主は **Unity 風の `Behaviour`（スクリプト＝部品）**。数が多い物やエンジン寄りの処理は `ScriptSystem`。どちらもシーンの JSON に名前で書く。Behaviour は `"systems"` の `"Behaviours"` の位置で回る。
 - **保存されるのは public と `[SerializeField]` のフィールドだけ**（Unity と同じ）。それ以外はシーンの読み直し・入れ替えで消える。

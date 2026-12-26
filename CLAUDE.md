@@ -20,6 +20,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | 部品・システムを足す・直す前 | `docs/design/ecs.md`（なぜ）→ `ECS/CLAUDE.md`（決まり） |
 | GPU の物・シェーダ・パイプラインを触る前 | `docs/design/graphics.md`・`rendering.md` → `Graphics/CLAUDE.md` |
 | C# の API・境目を足す前 | `docs/design/scripting.md` → `Scripting/CLAUDE.md` |
+| C++ のスクリプトの仕組み・API を触る前 | `docs/design/scripting_cpp.md` → `Scripting/CLAUDE.md` |
 | ある仕組みを触る前 | 下の「設計文書」の表から、その仕組みの1本 |
 | 挙動を変えた後 | 下の「ビルドと確認」（自動テストと起動テスト。新しい挙動には台本を1本 `docs/design/tests.md`） |
 | 仕組みを足した・使い方を変えた後 | `docs/guide/` の章を直して HTML を作り直す・`docs/history.md` に1行 |
@@ -27,8 +28,8 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | 「〇〇を実装したい」と言われたとき | 下の「進め方」（手順書を作る） |
 
 ## 目標
-- エンジンは **ECS**。ゲームの中身は **シーンの JSON と C# のスクリプト** で作る。
-- **C++ を書くのは「エンジンに機能を足すとき」だけ。** ゲーム固有の振る舞いを C++ に書かない。
+- エンジンは **ECS**。ゲームの中身は **シーンの JSON とスクリプト** で作る。スクリプトは C# から C++ へ移している途中（`docs/design/scripting_cpp.md`）。
+- **ゲーム固有の振る舞いは `Games/<名前>/scripts/` の C++ に書く。エンジンの C++ には書かない。**
 - 新しい仕組みは「データに名前で書けるか」を基準に作る（JSON に名前で書ける＝登録表に載る）。
 
 ## 崩してはいけない決まり
@@ -67,6 +68,7 @@ DirectX 12 の自作エンジン **EwanEngine** と、その上のゲームの�
 | `docs/design/ecs.md` | ECS の基本（4つの原則・1フレームの順番・システムの標準の順番・育て方の段階と今の位置） |
 | `docs/design/graphics.md` | 描画の土台（2フレーム同時・GPU の物の捨て方・毎フレーム書くバッファ・パイプラインの表・バリア・作る順と壊す順） |
 | `docs/design/scripting.md` | C# の組み込み（なぜ C#・境目は関数の表2枚・Behaviour と ScriptSystem・名前と番号で触る・入れ替え・例外） |
+| `docs/design/scripting_cpp.md` | C++ スクリプト（ゲームごとの DLL・境目は同じ表2枚・`EW_FIELD`・入れ替えの順番・間違いで止まるのはその部品だけ・C# から移す順番） |
 | `docs/design/remote_console.md` | 外からの操作の窓口（名前付きパイプ・MCP）・画面の取り込み・起動テスト（`-smoke`） |
 | `docs/design/collision.md` | 当たり判定（`Collider` の形・`layer` と `hits`・押し離し・C# の `OnHitEnter` など） |
 | `docs/design/character.md` | キャラの体（`CharacterBody`。重力・床・壁・坂・段差・`Move` と `SetVelocity`・Collision との受け持ち） |
